@@ -14,7 +14,7 @@ Plain JS + canvas, no dependencies. Portrait phone first, works on desktop too.
 
 - Tap a tower card, then a glowing tile to build. Tap a placed tower to upgrade or sell it.
 - Press and drag on the board (away from towers) to aim the lighthouse beam. It slows fog, reveals Snuffers (they stay revealed for 3 s) and burns. Don't overheat it.
-- Tap the beam meter to open the Lighthouse Lens panel: Lens I 100 shells (stronger, cools faster), Lens II 200 (wider cone, stronger), Lens III 350 "Clockwork Keeper" (the beam aims itself when you let go).
+- Tap the beam meter to open the Lighthouse Lens panel: Lens I 90 shells (stronger, cools faster), Lens II 160 "Clockwork Keeper" (wider cone, and the beam aims itself at 60% power when you let go), Lens III 300 (stronger beam, auto at 80%).
 - Next wave button starts the wave (calling early pays +1 shell per remaining countdown second). Pause, 1x/2x speed and menu are in the top bar.
 - Tide: waves 4-6 and 10-12 are high tide. Sand floods (no building there), sand towers get waterlogged and fire 40% slower, and the fog uses the sea lane.
 - Second Tide: when the fog reaches the village you may rewind once per run.

@@ -65,3 +65,22 @@ Direction: Normal is for new and casual players, Storm Tide (unlocked by the fir
 | Storm, Casual | 75%, 9.3 lives | 25%, 1.0 lives | 15-50% |
 | Storm Harpoon-only / Mortar-only | win (mortar 100%) | 0% / 0% | worse than mixed |
 | Waves with a core persona at tension >= 0.5 | 14 missing | all 15 | all |
+
+## Round 3 tuning
+Numbers are lab means over 8 runs per persona (`playtest-out/r2` before, `playtest-out/r3` after; tuning sweeps used 16-24 runs for the noisy personas, `playtest-out/sweep3-*`).
+- Newcomer early spikes. A per-leak breakdown showed the lives went to Puffs on waves 3 and 5 (fluffy: non-piercing Harpoons deal half), plus the first sea-lane waves (4 and 6: wisps and snuffers on the short high lane while the first 4-5 towers sit on the beach lane). Fixes: wave 3 is 14 wisps + 3 puffs (was 12 + 5), wave 5 is 6 crawlers + 4 puffs (was 8 + 6), wave 6 is 3 snuffers + 3 puffs (was 4 + 4), wave 12 has 14 puffs (was 16); non-piercing Harpoon damage vs Puffs 50% to 65% (the Fluffy toast still points to Nets and Mortars); wave clear bonus is 20 + wave, plus 10 on waves 1-5 and 6 on waves 6-10, so a first build keeps up with the waves. The "Tide turns next wave" toast now says "the fog will switch lanes".
+- Mortar-only dominance. Mortar cost 90 to 100. Blast damage falls off to 60% at the edge of the circle (`SPLASH_FALLOFF` 0.4), and fast Wisps take 50% blast damage (`nimble`, shells are slow). Net splash is untouched (slow only). Mortar-only (Normal) went from 100% wins, 10 lives, to 88% wins, 8.8 lives against 20 for skilled mixed; every mortar-only run still leaks the first Fog Whale (10 lives), so it can no longer win by margin. Skilled with Mortar banned is 100%, 19 lives, and skilled still builds mortars; Storm mortar-only stays 0%.
+- Beam reach. The auto beam moved from Lens III to Lens II. Lens I 90 shells (12 hp/s, cools 40% faster), Lens II 160 "Clockwork Keeper" (cone 32 degrees, auto at 60% power when you let go), Lens III 300 "Master Lens" (cone 38 degrees, 16 hp/s, auto at 80%). Costs were 100/200/350. The UI shows the AUTO badge from Lens II. Casual (saves for lenses from wave 6) now has Lens I at wave 7.1, auto at 8.1 and Lens III at 12.0 (end tier 2.8 vs 0.9) and still loses lives on the Whale and wave 12 (75% wins, 14.8 lives). Beam-only clears 7.6 waves (8.0 before), wins 0%.
+- Storm Tide retune (the same changes made it harder): HP multiplier base 1.05 to 1.0 and +0.27 to +0.24 per wave after wave 11.
+- Tools. Lab flags: "Beam alone carries deep" only above 10 cleared waves; session target 8-12.5 min; "Too easy" is INFO outside Storm (WARN kept for Storm); the dominant-strategy flag now ignores mono builds that keep under 60% of the skilled build's lives (listed as INFO instead). Casual bot saves for lenses (I from wave 6, II from wave 8, III from wave 11, needs 8 towers). The Optimizer's tie break is the plan order (balanced first) instead of "most shells left", which made it hoard and meet the Whale with 7 towers. browser-play: skilled places one sand tower early (waterlogged shot), screenshots of the first Armored/Fluffy/tide toasts, of the auto beam firing and of every lens tier above I.
+
+| measure (8 runs) | R2 | R3 | band |
+| --- | --- | --- | --- |
+| Newcomer wins / lives lost w3, w5 | 50% / 3.5, 8.1 | 63% / 0.0, 1.9 (worst early wave w6 3.3) | 35-65%, early waves ~3 |
+| Casual wins / lives | 88% / 17.0 | 75% / 14.8 | 85-100% (missed: the casual bot now spends shells on lenses instead of towers), not 20 |
+| Casual lens end tier | 0.9 | 2.8 (auto by wave 8) | III by wave 10-12 |
+| Skilled / Optimizer, Normal | 100%, 20 | 100%, 20 | 100% |
+| Mortar-only, Normal | 100%, 10 lives | 88%, 8.8 lives | clearly worse than mixed |
+| Beam-only cleared | 8.0 | 7.6 | < 10 |
+| Storm skilled / casual | 63% / 25% | 75% / 13% | 55-90% / 15-50% |
+| Storm optimizer | 100%, 5 lives | 100%, 5 lives | |

@@ -99,8 +99,8 @@
       ]
     },
     mortar: {
-      name: 'Mortar', cost: 90, water: false,
-      desc: 'Slow, heavy splash',
+      name: 'Mortar', cost: 100, water: false,
+      desc: 'Slow splash; fast Wisps graze it',
       levels: [
         { dmg: 35, rate: 0.45, range: 3.6, minRange: 1.0, splash: 1.1 },
         { dmg: 60, rate: 0.45, range: 3.6, minRange: 1.0, splash: 1.1, cost: 90 },
@@ -120,7 +120,7 @@
   var TOWER_ORDER = ['harpoon', 'net', 'mortar', 'bell'];
 
   var ENEMY_DEFS = {
-    wisp: { hp: 30, speed: 1.6, reward: 4, lives: 1, armor: 0, r: 0.3, size: 48 },
+    wisp: { hp: 30, speed: 1.6, reward: 4, lives: 1, armor: 0, r: 0.3, size: 48, nimble: true },
     puff: { hp: 110, speed: 0.75, reward: 9, lives: 2, armor: 0, r: 0.36, size: 48, fluffy: true },
     crawler: { hp: 60, speed: 1.1, reward: 7, lives: 1, armor: 6, r: 0.32, size: 48 },
     snuffer: { hp: 45, speed: 1.3, reward: 8, lives: 1, armor: 0, r: 0.3, size: 48, hidden: true },
@@ -131,16 +131,16 @@
   var WAVES = [null,
     [['wisp', 7, 1.2], ['puff', 1, 2.2]],
     [['wisp', 10, 1.0], ['puff', 3, 2.2]],
-    [['wisp', 12, 0.9], ['puff', 5, 2.0]],
+    [['wisp', 14, 0.9], ['puff', 3, 2.0]],
     [['wisp', 10, 0.8], ['crawler', 6, 1.6]],
-    [['crawler', 8, 1.4], ['puff', 6, 2.0]],
-    [['wisp', 14, 0.6], ['snuffer', 4, 1.5], ['puff', 4, 2.0]],
+    [['crawler', 6, 1.4], ['puff', 4, 2.0]],
+    [['wisp', 14, 0.6], ['snuffer', 3, 1.5], ['puff', 3, 2.0]],
     [['crawler', 10, 1.2], ['snuffer', 6, 1.2]],
     [['wisp', 20, 0.3], ['puff', 8, 1.8]],
     [['puff', 10, 1.6], ['crawler', 10, 1.1], ['snuffer', 5, 1.3]],
     [['fogwhale', 1, 1], ['wisp', 12, 0.7]],
-    [['crawler', 14, 1.0], ['snuffer', 10, 1.0]],
-    [['puff', 16, 1.3], ['wisp', 12, 0.6]],
+    [['crawler', 14, 1.0], ['snuffer', 8, 1.0]],
+    [['puff', 12, 1.3], ['wisp', 12, 0.6]],
     [['crawler', 18, 0.9], ['snuffer', 12, 0.9], ['wisp', 10, 0.5]],
     [['wisp', 14, 0.4], ['puff', 18, 1.1], ['snuffer', 14, 0.9]],
     [['fogwhale', 1, 1], ['puff', 8, 1.5], ['crawler', 10, 1.0], ['snuffer', 8, 1.0], ['fogwhale', 1, 1], ['wisp', 12, 0.5]]
@@ -167,15 +167,18 @@
 
   // Lighthouse Lens tiers, bought in order with shells (cost x G.costMul)
   var LENS = [
-    { name: 'Lens I', cost: 100, dps: 12, half: 13, cool: 1.4, desc: 'Beam 12 hp/s, cools 40% faster' },
-    { name: 'Lens II', cost: 200, dps: 16, half: 19, cool: 1.4, desc: 'Wider cone (19 deg), beam 16 hp/s' },
-    { name: 'Clockwork Keeper', cost: 350, dps: 16, half: 19, cool: 1.4, auto: true, desc: 'Auto beam when you let go: hunts the lead and hidden fog at 60% power' }
+    { name: 'Lens I', cost: 90, dps: 12, half: 13, cool: 1.4, desc: 'Beam 12 hp/s, cools 40% faster' },
+    { name: 'Clockwork Keeper', cost: 160, dps: 12, half: 16, cool: 1.4, auto: true, autoPower: 0.6, desc: 'Wider cone (16 deg) and an auto beam when you let go: hunts the lead and hidden fog at 60% power' },
+    { name: 'Master Lens', cost: 300, dps: 16, half: 19, cool: 1.4, auto: true, autoPower: 0.8, desc: 'Cone 19 deg, beam 16 hp/s, auto beam at 80% power' }
   ];
   var BEAM_BASE = { dps: 8, half: 13 };
   // Storm Tide: fog HP multiplier starts at base and climbs per wave after STORM.from; fog moves a little faster
-  var STORM = { base: 1.05, from: 11, perWave: 0.27, speed: 1.04, lives: 15 };
+  var STORM = { base: 1.0, from: 11, perWave: 0.24, speed: 1.04, lives: 15 };
+  var EARLY_BONUS = 10; // extra wave-clear shells on waves 1-5 so a first build can keep up
+  var FLUFFY_HARPOON = 0.65, NIMBLE_SPLASH = 0.5; // non-piercing harpoon vs puffs; mortar shell splash vs wisps
+  var SPLASH_FALLOFF = 0.4; // mortar blasts hit the edge of the circle at 60% damage
   var FOG_SPEED = 1.1; // all fog moves 10% faster than the ENEMY_DEFS speeds (shorter waves, less dead time)
-  var AUTO_POWER = 0.6, AUTO_STOP = 0.9, AUTO_RESUME = 0.3, HIDDEN_REVEAL = 3;
+  var AUTO_STOP = 0.9, AUTO_RESUME = 0.3, HIDDEN_REVEAL = 3;
 
   function dailyInfo(dateStr) {
     var rng = mulberry(hashStr('lantern-' + dateStr));
@@ -290,9 +293,9 @@
   // current beam numbers: dps (hp/s), half cone (degrees), cooling multiplier, auto flag
   function beamStats(G) {
     var n = G.lens | 0;
-    if (!n) return { dps: BEAM_BASE.dps, half: BEAM_BASE.half, cool: 1, auto: false };
+    if (!n) return { dps: BEAM_BASE.dps, half: BEAM_BASE.half, cool: 1, auto: false, autoPower: 0 };
     var L = LENS[n - 1];
-    return { dps: L.dps, half: L.half, cool: L.cool, auto: !!L.auto };
+    return { dps: L.dps, half: L.half, cool: L.cool, auto: !!L.auto, autoPower: L.autoPower || 0.6 };
   }
 
   function canPlace(G, type, c, r) {
@@ -452,7 +455,7 @@
         while (diff < -Math.PI) diff += 2 * Math.PI;
         var mx = 5 * dt;
         b.angle += Math.abs(diff) <= mx ? diff : (diff > 0 ? mx : -mx);
-        auto = b.autoOn; power = AUTO_POWER;
+        auto = b.autoOn; power = bs.autoPower;
       }
     }
     var active = manual || auto;
@@ -555,7 +558,7 @@
       if (e.dead) continue;
       var dx = e.x - x, dy = e.y - y;
       if (dx * dx + dy * dy <= r2 + e.d.r * e.d.r * 0.5) {
-        damage(G, e, dmg, !!slow); // nets are nets: their splash ignores armor
+        damage(G, e, !slow ? dmg * (e.d.nimble ? NIMBLE_SPLASH : 1) * (1 - SPLASH_FALLOFF * Math.min(1, Math.sqrt(dx * dx + dy * dy) / r)) : dmg, !!slow); // nets are nets: their splash ignores armor; wisps slip out of mortar blasts
         if (slow) applySlow(e, slow, slowT);
       }
     }
@@ -579,7 +582,7 @@
         p.ang = Math.atan2(dy, dx);
         if (d <= stp + 0.05) {
           if (tgt && !tgt.dead) {
-            if (p.kind === 'harpoon') { damage(G, tgt, (!p.pierce && tgt.d.fluffy) ? p.dmg * 0.5 : p.dmg, p.pierce); ev(G, { k: 'hit', x: tgt.x, y: tgt.y }); }
+            if (p.kind === 'harpoon') { damage(G, tgt, (!p.pierce && tgt.d.fluffy) ? p.dmg * FLUFFY_HARPOON : p.dmg, p.pierce); ev(G, { k: 'hit', x: tgt.x, y: tgt.y }); }
           }
           if (p.kind === 'net') {
             splash(G, p.tx, p.ty, p.L.splash, p.L.dmg, p.L.slow, p.L.slowT);
@@ -651,7 +654,7 @@
   function endWave(G) {
     var w = G.wave;
     G.wavesCleared = Math.max(G.wavesCleared, w);
-    var bonus = Math.round((20 + w) * (G.rules.calm ? 1.5 : 1));
+    var bonus = Math.round((20 + w + (w <= 5 ? EARLY_BONUS : w <= 10 ? 6 : 0)) * (G.rules.calm ? 1.5 : 1));
     G.shells += bonus;
     G.projs.length = 0;
     for (var k = 0; k < G.lampLit.length; k++) G.lampLit[k] = true;

@@ -49,7 +49,7 @@ const readState = () => page.evaluate(() => {
   const G = App.G, ui = App.ui;
   return {
     phase: G.phase, wave: G.wave, lives: G.lives, shells: G.shells, tide: G.tide, turns: LC.tideTurnsIn(G), towers: G.towers.length, cleared: G.wavesCleared,
-    heat: G.beam.heat, over: G.beam.over, on: G.beam.on, t: G.t, selected: !!ui.selected, placing: ui.placing, overlayOpen: !!ui.overlayOpen, bell: !!G.bellOK, speed: ui.speed,
+    heat: G.beam.heat, over: G.beam.over, on: G.beam.on, auto: !!G.beam.auto, t: G.t, selected: !!ui.selected, placing: ui.placing, overlayOpen: !!ui.overlayOpen, bell: !!G.bellOK, speed: ui.speed,
     lens: G.lens, lensCost: LC.lensCost(G), lensOpen: !!ui.lensOpen, countdown: G.countdown, cdOn: !!G.countdownOn, rewound: !!G.rewound, paused: !!ui.paused,
     bubble: document.getElementById('bubble').classList.contains('show'),
     enemies: G.enemies.filter((e) => !e.dead).map((e) => ({ x: e.x, y: e.y, s: e.s, hidden: !!e.hidden, type: e.type, hp: e.hp }))
@@ -83,6 +83,7 @@ const topAt = (x, y) => page.evaluate(([x, y]) => { const e = document.elementFr
 
 // ---------- UI text observer (observes only) ----------
 const seenTexts = new Map();
+const toastShot = new Set();
 let toastLog = []; // {t, text} for failure reasons
 const noteText = (kind, text, wallT) => {
   text = (text || '').trim(); if (!text) return;
@@ -90,7 +91,11 @@ const noteText = (kind, text, wallT) => {
   const rec = seenTexts.get(key) || { kind, text, count: 0, first_t_real: +((wallT - T0) / 1000).toFixed(2) };
   rec.count++; seenTexts.set(key, rec);
   addEv('ui_' + kind, text);
-  if (kind === 'toast') toastLog.push({ t: wallT, text });
+  if (kind === 'toast') {
+    toastLog.push({ t: wallT, text });
+    const m = /^(Armored|Fluffy|Tide turns|High tide|Clockwork|Lens I)/.exec(text);
+    if (m && !toastShot.has(m[1])) { toastShot.add(m[1]); setTimeout(() => { shot('toast-' + m[1].toLowerCase().replace(/\s+/g, '-'), 'Toast on screen: ' + text.slice(0, 70)); }, 350); }
+  }
 };
 const drain = async () => {
   try {
@@ -181,13 +186,13 @@ async function buyLensViaUi() {
   const s1 = await readState();
   if (s1.lens > s0.lens) addEv('bought_lens', 'Lens tier ' + s0.lens + ' -> ' + s1.lens + ' (shells ' + s0.shells + ' -> ' + s1.shells + ')');
   else failInput('buy lens', ok ? 'tier unchanged (shells ' + s0.shells + ')' : 'Buy button not tappable');
-  if (s1.lens > s0.lens && s1.lens === 3) await shot('lens-3-panel', 'Lens III bought (Clockwork Keeper)');
+  if (s1.lens > s0.lens && s1.lens >= 2) await shot('lens-' + s1.lens + '-panel', 'Lens ' + s1.lens + ' bought (auto beam unlocked at II)');
   await clickSel('#b-lx'); await sleep(200);
   return s1.lens > s0.lens;
 }
 let shotWet = false;
 
-let upgCount = 0, typeIdx = 0, firstTowerShot = false, placingShot = false;
+let sandPlaced = false, autoShot = false, upgCount = 0, typeIdx = 0, firstTowerShot = false, placingShot = false;
 const ORDER_SKILLED = ['harpoon', 'net', 'harpoon', 'mortar', 'harpoon', 'mortar', 'net', 'harpoon', 'mortar', 'harpoon'];
 const ORDER_NEW = ['harpoon', 'harpoon', 'net', 'harpoon', 'mortar', 'net', 'harpoon', 'mortar'];
 async function spend(maxActions) {
@@ -210,10 +215,22 @@ async function spend(maxActions) {
       }
     }
     // skilled persona: lenses are a sink once most towers are upgraded and a reserve is left (same policy as the lab bot)
-    if (!NEW && s.lensCost !== null && towers.length >= 5 && towers.filter((t) => t.level >= 1).length >= 0.6 * towers.length && s.shells - s.lensCost >= 60) {
-      if (await buyLensViaUi()) { acted++; await pause(200); continue; }
+    // (same plan as the lab bot: Lens I at wave 5, II at wave 8, III at wave 11, saving for it once its wave is near)
+    if (!NEW && s.lensCost !== null) {
+      const tier = s.lens + 1, wv = s.wave + 1, n = towers.length;
+      const want = tier === 1 ? n >= 5 && wv >= 5 : tier === 2 ? n >= 7 && wv >= 8 : n >= 9 && wv >= 11;
+      const keep = [15, 20, 30][tier - 1];
+      if (want) {
+        if (s.shells >= s.lensCost + keep) { if (await buyLensViaUi()) { acted++; await pause(200); continue; } }
+        else break; // save up
+      }
     }
     if (NEW && s.lens === 0 && s.lensCost !== null && s.shells - s.lensCost >= 200) { if (await buyLensViaUi()) { acted++; await pause(200); continue; } }
+    // skilled: one early sand tower on purpose, so the waterlogged look at high tide is covered by a real run
+    if (!NEW && !sandPlaced && s.wave <= 2 && s.tide === 'low' && s.towers >= 1) {
+      const sc = await page.evaluate(() => { const G = App.G, out = []; for (let r = 0; r < LC.ROWS; r++) for (let c = 0; c < LC.COLS; c++) { if (LC.terrain(c, r) === 'S' && LC.cellAllows(G, 'harpoon', c, r)) { let n = 0; const R = LC.ROUTE.low; for (let d = 0; d < R.len; d += 0.25) { const p = LC.pointAt(R, d, {}); if ((p.x - c - 0.5) ** 2 + (p.y - r - 0.5) ** 2 <= 2.6 * 2.6) n++; } out.push({ c, r, n }); } } out.sort((a, b) => b.n - a.n); return out[0]; });
+      if (sc && s.shells >= 50) { sandPlaced = true; if (await placeTower('harpoon', sc.c, sc.r)) { acted++; await pause(200); continue; } }
+    }
     const type = order[typeIdx % order.length];
     const cost = await page.evaluate((t) => LC.towerCost(App.G, t), type);
     if (s.shells < cost + (NEW ? 10 : 0) || towers.length >= cap) break;
@@ -268,6 +285,7 @@ async function fightWave(w, st0) {
       if (s.over && !prevOver) { rec.overheats++; addEv('beam_overheat', 'heat ' + s.heat.toFixed(2)); }
       prevOver = s.over;
       if (s.enemies.some((e) => e.hidden)) rec.snuffers_seen = true;
+      if (!autoShot && s.auto && !beamHeld) { autoShot = true; await shot('auto-beam-active', 'Auto beam firing by itself (lens ' + s.lens + ', wave ' + w + ')'); }
       if (!bossShot && s.enemies.some((e) => e.type === 'fogwhale')) { bossShot = true; await sleep(500); await shot('boss-fogwhale-on-screen', 'Fog Whale boss on screen (wave ' + w + ')'); }
       // pick target
       const en = s.enemies;

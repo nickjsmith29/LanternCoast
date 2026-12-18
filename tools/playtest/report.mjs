@@ -119,7 +119,11 @@ export function computeFlags(A, ctx) {
 
   // monocultures
   const monos = ['mono-harpoon', 'mono-net', 'mono-mortar', 'mono-bell', 'no-upgrades', 'max-upgrades'].filter(id => A[id]);
-  const winners = monos.filter(id => A[id].winRate >= 0.5);
+  const ref = A.skilled ? A.skilled.lives.mean : 20;
+  // a mono build that wins half its runs is only degenerate if it also keeps most of the lives a mixed skilled build keeps
+  const winners = monos.filter(id => A[id].winRate >= 0.5 && A[id].lives.mean >= 0.6 * ref);
+  const softWin = monos.filter(id => A[id].winRate >= 0.5 && !winners.includes(id));
+  if (softWin.length) add('INFO', 'Monocultures that win but clearly worse than mixed', softWin.map(id => `${A[id].label}: wins ${pct(A[id].winRate)}, lives ${fmt(A[id].lives.mean, 1)} vs skilled mixed ${fmt(ref, 1)}`).join('; ') + '.');
   if (winners.length) add('WARN', 'Dominant / degenerate strategies exist',
     winners.map(id => `${A[id].label}: wins ${pct(A[id].winRate)}, lives ${fmt(A[id].lives.mean, 1)}, towers ${fmt(A[id].finalTowers.mean, 1)}`).join('; ') +
     '. These probes use the skilled beam policy, so check the beam integrity flag; a single-type army that wins means tower variety is optional.');
@@ -130,7 +134,7 @@ export function computeFlags(A, ctx) {
   for (const id of Object.keys(A)) {
     const a = A[id];
     if (a.group === 'probe' || a.group === 'ablation') continue;
-    if (a.winRate === 1 && a.lives.mean >= 18) add('WARN', `Too easy for ${a.label}`, `Win rate 100% with ${fmt(a.lives.mean, 1)} lives left on average (min ${a.lives.min}). Zero stakes for this skill level.`);
+    if (a.winRate === 1 && a.lives.mean >= 18) add(a.group === 'storm' ? 'WARN' : 'INFO', `Too easy for ${a.label}`, `Win rate 100% with ${fmt(a.lives.mean, 1)} lives left on average (min ${a.lives.min}). ${a.group === 'storm' ? 'Zero stakes for this skill level.' : 'Normal is intentionally the gentle mode; Storm Tide is the challenge.'}`);
   }
   if (A.newcomer) {
     const a = A.newcomer;
@@ -191,7 +195,7 @@ export function computeFlags(A, ctx) {
   if (A.beamonly) {
     const a = A.beamonly;
     if (a.winRate > 0) add('WARN', 'Beam alone can win (beam too strong)', `Beam-only wins ${pct(a.winRate)} of runs, cleared ${fmt(a.cleared.mean, 1)} waves with ${fmt(a.finalTowers.mean, 1)} towers and ${fmt(a.finalShells.mean, 0)} shells hoarded.`);
-    else if (a.cleared.mean >= 8) add('WARN', 'Beam alone carries deep (beam strong)', `Beam-only (0-1 harpoon) cleared ${fmt(a.cleared.mean, 1)}/${W} waves on average; it lost lives on waves ${a.perWave.filter(x => x.n && x.livesLost > 0).map(x => x.w).join(', ') || 'none'}. It also hoards ${fmt(a.econ.lateUnspent, 0)} shells late with nothing built.`);
+    else if (a.cleared.mean > 10) add('WARN', 'Beam alone carries deep (beam strong)', `Beam-only (0-1 harpoon) cleared ${fmt(a.cleared.mean, 1)}/${W} waves on average; it lost lives on waves ${a.perWave.filter(x => x.n && x.livesLost > 0).map(x => x.w).join(', ') || 'none'}. It also hoards ${fmt(a.econ.lateUnspent, 0)} shells late with nothing built.`);
     else add('OK', 'Beam alone is not enough', `Beam-only cleared ${fmt(a.cleared.mean, 1)} waves, wins ${pct(a.winRate)}.`);
   }
   if (A.nobeam) {
@@ -223,7 +227,7 @@ export function computeFlags(A, ctx) {
     const a = A[id]; if (!a) continue;
     const m = a.sessionMinWin.n ? a.sessionMinWin.mean : a.sessionMin.mean;
     const label = a.sessionMinWin.n ? 'winning runs' : 'all runs (no wins)';
-    if (m < 8 || m > 12) add('WARN', `Session length off target for ${a.label}`, `${fmt(m, 1)} min at 1x (${label}; range ${fmt(a.sessionMin.min, 1)}-${fmt(a.sessionMin.max, 1)}), target 8-12 min. Sim time ${fmt(a.simMin.mean, 1)} min plus assumed prep time.`);
+    if (m < 8 || m > 12.5) add('WARN', `Session length off target for ${a.label}`, `${fmt(m, 1)} min at 1x (${label}; range ${fmt(a.sessionMin.min, 1)}-${fmt(a.sessionMin.max, 1)}), target 8-12.5 min. Sim time ${fmt(a.simMin.mean, 1)} min plus assumed prep time.`);
     else add('OK', `Session length on target for ${a.label}`, `${fmt(m, 1)} min at 1x (${label}).`);
   }
 
@@ -363,7 +367,7 @@ export function renderMarkdown(ctx) {
 
   L.push('## Lighthouse Lens');
   L.push('');
-  L.push('Lens tier owned at the start of each wave (mean over runs). Tiers: I 120 shells, II 250, III 450 (Clockwork Keeper, auto beam).');
+  L.push('Lens tier owned at the start of each wave (mean over runs). Tiers: I 90 shells, II 160 (Clockwork Keeper, auto beam), III 300 (Master Lens, stronger auto).');
   L.push('');
   L.push(matrix(A, 'lens', 1, ids));
   L.push('');

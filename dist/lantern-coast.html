@@ -20,14 +20,14 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
 #hud{height:56px;flex:0 0 56px;display:flex;align-items:center;gap:2px;padding:0 3px 0 4px;
   background:linear-gradient(#16264e,#0f1b3b);border-bottom:2px solid #060c1f;position:relative;z-index:5;
   box-shadow:0 2px 8px rgba(0,0,0,.4)}
-.chip{display:flex;align-items:center;gap:3px;height:36px;padding:0 6px 0 4px;border-radius:12px;background:rgba(5,10,30,.55);
+.chip{display:flex;align-items:center;gap:2px;height:36px;padding:0 4px 0 3px;border-radius:12px;background:rgba(5,10,30,.55);
   border:1.5px solid var(--line);min-width:0;flex:0 0 auto}
-.chip img{width:20px;height:20px;flex:0 0 auto}
-.chip b{font:600 16px/1 Fredoka,Nunito,sans-serif;letter-spacing:.2px}
+.chip img{width:18px;height:18px;flex:0 0 auto}
+.chip b{font:600 15px/1 Fredoka,Nunito,sans-serif;letter-spacing:.2px}
 .chip.bad b{color:var(--red)}
 .chip.bump{animation:bump .35s}
-.chip.tide{padding-right:8px;gap:5px}
-.chip.tide img{width:24px;height:24px}
+.chip.tide{padding-right:5px;gap:3px}
+.chip.tide img{width:22px;height:22px}
 .chip.tide span{display:flex;flex-direction:column;line-height:1.05}
 .chip.tide b{font-size:13px}
 .chip.tide small{font:700 10px/1.1 Nunito,sans-serif;color:var(--warm);white-space:nowrap}
@@ -171,7 +171,8 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
 .btn:not(.alt):not(.dim) img{filter:brightness(.22) sepia(.6)}
 
 /* Round 1 playtest changes */
-#bubble.low{margin-top:auto;margin-bottom:8px}
+#bubble.low{margin-top:auto;margin-bottom:8px;pointer-events:none}
+#bubble.low small{display:none}
 #bubble.low::after{display:none}
 #beamwrap{cursor:pointer;position:relative}
 #beamwrap.open{border-color:var(--warm2)}
@@ -331,8 +332,8 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
       ]
     },
     mortar: {
-      name: 'Mortar', cost: 90, water: false,
-      desc: 'Slow, heavy splash',
+      name: 'Mortar', cost: 100, water: false,
+      desc: 'Slow splash; fast Wisps graze it',
       levels: [
         { dmg: 35, rate: 0.45, range: 3.6, minRange: 1.0, splash: 1.1 },
         { dmg: 60, rate: 0.45, range: 3.6, minRange: 1.0, splash: 1.1, cost: 90 },
@@ -352,7 +353,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
   var TOWER_ORDER = ['harpoon', 'net', 'mortar', 'bell'];
 
   var ENEMY_DEFS = {
-    wisp: { hp: 30, speed: 1.6, reward: 4, lives: 1, armor: 0, r: 0.3, size: 48 },
+    wisp: { hp: 30, speed: 1.6, reward: 4, lives: 1, armor: 0, r: 0.3, size: 48, nimble: true },
     puff: { hp: 110, speed: 0.75, reward: 9, lives: 2, armor: 0, r: 0.36, size: 48, fluffy: true },
     crawler: { hp: 60, speed: 1.1, reward: 7, lives: 1, armor: 6, r: 0.32, size: 48 },
     snuffer: { hp: 45, speed: 1.3, reward: 8, lives: 1, armor: 0, r: 0.3, size: 48, hidden: true },
@@ -363,16 +364,16 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
   var WAVES = [null,
     [['wisp', 7, 1.2], ['puff', 1, 2.2]],
     [['wisp', 10, 1.0], ['puff', 3, 2.2]],
-    [['wisp', 12, 0.9], ['puff', 5, 2.0]],
+    [['wisp', 14, 0.9], ['puff', 3, 2.0]],
     [['wisp', 10, 0.8], ['crawler', 6, 1.6]],
-    [['crawler', 8, 1.4], ['puff', 6, 2.0]],
-    [['wisp', 14, 0.6], ['snuffer', 4, 1.5], ['puff', 4, 2.0]],
+    [['crawler', 6, 1.4], ['puff', 4, 2.0]],
+    [['wisp', 14, 0.6], ['snuffer', 3, 1.5], ['puff', 3, 2.0]],
     [['crawler', 10, 1.2], ['snuffer', 6, 1.2]],
     [['wisp', 20, 0.3], ['puff', 8, 1.8]],
     [['puff', 10, 1.6], ['crawler', 10, 1.1], ['snuffer', 5, 1.3]],
     [['fogwhale', 1, 1], ['wisp', 12, 0.7]],
-    [['crawler', 14, 1.0], ['snuffer', 10, 1.0]],
-    [['puff', 16, 1.3], ['wisp', 12, 0.6]],
+    [['crawler', 14, 1.0], ['snuffer', 8, 1.0]],
+    [['puff', 12, 1.3], ['wisp', 12, 0.6]],
     [['crawler', 18, 0.9], ['snuffer', 12, 0.9], ['wisp', 10, 0.5]],
     [['wisp', 14, 0.4], ['puff', 18, 1.1], ['snuffer', 14, 0.9]],
     [['fogwhale', 1, 1], ['puff', 8, 1.5], ['crawler', 10, 1.0], ['snuffer', 8, 1.0], ['fogwhale', 1, 1], ['wisp', 12, 0.5]]
@@ -399,15 +400,18 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
 
   // Lighthouse Lens tiers, bought in order with shells (cost x G.costMul)
   var LENS = [
-    { name: 'Lens I', cost: 100, dps: 12, half: 13, cool: 1.4, desc: 'Beam 12 hp/s, cools 40% faster' },
-    { name: 'Lens II', cost: 200, dps: 16, half: 19, cool: 1.4, desc: 'Wider cone (19 deg), beam 16 hp/s' },
-    { name: 'Clockwork Keeper', cost: 350, dps: 16, half: 19, cool: 1.4, auto: true, desc: 'Auto beam when you let go: hunts the lead and hidden fog at 60% power' }
+    { name: 'Lens I', cost: 90, dps: 12, half: 13, cool: 1.4, desc: 'Beam 12 hp/s, cools 40% faster' },
+    { name: 'Clockwork Keeper', cost: 160, dps: 12, half: 16, cool: 1.4, auto: true, autoPower: 0.6, desc: 'Wider cone (16 deg) and an auto beam when you let go: hunts the lead and hidden fog at 60% power' },
+    { name: 'Master Lens', cost: 300, dps: 16, half: 19, cool: 1.4, auto: true, autoPower: 0.8, desc: 'Cone 19 deg, beam 16 hp/s, auto beam at 80% power' }
   ];
   var BEAM_BASE = { dps: 8, half: 13 };
   // Storm Tide: fog HP multiplier starts at base and climbs per wave after STORM.from; fog moves a little faster
-  var STORM = { base: 1.05, from: 11, perWave: 0.27, speed: 1.04, lives: 15 };
+  var STORM = { base: 1.0, from: 11, perWave: 0.24, speed: 1.04, lives: 15 };
+  var EARLY_BONUS = 10; // extra wave-clear shells on waves 1-5 so a first build can keep up
+  var FLUFFY_HARPOON = 0.65, NIMBLE_SPLASH = 0.5; // non-piercing harpoon vs puffs; mortar shell splash vs wisps
+  var SPLASH_FALLOFF = 0.4; // mortar blasts hit the edge of the circle at 60% damage
   var FOG_SPEED = 1.1; // all fog moves 10% faster than the ENEMY_DEFS speeds (shorter waves, less dead time)
-  var AUTO_POWER = 0.6, AUTO_STOP = 0.9, AUTO_RESUME = 0.3, HIDDEN_REVEAL = 3;
+  var AUTO_STOP = 0.9, AUTO_RESUME = 0.3, HIDDEN_REVEAL = 3;
 
   function dailyInfo(dateStr) {
     var rng = mulberry(hashStr('lantern-' + dateStr));
@@ -522,9 +526,9 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
   // current beam numbers: dps (hp/s), half cone (degrees), cooling multiplier, auto flag
   function beamStats(G) {
     var n = G.lens | 0;
-    if (!n) return { dps: BEAM_BASE.dps, half: BEAM_BASE.half, cool: 1, auto: false };
+    if (!n) return { dps: BEAM_BASE.dps, half: BEAM_BASE.half, cool: 1, auto: false, autoPower: 0 };
     var L = LENS[n - 1];
-    return { dps: L.dps, half: L.half, cool: L.cool, auto: !!L.auto };
+    return { dps: L.dps, half: L.half, cool: L.cool, auto: !!L.auto, autoPower: L.autoPower || 0.6 };
   }
 
   function canPlace(G, type, c, r) {
@@ -684,7 +688,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
         while (diff < -Math.PI) diff += 2 * Math.PI;
         var mx = 5 * dt;
         b.angle += Math.abs(diff) <= mx ? diff : (diff > 0 ? mx : -mx);
-        auto = b.autoOn; power = AUTO_POWER;
+        auto = b.autoOn; power = bs.autoPower;
       }
     }
     var active = manual || auto;
@@ -787,7 +791,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
       if (e.dead) continue;
       var dx = e.x - x, dy = e.y - y;
       if (dx * dx + dy * dy <= r2 + e.d.r * e.d.r * 0.5) {
-        damage(G, e, dmg, !!slow); // nets are nets: their splash ignores armor
+        damage(G, e, !slow ? dmg * (e.d.nimble ? NIMBLE_SPLASH : 1) * (1 - SPLASH_FALLOFF * Math.min(1, Math.sqrt(dx * dx + dy * dy) / r)) : dmg, !!slow); // nets are nets: their splash ignores armor; wisps slip out of mortar blasts
         if (slow) applySlow(e, slow, slowT);
       }
     }
@@ -811,7 +815,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
         p.ang = Math.atan2(dy, dx);
         if (d <= stp + 0.05) {
           if (tgt && !tgt.dead) {
-            if (p.kind === 'harpoon') { damage(G, tgt, (!p.pierce && tgt.d.fluffy) ? p.dmg * 0.5 : p.dmg, p.pierce); ev(G, { k: 'hit', x: tgt.x, y: tgt.y }); }
+            if (p.kind === 'harpoon') { damage(G, tgt, (!p.pierce && tgt.d.fluffy) ? p.dmg * FLUFFY_HARPOON : p.dmg, p.pierce); ev(G, { k: 'hit', x: tgt.x, y: tgt.y }); }
           }
           if (p.kind === 'net') {
             splash(G, p.tx, p.ty, p.L.splash, p.L.dmg, p.L.slow, p.L.slowT);
@@ -883,7 +887,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
   function endWave(G) {
     var w = G.wave;
     G.wavesCleared = Math.max(G.wavesCleared, w);
-    var bonus = Math.round((20 + w) * (G.rules.calm ? 1.5 : 1));
+    var bonus = Math.round((20 + w + (w <= 5 ? EARLY_BONUS : w <= 10 ? 6 : 0)) * (G.rules.calm ? 1.5 : 1));
     G.shells += bonus;
     G.projs.length = 0;
     for (var k = 0; k < G.lampLit.length; k++) G.lampLit[k] = true;
@@ -1662,6 +1666,8 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
     var tops = $('tops'), el = document.createElement('div');
     el.className = 'pill ' + (cls || ''); el.textContent = text;
     tops.insertBefore(el, tops.firstChild);
+    var pills = tops.querySelectorAll('.pill');
+    for (var i = pills.length - 1; i >= 2; i--) pills[i].parentNode.removeChild(pills[i]);
     setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, ms || 2200);
   };
   UI.big = function (text) {
@@ -1756,7 +1762,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
   var ROMAN = ['', ' I', ' II', ' III'];
   function lensNowText(G) {
     var bs = LC.beamStats(G);
-    return 'Beam ' + bs.dps + ' hp/s \u00B7 cone ' + bs.half * 2 + '\u00B0' + (bs.auto ? ' \u00B7 auto' : '');
+    return 'Beam ' + bs.dps + ' hp/s \u00B7 cone ' + bs.half * 2 + '\u00B0' + (bs.auto ? ' \u00B7 auto ' + Math.round(bs.autoPower * 100) + '%' : '');
   }
   function updateLens(G) {
     var cost = LC.lensCost(G), n = G.lens, key = n + ':' + (cost === null ? 'x' : cost);
@@ -1765,7 +1771,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
       var nx = cost === null ? null : LC.LENS[n];
       $('lp-n').innerHTML = 'Lighthouse Lens<em>' + (n ? 'Tier ' + n + '/3' : 'Plain glass') + '</em>';
       $('lp-s').textContent = lensNowText(G);
-      $('lp-u').textContent = nx ? 'Next: ' + nx.name + ' \u2013 ' + nx.desc : 'Clockwork Keeper: the beam aims itself when you let go';
+      $('lp-u').textContent = nx ? 'Next: ' + nx.name + ' \u2013 ' + nx.desc : 'Fully upgraded: the beam also aims itself when you let go';
       $('lp-c').textContent = cost === null ? '' : cost;
       $('lp-l').textContent = cost === null ? 'Max' : 'Buy';
       $('b-lens').querySelector('.co').style.display = cost === null ? 'none' : 'flex';
@@ -1796,7 +1802,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
     setText($('v-tide'), high ? 'High' : 'Low', 'tide');
     if (cache.tideIc !== high) { cache.tideIc = high; $('i-tide').src = LCArt.src(high ? 'ui-tide-high' : 'ui-tide-low'); }
     var turns = LC.tideTurnsIn(G);
-    setText($('v-turns'), turns === null ? 'no change' : turns === 1 ? 'next wave' : 'in ' + turns, 'turns');
+    setText($('v-turns'), turns === null ? 'steady' : turns === 1 ? 'next' : 'in ' + turns, 'turns');
     setCls($('c-tide'), 'soon', turns === 1, 'soon');
     setCls($('b-fast'), 'on', ui.speed === 2, 'fastOn');
     setText($('v-fast'), ui.speed + 'x', 'fast');
@@ -1807,15 +1813,15 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
     setCls($('beambar'), 'over', b.over, 'bover');
     setCls($('beambar'), 'hot', b.heat > 0.7 && !b.over, 'bhot');
     var lensN = G.lens | 0, lc = LC.lensCost(G);
-    setText($('beamtxt'), b.over ? 'Overheated' : lensN >= 3 ? (b.auto ? 'Auto beam' : b.on ? 'Beam III' : 'Beam III \u00B7 Auto') : (b.on ? 'Beam' : 'Beam') + ROMAN[lensN] + (b.on ? '' : ' ready'), 'btxt');
-    setCls($('beamauto'), 'show', lensN >= 3, 'bauto');
+    setText($('beamtxt'), b.over ? 'Overheated' : lensN >= 2 ? (b.auto ? 'Auto' : 'Beam' + ROMAN[lensN]) : (b.on ? 'Beam' : 'Beam') + ROMAN[lensN] + (b.on ? '' : ' ready'), 'btxt');
+    setCls($('beamauto'), 'show', lensN >= 2, 'bauto');
     setCls($('beamauto'), 'live', b.auto, 'bautol');
     var canLens = lc !== null && sh >= lc;
     setText($('lensbtn'), lc === null ? '' : 'Lens ' + lc, 'lbt');
     setCls($('lensbtn'), 'hide', lc === null, 'lbh');
     setCls($('lensbtn'), 'can', canLens, 'lbc');
     setCls($('beamwrap'), 'open', !!ui.lensOpen, 'bwo');
-    if (canLens && lensN === 0 && !LCS.data.seen.lens && G.phase !== 'defeat') {
+    if (canLens && lensN === 0 && !LCS.data.seen.lens && G.phase !== 'defeat' && G.wavesCleared >= 3) {
       LCS.data.seen.lens = true; LCS.save();
       UI.toast('Lens I is affordable! Tap the beam meter to upgrade the beam.', '', 4200);
     }
@@ -1916,12 +1922,12 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
   UI.onEvent = function (e) {
     var G = App.G;
     switch (e.k) {
-      case 'wave': if (LC.tideTurnsIn(G) === 1) UI.toast('Tide turns next wave', 'tide', 3200); break;
+      case 'wave': if (LC.tideTurnsIn(G) === 1) UI.toast('Tide turns next wave: the fog will switch lanes', 'tide', 3600); break;
       case 'clear':
         LCA.play('clear');
         if (G.phase === 'prep') {
           UI.tutorialNext(e.w + 1);
-          if (LC.tideTurnsIn(G) === 1) UI.toast('Tide turns next wave', 'tide', 3200);
+          if (LC.tideTurnsIn(G) === 1) UI.toast('Tide turns next wave: the fog will switch lanes', 'tide', 3600);
           if (!G.tutorial || !$('bubble').classList.contains('show')) { /* nothing */ }
         }
         break;
@@ -1935,7 +1941,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
           else if (e.type === 'puff') UI.toast('Fluffy: Nets and Mortars work best', 'warn', 3600);
         }
         break;
-      case 'lens': LCA.play('upgrade'); UI.toast(G.lens >= 3 ? 'Clockwork Keeper: the beam now aims itself' : LC.LENS[G.lens - 1].name + ' fitted', 'tide', 2600); cache.lkey = null; break;
+      case 'lens': LCA.play('upgrade'); UI.toast(G.lens === 2 ? 'Clockwork Keeper: let go of the beam and it aims itself' : LC.LENS[G.lens - 1].name + ' fitted', 'tide', 2600); cache.lkey = null; break;
       case 'boss': LCA.play('boss'); UI.toast('A Fog Whale approaches!', 'warn', 3000); break;
       case 'leak': LCA.play('leak'); break;
       case 'overheat': LCA.play('overheat'); break;

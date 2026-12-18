@@ -128,7 +128,7 @@ export function build(G, st, act, rng, cfg) {
   });
 
   if (cfg.lens === 'skilled' || cfg.lens === 'casual') buyLenses(G, act, cfg);
-  if (cfg.lens === 'skilled' && st.safe !== false) reserve = Math.max(reserve, lensSaving(G, cfg)); // saving up for the next lens
+  if ((cfg.lens === 'skilled' && st.safe !== false) || cfg.lens === 'casual') reserve = Math.max(reserve, lensSaving(G, cfg)); // saving up for the next lens
   let fails = 0;
   for (let guard = 0; guard < (cfg.maxActions || 40); guard++) {
     const n = G.towers.length;
@@ -172,11 +172,11 @@ function lensPlan(G, mode) {
     keep = tier === 1 ? 15 : tier === 2 ? 20 : 30;
   } else if (mode === 'casual') {
     // Lens I once snuffers and crawlers have shown up (wave 7), II from wave 10, III only when comfortably rich; never saves up
-    want = n >= 6 && (tier === 1 ? w >= 7 : tier === 2 ? w >= 10 : w >= 12);
-    keep = tier === 1 ? 30 : tier === 2 ? 40 : 100;
+    want = n >= 8 && (tier === 1 ? w >= 6 : tier === 2 ? w >= 8 : w >= 11);
+    keep = tier === 1 ? 10 : tier === 2 ? 10 : 40;
   } else if (mode === 'newcomer') { want = tier === 1; keep = 200; }
   else if (mode === 'beamonly') { want = true; keep = 0; }
-  return want ? { cost, keep, save: mode === 'skilled' } : null;
+  return want ? { cost, keep, save: mode === 'skilled' || mode === 'casual' } : null;
 }
 function buyLenses(G, act, cfg) {
   for (let guard = 0; guard < 3; guard++) {
@@ -245,8 +245,9 @@ function optimizerPrep(G, st, act, rng) {
     const Gc = structuredClone(G);
     applyPlan(Gc, st, plan);
     const res = rollout(Gc, best ? best.res.lost : Infinity);
-    // fewest lives lost, then fewest near-misses (>75% along the route), then most shells left
-    const score = res.lost * 1e6 + Math.min(res.past, 20) * 1e3 - res.shells;
+    // fewest lives lost, then fewest near-misses (>75% along the route), then the strongest defence, then most shells left
+    // Ties keep the list order (balanced skilled build first). Preferring "most shells left" made it hoard on easy waves and meet the whale with 7 towers.
+    const score = res.lost * 1e6 + Math.min(res.past, 20) * 1e3 + plans.indexOf(plan);
     if (!best || score < best.score) best = { plan, score, res };
   }
   // replay the chosen plan on the real game (deterministic, so it matches the clone)
@@ -281,7 +282,7 @@ export function personas() {
   list.push(mk({ id: 'newcomer', label: 'Newcomer', buildSec: 15, tickEvery: 0.5, beam: 'newcomer', cfg: newcomerCfg }));
   list.push(mk({ id: 'casual', label: 'Casual', buildSec: 10, tickEvery: 0.5, beam: 'casual', midBuild: true, cfg: casualCfg }));
   list.push(mk({ id: 'skilled', label: 'Skilled', callEarly: true, midBuild: true }));
-  // no-beam never holds the beam and buys no lenses (Lens III's auto beam would quietly turn it into a beam player)
+  // no-beam never holds the beam and buys no lenses (Lens II's auto beam would quietly turn it into a beam player)
   list.push(mk({ id: 'nobeam', label: 'No-beam builder', beam: 'none', callEarly: true, midBuild: true, cfg: () => skilledCfg({ lens: 'none' }) }));
   list.push(mk({
     id: 'beamonly', label: 'Beam-only (0 or 1 harpoon)', buildSec: 4, midBuild: false,

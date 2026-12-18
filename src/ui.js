@@ -28,6 +28,8 @@
     var tops = $('tops'), el = document.createElement('div');
     el.className = 'pill ' + (cls || ''); el.textContent = text;
     tops.insertBefore(el, tops.firstChild);
+    var pills = tops.querySelectorAll('.pill');
+    for (var i = pills.length - 1; i >= 2; i--) pills[i].parentNode.removeChild(pills[i]);
     setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, ms || 2200);
   };
   UI.big = function (text) {
@@ -122,7 +124,7 @@
   var ROMAN = ['', ' I', ' II', ' III'];
   function lensNowText(G) {
     var bs = LC.beamStats(G);
-    return 'Beam ' + bs.dps + ' hp/s \u00B7 cone ' + bs.half * 2 + '\u00B0' + (bs.auto ? ' \u00B7 auto' : '');
+    return 'Beam ' + bs.dps + ' hp/s \u00B7 cone ' + bs.half * 2 + '\u00B0' + (bs.auto ? ' \u00B7 auto ' + Math.round(bs.autoPower * 100) + '%' : '');
   }
   function updateLens(G) {
     var cost = LC.lensCost(G), n = G.lens, key = n + ':' + (cost === null ? 'x' : cost);
@@ -131,7 +133,7 @@
       var nx = cost === null ? null : LC.LENS[n];
       $('lp-n').innerHTML = 'Lighthouse Lens<em>' + (n ? 'Tier ' + n + '/3' : 'Plain glass') + '</em>';
       $('lp-s').textContent = lensNowText(G);
-      $('lp-u').textContent = nx ? 'Next: ' + nx.name + ' \u2013 ' + nx.desc : 'Clockwork Keeper: the beam aims itself when you let go';
+      $('lp-u').textContent = nx ? 'Next: ' + nx.name + ' \u2013 ' + nx.desc : 'Fully upgraded: the beam also aims itself when you let go';
       $('lp-c').textContent = cost === null ? '' : cost;
       $('lp-l').textContent = cost === null ? 'Max' : 'Buy';
       $('b-lens').querySelector('.co').style.display = cost === null ? 'none' : 'flex';
@@ -162,7 +164,7 @@
     setText($('v-tide'), high ? 'High' : 'Low', 'tide');
     if (cache.tideIc !== high) { cache.tideIc = high; $('i-tide').src = LCArt.src(high ? 'ui-tide-high' : 'ui-tide-low'); }
     var turns = LC.tideTurnsIn(G);
-    setText($('v-turns'), turns === null ? 'no change' : turns === 1 ? 'next wave' : 'in ' + turns, 'turns');
+    setText($('v-turns'), turns === null ? 'steady' : turns === 1 ? 'next' : 'in ' + turns, 'turns');
     setCls($('c-tide'), 'soon', turns === 1, 'soon');
     setCls($('b-fast'), 'on', ui.speed === 2, 'fastOn');
     setText($('v-fast'), ui.speed + 'x', 'fast');
@@ -173,15 +175,15 @@
     setCls($('beambar'), 'over', b.over, 'bover');
     setCls($('beambar'), 'hot', b.heat > 0.7 && !b.over, 'bhot');
     var lensN = G.lens | 0, lc = LC.lensCost(G);
-    setText($('beamtxt'), b.over ? 'Overheated' : lensN >= 3 ? (b.auto ? 'Auto beam' : b.on ? 'Beam III' : 'Beam III \u00B7 Auto') : (b.on ? 'Beam' : 'Beam') + ROMAN[lensN] + (b.on ? '' : ' ready'), 'btxt');
-    setCls($('beamauto'), 'show', lensN >= 3, 'bauto');
+    setText($('beamtxt'), b.over ? 'Overheated' : lensN >= 2 ? (b.auto ? 'Auto' : 'Beam' + ROMAN[lensN]) : (b.on ? 'Beam' : 'Beam') + ROMAN[lensN] + (b.on ? '' : ' ready'), 'btxt');
+    setCls($('beamauto'), 'show', lensN >= 2, 'bauto');
     setCls($('beamauto'), 'live', b.auto, 'bautol');
     var canLens = lc !== null && sh >= lc;
     setText($('lensbtn'), lc === null ? '' : 'Lens ' + lc, 'lbt');
     setCls($('lensbtn'), 'hide', lc === null, 'lbh');
     setCls($('lensbtn'), 'can', canLens, 'lbc');
     setCls($('beamwrap'), 'open', !!ui.lensOpen, 'bwo');
-    if (canLens && lensN === 0 && !LCS.data.seen.lens && G.phase !== 'defeat') {
+    if (canLens && lensN === 0 && !LCS.data.seen.lens && G.phase !== 'defeat' && G.wavesCleared >= 3) {
       LCS.data.seen.lens = true; LCS.save();
       UI.toast('Lens I is affordable! Tap the beam meter to upgrade the beam.', '', 4200);
     }
@@ -282,12 +284,12 @@
   UI.onEvent = function (e) {
     var G = App.G;
     switch (e.k) {
-      case 'wave': if (LC.tideTurnsIn(G) === 1) UI.toast('Tide turns next wave', 'tide', 3200); break;
+      case 'wave': if (LC.tideTurnsIn(G) === 1) UI.toast('Tide turns next wave: the fog will switch lanes', 'tide', 3600); break;
       case 'clear':
         LCA.play('clear');
         if (G.phase === 'prep') {
           UI.tutorialNext(e.w + 1);
-          if (LC.tideTurnsIn(G) === 1) UI.toast('Tide turns next wave', 'tide', 3200);
+          if (LC.tideTurnsIn(G) === 1) UI.toast('Tide turns next wave: the fog will switch lanes', 'tide', 3600);
           if (!G.tutorial || !$('bubble').classList.contains('show')) { /* nothing */ }
         }
         break;
@@ -301,7 +303,7 @@
           else if (e.type === 'puff') UI.toast('Fluffy: Nets and Mortars work best', 'warn', 3600);
         }
         break;
-      case 'lens': LCA.play('upgrade'); UI.toast(G.lens >= 3 ? 'Clockwork Keeper: the beam now aims itself' : LC.LENS[G.lens - 1].name + ' fitted', 'tide', 2600); cache.lkey = null; break;
+      case 'lens': LCA.play('upgrade'); UI.toast(G.lens === 2 ? 'Clockwork Keeper: let go of the beam and it aims itself' : LC.LENS[G.lens - 1].name + ' fitted', 'tide', 2600); cache.lkey = null; break;
       case 'boss': LCA.play('boss'); UI.toast('A Fog Whale approaches!', 'warn', 3000); break;
       case 'leak': LCA.play('leak'); break;
       case 'overheat': LCA.play('overheat'); break;

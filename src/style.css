@@ -11,14 +11,14 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
 #hud{height:56px;flex:0 0 56px;display:flex;align-items:center;gap:2px;padding:0 3px 0 4px;
   background:linear-gradient(#16264e,#0f1b3b);border-bottom:2px solid #060c1f;position:relative;z-index:5;
   box-shadow:0 2px 8px rgba(0,0,0,.4)}
-.chip{display:flex;align-items:center;gap:3px;height:36px;padding:0 6px 0 4px;border-radius:12px;background:rgba(5,10,30,.55);
+.chip{display:flex;align-items:center;gap:2px;height:36px;padding:0 4px 0 3px;border-radius:12px;background:rgba(5,10,30,.55);
   border:1.5px solid var(--line);min-width:0;flex:0 0 auto}
-.chip img{width:20px;height:20px;flex:0 0 auto}
-.chip b{font:600 16px/1 Fredoka,Nunito,sans-serif;letter-spacing:.2px}
+.chip img{width:18px;height:18px;flex:0 0 auto}
+.chip b{font:600 15px/1 Fredoka,Nunito,sans-serif;letter-spacing:.2px}
 .chip.bad b{color:var(--red)}
 .chip.bump{animation:bump .35s}
-.chip.tide{padding-right:8px;gap:5px}
-.chip.tide img{width:24px;height:24px}
+.chip.tide{padding-right:5px;gap:3px}
+.chip.tide img{width:22px;height:22px}
 .chip.tide span{display:flex;flex-direction:column;line-height:1.05}
 .chip.tide b{font-size:13px}
 .chip.tide small{font:700 10px/1.1 Nunito,sans-serif;color:var(--warm);white-space:nowrap}
@@ -162,7 +162,8 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
 .btn:not(.alt):not(.dim) img{filter:brightness(.22) sepia(.6)}
 
 /* Round 1 playtest changes */
-#bubble.low{margin-top:auto;margin-bottom:8px}
+#bubble.low{margin-top:auto;margin-bottom:8px;pointer-events:none}
+#bubble.low small{display:none}
 #bubble.low::after{display:none}
 #beamwrap{cursor:pointer;position:relative}
 #beamwrap.open{border-color:var(--warm2)}

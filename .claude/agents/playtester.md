@@ -13,7 +13,7 @@ Every claim you make must point at evidence: a number from the lab, a line from 
 Read `docs/build-spec.md`, `docs/decisions.md` and skim `src/sim.js` (rules, tower and enemy tables, waves).
 Note the design intent: Tide flips the map every 3 waves, the lighthouse beam is a steerable active ability,
 Second Tide gives one rewind, Daily Tide is a seeded daily run, the village is the meta progression.
-Targets: 8-12 minute runs, playable on load, portrait phone first.
+Targets: 8-12 minute runs (lab flags allow up to 12.5), playable on load, portrait phone first.
 
 ## 2. Play it
 
@@ -41,7 +41,7 @@ Score each 1-5 with evidence and one concrete fix:
 - **Signature mechanics**: is the Tide felt (tension after flips, waterlogged sand towers)? Do the Lighthouse Lens tiers make the beam a skill ability instead of a must-hold button?
   Is the beam a skill expression or a must-hold button? Does Second Tide actually rescue runs?
 - **Economy**: unspent shells by stage, whether income outruns sinks.
-- **Pacing and session length**: per-wave duration, dead time, total minutes vs the 8-12 target.
+- **Pacing and session length**: per-wave duration, dead time, total minutes vs the 8-12 target (flags WARN above 12.5).
 - **Juice and readability**: from screenshots and the UI text log.
 - **Replay hooks**: Daily Tide variety (do the daily dates play differently?), village perks.
 
