@@ -26,6 +26,8 @@ Targets: 8-12 minute runs (lab flags allow up to 12.5), playable on load, portra
    `node tools/playtest/browser-play.mjs --persona skilled --out playtest-out/browser-skilled` and
    `node tools/playtest/browser-play.mjs --persona newcomer --out playtest-out/browser-newcomer`.
    Add `--w 1280 --h 800` for a desktop pass. Read each `log.md`.
+   Campaign: `node tools/playtest/lab.mjs --campaign --runs 8 --out playtest-out/campaign` (per night per persona win rate, lives, unlock impact, ablation) and
+   `node tools/playtest/browser-play.mjs --night 4 --persona skilled --out playtest-out/night4` (night select, play, reveal card, Keeper's Log).
 4. Look at the screenshots yourself with the Read tool. At minimum: start screen, placing mode, first tutorial bubbles,
    a tide change, a mid-wave beam shot, the boss, the end screen and the village. Judge readability on a phone,
    whether the next action is obvious, whether threats are visible, whether the screen feels alive or empty.

@@ -99,14 +99,25 @@ export function beamTick(G, st, rng, mode) {
 // ======================================================================================
 const ORDER = ['harpoon', 'net', 'harpoon', 'mortar', 'harpoon', 'mortar', 'net', 'harpoon', 'mortar', 'harpoon'];
 const ORDER_BELL = ['harpoon', 'net', 'harpoon', 'mortar', 'bell', 'harpoon', 'mortar', 'bell', 'net', 'harpoon', 'bell'];
-const ALL = ['harpoon', 'net', 'mortar', 'bell'];
-const UP_PRIO = { harpoon: 0, mortar: 1, bell: 2, net: 3 };
+// Campaign nights: a skilled player's build order over everything unlocked (build() filters it to the night's towers).
+const CAMP_ORDER = ['harpoon', 'net', 'harpoon', 'tidemill', 'mortar', 'harpoon', 'lamppost', 'mortar', 'foghorn', 'net', 'kelp', 'bell', 'crabpot', 'harpoon', 'mortar', 'lamppost', 'tidemill', 'net', 'bell', 'foghorn'];
+const ALL = ['harpoon', 'net', 'mortar', 'bell', 'lamppost', 'foghorn', 'tidemill', 'kelp', 'crabpot']; // build() intersects with what the game has unlocked
+const UP_PRIO = { harpoon: 0, mortar: 1, lamppost: 1.2, foghorn: 1.5, bell: 2, crabpot: 2, tidemill: 2.5, net: 3, kelp: 4 };
+const NEW_TYPES = ['lamppost', 'foghorn', 'tidemill', 'kelp', 'crabpot', 'bell'];
+const CAPS = { lamppost: 3, foghorn: 2, tidemill: 2, kelp: 2, crabpot: 2, bell: 3 };
+const SHOOT = ['harpoon', 'net', 'mortar', 'bell', 'foghorn', 'crabpot'];
+const highSoon = G => { // high tide now or on the next wave, and some high tide still to come
+  if (G.total - G.wave < 1) return false;
+  return G.tide === 'high' || LC.tideFor(G, Math.min(G.total, G.wave + 1)) === 'high';
+};
 
 export function build(G, st, act, rng, cfg) {
   if (cfg.hold) return;
   const inPrep = G.phase === 'prep';
-  const allowed = cfg.allowed.filter(t => t !== 'bell' || G.bellOK);
-  let order = (cfg.order || (G.bellOK ? ORDER_BELL : ORDER)).filter(t => allowed.includes(t));
+  const allowed = cfg.allowed.filter(t => LC.hasTower(G, t));
+  const camp = !!G.nightDef;
+  const baseOrder = camp ? (cfg.campOrder || cfg.order || CAMP_ORDER) : (cfg.order || (LC.hasTower(G, 'bell') ? ORDER_BELL : ORDER));
+  let order = baseOrder.filter(t => allowed.includes(t));
   if (!order.length) order = allowed.slice();
   if (!order.length) return;
   let reserve = cfg.reserve || 0;
@@ -138,34 +149,61 @@ export function build(G, st, act, rng, cfg) {
       if (c.length) {
         let t;
         if (cfg.upgrade === 'skilled' || cfg.upgrade === 'first') {
-          c.sort((a, b) => (a.level - b.level) || (UP_PRIO[a.type] - UP_PRIO[b.type]));
+          const pr = t => t.type === 'tidemill' ? (G.total - G.wave >= 5 ? 0.5 : 9) : UP_PRIO[t.type];
+          c.sort((a, b) => (a.level - b.level) || (pr(a) - pr(b)));
           t = c[0];
         } else t = c[Math.floor(rng() * c.length)];
         if (act.upgrade(t)) { st.upg++; upgLeft--; acted = true; }
       }
     }
     if (!acted && n < cfg.maxTowers) {
-      const type = order[st.idx % order.length];
-      if (G.shells - reserve < LC.towerCost(G, type)) break; // saving up for the planned tower
+      let type = order[st.idx % order.length], forced = false;
+      // a curious player tries the freshly unlocked tower early in the night
+      const nt = camp && cfg.curious && G.nightDef.newTower, want = cfg.curious === true ? 1 : cfg.curious;
+      if (nt && nt !== 'harpoon' && allowed.includes(nt) && G.towers.filter(t => t.type === nt).length < want && n >= (cfg.curiousAfter === undefined ? 2 : cfg.curiousAfter) && (cfg.smart === false || gate(G, nt, cfg, true)) && G.shells - (cfg.reserve || 0) >= LC.towerCost(G, nt)) { type = nt; forced = true; }
+      if (!forced && !gate(G, type, cfg)) { st.idx++; if (++fails > order.length) break; continue; }
+      if (G.shells - (forced ? (cfg.reserve || 0) : reserve) < LC.towerCost(G, type)) break; // saving up for the planned tower
       const cells = rankCells(G, type, cfg).slice(0, cfg.topN || 1);
-      if (!cells.length) { st.idx++; if (++fails > order.length) break; continue; }
+      if (!cells.length) { if (forced) { st.curiousFail = (st.curiousFail || 0) + 1; if (st.curiousFail > 3) cfg = Object.assign({}, cfg, { curious: false }); } st.idx++; if (++fails > order.length) break; continue; }
       let k = 0;
       if (cfg.uniform) k = Math.floor(rng() * cells.length);
       else if (cells.length > 1 && rng() < (cfg.jitter || 0)) k = 1 + Math.floor(rng() * (cells.length - 1));
-      if (act.place(type, cells[k].c, cells[k].r)) { st.idx++; acted = true; } else break;
+      if (act.place(type, cells[k].c, cells[k].r)) { if (!forced) st.idx++; acted = true; } else break;
     }
     if (!acted) break;
   }
   if (cfg.lens !== 'skilled' && cfg.lens !== 'casual') buyLenses(G, act, cfg);
 }
 
+// When a smart player builds the situational towers (a newcomer just tries them).
+function gate(G, type, cfg, isNew) {
+  if (!G.nightDef || !NEW_TYPES.includes(type)) return true; // the classic full run keeps its old build rules
+  const cnt = G.towers.filter(t => t.type === type).length, cap = (cfg.caps || CAPS)[type] + (isNew || (G.nightDef && G.nightDef.newTower === type) ? 1 : 0);
+  if (cap !== undefined && cnt >= cap) return false;
+  const smart = cfg.smart !== false, shooters = G.towers.filter(t => SHOOT.includes(t.type)).length;
+  switch (type) {
+    case 'tidemill': return !smart || G.total - G.wave >= 4;
+    case 'lamppost': return G.towers.length >= 3;
+    case 'foghorn': return shooters >= 3;
+    case 'kelp': return shooters >= 4;
+    case 'crabpot': case 'bell': return !smart || highSoon(G);
+  }
+  return true;
+}
+
 // Lens policy. A skilled player treats the lens as part of the build order and saves up for it (skipping a tower or
 // two); everybody else buys it with leftovers. Returns the shells that must stay unspent for the next tier, or 0.
 function lensPlan(G, mode) {
   const cost = LC.lensCost(G);
-  if (cost === null || mode === 'none') return null;
+  if (cost === null || mode === 'none' || !G.lensOK) return null;
   const tier = G.lens + 1, n = G.towers.length, w = G.wave + 1;
   let want = false, keep = 0;
+  if (G.nightDef && !G.nightDef.classic && mode !== 'beamonly') { // short campaign nights: thresholds scale down
+    if (mode === 'skilled') { want = tier === 1 ? n >= 4 && w >= 3 : tier === 2 ? n >= 6 && w >= 5 : n >= 8 && w >= 7; keep = tier === 1 ? 15 : tier === 2 ? 20 : 30; }
+    else if (mode === 'casual') { want = tier === 1 ? n >= 5 && w >= 3 : tier === 2 ? n >= 7 && w >= 5 : n >= 9 && w >= 7; keep = tier === 1 ? 10 : tier === 2 ? 10 : 40; }
+    else if (mode === 'newcomer') { want = tier === 1; keep = 200; }
+    return want ? { cost, keep, save: mode === 'skilled' || mode === 'casual' } : null;
+  }
   if (mode === 'skilled') {
     // Lens I when the first defence stands and beam fog is near (wave 5), II mid-run (wave 8), Clockwork Keeper late (wave 11)
     want = tier === 1 ? n >= 5 && w >= 5 : tier === 2 ? n >= 7 && w >= 8 : n >= 9 && w >= 11;
@@ -196,13 +234,14 @@ function lensSaving(G, cfg) { // shells to hold back this prep while saving for 
 const OPT_TICK = 0.25;
 function skilledCfg(over) {
   return Object.assign({
-    allowed: ALL, order: null, reserve: 0, topN: 3, jitter: 0.25, tideAware: true, spread: true,
+    allowed: ALL, order: null, reserve: 0, topN: 3, jitter: 0.25, tideAware: true, spread: true, lampAware: true, curious: 1, curiousAfter: 4,
     maxTowers: 14, upgrade: 'skilled', lens: 'skilled'
   }, over || {});
 }
 
 function optimizerPlans(G) {
-  const bell = G.bellOK;
+  const bell = LC.hasTower(G, 'bell');
+  const has = t => LC.hasTower(G, t);
   const pl = [
     { name: 'balanced', cfg: skilledCfg() },
     { name: 'harpoon-net', cfg: skilledCfg({ allowed: ['harpoon', 'net'] }) },
@@ -217,6 +256,16 @@ function optimizerPlans(G) {
     { name: 'hold', cfg: skilledCfg({ hold: true }) }
   ];
   if (bell) pl.splice(2, 0, { name: 'bell-first', cfg: skilledCfg({ order: ['bell', 'harpoon', 'bell', 'net', 'mortar', 'harpoon'] }) });
+  if (G.nightDef) { // campaign: plans built around the newer towers
+    const extra = [
+      has('lamppost') && { name: 'lamp-cluster', cfg: skilledCfg({ order: ['harpoon', 'harpoon', 'net', 'lamppost', 'mortar', 'harpoon', 'lamppost', 'net', 'mortar'] }) },
+      has('foghorn') && { name: 'horn-first', cfg: skilledCfg({ order: ['harpoon', 'net', 'harpoon', 'foghorn', 'mortar', 'harpoon', 'foghorn', 'net'] }) },
+      has('tidemill') && { name: 'mill-first', cfg: skilledCfg({ order: ['harpoon', 'tidemill', 'harpoon', 'tidemill', 'net', 'mortar', 'harpoon', 'net'] }) },
+      has('kelp') && { name: 'kelp-end', cfg: skilledCfg({ order: ['harpoon', 'net', 'mortar', 'harpoon', 'kelp', 'mortar', 'kelp', 'net'] }) },
+      has('crabpot') && { name: 'crab-high', cfg: skilledCfg({ order: ['harpoon', 'net', 'crabpot', 'mortar', 'harpoon', 'crabpot', 'net'] }) }
+    ].filter(Boolean);
+    pl.splice(1, 0, ...extra);
+  }
   return pl;
 }
 
@@ -271,11 +320,14 @@ export function personas() {
   const list = [];
   const newcomerCfg = () => ({
     allowed: ALL, order: ['harpoon', 'harpoon', 'net', 'harpoon', 'mortar', 'net', 'harpoon', 'mortar'],
-    reserve: 20, topN: 6, uniform: true, tideAware: false, spread: false, lens: 'newcomer',
+    campOrder: ['harpoon', 'harpoon', 'net', 'harpoon', 'mortar', 'net', 'harpoon', 'bell', 'mortar', 'lamppost', 'foghorn', 'tidemill', 'kelp', 'crabpot'],
+    reserve: 20, topN: 6, uniform: true, tideAware: false, spread: false, lens: 'newcomer', curious: true, curiousAfter: 4, smart: false, smartMill: false, smartKelp: false, minCluster: 1,
     maxTowers: 12, upgrade: 'newcomer', maxActions: 6
   });
   const casualCfg = () => ({
-    allowed: ALL, order: ['harpoon', 'harpoon', 'net', 'harpoon', 'mortar', 'net', 'harpoon', 'mortar'], reserve: 10, topN: 5, uniform: true, tideAware: true, spread: true,
+    allowed: ALL, order: ['harpoon', 'harpoon', 'net', 'harpoon', 'mortar', 'net', 'harpoon', 'mortar'],
+    campOrder: ['harpoon', 'harpoon', 'net', 'harpoon', 'mortar', 'net', 'lamppost', 'bell', 'harpoon', 'mortar', 'foghorn', 'tidemill', 'kelp', 'crabpot', 'mortar', 'lamppost'],
+    reserve: 10, topN: 5, uniform: true, tideAware: true, spread: true, lampAware: true, curious: 1, curiousAfter: 4,
     lens: 'casual', maxTowers: 14, upgrade: 'casual', maxActions: 8
   });
 
@@ -291,9 +343,9 @@ export function personas() {
   list.push(mk({ id: 'optimizer', label: 'Optimizer (plan search)', callEarly: true, beam: 'perfect', prep: optimizerPrep }));
 
   // Variants: unlocked Bell, Daily Tide dates
-  list.push(mk({ id: 'casual-bell', label: 'Casual + Bell', group: 'variant', meta: { chapel: 1 }, buildSec: 10, tickEvery: 0.5, beam: 'casual', midBuild: true, cfg: casualCfg }));
-  list.push(mk({ id: 'skilled-bell', label: 'Skilled + Bell', group: 'variant', meta: { chapel: 1 }, callEarly: true, midBuild: true }));
-  list.push(mk({ id: 'nobeam-bell', label: 'No-beam + Bell', group: 'variant', meta: { chapel: 1 }, beam: 'none', callEarly: true, midBuild: true, cfg: () => skilledCfg({ lens: 'none' }) }));
+  list.push(mk({ id: 'casual-bell', label: 'Casual + Bell', group: 'variant', towers: [...LC.CLASSIC_TOWERS, 'bell'], buildSec: 10, tickEvery: 0.5, beam: 'casual', midBuild: true, cfg: casualCfg }));
+  list.push(mk({ id: 'skilled-bell', label: 'Skilled + Bell', group: 'variant', towers: [...LC.CLASSIC_TOWERS, 'bell'], callEarly: true, midBuild: true }));
+  list.push(mk({ id: 'nobeam-bell', label: 'No-beam + Bell', group: 'variant', towers: [...LC.CLASSIC_TOWERS, 'bell'], beam: 'none', callEarly: true, midBuild: true, cfg: () => skilledCfg({ lens: 'none' }) }));
   DAILY_DATES.forEach((d, i) => {
     const info = LC.dailyInfo(d);
     list.push(mk({ id: 'daily-' + (i + 1), label: 'Skilled, Daily ' + d + ' (' + info.rules.map(LC.ruleName).join(' + ') + ')', group: 'daily', daily: d, callEarly: true, midBuild: true }));
@@ -311,7 +363,7 @@ export function personas() {
   probe('mono-harpoon', 'Harpoon-only', { allowed: ['harpoon'] });
   probe('mono-net', 'Net-only', { allowed: ['net'] });
   probe('mono-mortar', 'Mortar-only', { allowed: ['mortar'] });
-  probe('mono-bell', 'Bell-only (Bell unlocked)', { allowed: ['bell'] }, { meta: { chapel: 1 } });
+  probe('mono-bell', 'Bell-only (Bell unlocked)', { allowed: ['bell'] }, { towers: [...LC.CLASSIC_TOWERS, 'bell'] });
   probe('no-upgrades', 'No upgrades', { upgrade: 'none' });
   probe('max-upgrades', 'Max upgrades (few towers)', { upgrade: 'first', maxTowers: 5 });
 

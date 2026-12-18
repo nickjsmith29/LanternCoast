@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Playtest lab: runs scripted personas against src/sim.js and writes lab.json + lab.md.
 // Usage: node tools/playtest/lab.mjs [--runs N] [--out DIR] [--dt S] [--only id1,id2]
+//        node tools/playtest/lab.mjs --campaign [--nights 1,4,6] [--personas newcomer,casual] [--no-ablate]  (night campaign lab -> campaign.md)
 // A/B a balance change: copy src/sim.js, edit the copy, run with LC_SIM=path/to/copy.js
 import fs from 'fs';
 import path from 'path';
@@ -15,6 +16,19 @@ const opts = { runs: Math.max(1, +arg('runs', 8) || 8), out: arg('out', 'playtes
 cfg.dt = opts.dt;
 
 const t0 = Date.now();
+if (argv.includes('--campaign')) {
+  const { runCampaign, renderCampaign, CORE } = await import('./campaign.mjs');
+  const nightsArg = arg('nights', '');
+  const nights = nightsArg ? nightsArg.split(',').map(Number).filter(n => n >= 1 && n <= 12) : Array.from({ length: 12 }, (_, i) => i + 1);
+  const pArg = arg('personas', CORE.join(',')).split(',');
+  const res = runCampaign({ runs: opts.runs, dt: opts.dt, nights, personas: pArg, ablate: !argv.includes('--no-ablate'), stress: +arg('stress', 1.6) || 1.6 });
+  fs.mkdirSync(opts.out, { recursive: true });
+  fs.writeFileSync(path.join(opts.out, 'campaign.md'), renderCampaign(res));
+  const slim = { ...res, cell: Object.fromEntries(Object.entries(res.cell).map(([n, o]) => [n, Object.fromEntries(Object.entries(o).map(([id, c]) => [id, { ...c, runs: undefined }]))])) };
+  fs.writeFileSync(path.join(opts.out, 'campaign.json'), JSON.stringify(slim));
+  process.stderr.write(`campaign done in ${((Date.now() - t0) / 1000).toFixed(1)}s -> ${opts.out}/campaign.md\n`);
+  process.exit(0);
+}
 const only = arg('only', '').split(',').filter(Boolean);
 const list = personas().filter(p => !only.length || only.includes(p.id));
 const runsBy = {};

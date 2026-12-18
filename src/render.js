@@ -6,18 +6,34 @@
 
   var ASSETS = ['tile-deep-water', 'tile-shallow-water', 'tile-sand', 'tile-sand-flooded', 'tile-path', 'tile-grass', 'tile-rock', 'tile-dock',
     'decor-house', 'decor-lamp', 'tower-harpoon', 'tower-net', 'tower-mortar', 'tower-bell', 'tower-lighthouse',
-    'enemy-wisp', 'enemy-puff', 'enemy-crawler', 'enemy-snuffer', 'enemy-fogwhale',
+    'tower-lamppost', 'tower-foghorn', 'tower-tidemill', 'tower-kelp', 'tower-crabpot',
+    'enemy-wisp', 'enemy-puff', 'enemy-crawler', 'enemy-snuffer', 'enemy-fogwhale', 'enemy-drifter', 'enemy-shellback',
     'fx-harpoon', 'fx-net', 'fx-burst', 'fx-bell-ring', 'fx-flare', 'fx-beam',
     'ui-beam', 'ui-daily', 'ui-fast', 'ui-lives', 'ui-pause', 'ui-play', 'ui-rewind', 'ui-sell', 'ui-shell', 'ui-tide-high', 'ui-tide-low', 'ui-upgrade', 'ui-wave'];
 
-  var Art = { img: {}, spr: {}, T: 0, dpr: 1 };
-  Art.src = function (n) { return (root.LC_ASSETS && root.LC_ASSETS[n]) || 'assets/' + n + '.svg'; };
+  var Art = { img: {}, spr: {}, T: 0, dpr: 1, missing: {} };
+  // Art that has not been drawn yet falls back to a simple colored circle with the first letter, so nothing ever breaks.
+  function placeholder(n) {
+    var kind = n.split('-')[0], letter = (n.slice(kind.length + 1) || '?').charAt(0).toUpperCase();
+    var fill = kind === 'enemy' ? '#8fdcff' : kind === 'tower' ? '#FFB547' : '#5FD6C2';
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><circle cx="48" cy="50" r="33" fill="' + fill + '" stroke="#0A1226" stroke-width="5"/>' +
+      '<circle cx="38" cy="38" r="9" fill="#fff" opacity="0.35"/><text x="48" y="62" text-anchor="middle" font-family="Fredoka,Nunito,sans-serif" font-weight="700" font-size="38" fill="#0A1226">' + letter + '</text></svg>';
+    return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+  }
+  Art.src = function (n) { return Art.missing[n] ? placeholder(n) : (root.LC_ASSETS && root.LC_ASSETS[n]) || 'assets/' + n + '.svg'; };
+  Art.has = function (n) { return !Art.missing[n]; };
   Art.load = function () {
     return Promise.all(ASSETS.map(function (n) {
       return new Promise(function (res) {
         var im = new Image();
         im.onload = function () { Art.img[n] = im; res(); };
-        im.onerror = function () { res(); };
+        im.onerror = function () {
+          Art.missing[n] = true;
+          var p = new Image();
+          p.onload = function () { Art.img[n] = p; res(); };
+          p.onerror = function () { res(); };
+          p.src = placeholder(n);
+        };
         im.src = Art.src(n);
       });
     }));
@@ -62,11 +78,11 @@
     ['tile-deep-water', 'tile-shallow-water', 'tile-sand', 'tile-sand-flooded', 'tile-path', 'tile-grass', 'tile-rock', 'tile-dock'].forEach(function (n) {
       s[n] = raster(n, P, P);
     });
-    ['tower-harpoon', 'tower-net', 'tower-mortar', 'tower-bell'].forEach(function (n) { s[n] = raster(n, P, P); s[n + '-wet'] = wetted(s[n]); });
+    ['tower-harpoon', 'tower-net', 'tower-mortar', 'tower-bell', 'tower-lamppost', 'tower-foghorn', 'tower-tidemill', 'tower-kelp', 'tower-crabpot'].forEach(function (n) { s[n] = raster(n, P, P); s[n + '-wet'] = wetted(s[n]); });
     s['decor-house'] = raster('decor-house', P, P); s['decor-house-dim'] = dimmed(s['decor-house']);
     s['decor-lamp'] = raster('decor-lamp', P * 0.5, P); s['decor-lamp-dim'] = dimmed(s['decor-lamp']);
     s['tower-lighthouse'] = raster('tower-lighthouse', P * 2, P * 2);
-    ['enemy-wisp', 'enemy-puff', 'enemy-crawler', 'enemy-snuffer'].forEach(function (n) { s[n] = raster(n, P * 0.75, P * 0.75); });
+    ['enemy-wisp', 'enemy-puff', 'enemy-crawler', 'enemy-snuffer', 'enemy-drifter', 'enemy-shellback'].forEach(function (n) { s[n] = raster(n, P * 0.75, P * 0.75); });
     s['enemy-fogwhale'] = raster('enemy-fogwhale', P * 2, P * 1.5);
     s['fx-harpoon'] = raster('fx-harpoon', P * 0.25, P * 0.625);
     s['fx-net'] = raster('fx-net', P * 0.75, P * 0.75);
@@ -113,7 +129,7 @@
     if (texts.length > 40) texts.shift();
     texts.push({ x: x, y: y, txt: txt, color: color, t: 0, max: 1.0, size: size || 15 });
   };
-  R.addFx = function (kind, x, y, r, dur) { if (fxs.length > 60) fxs.shift(); fxs.push({ kind: kind, x: x, y: y, r: r, t: 0, dur: dur || 0.4 }); };
+  R.addFx = function (kind, x, y, r, dur, extra) { if (fxs.length > 60) fxs.shift(); var f = { kind: kind, x: x, y: y, r: r, t: 0, dur: dur || 0.4 }; if (extra) for (var k in extra) f[k] = extra[k]; fxs.push(f); };
   R.clearFx = function () { parts.length = 0; fxs.length = 0; texts.length = 0; };
 
   R.onEvent = function (e, G) {
@@ -139,6 +155,15 @@
         R.addFx('ring', e.t.x, e.t.y, 0.9, 0.5);
         break;
       case 'sell': R.addText(e.t.x, e.t.y - 0.3, '+' + e.v, '#FFC1A8', 15); break;
+      case 'horn': R.addFx('horn', e.t.x, e.t.y, e.range, 0.8); break;
+      case 'crab': R.addFx('crab', e.x, e.y, 0.6, 0.55, { sx: e.t.x, sy: e.t.y }); for (i = 0; i < 6; i++) R.addPart(e.x, e.y, rnd(-1.4, 1.4), rnd(-1.8, -0.2), 0.5, 0.05, '#BFF3FF', true); break;
+      case 'snare': R.addFx('snare', e.x, e.y, 0.6, 0.6); break;
+      case 'mill':
+        R.addText(e.t.x, e.t.y - 0.45, '+' + e.v, '#FFC1A8', 15);
+        for (i = 0; i < 6; i++) R.addPart(e.t.x + rnd(-0.3, 0.3), e.t.y, rnd(-0.4, 0.4), rnd(-1.5, -0.5), 0.6, 0.05, '#FFD98A', true);
+        break;
+      case 'crack': for (i = 0; i < 8; i++) { a = Math.random() * 6.283; R.addPart(e.x, e.y, Math.cos(a) * 2, Math.sin(a) * 2, 0.45, 0.07, '#D8E6FF', false); } break;
+      case 'split': for (i = 0; i < 8; i++) { a = i / 8 * 6.283; R.addPart(e.x, e.y, Math.cos(a) * 1.6, Math.sin(a) * 1.6, 0.4, 0.06, '#BFF3FF', true); } R.addFx('ring', e.x, e.y, 0.7, 0.4); break;
       case 'leak': R.addText(L.T ? e.x : 0, Math.min(12.4, e.y) - 0.5, '-' + e.n, '#FF6B6B', 20); break;
       case 'clear': R.addText(4, 6.5, 'Wave ' + e.w + ' cleared!  +' + e.bonus, '#FFE9B0', 18); break;
       case 'snuff': break;
@@ -288,8 +313,27 @@
         ctx.strokeStyle = 'rgba(170,230,255,' + (0.45 * (1 - rq)).toFixed(3) + ')';
         ctx.beginPath(); ctx.ellipse(t.x * T, (t.r + 0.86) * T, T * (0.2 + 0.3 * rq), T * (0.08 + 0.12 * rq), 0, 0, 6.283); ctx.stroke();
       }
+      if (t.buff > 0 && t.type !== 'lamppost') drawBuff(t, now);
+      if (t.type === 'kelp' && t.cd <= 0) {
+        ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(140,255,170,' + (0.55 + 0.3 * Math.sin(now * 5 + t.id)).toFixed(2) + ')';
+        ctx.beginPath(); ctx.arc(t.x * T, (t.r + 0.82) * T, T * 0.06, 0, 6.283); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
+      }
       drawPips(t);
     }
+  }
+  // Lamp Post neighbor buff: a soft warm glow and a few rising motes
+  function drawBuff(t, now) {
+    var T = L.T, x = t.x * T, y = t.y * T, k;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.55 + 0.15 * Math.sin(now * 3 + t.id);
+    ctx.drawImage(warmS, x - T * 0.75, y - T * 0.75, T * 1.5, T * 1.5);
+    ctx.globalAlpha = 1;
+    for (k = 0; k < 3; k++) {
+      var ph = (now * 0.7 + k / 3 + t.id * 0.13) % 1;
+      ctx.fillStyle = 'rgba(255,236,170,' + (0.9 * (1 - ph)).toFixed(2) + ')';
+      ctx.beginPath(); ctx.arc(x + (k - 1) * T * 0.2, y + T * 0.25 - ph * T * 0.6, T * 0.028, 0, 6.283); ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over';
   }
 
   function lightAt(x, y, r, a) {
@@ -323,7 +367,7 @@
     lightAt(lp.x * T, lp.y * T, T * 3.8 * fl, 1);
     for (i = 0; i < LC.HOUSES.length; i++) if ((G.lit || G.meta)[LC.HOUSE_BUILDINGS[i]]) lightAt((LC.HOUSES[i][0] + 0.5) * T, (LC.HOUSES[i][1] + 0.55) * T, T * 1.7, 0.85);
     for (i = 0; i < LC.LAMPS.length; i++) if (G.lampLit[i]) lightAt((LC.LAMPS[i][0] + 0.5) * T, (LC.LAMPS[i][1] + 0.3) * T, T * 2.0 * fl, 0.9);
-    for (i = 0; i < G.towers.length; i++) { var t = G.towers[i]; lightAt(t.x * T, (t.y - 0.1) * T, T * 1.05, 0.5); }
+    for (i = 0; i < G.towers.length; i++) { var t = G.towers[i]; if (t.type === 'lamppost') lightAt(t.x * T, (t.y - 0.1) * T, T * 2.1, 0.92); else lightAt(t.x * T, (t.y - 0.1) * T, T * 1.05, 0.5); }
     nctx.globalAlpha = 1;
     if (G.beam.on) {
       drawBeamShape(nctx, G, beamGradient(nctx, G, 0.95, 0.5, '255,255,255'), 14);
@@ -341,6 +385,8 @@
     ctx.globalAlpha = 0.55;
     for (i = 0; i < LC.HOUSES.length; i++) if ((G.lit || G.meta)[LC.HOUSE_BUILDINGS[i]]) ctx.drawImage(warmS, (LC.HOUSES[i][0] - 0.4) * T, (LC.HOUSES[i][1] - 0.3) * T, T * 1.8, T * 1.8);
     for (i = 0; i < LC.LAMPS.length; i++) if (G.lampLit[i]) ctx.drawImage(warmS, (LC.LAMPS[i][0] - 0.7) * T, (LC.LAMPS[i][1] - 0.9) * T, T * 2.4, T * 2.4);
+    ctx.globalAlpha = 0.5;
+    for (i = 0; i < G.towers.length; i++) if (G.towers[i].type === 'lamppost') ctx.drawImage(warmS, (G.towers[i].x - 1.2) * T, (G.towers[i].y - 1.3) * T, T * 2.4, T * 2.4);
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   }
 
@@ -399,20 +445,44 @@
         ctx.drawImage(s, -w / 2, -h / 2, w, h);
       }
       ctx.restore();
+      if (e.snare > 0) drawSnare(x, y + bob, h, now, e);
+      if (e.shell > 0) { // intact shell: a pale arc over the sprite
+        ctx.globalAlpha = al * (0.45 + 0.4 * e.shell / e.maxshell); ctx.strokeStyle = '#D8E6FF'; ctx.lineWidth = Math.max(2, T * 0.07);
+        ctx.beginPath(); ctx.arc(x, y + bob + h * 0.05, w * 0.5, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke();
+      }
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
       // health bar
-      if (e.hp < e.maxhp - 0.01 && al > 0.5) {
+      if ((e.hp < e.maxhp - 0.01 || e.shell > 0) && al > 0.5) {
         var bw = (big ? 1.3 : 0.55) * T, bh = Math.max(3, T * 0.08), bx = x - bw / 2, by = y - h / 2 - T * 0.05 + bob;
         ctx.fillStyle = '#0A1226'; ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
         var f = Math.max(0, e.hp / e.maxhp);
         ctx.fillStyle = f > 0.5 ? '#7BE0A0' : f > 0.25 ? '#FFD25A' : '#FF6B6B';
         ctx.fillRect(bx, by, bw * f, bh);
+        if (e.shell > 0) {
+          ctx.fillStyle = '#0A1226'; ctx.fillRect(bx - 1, by - bh - 2, bw + 2, bh + 1);
+          ctx.fillStyle = '#C9DCFF'; ctx.fillRect(bx, by - bh - 1, bw * Math.min(1, e.shell / e.maxshell), bh - 1);
+        }
       }
       if (e.stun > 0) {
         ctx.fillStyle = '#FFE9B0'; ctx.font = 'bold ' + Math.round(T * 0.3) + 'px sans-serif'; ctx.textAlign = 'center';
         ctx.fillText('*', x, y - h / 2);
       }
     }
+  }
+
+  // snared fog: green kelp tendrils wrapped around it
+  function drawSnare(x, y, h, now, e) {
+    var T = L.T, k;
+    ctx.save(); ctx.lineCap = 'round';
+    for (k = 0; k < 5; k++) {
+      var a = k / 5 * 6.283 + e.ph, sw = Math.sin(now * 6 + k * 1.3) * 0.12;
+      var bx = x + Math.cos(a) * T * 0.3, by = y + h * 0.35 + Math.sin(a) * T * 0.08;
+      ctx.strokeStyle = k % 2 ? '#2E8F5A' : '#46C77E'; ctx.lineWidth = Math.max(2, T * 0.07);
+      ctx.beginPath(); ctx.moveTo(bx, by);
+      ctx.quadraticCurveTo(bx + (sw + Math.cos(a) * 0.15) * T, y - h * 0.05, x + Math.cos(a) * T * 0.1, y - h * 0.38);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   function drawProjs(G, now) {
@@ -448,6 +518,30 @@
       } else if (f.kind === 'net') {
         var ns = f.r * 2.2 * T * (0.6 + 0.5 * k);
         ctx.globalAlpha = (1 - k) * 0.9; ctx.drawImage(Art.spr['fx-net'], x - ns / 2, y - ns / 2, ns, ns);
+      } else if (f.kind === 'horn') {
+        ctx.globalCompositeOperation = 'lighter'; ctx.lineWidth = Math.max(2, T * 0.09);
+        for (var hk = 0; hk < 3; hk++) {
+          var hp = Math.max(0, Math.min(1, k * 1.25 - hk * 0.18));
+          if (hp <= 0 || hp >= 1) continue;
+          ctx.globalAlpha = (1 - hp) * 0.8; ctx.strokeStyle = hk === 0 ? '#E6F7FF' : '#7FD0FF';
+          ctx.beginPath(); ctx.arc(x, y, f.r * T * (0.15 + 0.85 * hp), 0, 6.283); ctx.stroke();
+        }
+        ctx.globalCompositeOperation = 'source-over';
+      } else if (f.kind === 'crab') {
+        ctx.globalAlpha = 1 - k * 0.5;
+        ctx.strokeStyle = 'rgba(190,240,255,' + (0.6 * (1 - k)).toFixed(2) + ')'; ctx.lineWidth = 2; ctx.setLineDash([3, 5]);
+        ctx.beginPath(); ctx.moveTo(f.sx * T, f.sy * T); ctx.lineTo(x, y); ctx.stroke(); ctx.setLineDash([]);
+        var cr = T * (0.55 - 0.3 * Math.min(1, k * 2.2));
+        ctx.lineWidth = Math.max(3, T * 0.1); ctx.lineCap = 'round';
+        for (var ci = 0; ci < 2; ci++) {
+          var ca = ci ? Math.PI : 0;
+          ctx.strokeStyle = '#0A1226'; ctx.beginPath(); ctx.arc(x + Math.cos(ca) * cr * 0.2, y, cr, ca - 1.1, ca + 1.1); ctx.stroke();
+          ctx.strokeStyle = '#FF8A5C'; ctx.lineWidth = Math.max(2, T * 0.065); ctx.beginPath(); ctx.arc(x + Math.cos(ca) * cr * 0.2, y, cr, ca - 1.1, ca + 1.1); ctx.stroke();
+          ctx.lineWidth = Math.max(3, T * 0.1);
+        }
+      } else if (f.kind === 'snare') {
+        ctx.globalAlpha = 1 - k; ctx.strokeStyle = '#46C77E'; ctx.lineWidth = Math.max(2, T * 0.07);
+        ctx.beginPath(); ctx.arc(x, y + T * 0.2, T * (0.7 - 0.35 * k), 0, 6.283); ctx.stroke();
       } else if (f.kind === 'ring') {
         var rs = f.r * 2.0 * T * (0.25 + 0.75 * k);
         ctx.globalAlpha = (1 - k) * 0.85; ctx.drawImage(Art.spr['fx-bell-ring'], x - rs / 2, y - rs / 2, rs, rs);
@@ -505,7 +599,7 @@
         ctx.globalAlpha = 0.7; spr('tower-' + type, h.c * T, h.r * T, T, T); ctx.globalAlpha = 1;
         var rr = def.levels[0].range;
         if (G.meta.shipwright) { var ch = LC.terrain(h.c, h.r); if (ch === 'K' || ch === 'R') rr *= 1.15; }
-        rangeCircle(h.c + 0.5, h.r + 0.5, rr);
+        if (rr > 0.8) rangeCircle(h.c + 0.5, h.r + 0.5, rr);
       } else {
         ctx.fillStyle = 'rgba(255,70,70,0.35)'; ctx.fillRect(h.c * T, h.r * T, T, T);
         ctx.strokeStyle = 'rgba(255,110,110,0.8)'; ctx.lineWidth = 2; ctx.strokeRect(h.c * T + 1, h.r * T + 1, T - 2, T - 2);
@@ -554,7 +648,7 @@
     drawFx(ui.paused ? 0 : dt);
     if (ui.selected) {
       var s = ui.selected;
-      rangeCircle(s.x, s.y, LC.towerRange(G, s));
+      if (LC.towerRange(G, s) > 0.8) rangeCircle(s.x, s.y, LC.towerRange(G, s));
       var pl = 0.5 + 0.5 * Math.sin(now * 5);
       ctx.strokeStyle = 'rgba(255,225,120,' + (0.6 + 0.4 * pl).toFixed(2) + ')'; ctx.lineWidth = 3;
       ctx.strokeRect(s.c * T + 2, s.r * T + 2, T - 4, T - 4);

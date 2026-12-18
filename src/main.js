@@ -51,7 +51,7 @@
     LCR.init($('cv'));
     UI.init();
     layout();
-    UI.startRun('normal');
+    UI.boot();
     root.addEventListener('resize', layout);
     root.addEventListener('orientationchange', function () { setTimeout(layout, 120); });
     document.addEventListener('visibilitychange', function () { if (document.hidden) App.ui.paused = true; });

@@ -69,6 +69,15 @@
       case 'win': [523, 659, 784, 1047, 784, 1047, 1319].forEach(function (f, i) { tone(f, 0.28, 'triangle', 0.2, i * 0.15); }); break;
       case 'lose': [392, 330, 262, 196].forEach(function (f, i) { tone(f, 0.4, 'sine', 0.22, i * 0.25); }); break;
       case 'rewind': tone(800, 0.6, 'sine', 0.2, 0, 200); break;
+      case 'horn': if (throttle('hn', 200)) { tone(110, 0.55, 'sawtooth', 0.14, 0, 90); tone(165, 0.5, 'triangle', 0.12, 0.02, 130); noise(0.35, 0.08, 400, 0, 150); } break;
+      case 'crab': if (throttle('cb', 120)) { tone(260, 0.07, 'square', 0.12, 0, 120); tone(200, 0.09, 'square', 0.1, 0.07, 90); noise(0.12, 0.1, 1800, 0, 600); } break;
+      case 'snare': if (throttle('sn', 120)) { noise(0.25, 0.09, 700, 0, 1400); tone(300, 0.2, 'sine', 0.08, 0, 520); } break;
+      case 'mill': if (throttle('ml', 150)) { tone(660, 0.1, 'triangle', 0.12); tone(880, 0.16, 'triangle', 0.1, 0.08); } break;
+      case 'crack': if (throttle('cr', 80)) { noise(0.1, 0.14, 3200, 0, 1200); tone(900, 0.06, 'square', 0.06, 0, 400); } break;
+      case 'reveal':
+        [392, 523, 659, 784, 1047].forEach(function (f, i) { tone(f, 0.4, 'triangle', 0.18, i * 0.11); tone(f * 2, 0.5, 'sine', 0.05, i * 0.11 + 0.03); });
+        tone(1568, 0.9, 'sine', 0.07, 0.6); tone(2093, 0.9, 'sine', 0.04, 0.7); noise(0.6, 0.05, 5000, 0.5, 9000);
+        break;
     }
   };
   root.LCA = A;

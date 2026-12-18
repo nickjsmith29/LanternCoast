@@ -1,6 +1,9 @@
 // Human-like browser playtest of the real build.
 // node tools/playtest/browser-play.mjs [--w 390 --h 844] [--speed 2] [--out playtest-out/browser]
-//                                      [--persona newcomer|skilled] [--max-waves 15]
+//                                      [--persona newcomer|skilled] [--night 1..12] [--max-waves N]
+// --night N plays campaign night N. Night 1 starts like a brand new player (tutorial). For N > 1 a save with nights 1..N-1 won is
+// seeded into localStorage, the game opens on the night select and the script taps the night card, then plays the night with the towers
+// unlocked by then and goes through the unlock reveal card after a first win. Default is night 12 (the full 15-wave run).
 // Plays only through real mouse/touch input and DOM buttons. window.App.G is read for decisions, never written.
 import { createRequire } from 'module';
 import path from 'path';
@@ -18,7 +21,8 @@ const argNum = (n, d) => +argStr(n, d);
 const W = argNum('w', 390), H = argNum('h', 844);
 const SPEED = argNum('speed', 2) === 1 ? 1 : 2;
 const PERSONA = argStr('persona', 'skilled') === 'newcomer' ? 'newcomer' : 'skilled';
-const MAX_WAVES = argNum('max-waves', 15);
+const NIGHT = Math.max(1, Math.min(12, Math.round(argNum('night', 12))));
+let MAX_WAVES = argNum('max-waves', 0);
 const OUT = path.resolve(root, argStr('out', 'playtest-out/browser'));
 const NEW = PERSONA === 'newcomer';
 const SLOW = NEW ? 2.4 : 1;
@@ -32,7 +36,7 @@ let rng = (() => { let a = 12345; return () => { a |= 0; a = (a + 0x6D2B79F5) | 
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 
-const log = { meta: { w: W, h: H, speed: SPEED, persona: PERSONA, maxWaves: MAX_WAVES, started: new Date().toISOString() }, timeline: [], waves: [], uiTexts: [], consoleErrors: [], pageErrors: [], ignoredConsole: 0, fps: { samples: [], avg: null }, failedInputs: [], screenshots: [], tti: {}, outcome: null };
+const log = { meta: { w: W, h: H, speed: SPEED, persona: PERSONA, night: NIGHT, maxWaves: MAX_WAVES, started: new Date().toISOString() }, timeline: [], waves: [], uiTexts: [], consoleErrors: [], pageErrors: [], ignoredConsole: 0, fps: { samples: [], avg: null }, failedInputs: [], screenshots: [], tti: {}, outcome: null };
 let last = { wave: 0, phase: '-', lives: null, shells: null };
 const addEv = (action, text) => { log.timeline.push({ t_real: now(), wave: last.wave, phase: last.phase, lives: last.lives, shells: last.shells, action, text: text === undefined ? '' : String(text) }); };
 const failInput = (what, reason) => { log.failedInputs.push({ t_real: now(), wave: last.wave, phase: last.phase, input: what, reason }); addEv('FAILED_INPUT', what + ' -> ' + reason); };
@@ -49,8 +53,8 @@ const readState = () => page.evaluate(() => {
   const G = App.G, ui = App.ui;
   return {
     phase: G.phase, wave: G.wave, lives: G.lives, shells: G.shells, tide: G.tide, turns: LC.tideTurnsIn(G), towers: G.towers.length, cleared: G.wavesCleared,
-    heat: G.beam.heat, over: G.beam.over, on: G.beam.on, auto: !!G.beam.auto, t: G.t, selected: !!ui.selected, placing: ui.placing, overlayOpen: !!ui.overlayOpen, bell: !!G.bellOK, speed: ui.speed,
-    lens: G.lens, lensCost: LC.lensCost(G), lensOpen: !!ui.lensOpen, countdown: G.countdown, cdOn: !!G.countdownOn, rewound: !!G.rewound, paused: !!ui.paused,
+    heat: G.beam.heat, over: G.beam.over, on: G.beam.on, auto: !!G.beam.auto, t: G.t, selected: !!ui.selected, placing: ui.placing, overlayOpen: !!ui.overlayOpen, night: G.night, total: G.total, towerSet: G.towerSet.slice(), lensOK: !!G.lensOK, speed: ui.speed,
+    lens: G.lens, lensCost: G.lensOK ? LC.lensCost(G) : null, lensOpen: !!ui.lensOpen, countdown: G.countdown, cdOn: !!G.countdownOn, rewound: !!G.rewound, paused: !!ui.paused,
     bubble: document.getElementById('bubble').classList.contains('show'),
     enemies: G.enemies.filter((e) => !e.dead).map((e) => ({ x: e.x, y: e.y, s: e.s, hidden: !!e.hidden, type: e.type, hp: e.hp }))
   };
@@ -66,6 +70,26 @@ const bestCells = (type, n) => page.evaluate(([type, n]) => {
     const upcomingHigh = G.wave >= 2 && (G.tide === 'high' || LC.tideTurnsIn(G) !== null);
     let s = cov(c, r, tides); if (ch === 'S') s *= 0.5; if (ch === 'S' && upcomingHigh) s *= 0.3;
     out.push({ c, r, s });
+  }
+  out.sort((a, b) => b.s - a.s); return out.slice(0, n);
+}, [type, n]);
+// Cells for the situational towers (same ideas as the lab bots): lamp posts in clusters, mills on quiet sand, kelp on the route where many
+// towers reach, foghorns on the late route, crab pots beside the sea lane.
+const specialCells = (type, n) => page.evaluate(([type, n]) => {
+  const G = App.G, out = [], T = G.towers;
+  const near = (c, r, t, rg) => (t.x - c - 0.5) ** 2 + (t.y - r - 0.5) ** 2 <= rg * rg;
+  const late = (c, r, rg) => { let s = 0; for (const tide of ['low', 'high']) { const R = LC.ROUTE[tide]; for (let d = R.len * 0.5; d < R.len; d += 0.25) { const p = LC.pointAt(R, d, {}); if ((p.x - c - 0.5) ** 2 + (p.y - r - 0.5) ** 2 <= rg * rg) s += 0.25; } } return s; };
+  const lane = (c, r, rg) => { let s = 0; const R = LC.ROUTE.high; for (let d = 0; d < R.len; d += 0.25) { const p = LC.pointAt(R, d, {}); const ch = LC.terrain(Math.floor(p.x), Math.max(0, Math.min(LC.ROWS - 1, Math.floor(p.y)))); if ((ch === 'W' || ch === 'D') && (p.x - c - 0.5) ** 2 + (p.y - r - 0.5) ** 2 <= rg * rg) s += 0.25; } return s; };
+  const cov = (c, r, rg) => { let s = 0; const R = LC.ROUTE.low; for (let d = 0; d < R.len; d += 0.25) { const p = LC.pointAt(R, d, {}); if ((p.x - c - 0.5) ** 2 + (p.y - r - 0.5) ** 2 <= rg * rg) s += 0.25; } return s; };
+  for (let r = 0; r < LC.ROWS; r++) for (let c = 0; c < LC.COLS; c++) {
+    if (!LC.cellAllows(G, type, c, r)) continue;
+    let s = 0;
+    if (type === 'lamppost') { s = T.filter((t) => t.type !== 'lamppost' && Math.abs(t.c - c) <= 1 && Math.abs(t.r - r) <= 1).length; if (s < 2) continue; }
+    else if (type === 'tidemill') s = 5 - Math.min(5, cov(c, r, 2.6)) + 0.1;
+    else if (type === 'kelp') s = T.filter((t) => ['harpoon', 'net', 'mortar', 'bell', 'foghorn'].includes(t.type) && near(c, r, t, LC.towerRange(G, t))).length;
+    else if (type === 'foghorn') s = late(c, r, 2.4);
+    else if (type === 'crabpot') s = lane(c, r, 1.6);
+    if (s > 0) out.push({ c, r, s });
   }
   out.sort((a, b) => b.s - a.s); return out.slice(0, n);
 }, [type, n]);
@@ -133,6 +157,7 @@ async function placeTower(type, c, r, opts = {}) {
   await ensureNothingSelected();
   const s0 = await readState();
   const t0 = Date.now();
+  await page.evaluate((t) => { const c = document.querySelector('#shop .card[data-type="' + t + '"]'); if (c) c.scrollIntoView({ inline: 'center', block: 'nearest' }); }, type); await sleep(150);
   if (!await clickSel('#shop .card[data-type="' + type + '"]')) { failInput('tap shop card ' + type, 'card not tappable'); return false; }
   await sleep(150);
   let s = await readState();
@@ -175,7 +200,7 @@ async function upgradeTower(tw) {
 let lensShot = false;
 async function buyLensViaUi() {
   const s0 = await readState();
-  if (s0.lensCost === null || s0.shells < s0.lensCost) return false;
+  if (!s0.lensOK || s0.lensCost === null || s0.shells < s0.lensCost) return false;
   await ensureNothingSelected();
   if (!await clickSel('#beamwrap')) { failInput('tap beam meter', 'not tappable'); return false; }
   await sleep(250);
@@ -195,9 +220,11 @@ let shotWet = false;
 let sandPlaced = false, autoShot = false, upgCount = 0, typeIdx = 0, firstTowerShot = false, placingShot = false;
 const ORDER_SKILLED = ['harpoon', 'net', 'harpoon', 'mortar', 'harpoon', 'mortar', 'net', 'harpoon', 'mortar', 'harpoon'];
 const ORDER_NEW = ['harpoon', 'harpoon', 'net', 'harpoon', 'mortar', 'net', 'harpoon', 'mortar'];
+const ORDER_CAMP = ['harpoon', 'net', 'harpoon', 'tidemill', 'mortar', 'harpoon', 'lamppost', 'mortar', 'foghorn', 'net', 'kelp', 'bell', 'crabpot', 'harpoon', 'mortar', 'lamppost', 'net', 'bell'];
+const SPECIAL = ['lamppost', 'foghorn', 'tidemill', 'kelp', 'crabpot', 'bell'];
+const CAP_BROWSER = { lamppost: 3, foghorn: 2, tidemill: 2, kelp: 2, crabpot: 2, bell: 3 };
 async function spend(maxActions) {
   let acted = 0;
-  const order = NEW ? ORDER_NEW : ORDER_SKILLED;
   while (acted < maxActions && Date.now() < GLOBAL_DEADLINE) {
     const s = await readState();
     if (s.overlayOpen) break;
@@ -216,26 +243,42 @@ async function spend(maxActions) {
     }
     // skilled persona: lenses are a sink once most towers are upgraded and a reserve is left (same policy as the lab bot)
     // (same plan as the lab bot: Lens I at wave 5, II at wave 8, III at wave 11, saving for it once its wave is near)
-    if (!NEW && s.lensCost !== null) {
+    if (!NEW && s.lensOK && s.lensCost !== null) {
+      const sc = s.total / 15;
       const tier = s.lens + 1, wv = s.wave + 1, n = towers.length;
-      const want = tier === 1 ? n >= 5 && wv >= 5 : tier === 2 ? n >= 7 && wv >= 8 : n >= 9 && wv >= 11;
+      const want = s.total < 15 ? (tier === 1 ? n >= 4 && wv >= 3 : tier === 2 ? n >= 6 && wv >= 5 : n >= 8 && wv >= 7) : (tier === 1 ? n >= 5 && wv >= 5 : tier === 2 ? n >= 7 && wv >= 8 : n >= 9 && wv >= 11);
       const keep = [15, 20, 30][tier - 1];
       if (want) {
         if (s.shells >= s.lensCost + keep) { if (await buyLensViaUi()) { acted++; await pause(200); continue; } }
         else break; // save up
       }
     }
-    if (NEW && s.lens === 0 && s.lensCost !== null && s.shells - s.lensCost >= 200) { if (await buyLensViaUi()) { acted++; await pause(200); continue; } }
+    if (NEW && s.lensOK && s.lens === 0 && s.lensCost !== null && s.shells - s.lensCost >= 200) { if (await buyLensViaUi()) { acted++; await pause(200); continue; } }
     // skilled: one early sand tower on purpose, so the waterlogged look at high tide is covered by a real run
     if (!NEW && !sandPlaced && s.wave <= 2 && s.tide === 'low' && s.towers >= 1) {
       const sc = await page.evaluate(() => { const G = App.G, out = []; for (let r = 0; r < LC.ROWS; r++) for (let c = 0; c < LC.COLS; c++) { if (LC.terrain(c, r) === 'S' && LC.cellAllows(G, 'harpoon', c, r)) { let n = 0; const R = LC.ROUTE.low; for (let d = 0; d < R.len; d += 0.25) { const p = LC.pointAt(R, d, {}); if ((p.x - c - 0.5) ** 2 + (p.y - r - 0.5) ** 2 <= 2.6 * 2.6) n++; } out.push({ c, r, n }); } } out.sort((a, b) => b.n - a.n); return out[0]; });
       if (sc && s.shells >= 50) { sandPlaced = true; if (await placeTower('harpoon', sc.c, sc.r)) { acted++; await pause(200); continue; } }
     }
-    const type = order[typeIdx % order.length];
+    // pick the next tower: a curious player tries this night's new tower first, then the usual order filtered to what is unlocked
+    const have = new Set(s.towerSet), counts = {}; for (const t of towers) counts[t.type] = (counts[t.type] || 0) + 1;
+    const wavesLeft = s.total - s.wave, highSoon = s.tide === 'high' || (s.turns === 1);
+    const okType = (t) => have.has(t) && !(CAP_BROWSER[t] && (counts[t] || 0) >= CAP_BROWSER[t]) &&
+      !(t === 'lamppost' && towers.length < 3) && !(['foghorn', 'kelp'].includes(t) && towers.length < 4) && !(t === 'tidemill' && wavesLeft < 4) && !((t === 'crabpot' || t === 'bell') && !NEW && !highSoon);
+    let type = null;
+    const ntw = await page.evaluate(() => App.G.nightDef && App.G.nightDef.newTower);
+    if (ntw && ntw !== 'harpoon' && !counts[ntw] && towers.length >= (NEW ? 3 : 3) && have.has(ntw) && (NEW || okType(ntw))) type = ntw;
+    for (let k = 0; !type && k < ORDER_CAMP.length * 2; k++) {
+      const cand = (NEW ? ORDER_NEW.concat(ORDER_CAMP.filter((t) => SPECIAL.includes(t))) : ORDER_CAMP)[(typeIdx + k) % (NEW ? ORDER_NEW.length + 6 : ORDER_CAMP.length)];
+      if (okType(cand)) { type = cand; if (k) typeIdx += k; break; }
+    }
+    if (!type) type = 'harpoon';
     const cost = await page.evaluate((t) => LC.towerCost(App.G, t), type);
     if (s.shells < cost + (NEW ? 10 : 0) || towers.length >= cap) break;
     let cell;
-    if (NEW) {
+    if (SPECIAL.includes(type) && type !== 'bell') {
+      const cells = await specialCells(type, NEW ? 6 : 2);
+      cell = cells.length ? (NEW ? cells[Math.floor(rng() * cells.length)] : cells[0]) : null;
+    } else if (NEW) {
       const cells = await bestCells(type, 12);
       cell = cells.length ? cells[Math.floor(rng() * cells.length)] : null;
       if (rng() < 0.1) { cell = await randomCell(); addEv('note', 'newcomer taps a random tile ' + cell.c + ',' + cell.r + ' (may be invalid)'); }
@@ -267,7 +310,7 @@ async function handleBubble() {
 
 // ---------- waves ----------
 let lastTide = 'low';
-const MID_WAVES = new Set([1, 4, 7, 10, 13, 15]);
+let MID_WAVES = new Set([1, 4, 7, 10, 13, 15]);
 let bossShot = false;
 const shotsMid = new Set();
 async function fightWave(w, st0) {
@@ -367,6 +410,15 @@ async function endSequence(s) {
   log.uiTexts.push({ kind: 'end-overlay', text: txt2 });
   log.outcome = { phase: s.phase, wave: s.wave, lives: s.lives, text: txt2.replace(/\n+/g, ' | ') };
   await shot(s.phase === 'victory' ? 'end-victory' : 'end-defeat', 'End screen: ' + s.phase);
+  if (await page.evaluate(() => !!document.querySelector('.reveal'))) {
+    log.uiTexts.push({ kind: 'reveal', text: txt2 });
+    await sleep(1800); await shot('reveal-card', 'Unlock reveal card after the first win');
+    if (await clickSel('#rv-nights', 2000)) {
+      await sleep(900); await shot('night-select-after', 'Night select after the reveal');
+      if (await clickSel('#ns-log', 2000)) { await sleep(700); await shot('keepers-log', "Keeper's Log"); await clickSel('.bk-btn', 1500); await sleep(400); }
+    } else failInput('tap Night select on reveal', '#rv-nights not tappable');
+    return 'done';
+  }
   await villageTour();
   await shot('end-screen-again', 'End screen after returning from village');
   return 'done';
@@ -380,6 +432,15 @@ async function main() {
   page = await ctx.newPage();
   page.on('pageerror', (e) => { log.pageErrors.push({ t_real: now(), msg: e.message }); addEv('page_error', e.message); });
   page.on('console', (m) => { if (m.type() !== 'error') return; if (/fonts\.(googleapis|gstatic)|ERR_|Failed to load resource/.test(m.text())) { log.ignoredConsole++; return; } log.consoleErrors.push({ t_real: now(), msg: m.text() }); addEv('console_error', m.text()); });
+  if (NIGHT > 1) {
+    await page.addInitScript((N) => {
+      try {
+        const won = {}; for (let i = 1; i < N; i++) won[i] = 3;
+        const en = {}; if (N > 2) { en.wisp = en.puff = en.crawler = en.snuffer = en.fogwhale = true; }
+        if (!localStorage.getItem('lantern-coast-v1')) localStorage.setItem('lantern-coast-v1', JSON.stringify({ runs: 1, tutorialDone: true, pearls: 40, seen: {}, campaign: { won, log: { enemies: en, towers: {} }, v: 1 } }));
+      } catch (e) { /* */ }
+    }, NIGHT);
+  }
   await page.addInitScript(() => {
     window.__ui = []; window.__fc = 0;
     const raf = () => { window.__fc++; requestAnimationFrame(raf); };
@@ -401,6 +462,18 @@ async function main() {
   await page.goto(url, { waitUntil: 'load' });
   log.tti.load_ms = Date.now() - tNav;
   await page.waitForFunction(() => window.App && window.App.G && document.querySelectorAll('#shop .card').length > 0, null, { timeout: 20000 });
+  if (await page.evaluate(() => !!document.querySelector('.nc'))) {
+    await sleep(500); await shot('night-select', 'Night select screen');
+    const ok = await page.evaluate((n) => { const b = document.querySelector('.nc[data-n="' + n + '"]'); if (!b) return false; b.scrollIntoView({ block: 'center' }); return true; }, NIGHT);
+    await sleep(300);
+    if (ok) await page.click('.nc[data-n="' + NIGHT + '"]').catch((e) => failInput('tap night card', e.message));
+    await sleep(800);
+    await page.waitForFunction((n) => window.App && window.App.G && (!window.App.G.nightDef || true), NIGHT, { timeout: 5000 }).catch(() => {});
+  }
+  const tot = await page.evaluate(() => window.App.G.total).catch(() => 15);
+  if (!MAX_WAVES) MAX_WAVES = tot;
+  log.meta.maxWaves = MAX_WAVES;
+  MID_WAVES = new Set([1, Math.ceil(tot / 2), tot]);
   log.tti.interactive_ms = Date.now() - tNav;
   addEv('loaded', 'interactive after ' + log.tti.interactive_ms + ' ms (load event ' + log.tti.load_ms + ' ms)');
   ticker();

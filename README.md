@@ -1,7 +1,7 @@
 # Lantern Coast
 
 A cozy night-time tower defense game. You keep the lighthouse of a harbor village while cute fog sprites roll in from the sea.
-Build towers, steer the lighthouse beam with your finger, and survive the changing tides across 15 waves.
+Play a 12-night campaign: every night you win unlocks the next night and a new tower, enemy or mode (Net, Mortar, Lens, Lamp Post, Bell Buoy, Foghorn, Tide Mill, Kelp Snare, Crab Pot, Daily Tide, pearls, then Storm Tide). Night 12 is the full 15-wave Long Night.
 
 Plain JS + canvas, no dependencies. Portrait phone first, works on desktop too.
 
@@ -18,6 +18,8 @@ Plain JS + canvas, no dependencies. Portrait phone first, works on desktop too.
 - Next wave button starts the wave (calling early pays +1 shell per remaining countdown second). Pause, 1x/2x speed and menu are in the top bar.
 - Tide: waves 4-6 and 10-12 are high tide. Sand floods (no building there), sand towers get waterlogged and fire 40% slower, and the fog uses the sea lane.
 - Second Tide: when the fog reaches the village you may rewind once per run.
+- Night select is the home screen (the first launch drops you straight into Night 1). The shop only lists towers you have unlocked and scrolls sideways when there are more than four. Winning a night for the first time shows an unlock reveal card. The Keeper's Log (menu or night select) is an almanac of every tower and enemy you have met, with tips. Old saves keep working: an earlier normal win opens all 12 nights.
+- New towers: Lamp Post (buffs neighbours, lights fog), Foghorn (pushes enemies back), Tide Mill (income each wave), Kelp Snare (placed on the route, snares), Crab Pot (water tiles, hits enemies standing in water, cracks shells). New enemies: Drifter (splits in two) and Shellback (shell soaks damage and blocks slows).
 - Village: pearls from runs rebuild houses for permanent perks. Daily Tide: a seeded daily run with two rule twists and a shareable result. Storm Tide (unlocked by your first win): fog is a little faster, gets much tougher in the last waves, and you start with 15 lives; its stars are tracked separately.
 
 ## Build and test
@@ -34,11 +36,12 @@ node tools/smoke.mjs        # Playwright smoke test of dist (optional: --w 1280 
 (ask Claude Code to "run the playtester agent"). It uses two tools you can also run by hand:
 
 ```
-node tools/playtest/lab.mjs [--runs 8] [--out playtest-out]           # 23 bot personas headless, ~15 s -> lab.md + lab.json
-node tools/playtest/browser-play.mjs [--persona skilled|newcomer]     # plays the real build with taps and drags, screenshots + log
+node tools/playtest/lab.mjs [--runs 8] [--out playtest-out]           # 23 bot personas headless, ~35 s -> lab.md + lab.json
+node tools/playtest/lab.mjs --campaign [--runs 16] [--nights 1-12] [--personas newcomer,casual,skilled,optimizer] [--no-ablate] [--stress 1.6]   # per night per persona table, unlock impact, ablation; ~3 min at 16 runs -> campaign.md + campaign.json
+node tools/playtest/browser-play.mjs [--persona skilled|newcomer] [--night N]   # plays the real build with taps and drags (night N goes through the night select and the reveal card), screenshots + log
 LC_SIM=/tmp/my-sim.js node tools/playtest/lab.mjs --out playtest-out/ab   # A/B a tuned copy of src/sim.js
 ```
 
-Layout: `src/sim.js` (pure deterministic logic, Node-runnable), `src/render.js` (canvas), `src/ui.js` (HUD, overlays, input, tutorial),
+Layout: `src/sim.js` (pure deterministic logic, Node-runnable), `src/render.js` (canvas), `src/ui.js` (HUD, overlays, input, tutorial), `src/screens.js` (night select, unlock reveal, Keeper's Log),
 `src/audio.js` (WebAudio synth), `src/store.js` (localStorage with fallback), `src/main.js` (loop). Art lives in `assets/`.
 See `docs/decisions.md` for design choices.

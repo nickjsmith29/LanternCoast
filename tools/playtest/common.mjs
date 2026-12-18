@@ -45,16 +45,88 @@ export function coverageBoth(c, r, range) {
   return v;
 }
 
+// Late-route coverage (second half of the route) for foghorns; water-lane coverage for crab pots.
+const lateCache = new Map();
+function lateCoverage(c, r, range) {
+  const key = 'L' + c + ',' + r + ',' + range;
+  let v = lateCache.get(key);
+  if (v) return v;
+  v = { low: 0, high: 0 };
+  const x = c + 0.5, y = r + 0.5, r2 = range * range;
+  for (const tide of ['low', 'high']) {
+    const R = LC.ROUTE[tide];
+    for (let d = R.len * 0.5; d < R.len; d += 0.25) {
+      const p = LC.pointAt(R, d, {});
+      if ((p.x - x) ** 2 + (p.y - y) ** 2 <= r2) v[tide] += 0.25;
+    }
+  }
+  lateCache.set(key, v);
+  return v;
+}
+const waterCache = new Map();
+function waterCoverage(c, r, range) {
+  const key = 'W' + c + ',' + r + ',' + range;
+  let v = waterCache.get(key);
+  if (v !== undefined) return v;
+  v = 0;
+  const x = c + 0.5, y = r + 0.5, R = LC.ROUTE.high;
+  for (let d = 0; d < R.len; d += 0.25) {
+    const p = LC.pointAt(R, d, {});
+    const ch = LC.terrain(Math.floor(p.x), Math.max(0, Math.min(LC.ROWS - 1, Math.floor(p.y))));
+    if ((ch === 'W' || ch === 'D') && (p.x - x) ** 2 + (p.y - y) ** 2 <= range * range) v += 0.25;
+  }
+  waterCache.set(key, v);
+  return v;
+}
+const NEIGH_W = { harpoon: 1, mortar: 1, net: 0.7, bell: 1, foghorn: 0.8, crabpot: 0.8, kelp: 0.3 };
+const SHOOTERS = ['harpoon', 'net', 'mortar', 'bell', 'foghorn', 'crabpot'];
+
 // Ranked list of legal cells (shell cost ignored) for a tower type.
 export function rankCells(G, type, opts = {}) {
-  const range = LC.TOWER_DEFS[type].levels[0].range;
+  const def = LC.TOWER_DEFS[type];
+  const range = def.levels[0].range || 1;
   const same = opts.spread ? G.towers.filter(t => t.type === type) : [];
+  const lamps = opts.lampAware ? G.towers.filter(t => t.type === 'lamppost') : [];
+  const nextTide = LC.tideFor(G, Math.min(G.total, G.wave + 1));
   const out = [];
   for (let r = 0; r < LC.ROWS; r++) for (let c = 0; c < LC.COLS; c++) {
     if (!LC.cellAllows(G, type, c, r)) continue;
-    const cov = coverageBoth(c, r, range);
-    // sand towers are waterlogged (x0.6 fire rate) while the tide is high; a tide-aware player discounts that
-    let s = LC.terrain(c, r) === 'S' && opts.tideAware ? cov.low + 0.6 * cov.high : cov.low + cov.high;
+    let s;
+    if (type === 'lamppost') {
+      s = 0;
+      for (const t of G.towers) if (Math.abs(t.c - c) <= 1 && Math.abs(t.r - r) <= 1 && NEIGH_W[t.type]) s += NEIGH_W[t.type] * (1 + 0.25 * t.level);
+      if (s < (opts.minCluster || 2)) continue;
+      const lampsNear = G.towers.filter(t => t.type === 'lamppost' && (t.c - c) ** 2 + (t.r - r) ** 2 <= 2.5 * 2.5).length;
+      s /= 1 + 0.8 * lampsNear;
+      s += 0.01 * coverageBoth(c, r, 1.5).low;
+    } else if (type === 'tidemill') {
+      const cov = coverageBoth(c, r, 2.6);
+      s = opts.smartMill === false ? 1 : 5 - Math.min(5, cov.low) + 0.1; // sand away from the route keeps the good cells for towers
+    } else if (type === 'foghorn') {
+      const cov = lateCoverage(c, r, range);
+      s = LC.terrain(c, r) === 'S' && opts.tideAware ? cov.low + 0.6 * cov.high : cov.low + cov.high;
+    } else if (type === 'crabpot') {
+      s = waterCoverage(c, r, range);
+    } else if (type === 'kelp') {
+      s = 0;
+      for (const t of G.towers) {
+        if (!SHOOTERS.includes(t.type)) continue;
+        const tr = LC.towerRange(G, t);
+        if ((t.x - c - 0.5) ** 2 + (t.y - r - 0.5) ** 2 <= tr * tr) s += (t.level + 1) * (t.type === 'harpoon' || t.type === 'mortar' ? 1 : 0.6);
+      }
+      const k = r * LC.COLS + c;
+      const both = LC.ROUTE.low.cells[k] && LC.ROUTE.high.cells[k];
+      if (opts.smartKelp === false) s = 1; else s *= both ? 1.3 : (LC.ROUTE[nextTide].cells[k] ? 1 : 0.2);
+    } else {
+      const cov = coverageBoth(c, r, range);
+      // sand towers are waterlogged (x0.6 fire rate) while the tide is high; a tide-aware player discounts that
+      s = LC.terrain(c, r) === 'S' && opts.tideAware ? cov.low + 0.6 * cov.high : cov.low + cov.high;
+    }
+    if (lamps.length && SHOOTERS.includes(type)) {
+      let n = 0;
+      for (const t of lamps) if (Math.abs(t.c - c) <= 1 && Math.abs(t.r - r) <= 1) n++;
+      if (n) s *= 1 + 0.35 * Math.min(1, n);
+    }
     if (same.length) {
       let near = 0;
       for (const t of same) if ((t.c - c) ** 2 + (t.r - r) ** 2 <= 1.5 * 1.5) near++;
@@ -72,10 +144,11 @@ export function makeAct(G) {
   const a = {
     placed: 0, upgraded: 0, sold: 0, spent: 0, refund: 0, lensBought: 0,
     reset() { a.placed = a.upgraded = a.sold = a.spent = a.refund = a.lensBought = 0; },
-    place(type, c, r) { const t = LC.place(G, type, c, r); if (t) { a.placed++; a.spent += t.spent; } return t; },
-    upgrade(t) { const cost = LC.upgradeCost(G, t); const ok = LC.upgrade(G, t); if (ok) { a.upgraded++; a.spent += cost; } return ok; },
+    byType: {}, // gross shells spent over the whole run: towers placed + upgrades, per type, plus 'lens'
+    place(type, c, r) { const t = LC.place(G, type, c, r); if (t) { a.placed++; a.spent += t.spent; a.byType[type] = (a.byType[type] || 0) + t.spent; } return t; },
+    upgrade(t) { const cost = LC.upgradeCost(G, t); const ok = LC.upgrade(G, t); if (ok) { a.upgraded++; a.spent += cost; a.byType[t.type] = (a.byType[t.type] || 0) + cost; } return ok; },
     sell(t) { const v = LC.sell(G, t); a.sold++; a.refund += v; return v; },
-    lens() { const cost = LC.lensCost(G); const ok = LC.buyLens(G); if (ok) { a.lensBought++; a.spent += cost; } return ok; }
+    lens() { const cost = LC.lensCost(G); const ok = LC.buyLens(G); if (ok) { a.lensBought++; a.spent += cost; a.byType.lens = (a.byType.lens || 0) + cost; } return ok; }
   };
   return a;
 }
@@ -89,7 +162,7 @@ export function makeAct(G) {
 export function richness(G) {
   let types = 0, cells = 0, upgrades = 0;
   for (const type of LC.TOWER_ORDER) {
-    if (type === 'bell' && !G.bellOK) continue;
+    if (!LC.hasTower(G, type)) continue;
     const list = rankCells(G, type, { tideAware: true });
     if (!list.length) continue;
     const meaningful = list.filter(x => x.s >= 0.6 * list[0].s).length;

@@ -84,3 +84,40 @@ Numbers are lab means over 8 runs per persona (`playtest-out/r2` before, `playte
 | Beam-only cleared | 8.0 | 7.6 | < 10 |
 | Storm skilled / casual | 63% / 25% | 75% / 13% | 55-90% / 15-50% |
 | Storm optimizer | 100%, 5 lives | 100%, 5 lives | |
+
+## Night campaign
+Goal: the excitement of unlocking the next upgrade and seeing what it does differently. 12 nights on the current map, 20 lives each, stars and pearls per night. Winning a night for the first time opens the next night and gives a reward: 1 Net, 2 Mortar, 3 Lens, 4 Lamp Post, 5 Bell Buoy, 6 Foghorn, 7 Tide Mill, 8 Kelp Snare, 9 Crab Pot, 10 Daily Tide, 11 pearls, 12 (the full 15-wave Long Night) Storm Tide. The Chapel (village) now means "Bell Buoys cost 20% less" instead of unlocking the Bell.
+- Nights are data (`NIGHTS` in `src/sim.js`): fixed tower set, lens on/off, a tide string (L/H per wave), shells, hp growth, explicit wave groups and a `cmul` count multiplier used for tuning (1.5, 2, 3, 1.3, 1.6, 0.6, 0.9, 0.7, 0.55, 1.3, 0.45 for nights 1-11). Night 12 uses the classic schedule untouched, so the Long Night and Storm Tide keep the round-3 numbers. `G.total` replaces the old fixed 15.
+- Night features: 1 wisps, 2 puffs, 3 crawlers, 4 first high tide and the Lens, 5 snuffers and the Lamp Post, 6 Drifters, 7 mixed, 8 Fog Whale, 9 Shellbacks, 10 tide every 2 waves, 11 everything.
+- New towers (3 levels each). Lamp Post 70 shells: neighbours fire up to 25/35/45% faster (no stacking), reveals fog in range. Foghorn 120: pushes enemies back 1.4/1.5/1.8 tiles every 3.5/3/2.5 s (max 3 pushes per enemy with 25% diminishing; bosses are slowed instead). Tide Mill 70: pays 22/34/48 shells at the end of each wave (60% when waterlogged). Kelp Snare 40: sits on route tiles, snares 2.5/3/3.5 s, snared enemies take +25% damage; re-snare immunity 1.5 s after release (a lock bug: snare time equal to recharge held enemies forever, so wave never ended). Crab Pot 90: water tiles only, 90/140/200 damage to enemies standing on water or the dock, ignores armor, doubles shell damage. Bell Buoy cost 100 to 85.
+- New enemies. Drifter splits into 2 wisps on death (spawn queue). Shellback has a ~60 damage shell that absorbs hits and ignores slows until cracked; Mortar and Crab Pot crack it at double.
+- Screens (`src/screens.js`): night select (home screen; first launch goes straight into Night 1), unlock reveal card, Keeper's Log with 16 entries. The shop shows only unlocked towers and scrolls with snap past 4. Hint bubbles introduce each new tower once.
+- Saves: `campaign = {won:{n:stars}, log:{enemies,towers}}`. An old save with a normal win or stars opens all nights (won 1-12) and marks the 5 old enemies as seen.
+- Tools: `lab.mjs --campaign` (bots get campaign build policies: forced first purchase of the night's new tower for the curious personas, situational rules, spend-share tracking), `browser-play.mjs --night N`, smoke covers night select, reveal and log.
+
+Campaign lab, 16 runs per cell (`playtest-out/campaign-final/campaign.md`), win rate / average lives left:
+
+| Night | Newcomer | Casual | Skilled | Optimizer |
+|---|---|---|---|---|
+| 1 First Light | 100% / 20.0 | 100% / 20.0 | 100% / 20.0 | 100% |
+| 2 Puffs Drift In | 100% / 20.0 | 100% / 20.0 | 100% / 20.0 | 100% |
+| 3 Armored Crawlers | 100% / 18.2 | 100% / 20.0 | 100% / 20.0 | 100% |
+| 4 First Tide | 88% / 12.6 | 100% / 20.0 | 100% / 20.0 | 100% |
+| 5 Snuffers in the Dark | 94% / 11.5 | 100% / 19.7 | 100% / 20.0 | 100% |
+| 6 Drifters | 63% / 4.5 | 100% / 12.2 | 100% / 20.0 | 100% |
+| 7 Busy Harbor | 56% / 3.8 | 100% / 14.9 | 100% / 20.0 | 100% |
+| 8 The Fog Whale | 50% / 2.8 | 94% / 10.3 | 100% / 20.0 | 100% / 19.0 |
+| 9 Shellbacks | 88% / 6.9 | 94% / 14.2 | 100% / 19.4 | 100% / 16.0 |
+| 10 Spring Tide | 63% / 3.3 | 100% / 18.1 | 100% / 20.0 | 100% |
+| 11 Everything at Once | 38% / 3.1 | 100% / 15.7 | 100% / 19.4 | 100% / 20.0 |
+| 12 The Long Night | 56% / 5.5 | 94% / 15.5 | 100% / 19.4 | 100% / 20.0 |
+
+Unlock impact (spend share of the new tower on its first night): Net 35% casual / 37% skilled, Mortar 31 / 26, Lens 24 / 25, Lamp Post 14 / 23, Bell 11 / 0, Foghorn 11 / 15, Tide Mill 13 / 11, Kelp 11 / 8, Crab Pot 8 / 7. Build shift vs the previous night (total variation distance) is 0.14-0.40.
+
+Known deviations from the targets:
+- Nights 1-3 are gentle on purpose: the newcomer wins 100% even at 3x the fog because Harpoons and the first wisps are strong; they are tutorial nights, below the 50-90% band.
+- Night 9 newcomer (88%) and nights 4-5 (88-94%) sit above their bands; 6-8, 10 and 11 are in or near the 35-70% band.
+- Skilled sits at 100% with few lives lost until nights 9, 11 and 12 (about 19.4 lives), so the pressure on later nights is light.
+- Spend share is under ~15% for Bell (skilled and optimizer never buy it, it is a niche tower once Lamp Post and Foghorn exist), Kelp, Crab Pot and Mill for some personas.
+- Ablation (stressed 1.6x fog) does not show every new tower as a net gain for the casual bot: Foghorn (9.8 vs 14.1 lives) and Tide Mill (9.4 vs 13.4) cost it more than they give on the night they appear (the bot invests shells in them that a mono-Harpoon-minded build would spend on damage), and Kelp (44% vs 100%) clearly hurts the casual bot, though in a fixed-build A/B 2 Kelps beat 1 extra Harpoon. Lamp Post helps the newcomer, Crab Pot is neutral. Bot placement for Kelp and Foghorn is likely worse than a human's; treat these as a to-do for another tuning pass.
+- Full-run lab (not campaign) is unchanged from round 3 except Bell variants (cost 85).

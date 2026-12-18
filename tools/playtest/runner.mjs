@@ -2,14 +2,17 @@
 import { LC, cfg, COUNTDOWN, makeAct, richness, driveWave } from './common.mjs';
 import { beamTick, build } from './bots.mjs';
 
-export function runGame(persona, runIdx) {
+// opts.night: play one campaign night instead of the classic full run; opts.ban: towers the bot may not use (ablations)
+export function runGame(persona, runIdx, opts = {}) {
   const seed = 1000 + runIdx;
-  const rng = LC.mulberry((LC.hashStr(persona.id) ^ Math.imul(seed, 2654435761)) >>> 0);
+  const rng = LC.mulberry((LC.hashStr(persona.id + (opts.night ? 'n' + opts.night : '')) ^ Math.imul(seed, 2654435761)) >>> 0);
   const daily = persona.daily ? LC.dailyInfo(persona.daily) : null;
-  const G = LC.newGame({ seed, meta: persona.meta, daily, storm: !!persona.storm, noEvents: true });
+  let towers = persona.towers;
+  if (opts.night) { towers = LC.NIGHTS[opts.night].towers; if (opts.ban) towers = towers.filter(t => !opts.ban.includes(t)); }
+  const G = LC.newGame({ seed, meta: persona.meta, daily, storm: !!persona.storm, noEvents: true, night: opts.night || 0, towers });
   const st = { idx: 0, upg: 0, run: runIdx, safe: false, lastMid: 0, beamSt: {} };
   const act = makeAct(G);
-  const cfgFor = () => persona.cfg(st);
+  const cfgFor = () => (opts.noLens ? Object.assign({}, persona.cfg(st), { lens: 'none' }) : persona.cfg(st));
   const prep = persona.prep || ((g, s, a, r) => build(g, s, a, r, cfgFor()));
 
   const run = { persona: persona.id, run: runIdx, waves: [], rewind: null };
@@ -112,6 +115,8 @@ export function runGame(persona, runIdx) {
   run.finalLevels = G.towers.reduce((a, t) => a + t.level, 0);
   run.finalShells = G.shells; run.lens = G.lens;
   run.mix = G.towers.reduce((m, t) => (m[t.type] = (m[t.type] || 0) + 1, m), {});
+  run.byType = Object.assign({}, act.byType); run.millIncome = G.millIncome; run.night = opts.night || 0; run.total = G.total;
+  run.leaks = G.leaks; run.kills = G.kills; run.rewound = !!run.rewind;
   if (st.optLog) run.optPlans = st.optLog;
   return run;
 }
