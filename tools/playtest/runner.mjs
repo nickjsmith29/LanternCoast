@@ -1,0 +1,116 @@
+// Plays one full game for a persona and records per-wave metrics.
+import { LC, cfg, COUNTDOWN, makeAct, richness, driveWave } from './common.mjs';
+import { beamTick, build } from './bots.mjs';
+
+export function runGame(persona, runIdx) {
+  const seed = 1000 + runIdx;
+  const rng = LC.mulberry((LC.hashStr(persona.id) ^ Math.imul(seed, 2654435761)) >>> 0);
+  const daily = persona.daily ? LC.dailyInfo(persona.daily) : null;
+  const G = LC.newGame({ seed, meta: persona.meta, daily, noEvents: true });
+  const st = { idx: 0, upg: 0, run: runIdx, safe: false, sawQuiet: false, lastMid: 0, beamSt: {} };
+  const act = makeAct(G);
+  const cfgFor = () => persona.cfg(st);
+  const prep = persona.prep || ((g, s, a, r) => build(g, s, a, r, cfgFor()));
+
+  const run = { persona: persona.id, run: runIdx, waves: [], rewind: null };
+  let maxStarted = 0, prepSec = 0, preps = 0, guard = 0;
+
+  while (G.phase === 'prep' && guard++ < 100) {
+    const w = G.wave + 1;
+    const entry = { w, replay: w <= maxStarted, tide: G.tide, lives0: G.lives };
+    entry.tideChanged = w > 1 && LC.tideFor(G, w) !== LC.tideFor(G, w - 1);
+
+    // ---- prep phase: snapshot options, then let the bot build
+    entry.shells0 = G.shells;
+    entry.rich = richness(G);
+    act.reset();
+    prep(G, st, act, rng);
+    entry.unspent = G.shells;           // shells left after building = hoard / nothing to buy
+    entry.prepSpent = act.spent; entry.refund = act.refund;
+    entry.placed = act.placed; entry.upgraded = act.upgraded; entry.sold = act.sold;
+    entry.towers = G.towers.length;
+    entry.towerLevels = G.towers.reduce((a, t) => a + t.level, 0);
+    entry.quiet = G.towers.filter(t => LC.isQuiet(G, t)).length;
+
+    // ---- start: an early call banks the countdown left; otherwise the auto timer runs out (no bonus)
+    const early = persona.callEarly && w > 1 && st.safe;
+    if (w === 1) { G.countdown = 0; prepSec += persona.buildSec * 1.5; }
+    else if (early) { G.countdown = Math.max(0, COUNTDOWN - persona.buildSec); prepSec += persona.buildSec; }
+    else { G.countdown = 0; prepSec += COUNTDOWN; }
+    entry.early = early;
+    preps++;
+    const before = G.shells;
+    LC.startWave(G);
+    entry.earlyBonus = G.shells - before;
+    maxStarted = Math.max(maxStarted, w);
+
+    // ---- wave
+    act.reset();
+    let tension = 0, dead = 0, beamOn = 0, overheats = 0, wasOver = G.beam.over;
+    const past = new Set(), kills0 = G.kills;
+    st.lastMid = G.t; st.beamSt = {};
+    const tick = () => {
+      beamTick(G, st.beamSt, rng, persona.beam);
+      if (persona.midBuild && G.t - st.lastMid >= 3 && G.shells >= 50) {
+        st.lastMid = G.t;
+        build(G, st, act, rng, Object.assign({}, cfgFor(), { maxActions: 3 }));
+      }
+    };
+    driveWave(G, tick, persona.tickEvery, g => {
+      let any = false;
+      for (const e of g.enemies) {
+        if (e.dead) continue;
+        any = true;
+        const p = e.s / e.R.len;
+        if (p > tension) tension = p;
+        if (p > 0.75) past.add(e.id);
+      }
+      if (!any) dead += cfg.dt;
+      if (g.beam.on) beamOn += cfg.dt;
+      if (g.beam.over && !wasOver) overheats++;
+      wasOver = g.beam.over;
+      return false;
+    });
+
+    entry.livesLost = entry.lives0 - G.lives;
+    entry.defeated = G.phase === 'defeat';
+    entry.tension = entry.livesLost > 0 ? 1 : tension;   // a leak means it reached 100%
+    entry.past75 = past.size;
+    entry.dur = G.waveT;
+    entry.deadFrac = G.waveT ? dead / G.waveT : 0;
+    entry.beamOn = beamOn; entry.overheats = overheats;
+    entry.kills = G.kills - kills0;
+    entry.midSpent = act.spent;
+    entry.earned = G.shells - entry.unspent + act.spent - act.refund; // kills + clear bonus + early bonus
+    entry.spent = entry.prepSpent + entry.midSpent;
+    run.waves.push(entry);
+
+    st.safe = entry.livesLost === 0 && entry.tension < 0.85 && G.lives >= 8;
+    st.sawQuiet = entry.quiet > 0;
+
+    // ---- defeat: players use Second Tide when available and carry on
+    if (G.phase === 'defeat') {
+      if (LC.canRewind(G)) {
+        run.rewind = { fromWave: G.wave, toWave: LC.rewindTarget(G) };
+        LC.rewind(G);
+        st.safe = false; st.sawQuiet = false;
+        continue;
+      }
+      break;
+    }
+  }
+
+  const res = LC.result(G);
+  run.won = res.won; run.cleared = G.wavesCleared; run.lives = G.lives; run.stars = res.stars; run.score = res.score;
+  run.reached = maxStarted;
+  run.rewindUsed = !!run.rewind;
+  if (run.rewind) run.rewind.won = res.won;
+  run.simSec = G.t; run.prepSec = prepSec; run.preps = preps;
+  run.sessionMin = (G.t + prepSec) / 60;
+  run.finalTowers = G.towers.length;
+  run.finalLevels = G.towers.reduce((a, t) => a + t.level, 0);
+  run.finalShells = G.shells;
+  run.mix = G.towers.reduce((m, t) => (m[t.type] = (m[t.type] || 0) + 1, m), {});
+  if (st.optLog) run.optPlans = st.optLog;
+  return run;
+}

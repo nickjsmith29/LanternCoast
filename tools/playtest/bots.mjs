@@ -1,0 +1,275 @@
+// Persona bot policies: beam policies, a configurable builder and the persona table.
+import { LC, COUNTDOWN, gauss, rankCells, makeAct, driveWave } from './common.mjs';
+
+// ======================================================================================
+// Beam policies. Called every persona.tickEvery seconds of sim time during a wave.
+// ======================================================================================
+const lampAngle = (x, y) => Math.atan2(y - LC.LAMP_POS.y, x - LC.LAMP_POS.x);
+const liveEnemies = G => G.enemies.filter(e => !e.dead);
+const visibleLead = G => { // furthest-along enemy the player can actually see
+  let best = null;
+  for (const e of G.enemies) if (!e.dead && LC.isTargetable(G, e) && (!best || e.s > best.s)) best = e;
+  return best;
+};
+
+const anyLead = G => {
+  let best = null;
+  for (const e of G.enemies) if (!e.dead && (!best || e.s > best.s)) best = e;
+  return best;
+};
+
+export function beamTick(G, st, rng, mode) {
+  const b = G.beam;
+  if (mode === 'none') { LC.setBeam(G, false); return; }
+  const live = liveEnemies(G);
+
+  if (mode === 'skilled' || mode === 'perfect') {
+    // Aims at the most dangerous enemy (furthest along, snuffers/bosses first), leads the
+    // target a little and keeps heat below 0.86 so the beam never overheats.
+    if (b.over || !live.length) { LC.setBeam(G, false); return; }
+    if (st.cool && b.heat < 0.4) st.cool = false;
+    if (b.heat > 0.86) st.cool = true;
+    if (st.cool) { LC.setBeam(G, false); return; }
+    let best = null, bs = -1;
+    for (const e of live) {
+      const sc = e.s / e.R.len + (e.type === 'snuffer' ? 0.35 : 0) + (e.d.boss ? 0.2 : 0);
+      if (sc > bs) { bs = sc; best = e; }
+    }
+    const sp = best.d.speed * G.speedMul * 0.9;
+    const px = best.x + best.dx * sp * 0.15, py = best.y + best.dy * sp * 0.15;
+    const noise = mode === 'perfect' ? 0 : gauss(rng) * 0.03;
+    LC.setBeam(G, true, lampAngle(px, py) + noise);
+    return;
+  }
+
+  if (mode === 'casual') {
+    // Bursts of 1.5 s every 5 s at the lead enemy (like the harness casual, it points at the lane even when
+    // a snuffer is hidden), mild aim error.
+    const bm = st.bm || (st.bm = { until: 0, next: 0 });
+    const lead = anyLead(G);
+    if (b.over || !lead) { LC.setBeam(G, false); return; }
+    if (G.t < bm.until) { LC.setBeam(G, true, lampAngle(lead.x, lead.y) + (rng() - 0.5) * 0.3); return; }
+    if (G.t >= bm.next) { bm.until = G.t + 1.5; bm.next = G.t + 5; LC.setBeam(G, true, lampAngle(lead.x, lead.y) + (rng() - 0.5) * 0.3); return; }
+    LC.setBeam(G, false);
+    return;
+  }
+
+  if (mode === 'newcomer') {
+    // Short (1 s) bursts, only once something is >50% along the route, aimed at where the
+    // lead was one tick ago (reaction delay) with large noise (sigma 0.3 rad vs 0.23 rad cone).
+    const bm = st.bm || (st.bm = { until: 0, next: 0, lives: G.lives, prev: null });
+    const lead = visibleLead(G);
+    const panic = G.lives < bm.lives; bm.lives = G.lives;
+    const aimPt = bm.prev || lead;
+    bm.prev = lead ? { x: lead.x, y: lead.y } : null;
+    if (b.over || !lead) { LC.setBeam(G, false); return; }
+    if (panic && G.t >= bm.next) { bm.until = G.t + 2; bm.next = G.t + 4; }
+    else if (lead.s / lead.R.len > 0.5 && G.t >= bm.next) { bm.until = G.t + 1; bm.next = G.t + 4 + rng() * 3; }
+    if (G.t < bm.until) LC.setBeam(G, true, lampAngle(aimPt.x, aimPt.y) + gauss(rng) * 0.3);
+    else LC.setBeam(G, false);
+  }
+}
+
+// ======================================================================================
+// Builder. One configurable routine; personas differ by cfg.
+// cfg: allowed[], order[]|null, reserve, topN, jitter|uniform, tideAware, spread,
+//      sellQuiet: 'skilled'|'late'|'never', maxTowers, upgrade: 'skilled'|'casual'|'newcomer'|'first'|'none',
+//      maxActions, hold
+// ======================================================================================
+const ORDER = ['harpoon', 'net', 'harpoon', 'mortar', 'harpoon', 'mortar', 'net', 'harpoon', 'mortar', 'harpoon'];
+const ORDER_BELL = ['harpoon', 'bell', 'net', 'harpoon', 'mortar', 'bell', 'harpoon', 'mortar', 'net', 'harpoon', 'bell'];
+const ALL = ['harpoon', 'net', 'mortar', 'bell'];
+const UP_PRIO = { harpoon: 0, mortar: 1, bell: 2, net: 3 };
+
+export function build(G, st, act, rng, cfg) {
+  if (cfg.hold) return;
+  const inPrep = G.phase === 'prep';
+  const allowed = cfg.allowed.filter(t => t !== 'bell' || G.bellOK);
+  let order = (cfg.order || (G.bellOK ? ORDER_BELL : ORDER)).filter(t => allowed.includes(t));
+  if (!order.length) order = allowed.slice();
+  if (!order.length) return;
+  const reserve = cfg.reserve || 0;
+
+  // Flooded sand towers (only in prep; nobody sells mid-wave).
+  if (inPrep) {
+    const quiet = G.towers.filter(t => LC.isQuiet(G, t));
+    if (quiet.length) {
+      let doSell = false;
+      if (cfg.sellQuiet === 'skilled') { const turns = LC.tideTurnsIn(G); doSell = turns === null || turns >= 2; }
+      else if (cfg.sellQuiet === 'late') doSell = !!st.sawQuiet && rng() < 0.8;
+      if (doSell) quiet.forEach(t => act.sell(t));
+    }
+  }
+
+  let upgLeft = Infinity;
+  if (cfg.upgrade === 'newcomer') upgLeft = (G.towers.length >= 4 && rng() < 0.5) ? 1 : 0;
+
+  const wantUpgrade = n => {
+    switch (cfg.upgrade) {
+      case 'skilled': return n >= Math.min(cfg.maxTowers, 4 + Math.floor(st.upg / 2));
+      case 'casual': return n >= 5 && n >= 5 + Math.floor(st.upg / 1.5);
+      case 'newcomer': return upgLeft > 0;
+      case 'first': return n >= Math.min(3, cfg.maxTowers);
+      default: return false;
+    }
+  };
+  const upgradable = () => G.towers.filter(t => {
+    if (t.level >= 2 || LC.isQuiet(G, t) || LC.upgradeCost(G, t) > G.shells - reserve) return false;
+    // do not sink money into a sand tower right before the flood
+    if (cfg.tideAware && G.tide === 'low' && LC.terrain(t.c, t.r) === 'S' && LC.tideTurnsIn(G) === 1) return false;
+    return true;
+  });
+
+  let fails = 0;
+  for (let guard = 0; guard < (cfg.maxActions || 40); guard++) {
+    const n = G.towers.length;
+    let acted = false;
+    if (wantUpgrade(n)) {
+      const c = upgradable();
+      if (c.length) {
+        let t;
+        if (cfg.upgrade === 'skilled' || cfg.upgrade === 'first') {
+          c.sort((a, b) => (a.level - b.level) || (UP_PRIO[a.type] - UP_PRIO[b.type]));
+          t = c[0];
+        } else t = c[Math.floor(rng() * c.length)];
+        if (act.upgrade(t)) { st.upg++; upgLeft--; acted = true; }
+      }
+    }
+    if (!acted && n < cfg.maxTowers) {
+      const type = order[st.idx % order.length];
+      if (G.shells - reserve < LC.towerCost(G, type)) break; // saving up for the planned tower
+      const cells = rankCells(G, type, cfg).slice(0, cfg.topN || 1);
+      if (!cells.length) { st.idx++; if (++fails > order.length) break; continue; }
+      let k = 0;
+      if (cfg.uniform) k = Math.floor(rng() * cells.length);
+      else if (cells.length > 1 && rng() < (cfg.jitter || 0)) k = 1 + Math.floor(rng() * (cells.length - 1));
+      if (act.place(type, cells[k].c, cells[k].r)) { st.idx++; acted = true; } else break;
+    }
+    if (!acted) break;
+  }
+}
+
+// ======================================================================================
+// Optimizer: before each wave try several build plans on a deep clone of the game, play the
+// coming wave with a fixed (noise-free) beam policy, keep the plan that loses fewest lives.
+// ======================================================================================
+const OPT_TICK = 0.25;
+function skilledCfg(over) {
+  return Object.assign({
+    allowed: ALL, order: null, reserve: 0, topN: 3, jitter: 0.25, tideAware: true, spread: true,
+    sellQuiet: 'skilled', maxTowers: 14, upgrade: 'skilled'
+  }, over || {});
+}
+
+function optimizerPlans(G) {
+  const bell = G.bellOK;
+  const pl = [
+    { name: 'balanced', cfg: skilledCfg() },
+    { name: 'harpoon-net', cfg: skilledCfg({ allowed: ['harpoon', 'net'] }) },
+    { name: 'mortar-heavy', cfg: skilledCfg({ order: ['mortar', 'harpoon', 'mortar', 'net', 'mortar', 'harpoon'] }) },
+    { name: 'net-heavy', cfg: skilledCfg({ order: ['net', 'harpoon', 'net', 'mortar', 'net', 'harpoon'] }) },
+    { name: 'upgrade-first', cfg: skilledCfg({ upgrade: 'first', maxTowers: 8 }) },
+    { name: 'harpoon-first', cfg: skilledCfg({ order: ['harpoon', 'harpoon', 'harpoon', 'net', 'mortar'] }) },
+    { name: 'upgrades-only', cfg: skilledCfg({ maxTowers: G.towers.length, upgrade: 'first' }) },
+    { name: 'jitter-a', cfg: skilledCfg({ topN: 4, jitter: 0.6 }), seed: 11 },
+    { name: 'jitter-b', cfg: skilledCfg({ topN: 4, jitter: 0.6 }), seed: 23 },
+    { name: 'jitter-c', cfg: skilledCfg({ topN: 5, jitter: 0.8, order: ['harpoon', 'mortar', 'harpoon', 'net'] }), seed: 37 },
+    { name: 'hold', cfg: skilledCfg({ hold: true }) }
+  ];
+  if (bell) pl.splice(2, 0, { name: 'bell-first', cfg: skilledCfg({ order: ['bell', 'harpoon', 'bell', 'net', 'mortar', 'harpoon'] }) });
+  return pl;
+}
+
+function applyPlan(G, st, plan, act) {
+  const stc = { idx: st.idx, upg: st.upg, sawQuiet: st.sawQuiet };
+  build(G, stc, act || makeAct(G), LC.mulberry(plan.seed || 5), plan.cfg);
+  return stc;
+}
+
+function rollout(G, bestLoss) {
+  G.countdownOn = false; G.countdown = 0;
+  LC.startWave(G);
+  const lives0 = G.lives, bst = {}, past = new Set();
+  const rng = () => 0.5;
+  driveWave(G, () => beamTick(G, bst, rng, 'perfect'), OPT_TICK, g => {
+    for (const e of g.enemies) if (e.s / e.R.len > 0.75) past.add(e.id);
+    return lives0 - g.lives > bestLoss; // already worse than the best plan
+  });
+  return { lost: lives0 - G.lives, past: past.size, shells: G.shells };
+}
+
+function optimizerPrep(G, st, act, rng) {
+  const plans = optimizerPlans(G);
+  let best = null;
+  for (const plan of plans) {
+    const Gc = structuredClone(G);
+    applyPlan(Gc, st, plan);
+    const res = rollout(Gc, best ? best.res.lost : Infinity);
+    // fewest lives lost, then fewest near-misses (>75% along the route), then most shells left
+    const score = res.lost * 1e6 + Math.min(res.past, 20) * 1e3 - res.shells;
+    if (!best || score < best.score) best = { plan, score, res };
+  }
+  // replay the chosen plan on the real game (deterministic, so it matches the clone)
+  const stc = applyPlan(G, st, best.plan, act);
+  st.idx = stc.idx; st.upg = stc.upg;
+  st.optPlan = best.plan.name;
+  (st.optLog = st.optLog || []).push(best.plan.name);
+}
+
+// ======================================================================================
+// Persona table
+// ======================================================================================
+const mk = (o) => Object.assign({
+  group: 'core', meta: {}, daily: null, buildSec: 8, tickEvery: 0.25, beam: 'skilled',
+  callEarly: false, midBuild: false, cfg: () => skilledCfg()
+}, o);
+
+export const DAILY_DATES = ['2026-12-18', '2027-01-07', '2027-02-14'];
+
+export function personas() {
+  const list = [];
+  const newcomerCfg = () => ({
+    allowed: ALL, order: ['harpoon', 'harpoon', 'net', 'harpoon', 'mortar', 'net', 'harpoon', 'mortar'],
+    reserve: 20, topN: 6, uniform: true, tideAware: false, spread: false, sellQuiet: 'late',
+    maxTowers: 12, upgrade: 'newcomer', maxActions: 6
+  });
+  const casualCfg = () => ({
+    allowed: ALL, order: ['harpoon', 'harpoon', 'net', 'harpoon', 'mortar', 'net', 'harpoon', 'mortar'], reserve: 10, topN: 12, uniform: true, tideAware: true, spread: false,
+    sellQuiet: 'late', maxTowers: 12, upgrade: 'casual', maxActions: 8
+  });
+
+  list.push(mk({ id: 'newcomer', label: 'Newcomer', buildSec: 15, tickEvery: 0.5, beam: 'newcomer', cfg: newcomerCfg }));
+  list.push(mk({ id: 'casual', label: 'Casual', buildSec: 10, tickEvery: 0.5, beam: 'casual', midBuild: true, cfg: casualCfg }));
+  list.push(mk({ id: 'skilled', label: 'Skilled', callEarly: true, midBuild: true }));
+  list.push(mk({ id: 'nobeam', label: 'No-beam builder', beam: 'none', callEarly: true, midBuild: true }));
+  list.push(mk({
+    id: 'beamonly', label: 'Beam-only (0 or 1 harpoon)', buildSec: 4, midBuild: false,
+    cfg: st => skilledCfg({ allowed: ['harpoon'], maxTowers: (st.run % 2) ? 1 : 0, upgrade: 'none' })
+  }));
+  list.push(mk({ id: 'optimizer', label: 'Optimizer (plan search)', callEarly: true, beam: 'perfect', prep: optimizerPrep }));
+
+  // Variants: unlocked Bell, Daily Tide dates
+  list.push(mk({ id: 'casual-bell', label: 'Casual + Bell', group: 'variant', meta: { chapel: 1 }, buildSec: 10, tickEvery: 0.5, beam: 'casual', midBuild: true, cfg: casualCfg }));
+  list.push(mk({ id: 'skilled-bell', label: 'Skilled + Bell', group: 'variant', meta: { chapel: 1 }, callEarly: true, midBuild: true }));
+  list.push(mk({ id: 'nobeam-bell', label: 'No-beam + Bell', group: 'variant', meta: { chapel: 1 }, beam: 'none', callEarly: true, midBuild: true }));
+  DAILY_DATES.forEach((d, i) => {
+    const info = LC.dailyInfo(d);
+    list.push(mk({ id: 'daily-' + (i + 1), label: 'Skilled, Daily ' + d + ' (' + info.rules.map(LC.ruleName).join(' + ') + ')', group: 'daily', daily: d, callEarly: true, midBuild: true }));
+  });
+
+  // Monoculture probes (skilled policy, restricted)
+  const probe = (id, label, over, extra) => list.push(mk(Object.assign({ id, label, group: 'probe', callEarly: true, midBuild: true, cfg: () => skilledCfg(over) }, extra || {})));
+  probe('mono-harpoon', 'Harpoon-only', { allowed: ['harpoon'] });
+  probe('mono-net', 'Net-only', { allowed: ['net'] });
+  probe('mono-mortar', 'Mortar-only', { allowed: ['mortar'] });
+  probe('mono-bell', 'Bell-only (Bell unlocked)', { allowed: ['bell'] }, { meta: { chapel: 1 } });
+  probe('no-upgrades', 'No upgrades', { upgrade: 'none' });
+  probe('max-upgrades', 'Max upgrades (few towers)', { upgrade: 'first', maxTowers: 5 });
+
+  // Ablations of the skilled bot (compared against 'skilled' / 'nobeam' / 'skilled-bell')
+  const abl = (id, label, over) => list.push(mk({ id, label, group: 'ablation', callEarly: true, midBuild: true, cfg: () => skilledCfg(over) }));
+  abl('abl-no-harpoon', 'Skilled, Harpoon banned', { allowed: ['net', 'mortar', 'bell'] });
+  abl('abl-no-net', 'Skilled, Net banned', { allowed: ['harpoon', 'mortar', 'bell'] });
+  abl('abl-no-mortar', 'Skilled, Mortar banned', { allowed: ['harpoon', 'net', 'bell'] });
+  return list;
+}
