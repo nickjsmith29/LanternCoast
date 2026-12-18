@@ -118,5 +118,6 @@ export function runGame(persona, runIdx, opts = {}) {
   run.byType = Object.assign({}, act.byType); run.millIncome = G.millIncome; run.night = opts.night || 0; run.total = G.total;
   run.leaks = G.leaks; run.kills = G.kills; run.rewound = !!run.rewind;
   if (st.optLog) run.optPlans = st.optLog;
+  if (opts.keep) run.G = G; // diagnostics: the final game state
   return run;
 }

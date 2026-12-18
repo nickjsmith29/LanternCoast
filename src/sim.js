@@ -119,9 +119,9 @@
       blurb: 'A water tower that pulses damage and reveals hidden Snuffers all by itself',
       tip: 'Sits on shallow water beside the sea lane. The answer to Snuffers when the beam is busy.',
       levels: [
-        { dmg: 12, pulse: 1.5, range: 1.7 },
-        { dmg: 20, pulse: 1.5, range: 1.9, cost: 80 },
-        { dmg: 32, pulse: 1.5, range: 1.9, cost: 130, stun: 0.3 }
+        { dmg: 30, pulse: 1.1, range: 1.8 },
+        { dmg: 46, pulse: 1.1, range: 2.0, cost: 80 },
+        { dmg: 68, pulse: 1.1, range: 2.0, cost: 130, stun: 0.3 }
       ]
     },
     lamppost: {
@@ -141,31 +141,31 @@
       blurb: 'Pushes every enemy in range back along the route, so the rest of your towers get more time',
       tip: 'Place it where the route passes your strongest cluster. Giants only slow down; fog can be pushed 3 times at most.',
       levels: [
-        { dmg: 8, period: 3.5, range: 2.4, push: 1.4, bossSlow: 0.35 },
-        { dmg: 14, period: 3, range: 2.6, push: 1.5, bossSlow: 0.4, cost: 90 },
-        { dmg: 22, period: 2.5, range: 3.0, push: 1.8, bossSlow: 0.45, cost: 140 }
+        { dmg: 12, period: 3, range: 2.4, push: 2.6, bossSlow: 0.35 },
+        { dmg: 20, period: 2.6, range: 2.6, push: 2.8, bossSlow: 0.4, cost: 90 },
+        { dmg: 32, period: 2.2, range: 3.0, push: 3.2, bossSlow: 0.45, cost: 140 }
       ]
     },
     tidemill: {
-      name: 'Tide Mill', cost: 70, place: 'sand', econ: true,
+      name: 'Tide Mill', cost: 55, place: 'sand', econ: true,
       desc: 'No attack. Pays shells after every wave',
       blurb: 'Grinds out shells after every wave: towers now, or income later? Waterlogged mills pay 60%',
       tip: 'Build early on sand away from the route. It pays 60% while flooded at high tide.',
       levels: [
-        { range: 0, income: 22 },
-        { range: 0, income: 34, cost: 55 },
-        { range: 0, income: 48, cost: 85 }
+        { range: 0, income: 48 },
+        { range: 0, income: 68, cost: 55 },
+        { range: 0, income: 94, cost: 85 }
       ]
     },
     kelp: {
       name: 'Kelp Snare', cost: 40, place: 'path',
-      desc: 'Sits on the route and snares the first fog that steps in',
-      blurb: 'The only tower built ON the route: it snares the first fog that steps on it, holding it in your fire',
+      desc: 'Sits on the route and snares the bunch that steps in',
+      blurb: 'The only tower built ON the route: it snares the first fog that steps on it and the bunch around it, holding them in your fire',
       tip: 'Put it where many towers reach, near the end of the route. Snared fog takes 25% more damage. Shared route tiles work at both tides; giants are only slowed.',
       levels: [
-        { range: 0.5, snare: 2.5, recharge: 3.5 },
-        { range: 0.5, snare: 3.0, recharge: 3.5, cost: 45 },
-        { range: 0.5, snare: 3.5, recharge: 3.2, cost: 70 }
+        { range: 0.5, snare: 3.5, recharge: 2.5, area: 1.3 },
+        { range: 0.5, snare: 4.0, recharge: 2.5, area: 1.3, cost: 45 },
+        { range: 0.5, snare: 4.5, recharge: 2.2, area: 1.3, cost: 70 }
       ]
     },
     crabpot: {
@@ -174,9 +174,9 @@
       blurb: 'Grabs one fog in the sea lane next to it and crushes it. Only works when the tide opens the lane',
       tip: 'Dead weight at low tide. Build it beside the sea lane before high tide. Cracks Shellback shells at double.',
       levels: [
-        { dmg: 90, period: 2.8, range: 1.6 },
-        { dmg: 140, period: 2.4, range: 1.6, cost: 80 },
-        { dmg: 200, period: 2.0, range: 1.7, cost: 120 }
+        { dmg: 180, period: 1.9, range: 1.6 },
+        { dmg: 290, period: 1.6, range: 1.6, cost: 80 },
+        { dmg: 430, period: 1.3, range: 1.7, cost: 120 }
       ]
     }
   };
@@ -266,7 +266,7 @@
         [['puff', 6, 1.6], ['wisp', 10, 0.7]],
         [['crawler', 8, 1.2], ['puff', 4, 1.8]],
         [['wisp', 14, 0.6], ['puff', 5, 1.7], ['snuffer', 2, 1.6]]] },
-    { n: 5, name: 'Snuffers in the Dark', sub: 'Fog you cannot see', towers: ['harpoon', 'net', 'mortar', 'lamppost'], lens: true, tides: 'LLLHHLL', shells: 140, hpGrow: 0.14, bonus: 1.0, cmul: 1.6,
+    { n: 5, name: 'Snuffers in the Dark', sub: 'Fog you cannot see', towers: ['harpoon', 'net', 'mortar', 'lamppost'], lens: true, tides: 'LLLHHLL', shells: 140, hpGrow: 0, hpGrow2: 0.0936, bonus: 1.0, cmul: 2.0, wm: [1, 1, 0.81, 0.5, 0.45, 1, 1],
       newTower: 'lamppost', newEnemy: 'snuffer',
       reward: { kind: 'tower', id: 'bell' },
       waves: [null,
@@ -277,7 +277,7 @@
         [['crawler', 6, 1.2], ['snuffer', 4, 1.3], ['puff', 3, 1.9]],
         [['wisp', 14, 0.6], ['snuffer', 5, 1.2], ['crawler', 4, 1.3]],
         [['puff', 6, 1.5], ['snuffer', 6, 1.1], ['crawler', 6, 1.1]]] },
-    { n: 6, name: 'Drifters', sub: 'Pop one, get two', towers: ['harpoon', 'net', 'mortar', 'lamppost', 'bell'], lens: true, tides: 'LLLHHHLL', shells: 150, hpGrow: 0.14, bonus: 1.0, cmul: 0.6,
+    { n: 6, name: 'Drifters', sub: 'Pop one, get two', towers: ['harpoon', 'net', 'mortar', 'lamppost', 'bell'], lens: true, tides: 'LLLHHHLL', shells: 150, hpGrow: 0.09, hpGrow2: 0.0346, bonus: 1.0, cmul: 0.6, wm: [1, 1, 1, 0.45, 0.45, 0.45, 1, 1],
       newTower: 'bell', newEnemy: 'drifter',
       reward: { kind: 'tower', id: 'foghorn' },
       waves: [null,
@@ -289,7 +289,7 @@
         [['drifter', 7, 1.2], ['wisp', 10, 0.6]],
         [['drifter', 8, 1.1], ['crawler', 5, 1.2], ['snuffer', 4, 1.2]],
         [['drifter', 10, 1.0], ['puff', 5, 1.7], ['wisp', 8, 0.6]]] },
-    { n: 7, name: 'Busy Harbor', sub: 'A bit of everything', towers: ['harpoon', 'net', 'mortar', 'lamppost', 'bell', 'foghorn'], lens: true, tides: 'LLHHHLLL', shells: 160, hpGrow: 0.14, bonus: 1.0, cmul: 0.9,
+    { n: 7, name: 'Busy Harbor', sub: 'A bit of everything', towers: ['harpoon', 'net', 'mortar', 'lamppost', 'bell', 'foghorn'], lens: true, tides: 'LLHHHLLL', shells: 160, hpGrow: 0.05, hpGrow2: 0.0717, bonus: 1.0, cmul: 0.9, wm: [1, 1, 0.45, 0.49, 0.45, 0.9, 1, 1],
       newTower: 'foghorn', newEnemy: null,
       reward: { kind: 'tower', id: 'tidemill' },
       waves: [null,
@@ -301,7 +301,7 @@
         [['wisp', 16, 0.5], ['snuffer', 6, 1.1], ['drifter', 4, 1.3]],
         [['puff', 8, 1.4], ['crawler', 8, 1.0], ['snuffer', 5, 1.1]],
         [['drifter', 10, 1.0], ['crawler', 8, 1.0], ['snuffer', 6, 1.0], ['puff', 5, 1.5]]] },
-    { n: 8, name: 'The Fog Whale', sub: 'A giant rises from the sea', towers: ['harpoon', 'net', 'mortar', 'lamppost', 'bell', 'foghorn', 'tidemill'], lens: true, tides: 'LLLHHHLL', shells: 160, hpGrow: 0.14, bonus: 1.0, cmul: 0.7,
+    { n: 8, name: 'The Fog Whale', sub: 'A giant rises from the sea', towers: ['harpoon', 'net', 'mortar', 'lamppost', 'bell', 'foghorn', 'tidemill'], lens: true, tides: 'LLLHHHLL', shells: 160, hpGrow: 0.06, hpGrow2: 0.056, bonus: 1.0, cmul: 0.7, wm: [1, 1, 1, 0.45, 0.83, 0.57, 1, 1],
       newTower: 'tidemill', newEnemy: 'fogwhale',
       reward: { kind: 'tower', id: 'kelp' },
       waves: [null,
@@ -313,7 +313,7 @@
         [['crawler', 10, 1.0], ['drifter', 6, 1.1]],
         [['puff', 8, 1.3], ['snuffer', 6, 1.0], ['wisp', 10, 0.5]],
         [['fogwhale', 1, 1], ['wisp', 10, 0.7], ['puff', 4, 1.6], ['snuffer', 4, 1.2]]] },
-    { n: 9, name: 'Shellbacks', sub: 'Shells that laugh at slows', towers: ['harpoon', 'net', 'mortar', 'lamppost', 'bell', 'foghorn', 'tidemill', 'kelp'], lens: true, tides: 'LLHHHLLHH', shells: 170, hpGrow: 0.13, bonus: 1.0, cmul: 0.55,
+    { n: 9, name: 'Shellbacks', sub: 'Shells that laugh at slows', towers: ['harpoon', 'net', 'mortar', 'lamppost', 'bell', 'foghorn', 'tidemill', 'kelp'], lens: true, tides: 'LLHHHLLHH', shells: 170, hpGrow: 0.1, hpGrow2: 0.034, bonus: 1.0, cmul: 0.55, wm: [1, 1, 0.45, 0.76, 0.45, 0.81, 1, 1, 1],
       newTower: 'kelp', newEnemy: 'shellback',
       reward: { kind: 'tower', id: 'crabpot' },
       waves: [null,
@@ -326,7 +326,7 @@
         [['shellback', 5, 1.4], ['puff', 6, 1.4], ['crawler', 6, 1.1]],
         [['shellback', 6, 1.3], ['drifter', 6, 1.1], ['snuffer', 5, 1.1]],
         [['shellback', 8, 1.2], ['crawler', 8, 1.0], ['puff', 5, 1.4]]] },
-    { n: 10, name: 'Spring Tide', sub: 'The tide turns every 2 waves', towers: ['harpoon', 'net', 'mortar', 'lamppost', 'bell', 'foghorn', 'tidemill', 'kelp', 'crabpot'], lens: true, tides: 'LLHHLLHHL', shells: 170, hpGrow: 0.13, bonus: 1.0, cmul: 1.3,
+    { n: 10, name: 'Spring Tide', sub: 'The tide turns every 2 waves', towers: ['harpoon', 'net', 'mortar', 'lamppost', 'bell', 'foghorn', 'tidemill', 'kelp', 'crabpot'], lens: true, tides: 'LLHHLLHHH', shells: 170, hpGrow: 0.08, hpGrow2: 0.047, bonus: 1.0, cmul: 1.0, wm: [0.45, 0.63, 0.45, 0.45, 0.91, 1, 1, 1, 1],
       newTower: 'crabpot', newEnemy: null,
       reward: { kind: 'mode', id: 'daily' },
       waves: [null,
@@ -339,7 +339,7 @@
         [['drifter', 8, 1.0], ['puff', 6, 1.4], ['wisp', 12, 0.5]],
         [['shellback', 6, 1.2], ['snuffer', 6, 1.0], ['crawler', 8, 0.9]],
         [['puff', 8, 1.3], ['drifter', 8, 1.0], ['shellback', 6, 1.2], ['snuffer', 4, 1.0]]] },
-    { n: 11, name: 'Everything at Once', sub: 'Every kind of fog, one night', towers: ['harpoon', 'net', 'mortar', 'lamppost', 'bell', 'foghorn', 'tidemill', 'kelp', 'crabpot'], lens: true, tides: 'LLHHHLLLHH', shells: 180, hpGrow: 0.12, bonus: 1.0, cmul: 0.45,
+    { n: 11, name: 'Everything at Once', sub: 'Every kind of fog, one night', towers: ['harpoon', 'net', 'mortar', 'lamppost', 'bell', 'foghorn', 'tidemill', 'kelp', 'crabpot'], lens: true, tides: 'LLHHHLLLHH', shells: 180, hpGrow: 0.08, hpGrow2: 0.0307, bonus: 1.0, cmul: 0.55, wm: [1, 1, 0.45, 0.82, 0.74, 1, 1, 1, 1, 1],
       newTower: null, newEnemy: null,
       reward: { kind: 'pearls', n: 40 },
       waves: [null,
@@ -404,8 +404,13 @@
 
   function buildWaves(daily, night) {
     if (night && night.waves) {
-      var cm = night.cmul || 1;
-      return night.waves.map(function (w) { return w && w.map(function (g) { return [g[0], g[0] === 'fogwhale' ? g[1] : Math.max(1, Math.round(g[1] * cm)), g[2]]; }); });
+      // cmul scales how many fog come; wm is an optional multiplier per wave on top (low early, high late) so the late waves are
+      // the ones that bite: that is where the night's new tower earns its keep
+      var cm = night.cmul || 1, wm = night.wm;
+      return night.waves.map(function (w, wi) {
+        var m = wm && wm[wi - 1] ? wm[wi - 1] : 1, f = cm * Math.sqrt(m), gs = 1 / Math.sqrt(m); // wm raises the density: more fog, closer together
+        return w && w.map(function (g) { return [g[0], g[0] === 'fogwhale' ? g[1] : Math.max(1, Math.round(g[1] * f)), g[0] === 'fogwhale' ? g[2] : g[2] * gs]; });
+      });
     }
     var out = [null], i, j;
     var rng = daily ? mulberry(daily.seed ^ 0x9e3779b9) : null;
@@ -464,7 +469,7 @@
     var G = {
       seed: opts.seed || 1, t: 0, rules: rules, daily: daily, meta: meta,
       night: nightDef ? nightDef.n : 0, nightDef: nightDef, total: nightDef ? nightDef.total : TOTAL_WAVES,
-      towerSet: towerSet.slice(), lensOK: nightDef ? !!nightDef.lens : true, hpGrow: nightDef ? nightDef.hpGrow : 0.21,
+      towerSet: towerSet.slice(), lensOK: nightDef ? !!nightDef.lens : true, hpGrow: nightDef ? nightDef.hpGrow : 0.21, hpGrow2: nightDef && nightDef.hpGrow2 || 0,
       spawnQ: [], millIncome: 0,
       tutorial: !!opts.tutorial,
       phase: 'prep', // prep | wave | victory | defeat
@@ -605,10 +610,12 @@
   }
 
   function hpScale(G) {
-    return (1 + G.hpGrow * (G.wave - 1)) * G.hpMul * (G.storm ? STORM.base + STORM.perWave * Math.max(0, G.wave - STORM.from) : 1);
+    return (1 + G.hpGrow * (G.wave - 1) + G.hpGrow2 * (G.wave - 1) * (G.wave - 1)) * G.hpMul * (G.storm ? STORM.base + STORM.perWave * Math.max(0, G.wave - STORM.from) : 1);
   }
   function mkEnemy(G, type, route, s0) {
-    var d = ENEMY_DEFS[type], sc = hpScale(G), hp = d.hp * sc;
+    var d = ENEMY_DEFS[type], sc = hpScale(G), hp;
+    if (d.boss && G.hpGrow2) sc = 1 + (sc - 1) * 0.5; // campaign nights: late waves get tough fog, but the giant only half as much
+    hp = d.hp * sc;
     var e = {
       id: G.nextId++, type: type, d: d, hp: hp, maxhp: hp, s: s0 || 0, route: route, R: ROUTE[route],
       x: 0, y: 0, dx: 0, dy: 1, slowF: 1, slowT: 0, stun: 0, snare: 0, snareImm: 0, pushes: 0, beamSlow: false, revealUntil: 0,
@@ -809,7 +816,7 @@
             if ((e.x - t.x) * (e.x - t.x) + (e.y - t.y) * (e.y - t.y) > r2h) continue;
             if (e.d.boss) applySlow(e, L.bossSlow, 2.0);
             else if (e.pushes < 3) {
-              e.s = Math.max(0, e.s - L.push * (1 - 0.25 * e.pushes)); e.pushes++;
+              e.s = Math.max(0, e.s - L.push * (1 - 0.25 * e.pushes)); e.pushes++; G.pushN = (G.pushN || 0) + 1;
               pointAt(e.R, e.s, e);
             }
             damage(G, e, L.dmg, false);
@@ -827,7 +834,16 @@
           if (e.d.boss) { applySlow(e, 0.5, 0.3); continue; }
           if (t.cd <= 0 && e.snare <= 0 && !(e.snareImm > 0) && (!kb || e.s > kb.s)) kb = e;
         }
-        if (kb) { kb.snare = L.snare; t.cd = L.recharge; t.fireT = G.t; G.snareN = (G.snareN || 0) + 1; ev(G, { k: 'snare', x: kb.x, y: kb.y, t: t }); }
+        if (kb) {
+          kb.snare = L.snare; t.cd = L.recharge; t.fireT = G.t; G.snareN = (G.snareN || 0) + 1; ev(G, { k: 'snare', x: kb.x, y: kb.y, t: t });
+          if (L.area) { // the trap closes on the whole bunch standing around the first fog
+            for (j = 0; j < G.enemies.length; j++) {
+              e = G.enemies[j];
+              if (e === kb || e.dead || e.d.boss || e.snare > 0 || e.snareImm > 0) continue;
+              if ((e.x - kb.x) * (e.x - kb.x) + (e.y - kb.y) * (e.y - kb.y) <= L.area * L.area) { e.snare = L.snare; G.snareN++; }
+            }
+          }
+        }
         continue;
       }
       if (t.type === 'crabpot') {
@@ -840,7 +856,7 @@
           if (!cb || e.s > cb.s) cb = e;
         }
         if (!cb) { t.cd = 0; continue; }
-        t.cd = L.period; t.fireT = G.t;
+        t.cd = L.period; t.fireT = G.t; G.crabN = (G.crabN || 0) + 1;
         if (!cb.d.boss) cb.snare = Math.max(cb.snare, 0.7);
         damage(G, cb, L.dmg, true, true);
         ev(G, { k: 'crab', t: t, x: cb.x, y: cb.y });

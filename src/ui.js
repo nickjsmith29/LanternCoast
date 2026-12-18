@@ -72,9 +72,9 @@
       case 'mortar': return 'Dmg ' + L.dmg + ' \u00B7 splash ' + L.splash + ' \u00B7 Rng ' + range;
       case 'bell': return 'Pulse ' + L.dmg + ' dmg \u00B7 Rng ' + range + (L.stun ? ' \u00B7 stuns' : '');
       case 'lamppost': return 'Neighbors fire ' + Math.round(L.buff * 100) + '% faster \u00B7 lights hidden fog within ' + L.range;
-      case 'foghorn': return 'Pushes fog back ' + L.push + ' tile every ' + L.period + 's \u00B7 ' + L.dmg + ' dmg \u00B7 Rng ' + range;
+      case 'foghorn': return 'Pushes fog back ' + L.push + ' tiles every ' + L.period + 's \u00B7 ' + L.dmg + ' dmg \u00B7 Rng ' + range;
       case 'tidemill': return '+' + L.income + ' shells after each wave' + (t.wet ? ' (flooded: ' + Math.round(L.income * 0.6) + ')' : '');
-      case 'kelp': return 'Snares the first fog for ' + L.snare + 's \u00B7 recharge ' + L.recharge + 's';
+      case 'kelp': return 'Snares the bunch for ' + L.snare + 's \u00B7 recharge ' + L.recharge + 's';
       case 'crabpot': return 'Grabs and crushes ' + L.dmg + ' dmg every ' + L.period + 's \u00B7 sea lane only';
     }
     return '';
@@ -182,7 +182,7 @@
     setCls($('c-tide'), 'soon', turns === 1, 'soon');
     setCls($('b-fast'), 'on', ui.speed === 2, 'fastOn');
     setText($('v-fast'), ui.speed + 'x', 'fast');
-    if (cache.pz !== ui.paused) { cache.pz = ui.paused; $('i-pause').src = LCArt.src(ui.paused ? 'ui-play' : 'ui-pause'); $('paused').classList.toggle('show', ui.paused); }
+    if (cache.pz !== ui.paused) { cache.pz = ui.paused; $('i-pause').src = LCArt.src(ui.paused ? 'ui-play' : 'ui-pause'); $('paused').classList.toggle('show', ui.paused); document.body.classList.toggle('pz', ui.paused); }
     // beam
     var b = G.beam;
     $('beamfill').style.width = Math.round(b.heat * 100) + '%';
@@ -395,10 +395,10 @@
   // ---------- overlays ----------
   function overlay(html, cls) {
     var o = $('overlay'); o.innerHTML = html; o.classList.add('show'); o.className = 'show' + (cls ? ' ' + cls : '');
-    App.ui.overlayOpen = true;
+    App.ui.overlayOpen = true; document.body.classList.add('ovl'); // the hint bubble waits behind overlays
   }
   UI.closeOverlay = function () {
-    var o = $('overlay'); o.classList.remove('show'); o.className = ''; o.innerHTML = ''; App.ui.overlayOpen = false;
+    var o = $('overlay'); o.classList.remove('show'); o.className = ''; o.innerHTML = ''; App.ui.overlayOpen = false; document.body.classList.remove('ovl');
   };
   function on(sel, fn) { var el = $('overlay').querySelector(sel); if (el) el.addEventListener('click', function (ev) { ev.stopPropagation(); LCA.play('tap'); fn(ev); }); }
   UI.overlay = overlay; UI.on = on; UI.ic = ic;

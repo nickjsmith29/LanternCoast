@@ -6,6 +6,14 @@ import path from 'path';
 // LC_SIM=path/to/sim.js loads a tuned copy of the sim instead, for A/B tests of balance changes.
 export const SIM_PATH = process.env.LC_SIM ? path.resolve(process.env.LC_SIM) : '../../src/sim.js';
 export const LC = require(SIM_PATH);
+// LC_TUNE='{"TOWER_DEFS.tidemill.levels.0.income":35}' patches the loaded sim in place (quick balance probes without editing src/).
+if (process.env.LC_TUNE) {
+  for (const [k, v] of Object.entries(JSON.parse(process.env.LC_TUNE))) {
+    const parts = k.split('.'); let o = LC;
+    for (const q of parts.slice(0, -1)) o = o[q];
+    o[parts[parts.length - 1]] = v;
+  }
+}
 
 export const cfg = { dt: 1 / 60 }; // fixed sim step; 1/60 matches the real game's STEP in src/main.js (override with --dt)
 export const COUNTDOWN = LC.COUNTDOWN || 12;       // auto-start countdown the real game uses between waves
@@ -78,6 +86,31 @@ function waterCoverage(c, r, range) {
   waterCache.set(key, v);
   return v;
 }
+// shooting power (dps) of a tower, for placement scoring
+function towerDps(G, t) {
+  const L = LC.TOWER_DEFS[t.type].levels[t.level];
+  if (t.type === 'bell') return L.dmg / L.pulse * 2;
+  if (t.type === 'net') return 6;
+  if (!L.dmg || !L.rate) return 0;
+  return L.dmg * L.rate * (t.type === 'mortar' ? 1.5 : 1);
+}
+// Foghorn: total dps of the towers that cover the spot enemies are shoved back to, summed over the stretch of route in horn range
+function pushValue(G, c, r, range, push) {
+  const sh = G.towers.filter(t => SHOOTERS.includes(t.type));
+  if (sh.length < 2) return 0;
+  const x = c + 0.5, y = r + 0.5, r2 = range * range;
+  let v = 0;
+  for (const tide of ['low', 'high']) {
+    const R = LC.ROUTE[tide];
+    for (let d = 0; d < R.len; d += 0.25) {
+      const p = LC.pointAt(R, d, {});
+      if ((p.x - x) ** 2 + (p.y - y) ** 2 > r2) continue;
+      const b = LC.pointAt(R, Math.max(0, d - push), {});
+      for (const t of sh) { const tr = LC.towerRange(G, t); if ((t.x - b.x) ** 2 + (t.y - b.y) ** 2 <= tr * tr) v += towerDps(G, t) * 0.25; }
+    }
+  }
+  return v;
+}
 const NEIGH_W = { harpoon: 1, mortar: 1, net: 0.7, bell: 1, foghorn: 0.8, crabpot: 0.8, kelp: 0.3 };
 const SHOOTERS = ['harpoon', 'net', 'mortar', 'bell', 'foghorn', 'crabpot'];
 
@@ -103,8 +136,10 @@ export function rankCells(G, type, opts = {}) {
       const cov = coverageBoth(c, r, 2.6);
       s = opts.smartMill === false ? 1 : 5 - Math.min(5, cov.low) + 0.1; // sand away from the route keeps the good cells for towers
     } else if (type === 'foghorn') {
-      const cov = lateCoverage(c, r, range);
-      s = LC.terrain(c, r) === 'S' && opts.tideAware ? cov.low + 0.6 * cov.high : cov.low + cov.high;
+      // a player puts the horn where the fog it shoves back lands in front of the most guns
+      const pv = pushValue(G, c, r, range, def.levels[0].push);
+      if (pv) { const k = LC.terrain(c, r) === 'S' && opts.tideAware ? 0.8 : 1; s = pv * k; }
+      else { const cov = lateCoverage(c, r, range); s = LC.terrain(c, r) === 'S' && opts.tideAware ? cov.low + 0.6 * cov.high : cov.low + cov.high; }
     } else if (type === 'crabpot') {
       s = waterCoverage(c, r, range);
     } else if (type === 'kelp') {

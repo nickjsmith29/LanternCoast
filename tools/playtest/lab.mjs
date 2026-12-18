@@ -21,7 +21,7 @@ if (argv.includes('--campaign')) {
   const nightsArg = arg('nights', '');
   const nights = nightsArg ? nightsArg.split(',').map(Number).filter(n => n >= 1 && n <= 12) : Array.from({ length: 12 }, (_, i) => i + 1);
   const pArg = arg('personas', CORE.join(',')).split(',');
-  const res = runCampaign({ runs: opts.runs, dt: opts.dt, nights, personas: pArg, ablate: !argv.includes('--no-ablate'), stress: +arg('stress', 1.6) || 1.6 });
+  const res = runCampaign({ runs: opts.runs, dt: opts.dt, nights, personas: pArg, ablate: !argv.includes('--no-ablate'), stress: +arg('stress', 1.3) || 1.3 });
   fs.mkdirSync(opts.out, { recursive: true });
   fs.writeFileSync(path.join(opts.out, 'campaign.md'), renderCampaign(res));
   const slim = { ...res, cell: Object.fromEntries(Object.entries(res.cell).map(([n, o]) => [n, Object.fromEntries(Object.entries(o).map(([id, c]) => [id, { ...c, runs: undefined }]))])) };

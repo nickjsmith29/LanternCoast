@@ -62,7 +62,6 @@
     html += '</div>';
     var lg = Camp.logCount();
     html += '<div class="ns-foot"><div id="ns-msg"></div><div class="modes">' +
-      modeBtn('m-long', 'tower-lighthouse', 'Long Night', Camp.unlocked(12) ? '15 waves' : 'Win night 11', Camp.unlocked(12)) +
       modeBtn('m-storm', 'ui-tide-high', 'Storm Tide', Camp.storm() ? 'best ' + (d.stormStars || 0) + '/3' : 'Win night 12', Camp.storm()) +
       modeBtn('m-daily', 'ui-daily', 'Daily Tide', Camp.daily() ? 'new today' : 'Win night 10', Camp.daily()) +
       '</div><div class="row2"><button class="btn alt sm" id="ns-vil">' + ic('decor-house') + 'Village</button><button class="btn alt sm" id="ns-log">' + BOOK + 'Keeper\'s Log<small>' + lg.have + '/' + lg.all + '</small></button></div></div></div>';
@@ -80,7 +79,6 @@
         UI.startRun('night', k);
       });
     });
-    UI.on('#m-long', function () { if (Camp.unlocked(12)) UI.startRun('night', 12); else msg('Win Night 11 to open The Long Night'); });
     UI.on('#m-storm', function () { if (Camp.storm()) UI.startRun('storm', 12); else msg('Win The Long Night to unlock Storm Tide'); });
     UI.on('#m-daily', function () { if (Camp.daily()) UI.startRun('daily'); else msg('Win Night 10 to unlock the Daily Tide'); });
     UI.on('#ns-vil', function () { UI.showVillage(function () { UI.showNights(back); }); });

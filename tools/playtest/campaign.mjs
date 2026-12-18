@@ -74,14 +74,14 @@ export function runCampaign(opts) {
     for (const n of nights) {
       const T = featured(n);
       if (!T) continue;
-      const N = LC.NIGHTS[n], cm0 = N.cmul || 1;
+      const N = LC.NIGHTS[n], hg0 = N.hpGrow, h20 = N.hpGrow2 || 0;
       for (const p of pers.filter(q => q.id !== 'optimizer')) {
         const runs = [], sRuns = [], sNo = [];
         for (let i = 0; i < opts.runs; i++) runs.push(runGame(p, i, T === 'lens' ? { night: n, noLens: true } : { night: n, ban: [T] }));
-        // stressed night (more fog): shows what the tower is worth once the night bites
-        N.cmul = cm0 * opts.stress;
+        // stressed night (tougher late fog): shows what the tower is worth once the night bites
+        N.hpGrow = hg0 * opts.stress; N.hpGrow2 = h20 * opts.stress;
         for (let i = 0; i < opts.runs; i++) { sRuns.push(runGame(p, i, { night: n })); sNo.push(runGame(p, i, T === 'lens' ? { night: n, noLens: true } : { night: n, ban: [T] })); }
-        N.cmul = cm0;
+        N.hpGrow = hg0; N.hpGrow2 = h20;
         const without = summarize(runs), withT = cell[n][p.id], sw = summarize(sRuns), sn = summarize(sNo);
         ablation.push({ night: n, tower: T, persona: p.id, withWin: withT.win, withLives: withT.lives, withoutWin: without.win, withoutLives: without.lives, sWithWin: sw.win, sWithLives: sw.lives, sNoWin: sn.win, sNoLives: sn.lives });
         process.stderr.write(`ablate night ${n} ${p.id} no-${T}: wins ${pct(without.win)} (with ${pct(withT.win)}) lives ${fmt(without.lives)} (with ${fmt(withT.lives)})\n`);
@@ -125,7 +125,7 @@ export function renderCampaign(res) {
   for (const r of res.impact) L.push(`| ${r.night} ${LC.NIGHTS[r.night].name} | ${r.tower === 'lens' ? 'Lens' : LC.TOWER_DEFS[r.tower].name} | ${LABEL[r.persona]} | ${pct(r.share)} | ${r.prevShare === null ? '-' : pct(r.prevShare)} | ${pct(r.adopted)} | ${r.shift === null ? '-' : fmt(r.shift, 2)} |`);
   if (res.ablation.length) {
     L.push('', '## Ablation: the featured night with and without the new tower', '');
-    L.push(`Normal = the night as shipped. Stressed = the same night with ${res.opts.stress}x the fog, to show what the tower is worth when the night really bites.`, '');
+    L.push(`Normal = the night as shipped. Stressed = the same night with ${res.opts.stress}x the HP growth per wave (late waves tougher), to show what the tower is worth when the night really bites.`, '');
     L.push('| Night | Removed | Persona | Win with | Win without | Lives with | Lives without | Stressed: win with | without | lives with | without |', '|---|---|---|---|---|---|---|---|---|---|---|');
     for (const r of res.ablation) L.push(`| ${r.night} | ${r.tower === 'lens' ? 'Lens' : LC.TOWER_DEFS[r.tower].name} | ${LABEL[r.persona]} | ${pct(r.withWin)} | ${pct(r.withoutWin)} | ${fmt(r.withLives)} | ${fmt(r.withoutLives)} | ${pct(r.sWithWin)} | ${pct(r.sNoWin)} | ${fmt(r.sWithLives)} | ${fmt(r.sNoLives)} |`);
   }

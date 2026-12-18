@@ -121,3 +121,38 @@ Known deviations from the targets:
 - Spend share is under ~15% for Bell (skilled and optimizer never buy it, it is a niche tower once Lamp Post and Foghorn exist), Kelp, Crab Pot and Mill for some personas.
 - Ablation (stressed 1.6x fog) does not show every new tower as a net gain for the casual bot: Foghorn (9.8 vs 14.1 lives) and Tide Mill (9.4 vs 13.4) cost it more than they give on the night they appear (the bot invests shells in them that a mono-Harpoon-minded build would spend on damage), and Kelp (44% vs 100%) clearly hurts the casual bot, though in a fixed-build A/B 2 Kelps beat 1 extra Harpoon. Lamp Post helps the newcomer, Crab Pot is neutral. Bot placement for Kelp and Foghorn is likely worse than a human's; treat these as a to-do for another tuning pass.
 - Full-run lab (not campaign) is unchanged from round 3 except Bell variants (cost 85).
+
+## Campaign tuning
+Numbers: `playtest-out/campaign-r2/campaign.md` (16 runs per cell, optimizer 8, ablation stress 1.6x HP growth) against `campaign-final` before.
+Diagnosis (fixed-build A/B and persona ablations):
+- Foghorn: the tower was fine. In a fixed build a Foghorn on the right tile (1,8 / 1,7) beat the same shells in Harpoons by a lot; the bot put it on prime Harpoon tiles chosen by late-route coverage and bought it as 4th tower at wave 3. Bot fix: placement scores the dps of the guns covering the spot fog is pushed back to, buy after 5 shooters. Numbers were still raised (push 2.6/2.8/3.2 tiles, every 3/2.6/2.2 s, 12/20/32 dmg) because ablation stayed neutral.
+- Tide Mill: the tower was weak, not the bot. At 22/wave a mill needs about 8 waves to beat a Harpoon, and an early mill costs the first high tide. Now cost 55, pays 48/68/94; bots buy it on prep 2 or 3 only while 6+ waves remain.
+- Kelp Snare: the mechanic was weak (one fog per trigger; 2 Kelps lost to 2 Harpoons in a fixed build). Now it snares every fog within 1.3 tiles of the first (`area`), 3.5/4/4.5 s, recharge 2.5/2.5/2.2. Bot Kelps were also scattered by the newcomer; newcomer now uses the same tile scoring.
+- Crab Pot: weak numbers (one hit per 2.8 s) and a bot policy of 2 pots + upgrades before the defence stood; the old Spring Tide also ended on a low tide so the pots were dead weight in the last wave. Now 180/290/430 dmg every 1.9/1.6/1.3 s, night 10 tides LLHHLLHHH, second pot only after 7 shooters.
+- Bell: weak numbers (8 dps area). Now 30/46/68 per 1.1 s, range 1.8/2.0/2.0. Side effect on the classic full run: Bell variants are stronger (No-beam + Bell now wins 8/8, was 0/8); core personas and Storm are unchanged.
+- Lamp Post: fine; it only vanished from builds after night 5, bots now keep one.
+- Common cause: all losses were in waves 3-5 (before the new tower can be afforded) while late waves were free. Nights 5-11 now use `hpGrow2` (HP growth is convex: low early, steep late) and `wm` per-wave multipliers that flatten the early cliffs, so the final waves are where the tower matters. The Fog Whale gets half of that extra HP.
+- Bot policy (campaign only): the night's tower is bought first (casual/skilled two copies, newcomer one) with its first upgrade exempt from the lens fund, earlier unlocks stay in the build once a Mortar and 5 core towers exist; the classic full-run bots are untouched.
+- UI: hint bubble hidden while an overlay or pause is open; the "Long Night" mode button is gone (night 12 card is the Long Night), two mode buttons remain (Storm, Daily).
+- Tools: `LC_TUNE` env (JSON path patches), `runGame` `keep` option, `--stress` now scales HP growth (default 1.3).
+
+Win rate / lives, before (campaign-final) and after:
+
+| Night | Newcomer | Casual | Skilled |
+|---|---|---|---|
+| 4 | 88/12.6 -> 88/12.6 | 100/20 -> 100/20 | 100/20 |
+| 5 | 94/11.5 -> 81/8.5 | 100/19.7 -> 100/17.2 | 100/20 |
+| 6 | 63/4.5 -> 75/4.6 | 100/12.2 -> 100/11.4 | 100/20 |
+| 7 | 56/3.8 -> 69/5.0 | 100/14.9 -> 94/11.3 | 100/20 -> 100/19.9 |
+| 8 | 50/2.8 -> 50/3.8 | 94/10.3 -> 100/14.3 | 100/20 |
+| 9 | 88/6.9 -> 56/5.7 | 94/14.2 -> 81/9.5 | 100/19.4 -> 100/20 |
+| 10 | 63/3.3 -> 31/2.5 | 100/18.1 -> 100/17.1 | 100/20 |
+| 11 | 38/3.1 -> 50/2.0 | 100/15.7 -> 88/6.9 | 100/19.4 -> 100/18.8 |
+| 12 | 56/5.5 -> 63/6.2 | 94/15.5 -> 94/13.1 | 100/19.4 -> 100/20 |
+
+Spend share on the first night (casual / skilled): Bell 30 / 31, Foghorn 32 / 35, Mill 18 / 11, Kelp 23 / 16, Crab Pot 26 / 20 (before 11/0, 11/15, 13/11, 11/8, 8/7). Old towers on nights 9-12 keep harpoon 14-25%, net 6-9%, mortar 7-14%, lamp 5-13%.
+
+Ablation, with vs without, win / lives left, normal (stressed 1.6x in brackets, lives): Bell casual 100/11.4 vs 75/4.6; skilled 20 vs 19.3 (17.2 vs 11.6). Foghorn casual 94/11.3 vs 69/6.9; skilled 19.9 vs 15.4 (16.7 vs 5.4). Mill casual 100/14.3 vs 94/10.7; skilled 20 vs 11.9. Kelp casual 81/9.5 vs 75/3.9; skilled flat at 20 (19.8 vs 19.1 stressed). Crab Pot casual 100/17.1 vs 88/13.6 (stressed 56% vs 38%); skilled flat (19.2 vs 19.9 stressed, slightly worse).
+
+Full-run lab (8 runs) is unchanged from round 3 for newcomer 63%, casual 75/14.8, skilled 100/20, optimizer 100/20, Storm casual 13%, skilled 75%, optimizer 100%.
+Not reached: skilled still loses almost no lives on nights 9-10 (it sits at 20 until night 11), so Kelp and Crab Pot show no skilled margin; the casual-to-skilled gap is too wide for one difficulty setting to bite both. The Optimizer has no ablation run.
