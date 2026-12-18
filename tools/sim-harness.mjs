@@ -55,15 +55,10 @@ const strategies = {
     if (opts.bell) order.splice(4, 0, 'bell');
     let guard = 0;
     while (guard++ < 20) {
-      // abandon quiet sand towers: sell if tide high and many exist
-      if (G.tide === 'high') {
-        const q = G.towers.find(t => LC.isQuiet(G, t));
-        if (q && G.phase === 'prep') { LC.sell(G, q); continue; }
-      }
       const type = order[st.idx % order.length];
       // upgrade policy: after 4 towers prefer upgrading the best
       if (G.towers.length >= Math.min(14, 4 + Math.floor(st.upg / 2))) {
-        const cands = G.towers.filter(t => t.level < 2 && !LC.isQuiet(G, t) && LC.upgradeCost(G, t) <= G.shells);
+        const cands = G.towers.filter(t => t.level < 2 && LC.upgradeCost(G, t) <= G.shells);
         cands.sort((a, b) => (a.level - b.level) || (a.type === 'harpoon' ? -1 : 1));
         if (cands.length) { LC.upgrade(G, cands[0]); st.upg++; continue; }
       }
@@ -83,13 +78,13 @@ const strategies = {
       else LC.setBeam(G, false);
     } else LC.setBeam(G, false);
   },
-  casual(G, st) { // first-timer: random good-ish cells, slow upgrades, short beam bursts, leaves quiet sand towers
+  casual(G, st) { // first-timer: random good-ish cells, slow upgrades, short beam bursts, ignores the tide
     const rng = st.rng || (st.rng = LC.mulberry(11));
     const order = ['harpoon', 'harpoon', 'net', 'harpoon', 'mortar', 'net', 'harpoon', 'mortar'];
     let guard = 0;
     while (guard++ < 8) {
       if (G.towers.length >= 5 && G.towers.length >= 5 + Math.floor(st.upg / 1.5)) {
-        const c = G.towers.filter(t => t.level < 2 && !LC.isQuiet(G, t) && LC.upgradeCost(G, t) <= G.shells);
+        const c = G.towers.filter(t => t.level < 2 && LC.upgradeCost(G, t) <= G.shells);
         if (c.length) { LC.upgrade(G, c[Math.floor(rng() * c.length)]); st.upg++; continue; }
       }
       const type = order[st.idx % order.length];

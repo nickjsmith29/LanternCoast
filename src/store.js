@@ -3,7 +3,7 @@
   'use strict';
   var KEY = 'lantern-coast-v1';
   var mem = null;
-  var data = { pearls: 0, upgrades: {}, stars: 0, tutorialDone: false, muted: false, seen: {}, dailyBest: {}, dailyOverall: 0, runs: 0 };
+  var data = { pearls: 0, upgrades: {}, stars: 0, tutorialDone: false, muted: false, seen: {}, dailyBest: {}, dailyOverall: 0, runs: 0, normalWins: 0, stormStars: 0, stormWins: 0 };
   function load() {
     try {
       var raw = root.localStorage && root.localStorage.getItem(KEY);

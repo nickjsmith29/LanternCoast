@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
 
-  var COLS = 8, ROWS = 13, TOTAL_WAVES = 15;
+  var COLS = 8, ROWS = 13, TOTAL_WAVES = 15, COUNTDOWN = 10;
   var MAP = [
     'DDDDDDDD', 'WWWWWWWW', 'SSSRSWWK', 'SSSSSWWW', 'SSSSSWWK', 'SRSSSKWW', 'SSSSSWWW',
     'GGGGGGGG', 'GGGGGGGG', 'GHGGGGGG', 'GGGGGGLL', 'HGGGHGLL', 'GHGGGHGG'
@@ -99,8 +99,8 @@
       ]
     },
     mortar: {
-      name: 'Mortar', cost: 90, water: false,
-      desc: 'Slow, heavy splash',
+      name: 'Mortar', cost: 100, water: false,
+      desc: 'Slow splash; fast Wisps graze it',
       levels: [
         { dmg: 35, rate: 0.45, range: 3.6, minRange: 1.0, splash: 1.1 },
         { dmg: 60, rate: 0.45, range: 3.6, minRange: 1.0, splash: 1.1, cost: 90 },
@@ -120,29 +120,29 @@
   var TOWER_ORDER = ['harpoon', 'net', 'mortar', 'bell'];
 
   var ENEMY_DEFS = {
-    wisp: { hp: 30, speed: 1.6, reward: 4, lives: 1, armor: 0, r: 0.3, size: 48 },
-    puff: { hp: 110, speed: 0.75, reward: 9, lives: 2, armor: 0, r: 0.36, size: 48 },
-    crawler: { hp: 60, speed: 1.1, reward: 7, lives: 1, armor: 4, r: 0.32, size: 48 },
+    wisp: { hp: 30, speed: 1.6, reward: 4, lives: 1, armor: 0, r: 0.3, size: 48, nimble: true },
+    puff: { hp: 110, speed: 0.75, reward: 9, lives: 2, armor: 0, r: 0.36, size: 48, fluffy: true },
+    crawler: { hp: 60, speed: 1.1, reward: 7, lives: 1, armor: 6, r: 0.32, size: 48 },
     snuffer: { hp: 45, speed: 1.3, reward: 8, lives: 1, armor: 0, r: 0.3, size: 48, hidden: true },
     fogwhale: { hp: 1500, speed: 0.45, reward: 80, lives: 10, armor: 2, r: 0.8, size: 128, boss: true }
   };
 
   // [type, count, gap seconds]
   var WAVES = [null,
-    [['wisp', 8, 1.2]],
+    [['wisp', 7, 1.2], ['puff', 1, 2.2]],
     [['wisp', 10, 1.0], ['puff', 3, 2.2]],
-    [['wisp', 12, 0.9], ['puff', 5, 2.0]],
+    [['wisp', 14, 0.9], ['puff', 3, 2.0]],
     [['wisp', 10, 0.8], ['crawler', 6, 1.6]],
-    [['crawler', 8, 1.4], ['puff', 6, 2.0]],
-    [['wisp', 14, 0.6], ['snuffer', 5, 1.5], ['puff', 4, 2.0]],
-    [['crawler', 10, 1.2], ['snuffer', 8, 1.2]],
+    [['crawler', 6, 1.4], ['puff', 4, 2.0]],
+    [['wisp', 14, 0.6], ['snuffer', 3, 1.5], ['puff', 3, 2.0]],
+    [['crawler', 10, 1.2], ['snuffer', 6, 1.2]],
     [['wisp', 20, 0.3], ['puff', 8, 1.8]],
-    [['puff', 10, 1.6], ['crawler', 10, 1.1], ['snuffer', 6, 1.3]],
+    [['puff', 10, 1.6], ['crawler', 10, 1.1], ['snuffer', 5, 1.3]],
     [['fogwhale', 1, 1], ['wisp', 12, 0.7]],
-    [['crawler', 14, 1.0], ['snuffer', 10, 1.0]],
-    [['puff', 16, 1.3], ['wisp', 12, 0.6]],
+    [['crawler', 14, 1.0], ['snuffer', 8, 1.0]],
+    [['puff', 12, 1.3], ['wisp', 12, 0.6]],
     [['crawler', 18, 0.9], ['snuffer', 12, 0.9], ['wisp', 10, 0.5]],
-    [['puff', 20, 1.1], ['snuffer', 14, 0.9]],
+    [['wisp', 14, 0.4], ['puff', 18, 1.1], ['snuffer', 14, 0.9]],
     [['fogwhale', 1, 1], ['puff', 8, 1.5], ['crawler', 10, 1.0], ['snuffer', 8, 1.0], ['fogwhale', 1, 1], ['wisp', 12, 0.5]]
   ];
 
@@ -165,6 +165,21 @@
     shipwright: { name: 'Shipwright', cost: 30, desc: 'Dock and rock towers +15% range' }
   };
 
+  // Lighthouse Lens tiers, bought in order with shells (cost x G.costMul)
+  var LENS = [
+    { name: 'Lens I', cost: 90, dps: 12, half: 13, cool: 1.4, desc: 'Beam 12 hp/s, cools 40% faster' },
+    { name: 'Clockwork Keeper', cost: 160, dps: 12, half: 16, cool: 1.4, auto: true, autoPower: 0.6, desc: 'Wider cone (16 deg) and an auto beam when you let go: hunts the lead and hidden fog at 60% power' },
+    { name: 'Master Lens', cost: 300, dps: 16, half: 19, cool: 1.4, auto: true, autoPower: 0.8, desc: 'Cone 19 deg, beam 16 hp/s, auto beam at 80% power' }
+  ];
+  var BEAM_BASE = { dps: 8, half: 13 };
+  // Storm Tide: fog HP multiplier starts at base and climbs per wave after STORM.from; fog moves a little faster
+  var STORM = { base: 1.0, from: 11, perWave: 0.24, speed: 1.04, lives: 15 };
+  var EARLY_BONUS = 10; // extra wave-clear shells on waves 1-5 so a first build can keep up
+  var FLUFFY_HARPOON = 0.65, NIMBLE_SPLASH = 0.5; // non-piercing harpoon vs puffs; mortar shell splash vs wisps
+  var SPLASH_FALLOFF = 0.4; // mortar blasts hit the edge of the circle at 60% damage
+  var FOG_SPEED = 1.1; // all fog moves 10% faster than the ENEMY_DEFS speeds (shorter waves, less dead time)
+  var AUTO_STOP = 0.9, AUTO_RESUME = 0.3, HIDDEN_REVEAL = 3;
+
   function dailyInfo(dateStr) {
     var rng = mulberry(hashStr('lantern-' + dateStr));
     var pool = DAILY_RULES.map(function (r) { return r.id; });
@@ -181,10 +196,10 @@
     var swaps = { wisp: 'crawler', crawler: 'puff', puff: 'wisp' };
     for (i = 1; i <= TOTAL_WAVES; i++) {
       var groups = WAVES[i].map(function (g) { return g.slice(); });
-      var gapScale = Math.max(0.55, 1 - 0.035 * (i - 1));
+      var gapScale = Math.max(0.45, 1 - 0.05 * (i - 1));
       for (j = 0; j < groups.length; j++) {
         if (groups[j][0] !== 'fogwhale') groups[j][2] = groups[j][2] * gapScale;
-        if (groups[j][0] !== 'fogwhale' && i >= 5) groups[j][1] = Math.round(groups[j][1] * (1 + 0.16 * (i - 4)));
+        if (groups[j][0] !== 'fogwhale' && i >= 5) groups[j][1] = Math.round(groups[j][1] * (1 + 0.11 * (groups[j][0] === 'snuffer' ? 0.5 : 1) * (i - 4)));
       }
       if (daily) {
         for (j = 0; j < groups.length; j++) {
@@ -231,17 +246,18 @@
       tutorial: !!opts.tutorial,
       phase: 'prep', // prep | wave | victory | defeat
       wave: 0, tide: 'low', tideAnim: 0, // tideAnim 0 = dry, 1 = flooded
-      lives: 20 + (meta.seawall ? 5 : 0),
+      storm: !!opts.storm && !daily, lens: 0,
+      lives: (opts.storm && !daily ? STORM.lives : 20) + (meta.seawall ? 5 : 0),
       shells: Math.round((130 + (meta.netloft ? 30 : 0)) * (rules.lean ? 0.75 : 1)),
       costMul: rules.bounty ? 1.2 : 1, rewardMul: rules.bounty ? 1.3 : 1,
-      hpMul: rules.heavy ? 1.25 : 1, speedMul: rules.swift ? 1.2 : 1,
+      hpMul: (rules.heavy ? 1.25 : 1) * (daily ? 1.15 : 1), speedMul: FOG_SPEED * (rules.swift ? 1.2 : 1) * (opts.storm && !daily ? STORM.speed : 1),
       towers: [], grid: [], enemies: [], projs: [], queue: [], ev: [],
       nextId: 1, countdown: 0, countdownOn: false, countdownHold: false,
-      beam: { want: false, on: false, angle: -Math.PI / 2, heat: 0, over: false },
+      beam: { want: false, on: false, auto: false, autoOn: true, angle: -Math.PI / 2, heat: 0, over: false },
       waves: buildWaves(daily), snaps: [], rewound: false, wavesCleared: 0,
       leaks: 0, kills: 0, lampLit: LAMPS.map(function () { return true; }),
       clearedFlags: [], noEvents: !!opts.noEvents, waveT: 0, bellOK: !!(meta.chapel || daily),
-      shake: 0
+      shake: 0, seen: {}
     };
     for (var r = 0; r < ROWS; r++) { G.grid.push(new Array(COLS).fill(null)); }
     G.tide = tideFor(G, 1);
@@ -264,7 +280,23 @@
     if (G.meta.shipwright) { var ch = terrain(t.c, t.r); if (ch === 'K' || ch === 'R') r *= 1.15; }
     return r;
   }
-  function isQuiet(G, t) { return G.tide === 'high' && terrain(t.c, t.r) === 'S'; }
+  // Sand towers are waterlogged at high tide: they still fire, 40% slower.
+  function isWaterlogged(G, t) { return G.tide === 'high' && terrain(t.c, t.r) === 'S'; }
+  function lensCost(G) { return G.lens >= LENS.length ? null : Math.round(LENS[G.lens].cost * G.costMul); }
+  function buyLens(G) {
+    var c = lensCost(G);
+    if (c === null || G.shells < c) return false;
+    G.shells -= c; G.lens++;
+    ev(G, { k: 'lens', n: G.lens });
+    return true;
+  }
+  // current beam numbers: dps (hp/s), half cone (degrees), cooling multiplier, auto flag
+  function beamStats(G) {
+    var n = G.lens | 0;
+    if (!n) return { dps: BEAM_BASE.dps, half: BEAM_BASE.half, cool: 1, auto: false, autoPower: 0 };
+    var L = LENS[n - 1];
+    return { dps: L.dps, half: L.half, cool: L.cool, auto: !!L.auto, autoPower: L.autoPower || 0.6 };
+  }
 
   function canPlace(G, type, c, r) {
     if (c < 0 || r < 0 || c >= COLS || r >= ROWS) return { ok: false, reason: 'off' };
@@ -316,7 +348,7 @@
   // ---- waves ----
   function snapshot(G, w) {
     return {
-      wave: w, shells: G.shells, lives: G.lives, tide: G.tide, wavesCleared: G.wavesCleared,
+      wave: w, shells: G.shells, lives: G.lives, tide: G.tide, wavesCleared: G.wavesCleared, lens: G.lens,
       towers: G.towers.map(function (t) { return { type: t.type, c: t.c, r: t.r, level: t.level, spent: t.spent }; })
     };
   }
@@ -341,7 +373,7 @@
 
   function spawn(G, type) {
     var d = ENEMY_DEFS[type];
-    var hp = d.hp * (1 + 0.12 * (G.wave - 1)) * G.hpMul;
+    var hp = d.hp * (1 + 0.21 * (G.wave - 1)) * G.hpMul * (G.storm ? STORM.base + STORM.perWave * Math.max(0, G.wave - STORM.from) : 1);
     var route = G.tide === 'high' ? 'high' : 'low';
     var e = {
       id: G.nextId++, type: type, d: d, hp: hp, maxhp: hp, s: 0, route: route, R: ROUTE[route],
@@ -350,6 +382,7 @@
     };
     pointAt(e.R, 0, e);
     G.enemies.push(e);
+    if (!G.seen[type]) { G.seen[type] = true; ev(G, { k: 'first', type: type }); }
     if (d.boss) { G.shake = Math.max(G.shake, 0.6); ev(G, { k: 'boss' }); }
     return e;
   }
@@ -363,16 +396,22 @@
     e.hp -= dmg; e.flash = 1;
     if (e.hp <= 0) killEnemy(G, e);
   }
+  // exact damage over time (the beam): no armor, no minimum hit, independent of the step size
+  function rawDamage(G, e, amt) {
+    if (e.dead) return;
+    e.hp -= amt;
+    if (e.hp <= 0) killEnemy(G, e);
+  }
   function killEnemy(G, e) {
     if (e.dead) return;
     e.dead = true;
-    var rw = Math.round(e.d.reward * G.rewardMul);
+    var rw = Math.round(e.d.reward * G.rewardMul * (G.wave >= 8 ? 0.45 : 1));
     G.shells += rw; G.kills++;
     ev(G, { k: 'kill', x: e.x, y: e.y, reward: rw, type: e.type, boss: !!e.d.boss });
   }
 
-  function predict(e, tau) {
-    var sp = e.d.speed * currentSpeedFactor(e) ;
+  function predict(e, tau, sm) {
+    var sp = e.d.speed * (sm || 1) * currentSpeedFactor(e);
     return pointAt(e.R, Math.min(e.R.len, e.s + sp * tau), {});
   }
   var _nm = 0;
@@ -388,33 +427,62 @@
     if (dur > e.slowT) e.slowT = dur;
   }
 
+  // Auto aim (Clockwork Keeper): hidden fog nobody has revealed first, else the most advanced enemy.
+  function autoTarget(G) {
+    var best = null, bh = false, bs = -1;
+    for (var i = 0; i < G.enemies.length; i++) {
+      var e = G.enemies[i];
+      if (e.dead) continue;
+      var h = !!e.hidden && e.revealUntil <= G.t;
+      if (h && !bh) { best = e; bh = true; bs = e.s; }
+      else if (h === bh && e.s > bs) { best = e; bs = e.s; }
+    }
+    return best;
+  }
+
   function beamUpdate(G, dt) {
-    var b = G.beam, cool = 0.4 * (G.meta.lamp ? 1.35 : 1) * (G.rules.bright ? 2 : 1);
-    var active = b.want && !b.over && G.phase !== 'victory' && G.phase !== 'defeat';
+    var b = G.beam, bs = beamStats(G);
+    var cool = 0.4 * (G.meta.lamp ? 1.35 : 1) * (G.rules.bright ? 2 : 1) * bs.cool;
+    var live = G.phase !== 'victory' && G.phase !== 'defeat';
+    var manual = b.want && !b.over && live, auto = false, power = 1;
+    if (!manual && bs.auto && live && !b.over) {
+      // never hard-overheats: stop at 0.9 heat, resume at 0.3
+      if (b.heat >= AUTO_STOP) b.autoOn = false; else if (b.heat <= AUTO_RESUME) b.autoOn = true;
+      var tg = b.want ? null : autoTarget(G);
+      if (tg && !b.want) {
+        var want = Math.atan2(tg.y - LAMP_POS.y, tg.x - LAMP_POS.x), diff = want - b.angle;
+        while (diff > Math.PI) diff -= 2 * Math.PI;
+        while (diff < -Math.PI) diff += 2 * Math.PI;
+        var mx = 5 * dt;
+        b.angle += Math.abs(diff) <= mx ? diff : (diff > 0 ? mx : -mx);
+        auto = b.autoOn; power = bs.autoPower;
+      }
+    }
+    var active = manual || auto;
     if (active) {
       b.heat += 0.25 * dt;
-      if (b.heat >= 1) { b.heat = 1; b.over = true; active = false; ev(G, { k: 'overheat' }); }
+      if (b.heat >= 1) { b.heat = 1; b.over = true; active = false; auto = false; ev(G, { k: 'overheat' }); }
     } else {
       b.heat = Math.max(0, b.heat - cool * dt);
       if (b.over && b.heat <= 0) { b.over = false; }
     }
-    b.on = active;
+    b.on = active; b.auto = active && auto;
     var i, e;
     for (i = 0; i < G.enemies.length; i++) G.enemies[i].beamSlow = false;
     if (!active) return;
-    var ca = Math.cos(b.angle), sa = Math.sin(b.angle), cosHalf = Math.cos(13 * Math.PI / 180);
+    var ca = Math.cos(b.angle), sa = Math.sin(b.angle), half = bs.half * Math.PI / 180;
     for (i = 0; i < G.enemies.length; i++) {
       e = G.enemies[i];
+      if (e.dead) continue;
       var dx = e.x - LAMP_POS.x, dy = e.y - LAMP_POS.y, d = Math.sqrt(dx * dx + dy * dy);
       if (d > 14 || d < 0.01) continue;
       var cosA = (dx * ca + dy * sa) / d;
       // widen slightly by enemy radius
       var ang = Math.acos(Math.min(1, cosA));
-      var halfW = 13 * Math.PI / 180 + Math.atan2(e.d.r, d);
+      var halfW = half + Math.atan2(e.d.r, d);
       if (ang <= halfW) {
-        e.beamSlow = true; e.revealUntil = G.t + 0.25;
-        damage(G, e, 8 * dt, true);
-        e.flash = Math.max(e.flash, 0.0);
+        e.beamSlow = true; e.revealUntil = Math.max(e.revealUntil, G.t + HIDDEN_REVEAL);
+        rawDamage(G, e, bs.dps * power * dt);
       }
     }
   }
@@ -436,10 +504,9 @@
     for (i = 0; i < G.towers.length; i++) {
       t = G.towers[i]; L = lvl(t);
       t.flash = Math.max(0, t.flash - dt * 3);
-      t.quiet = isQuiet(G, t);
-      if (t.quiet) continue;
+      t.wet = isWaterlogged(G, t);
       var range = towerRange(G, t);
-      t.cd -= dt;
+      t.cd -= dt * (t.wet ? 0.6 : 1);
       if (t.type === 'bell') {
         var r2 = range * range, any = false;
         for (j = 0; j < G.enemies.length; j++) {
@@ -473,7 +540,7 @@
       } else if (t.type === 'mortar') {
         var dist = Math.sqrt((e.x - t.x) * (e.x - t.x) + (e.y - t.y) * (e.y - t.y));
         var fl = Math.max(0.35, dist / 5.5);
-        var pp = predict(e, fl);
+        var pp = predict(e, fl, G.speedMul);
         var tdx = pp.x - t.x, tdy = pp.y - t.y, td = Math.sqrt(tdx * tdx + tdy * tdy);
         if (td > range) { var k = range / td; pp.x = t.x + tdx * k; pp.y = t.y + tdy * k; td = range; }
         if (td < (L.minRange || 0)) { pp.x = t.x + tdx / (td || 1) * L.minRange; pp.y = t.y + tdy / (td || 1) * L.minRange; td = L.minRange; }
@@ -491,7 +558,7 @@
       if (e.dead) continue;
       var dx = e.x - x, dy = e.y - y;
       if (dx * dx + dy * dy <= r2 + e.d.r * e.d.r * 0.5) {
-        damage(G, e, dmg, false);
+        damage(G, e, !slow ? dmg * (e.d.nimble ? NIMBLE_SPLASH : 1) * (1 - SPLASH_FALLOFF * Math.min(1, Math.sqrt(dx * dx + dy * dy) / r)) : dmg, !!slow); // nets are nets: their splash ignores armor; wisps slip out of mortar blasts
         if (slow) applySlow(e, slow, slowT);
       }
     }
@@ -515,7 +582,7 @@
         p.ang = Math.atan2(dy, dx);
         if (d <= stp + 0.05) {
           if (tgt && !tgt.dead) {
-            if (p.kind === 'harpoon') { damage(G, tgt, p.dmg, p.pierce); ev(G, { k: 'hit', x: tgt.x, y: tgt.y }); }
+            if (p.kind === 'harpoon') { damage(G, tgt, (!p.pierce && tgt.d.fluffy) ? p.dmg * FLUFFY_HARPOON : p.dmg, p.pierce); ev(G, { k: 'hit', x: tgt.x, y: tgt.y }); }
           }
           if (p.kind === 'net') {
             splash(G, p.tx, p.ty, p.L.splash, p.L.dmg, p.L.slow, p.L.slowT);
@@ -587,7 +654,7 @@
   function endWave(G) {
     var w = G.wave;
     G.wavesCleared = Math.max(G.wavesCleared, w);
-    var bonus = Math.round((20 + 3 * w) * (G.rules.calm ? 1.5 : 1));
+    var bonus = Math.round((20 + w + (w <= 5 ? EARLY_BONUS : w <= 10 ? 6 : 0)) * (G.rules.calm ? 1.5 : 1));
     G.shells += bonus;
     G.projs.length = 0;
     for (var k = 0; k < G.lampLit.length; k++) G.lampLit[k] = true;
@@ -597,7 +664,7 @@
     var nt = tideFor(G, w + 1);
     if (nt !== G.tide) { G.tide = nt; ev(G, { k: 'tide', tide: nt }); }
     var manual = (w + 1) === 1 || (G.tutorial && w + 1 <= 3);
-    G.countdownOn = !manual; G.countdown = 12;
+    G.countdownOn = !manual; G.countdown = COUNTDOWN;
   }
 
   function setBeam(G, want, angle) {
@@ -619,10 +686,10 @@
       var t = { id: G.nextId++, type: o.type, c: o.c, r: o.r, x: o.c + 0.5, y: o.r + 0.5, level: o.level, spent: o.spent, cd: 0.3, angle: -Math.PI / 2, flash: 0, born: G.t };
       G.towers.push(t); G.grid[o.r][o.c] = t;
     });
-    G.shells = s.shells; G.lives = Math.max(s.lives, 8); G.wave = w - 1; G.wavesCleared = s.wavesCleared;
+    G.shells = s.shells; G.lens = s.lens || 0; G.lives = Math.max(s.lives, 8); G.wave = w - 1; G.wavesCleared = s.wavesCleared;
     G.tide = s.tide; G.tideAnim = s.tide === 'high' ? 1 : 0;
     G.phase = 'prep'; G.countdownOn = false; G.countdown = 0;
-    G.beam.heat = 0; G.beam.over = false; G.beam.want = false;
+    G.beam.heat = 0; G.beam.over = false; G.beam.want = false; G.beam.on = false; G.beam.auto = false; G.beam.autoOn = true;
     for (var k = 0; k < G.lampLit.length; k++) G.lampLit[k] = true;
     ev(G, { k: 'rewind' });
     return true;
@@ -634,7 +701,7 @@
     if (won) { stars = 1; if (G.lives >= 15) stars++; if (!G.rewound) stars++; }
     var pearls = G.wavesCleared + (won ? 10 : 0) + (G.daily ? 5 : 0);
     var score = 100 * G.wavesCleared + 20 * G.lives + (won ? 500 : 0);
-    return { won: won, stars: stars, pearls: pearls, score: score, waves: G.wavesCleared, lives: G.lives, rewound: G.rewound };
+    return { won: won, stars: stars, pearls: pearls, score: score, waves: G.wavesCleared, lives: G.lives, rewound: G.rewound, storm: !!G.storm };
   }
 
   function shareText(G) {
@@ -645,7 +712,7 @@
   }
 
   var LC = {
-    COLS: COLS, ROWS: ROWS, TOTAL_WAVES: TOTAL_WAVES, MAP: MAP, HOUSES: HOUSES, HOUSE_BUILDINGS: HOUSE_BUILDINGS,
+    COLS: COLS, ROWS: ROWS, COUNTDOWN: COUNTDOWN, TOTAL_WAVES: TOTAL_WAVES, MAP: MAP, HOUSES: HOUSES, HOUSE_BUILDINGS: HOUSE_BUILDINGS,
     LAMPS: LAMPS, LAMP_POS: LAMP_POS, ROUTES: ROUTES, ROUTE: ROUTE, TOWER_DEFS: TOWER_DEFS, TOWER_ORDER: TOWER_ORDER,
     ENEMY_DEFS: ENEMY_DEFS, UPGRADES: UPGRADES, DAILY_RULES: DAILY_RULES, WAVES: WAVES,
     mulberry: mulberry, hashStr: hashStr, pointAt: pointAt, isRouteCell: isRouteCell, terrain: terrain,
@@ -653,7 +720,8 @@
     setBeam: setBeam, canPlace: canPlace, cellAllows: cellAllows, towerCost: towerCost, upgradeCost: upgradeCost,
     sellValue: sellValue, towerRange: towerRange, tideFor: tideFor, tideTurnsIn: tideTurnsIn, lvl: lvl,
     canRewind: canRewind, rewindTarget: rewindTarget, rewind: rewind, result: result, shareText: shareText,
-    dailyInfo: dailyInfo, ruleName: ruleName, isTargetable: isTargetable, isQuiet: isQuiet
+    dailyInfo: dailyInfo, ruleName: ruleName, isTargetable: isTargetable, isWaterlogged: isWaterlogged,
+    LENS: LENS, lensCost: lensCost, buyLens: buyLens, beamStats: beamStats
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = LC;
   else root.LC = LC;

@@ -13,11 +13,12 @@ Plain JS + canvas, no dependencies. Portrait phone first, works on desktop too.
 ## Controls
 
 - Tap a tower card, then a glowing tile to build. Tap a placed tower to upgrade or sell it.
-- Press and drag on the board (away from towers) to aim the lighthouse beam. It slows fog, reveals Snuffers and burns. Don't overheat it.
+- Press and drag on the board (away from towers) to aim the lighthouse beam. It slows fog, reveals Snuffers (they stay revealed for 3 s) and burns. Don't overheat it.
+- Tap the beam meter to open the Lighthouse Lens panel: Lens I 90 shells (stronger, cools faster), Lens II 160 "Clockwork Keeper" (wider cone, and the beam aims itself at 60% power when you let go), Lens III 300 (stronger beam, auto at 80%).
 - Next wave button starts the wave (calling early pays +1 shell per remaining countdown second). Pause, 1x/2x speed and menu are in the top bar.
-- Tide: waves 4-6 and 10-12 are high tide. Sand floods, sand towers go quiet and the fog uses the sea lane.
+- Tide: waves 4-6 and 10-12 are high tide. Sand floods (no building there), sand towers get waterlogged and fire 40% slower, and the fog uses the sea lane.
 - Second Tide: when the fog reaches the village you may rewind once per run.
-- Village: pearls from runs rebuild houses for permanent perks. Daily Tide: a seeded daily run with two rule twists and a shareable result.
+- Village: pearls from runs rebuild houses for permanent perks. Daily Tide: a seeded daily run with two rule twists and a shareable result. Storm Tide (unlocked by your first win): fog is a little faster, gets much tougher in the last waves, and you start with 15 lives; its stars are tracked separately.
 
 ## Build and test
 
@@ -25,6 +26,17 @@ Plain JS + canvas, no dependencies. Portrait phone first, works on desktop too.
 node tools/build.mjs        # -> dist/lantern-coast.html
 node tools/sim-harness.mjs  # headless balance harness (optional arg: runs per strategy)
 node tools/smoke.mjs        # Playwright smoke test of dist (optional: --w 1280 --h 800); screenshots go to shots/
+```
+
+## AI playtester
+
+`.claude/agents/playtester.md` is a Claude Code agent that plays the game and reports on mechanics and fun
+(ask Claude Code to "run the playtester agent"). It uses two tools you can also run by hand:
+
+```
+node tools/playtest/lab.mjs [--runs 8] [--out playtest-out]           # 23 bot personas headless, ~15 s -> lab.md + lab.json
+node tools/playtest/browser-play.mjs [--persona skilled|newcomer]     # plays the real build with taps and drags, screenshots + log
+LC_SIM=/tmp/my-sim.js node tools/playtest/lab.mjs --out playtest-out/ab   # A/B a tuned copy of src/sim.js
 ```
 
 Layout: `src/sim.js` (pure deterministic logic, Node-runnable), `src/render.js` (canvas), `src/ui.js` (HUD, overlays, input, tutorial),
