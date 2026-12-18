@@ -115,7 +115,7 @@ await page.evaluate(() => { LCUI.startRun('daily'); }); await sleep(800); await 
 await page.evaluate(() => { const G = App.G; G.wavesCleared = 12; G.lives = 7; G.phase = 'defeat'; G.rewound = true; LCUI.onEvent({ k: 'defeat' }); });
 await sleep(1500); await shot(page, '14-daily-results');
 await page.evaluate(() => { LCS.data.normalWins = 1; LCUI.startRun('storm'); }); await sleep(600);
-check(await page.evaluate(() => App.G.storm && App.G.hpMul > 1.3 && App.G.lives <= 20), 'storm run starts');
+check(await page.evaluate(() => App.G.storm && App.G.speedMul > 1.1 && App.G.lives <= 20), 'storm run starts');
 await shot(page, '14b-storm-start');
 await page.evaluate(() => { LCUI.startRun('normal'); const G = App.G; G.wavesCleared = 15; G.wave = 15; G.lives = 16; G.phase = 'victory'; LCUI.showResults(); });
 await sleep(500); await shot(page, '15-victory');

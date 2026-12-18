@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
 
-  var COLS = 8, ROWS = 13, TOTAL_WAVES = 15;
+  var COLS = 8, ROWS = 13, TOTAL_WAVES = 15, COUNTDOWN = 10;
   var MAP = [
     'DDDDDDDD', 'WWWWWWWW', 'SSSRSWWK', 'SSSSSWWW', 'SSSSSWWK', 'SRSSSKWW', 'SSSSSWWW',
     'GGGGGGGG', 'GGGGGGGG', 'GHGGGGGG', 'GGGGGGLL', 'HGGGHGLL', 'GHGGGHGG'
@@ -122,7 +122,7 @@
   var ENEMY_DEFS = {
     wisp: { hp: 30, speed: 1.6, reward: 4, lives: 1, armor: 0, r: 0.3, size: 48 },
     puff: { hp: 110, speed: 0.75, reward: 9, lives: 2, armor: 0, r: 0.36, size: 48, fluffy: true },
-    crawler: { hp: 60, speed: 1.1, reward: 7, lives: 1, armor: 8, r: 0.32, size: 48 },
+    crawler: { hp: 60, speed: 1.1, reward: 7, lives: 1, armor: 6, r: 0.32, size: 48 },
     snuffer: { hp: 45, speed: 1.3, reward: 8, lives: 1, armor: 0, r: 0.3, size: 48, hidden: true },
     fogwhale: { hp: 1500, speed: 0.45, reward: 80, lives: 10, armor: 2, r: 0.8, size: 128, boss: true }
   };
@@ -134,15 +134,15 @@
     [['wisp', 12, 0.9], ['puff', 5, 2.0]],
     [['wisp', 10, 0.8], ['crawler', 6, 1.6]],
     [['crawler', 8, 1.4], ['puff', 6, 2.0]],
-    [['wisp', 14, 0.6], ['snuffer', 5, 1.5], ['puff', 4, 2.0]],
-    [['crawler', 10, 1.2], ['snuffer', 8, 1.2]],
+    [['wisp', 14, 0.6], ['snuffer', 4, 1.5], ['puff', 4, 2.0]],
+    [['crawler', 10, 1.2], ['snuffer', 6, 1.2]],
     [['wisp', 20, 0.3], ['puff', 8, 1.8]],
-    [['puff', 10, 1.6], ['crawler', 10, 1.1], ['snuffer', 6, 1.3]],
+    [['puff', 10, 1.6], ['crawler', 10, 1.1], ['snuffer', 5, 1.3]],
     [['fogwhale', 1, 1], ['wisp', 12, 0.7]],
     [['crawler', 14, 1.0], ['snuffer', 10, 1.0]],
     [['puff', 16, 1.3], ['wisp', 12, 0.6]],
     [['crawler', 18, 0.9], ['snuffer', 12, 0.9], ['wisp', 10, 0.5]],
-    [['puff', 20, 1.1], ['snuffer', 14, 0.9]],
+    [['wisp', 14, 0.4], ['puff', 18, 1.1], ['snuffer', 14, 0.9]],
     [['fogwhale', 1, 1], ['puff', 8, 1.5], ['crawler', 10, 1.0], ['snuffer', 8, 1.0], ['fogwhale', 1, 1], ['wisp', 12, 0.5]]
   ];
 
@@ -167,11 +167,14 @@
 
   // Lighthouse Lens tiers, bought in order with shells (cost x G.costMul)
   var LENS = [
-    { name: 'Lens I', cost: 120, dps: 12, half: 13, cool: 1.4, desc: 'Beam 12 hp/s, cools 40% faster' },
-    { name: 'Lens II', cost: 250, dps: 16, half: 19, cool: 1.4, desc: 'Wider cone (19 deg), beam 16 hp/s' },
-    { name: 'Clockwork Keeper', cost: 450, dps: 16, half: 19, cool: 1.4, auto: true, desc: 'Auto beam when you let go: hunts the lead and hidden fog at 60% power' }
+    { name: 'Lens I', cost: 100, dps: 12, half: 13, cool: 1.4, desc: 'Beam 12 hp/s, cools 40% faster' },
+    { name: 'Lens II', cost: 200, dps: 16, half: 19, cool: 1.4, desc: 'Wider cone (19 deg), beam 16 hp/s' },
+    { name: 'Clockwork Keeper', cost: 350, dps: 16, half: 19, cool: 1.4, auto: true, desc: 'Auto beam when you let go: hunts the lead and hidden fog at 60% power' }
   ];
   var BEAM_BASE = { dps: 8, half: 13 };
+  // Storm Tide: fog HP multiplier starts at base and climbs per wave after STORM.from; fog moves a little faster
+  var STORM = { base: 1.05, from: 11, perWave: 0.27, speed: 1.04, lives: 15 };
+  var FOG_SPEED = 1.1; // all fog moves 10% faster than the ENEMY_DEFS speeds (shorter waves, less dead time)
   var AUTO_POWER = 0.6, AUTO_STOP = 0.9, AUTO_RESUME = 0.3, HIDDEN_REVEAL = 3;
 
   function dailyInfo(dateStr) {
@@ -190,10 +193,10 @@
     var swaps = { wisp: 'crawler', crawler: 'puff', puff: 'wisp' };
     for (i = 1; i <= TOTAL_WAVES; i++) {
       var groups = WAVES[i].map(function (g) { return g.slice(); });
-      var gapScale = Math.max(0.55, 1 - 0.035 * (i - 1));
+      var gapScale = Math.max(0.45, 1 - 0.05 * (i - 1));
       for (j = 0; j < groups.length; j++) {
         if (groups[j][0] !== 'fogwhale') groups[j][2] = groups[j][2] * gapScale;
-        if (groups[j][0] !== 'fogwhale' && i >= 5) groups[j][1] = Math.round(groups[j][1] * (1 + 0.11 * (i - 4)));
+        if (groups[j][0] !== 'fogwhale' && i >= 5) groups[j][1] = Math.round(groups[j][1] * (1 + 0.11 * (groups[j][0] === 'snuffer' ? 0.5 : 1) * (i - 4)));
       }
       if (daily) {
         for (j = 0; j < groups.length; j++) {
@@ -241,10 +244,10 @@
       phase: 'prep', // prep | wave | victory | defeat
       wave: 0, tide: 'low', tideAnim: 0, // tideAnim 0 = dry, 1 = flooded
       storm: !!opts.storm && !daily, lens: 0,
-      lives: (opts.storm && !daily ? 15 : 20) + (meta.seawall ? 5 : 0),
+      lives: (opts.storm && !daily ? STORM.lives : 20) + (meta.seawall ? 5 : 0),
       shells: Math.round((130 + (meta.netloft ? 30 : 0)) * (rules.lean ? 0.75 : 1)),
       costMul: rules.bounty ? 1.2 : 1, rewardMul: rules.bounty ? 1.3 : 1,
-      hpMul: (rules.heavy ? 1.25 : 1) * (daily ? 1.15 : 1) * (opts.storm && !daily ? 1.35 : 1), speedMul: rules.swift ? 1.2 : 1,
+      hpMul: (rules.heavy ? 1.25 : 1) * (daily ? 1.15 : 1), speedMul: FOG_SPEED * (rules.swift ? 1.2 : 1) * (opts.storm && !daily ? STORM.speed : 1),
       towers: [], grid: [], enemies: [], projs: [], queue: [], ev: [],
       nextId: 1, countdown: 0, countdownOn: false, countdownHold: false,
       beam: { want: false, on: false, auto: false, autoOn: true, angle: -Math.PI / 2, heat: 0, over: false },
@@ -367,7 +370,7 @@
 
   function spawn(G, type) {
     var d = ENEMY_DEFS[type];
-    var hp = d.hp * (1 + 0.12 * (G.wave - 1)) * G.hpMul;
+    var hp = d.hp * (1 + 0.21 * (G.wave - 1)) * G.hpMul * (G.storm ? STORM.base + STORM.perWave * Math.max(0, G.wave - STORM.from) : 1);
     var route = G.tide === 'high' ? 'high' : 'low';
     var e = {
       id: G.nextId++, type: type, d: d, hp: hp, maxhp: hp, s: 0, route: route, R: ROUTE[route],
@@ -399,13 +402,13 @@
   function killEnemy(G, e) {
     if (e.dead) return;
     e.dead = true;
-    var rw = Math.round(e.d.reward * G.rewardMul * (G.wave >= 8 ? 0.8 : 1));
+    var rw = Math.round(e.d.reward * G.rewardMul * (G.wave >= 8 ? 0.45 : 1));
     G.shells += rw; G.kills++;
     ev(G, { k: 'kill', x: e.x, y: e.y, reward: rw, type: e.type, boss: !!e.d.boss });
   }
 
-  function predict(e, tau) {
-    var sp = e.d.speed * currentSpeedFactor(e) ;
+  function predict(e, tau, sm) {
+    var sp = e.d.speed * (sm || 1) * currentSpeedFactor(e);
     return pointAt(e.R, Math.min(e.R.len, e.s + sp * tau), {});
   }
   var _nm = 0;
@@ -534,7 +537,7 @@
       } else if (t.type === 'mortar') {
         var dist = Math.sqrt((e.x - t.x) * (e.x - t.x) + (e.y - t.y) * (e.y - t.y));
         var fl = Math.max(0.35, dist / 5.5);
-        var pp = predict(e, fl);
+        var pp = predict(e, fl, G.speedMul);
         var tdx = pp.x - t.x, tdy = pp.y - t.y, td = Math.sqrt(tdx * tdx + tdy * tdy);
         if (td > range) { var k = range / td; pp.x = t.x + tdx * k; pp.y = t.y + tdy * k; td = range; }
         if (td < (L.minRange || 0)) { pp.x = t.x + tdx / (td || 1) * L.minRange; pp.y = t.y + tdy / (td || 1) * L.minRange; td = L.minRange; }
@@ -552,7 +555,7 @@
       if (e.dead) continue;
       var dx = e.x - x, dy = e.y - y;
       if (dx * dx + dy * dy <= r2 + e.d.r * e.d.r * 0.5) {
-        damage(G, e, dmg, false);
+        damage(G, e, dmg, !!slow); // nets are nets: their splash ignores armor
         if (slow) applySlow(e, slow, slowT);
       }
     }
@@ -648,7 +651,7 @@
   function endWave(G) {
     var w = G.wave;
     G.wavesCleared = Math.max(G.wavesCleared, w);
-    var bonus = Math.round((20 + 2 * w) * (G.rules.calm ? 1.5 : 1));
+    var bonus = Math.round((20 + w) * (G.rules.calm ? 1.5 : 1));
     G.shells += bonus;
     G.projs.length = 0;
     for (var k = 0; k < G.lampLit.length; k++) G.lampLit[k] = true;
@@ -658,7 +661,7 @@
     var nt = tideFor(G, w + 1);
     if (nt !== G.tide) { G.tide = nt; ev(G, { k: 'tide', tide: nt }); }
     var manual = (w + 1) === 1 || (G.tutorial && w + 1 <= 3);
-    G.countdownOn = !manual; G.countdown = 12;
+    G.countdownOn = !manual; G.countdown = COUNTDOWN;
   }
 
   function setBeam(G, want, angle) {
@@ -706,7 +709,7 @@
   }
 
   var LC = {
-    COLS: COLS, ROWS: ROWS, TOTAL_WAVES: TOTAL_WAVES, MAP: MAP, HOUSES: HOUSES, HOUSE_BUILDINGS: HOUSE_BUILDINGS,
+    COLS: COLS, ROWS: ROWS, COUNTDOWN: COUNTDOWN, TOTAL_WAVES: TOTAL_WAVES, MAP: MAP, HOUSES: HOUSES, HOUSE_BUILDINGS: HOUSE_BUILDINGS,
     LAMPS: LAMPS, LAMP_POS: LAMP_POS, ROUTES: ROUTES, ROUTE: ROUTE, TOWER_DEFS: TOWER_DEFS, TOWER_ORDER: TOWER_ORDER,
     ENEMY_DEFS: ENEMY_DEFS, UPGRADES: UPGRADES, DAILY_RULES: DAILY_RULES, WAVES: WAVES,
     mulberry: mulberry, hashStr: hashStr, pointAt: pointAt, isRouteCell: isRouteCell, terrain: terrain,

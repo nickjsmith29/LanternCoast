@@ -8,7 +8,7 @@ export const SIM_PATH = process.env.LC_SIM ? path.resolve(process.env.LC_SIM) : 
 export const LC = require(SIM_PATH);
 
 export const cfg = { dt: 1 / 60 }; // fixed sim step; 1/60 matches the real game's STEP in src/main.js (override with --dt)
-export const COUNTDOWN = 12;       // auto-start countdown the real game uses between waves
+export const COUNTDOWN = LC.COUNTDOWN || 12;       // auto-start countdown the real game uses between waves
 
 // ---- small utils -------------------------------------------------------------------
 export function gauss(rng) { // standard normal from a uniform rng

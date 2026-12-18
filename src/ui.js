@@ -297,7 +297,7 @@
         break;
       case 'first':
         if (!G.daily) {
-          if (e.type === 'crawler') UI.toast('Armored: Mortars and upgraded Harpoons crack them', 'warn', 3600);
+          if (e.type === 'crawler') UI.toast('Armored: Mortars, Nets, the beam and upgraded Harpoons get through', 'warn', 3600);
           else if (e.type === 'puff') UI.toast('Fluffy: Nets and Mortars work best', 'warn', 3600);
         }
         break;
@@ -354,7 +354,7 @@
   function stormUnlocked() { var d = LCS.data; return (d.normalWins || 0) > 0 || (d.stars || 0) > 0; }
   function stormBtn() {
     var u = stormUnlocked(), d = LCS.data;
-    return '<button class="btn alt storm" id="o-storm"' + (u ? '' : ' disabled') + '><span>Storm Tide<small>' + (u ? 'Fog +35% HP, 15 lives \u00B7 best ' + (d.stormStars || 0) + '/3 stars' : 'Win a run to unlock') + '</small></span></button>';
+    return '<button class="btn alt storm" id="o-storm"' + (u ? '' : ' disabled') + '><span>Storm Tide<small>' + (u ? 'Tougher, faster fog, 15 lives \u00B7 best ' + (d.stormStars || 0) + '/3 stars' : 'Win a run to unlock') + '</small></span></button>';
   }
   function showResults() {
     var G = App.G, r = LC.result(G), d = LCS.data;
@@ -472,7 +472,7 @@
     cache = {}; tut.on = tutorial; tut.key = null;
     buildShop();
     if (daily) UI.toast('Daily Tide: ' + daily.rules.map(LC.ruleName).join(' \u00B7 '), 'tide', 4200);
-    if (storm) UI.toast('Storm Tide: fog has 35% more HP, 15 lives', 'warn', 4200);
+    if (storm) UI.toast('Storm Tide: faster fog that toughens late, 15 lives', 'warn', 4200);
     if (tutorial) tutorialFor(1);
   };
 

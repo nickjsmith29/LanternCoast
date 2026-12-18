@@ -1,5 +1,5 @@
 // Aggregation, heuristic flags and markdown rendering for the playtest lab.
-import { LC, stats, mean, fmt } from './common.mjs';
+import { LC, COUNTDOWN, stats, mean, fmt } from './common.mjs';
 
 const W = LC.TOTAL_WAVES;
 const PW_KEYS = ['livesLost', 'tension', 'past75', 'shells0', 'unspent', 'dur', 'deadFrac', 'beamOn', 'overheats', 'wet', 'lens',
@@ -294,7 +294,7 @@ export function renderMarkdown(ctx) {
   L.push('- **tension**: max fraction of the route travelled by any enemy during the wave (1.00 = something leaked). **past75**: enemies that got beyond 75% of the route.');
   L.push('- **unspent**: shells left after the prep phase (hoarding / nothing to buy). **rich**: distinct affordable meaningful actions at prep start = affordable tower types with a good cell + upgradable towers.');
   L.push('- **dead%**: share of wave time with zero enemies on the board. **beam s**: seconds the beam was on. **oh**: overheats.');
-  L.push('- Session minutes = sim time at 1x + assumed prep time (wave 1: 1.5x build time, later waves 12 s auto countdown, or the build time if the bot calls the wave early; skilled personas bank the remaining countdown as shells). Build time assumed: newcomer 15 s, casual 10 s, skilled 8 s, beam-only 4 s.');
+  L.push('- Session minutes = sim time at 1x + assumed prep time (wave 1: 1.5x build time, later waves ' + COUNTDOWN + ' s auto countdown, or the build time if the bot calls the wave early; skilled personas bank the remaining countdown as shells). Build time assumed: newcomer 15 s, casual 10 s, skilled 8 s, beam-only 4 s.');
   L.push('- Rewind (Second Tide) is used automatically on the first defeat. Replayed waves are excluded from per-wave stats.');
   L.push('- Ablation = rerun of the skilled bot with one thing banned; it is a marginal-value estimate, not exact damage attribution.');
   L.push('');

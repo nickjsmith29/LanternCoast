@@ -101,13 +101,13 @@ Enemies glow (draw them after the night overlay so they read as cool lights in t
 | --- | --- | --- | --- | --- | --- | --- |
 | Wisp | enemy-wisp | 30 | 1.6 | 4 | 1 | fast |
 | Puff | enemy-puff | 110 | 0.75 | 9 | 2 | tanky |
-| Crawler | enemy-crawler | 60 | 1.1 | 7 | 1 | armor 4 (flat reduction per hit, min 1) |
+| Crawler | enemy-crawler | 60 | 1.1 | 7 | 1 | armor 6 (flat reduction per hit, min 1; Net splash, the beam and L3 Harpoon ignore it) |
 | Snuffer | enemy-snuffer | 45 | 1.3 | 8 | 1 | hidden: towers can't target it unless revealed by beam or a Bell Buoy in range; drawn at 35% alpha when hidden; snuffs out decor lamps it passes (cosmetic, relit at wave end) |
 | Fog Whale | enemy-fogwhale | 1500 | 0.45 | 80 | 10 | boss, armor 2, drawn at 128x96 game size |
 
 ## Waves (15) and economy
 Start: 20 lives, 130 shells. Wave clear bonus: 20 + 3*wave. Calling the next wave early gives +1 shell per
-remaining countdown second. Between waves a 12 s countdown auto-starts the next wave, EXCEPT before wave 1 and
+remaining countdown second. Between waves a 10 s countdown auto-starts the next wave, EXCEPT before wave 1 and
 during tutorial waves (1-3), which wait for the Next Wave button. Waves should last ~30-45 s at 1x.
 Suggested composition (groups run in sequence; tune with the harness):
 1: 8 wisp. 2: 10 wisp, 3 puff. 3: 12 wisp, 5 puff. 4 (first high tide): 10 wisp, 6 crawler.

@@ -48,6 +48,13 @@ export function beamTick(G, st, rng, mode) {
     const bm = st.bm || (st.bm = { until: 0, next: 0 });
     const lead = anyLead(G);
     if (b.over || !lead) { LC.setBeam(G, false); return; }
+    // everybody holds the beam on the giant Fog Whale, easing off before it overheats
+    const boss = live.find(e => e.d.boss);
+    if (boss) {
+      if (b.heat > 0.85) bm.cool = true; else if (b.heat < 0.4) bm.cool = false;
+      if (bm.cool) { LC.setBeam(G, false); return; }
+      LC.setBeam(G, true, lampAngle(boss.x, boss.y) + (rng() - 0.5) * 0.2); return;
+    }
     if (G.t < bm.until) { LC.setBeam(G, true, lampAngle(lead.x, lead.y) + (rng() - 0.5) * 0.3); return; }
     if (G.t >= bm.next) { bm.until = G.t + 1.5; bm.next = G.t + 5; LC.setBeam(G, true, lampAngle(lead.x, lead.y) + (rng() - 0.5) * 0.3); return; }
     LC.setBeam(G, false);
@@ -58,11 +65,25 @@ export function beamTick(G, st, rng, mode) {
     // Short (1 s) bursts, only once something is >50% along the route, aimed at where the
     // lead was one tick ago (reaction delay) with large noise (sigma 0.3 rad vs 0.23 rad cone).
     const bm = st.bm || (st.bm = { until: 0, next: 0, lives: G.lives, prev: null });
-    const lead = visibleLead(G);
+    // Real players do notice faded Snuffers (the lamps go out): about half of them get a flick of the beam.
+    const nt = bm.notice || (bm.notice = {});
+    let lead = null;
+    for (const e of G.enemies) {
+      if (e.dead) continue;
+      let seen = LC.isTargetable(G, e);
+      if (!seen && e.type === 'snuffer') { if (nt[e.id] === undefined) nt[e.id] = rng() < 0.5; seen = nt[e.id]; }
+      if (seen && (!lead || e.s > lead.s)) lead = e;
+    }
     const panic = G.lives < bm.lives; bm.lives = G.lives;
     const aimPt = bm.prev || lead;
     bm.prev = lead ? { x: lead.x, y: lead.y } : null;
     if (b.over || !lead) { LC.setBeam(G, false); return; }
+    // the giant Fog Whale is hard to miss: hold the beam on it (same aim noise and delay), easing off before it overheats
+    if (lead.d.boss && lead.s / lead.R.len > 0.2) {
+      if (b.heat > 0.85) bm.cool = true; else if (b.heat < 0.4) bm.cool = false;
+      if (!bm.cool) { LC.setBeam(G, true, lampAngle(aimPt.x, aimPt.y) + gauss(rng) * 0.3); return; }
+      LC.setBeam(G, false); return;
+    }
     if (panic && G.t >= bm.next) { bm.until = G.t + 2; bm.next = G.t + 4; }
     else if (lead.s / lead.R.len > 0.5 && G.t >= bm.next) { bm.until = G.t + 1; bm.next = G.t + 4 + rng() * 3; }
     if (G.t < bm.until) LC.setBeam(G, true, lampAngle(aimPt.x, aimPt.y) + gauss(rng) * 0.3);
@@ -77,7 +98,7 @@ export function beamTick(G, st, rng, mode) {
 //      lens: 'skilled'|'casual'|'newcomer'|'beamonly'|'none'  (when to buy Lighthouse Lens tiers)
 // ======================================================================================
 const ORDER = ['harpoon', 'net', 'harpoon', 'mortar', 'harpoon', 'mortar', 'net', 'harpoon', 'mortar', 'harpoon'];
-const ORDER_BELL = ['harpoon', 'bell', 'net', 'harpoon', 'mortar', 'bell', 'harpoon', 'mortar', 'net', 'harpoon', 'bell'];
+const ORDER_BELL = ['harpoon', 'net', 'harpoon', 'mortar', 'bell', 'harpoon', 'mortar', 'bell', 'net', 'harpoon', 'bell'];
 const ALL = ['harpoon', 'net', 'mortar', 'bell'];
 const UP_PRIO = { harpoon: 0, mortar: 1, bell: 2, net: 3 };
 
@@ -88,15 +109,15 @@ export function build(G, st, act, rng, cfg) {
   let order = (cfg.order || (G.bellOK ? ORDER_BELL : ORDER)).filter(t => allowed.includes(t));
   if (!order.length) order = allowed.slice();
   if (!order.length) return;
-  const reserve = cfg.reserve || 0;
+  let reserve = cfg.reserve || 0;
 
   let upgLeft = Infinity;
-  if (cfg.upgrade === 'newcomer') upgLeft = (G.towers.length >= 4 && rng() < 0.5) ? 1 : 0;
+  if (cfg.upgrade === 'newcomer') upgLeft = (G.towers.length >= 4 && rng() < 0.7) ? 2 : 0;
 
   const wantUpgrade = n => {
     switch (cfg.upgrade) {
       case 'skilled': return n >= Math.min(cfg.maxTowers, 4 + Math.floor(st.upg / 2));
-      case 'casual': return n >= 5 && n >= 5 + Math.floor(st.upg / 1.5);
+      case 'casual': return n >= 5 && n >= Math.min(cfg.maxTowers, 5 + Math.floor(st.upg / 1.5)); // keeps upgrading once the tower cap is reached (a human with spare shells does)
       case 'newcomer': return upgLeft > 0;
       case 'first': return n >= Math.min(3, cfg.maxTowers);
       default: return false;
@@ -106,6 +127,8 @@ export function build(G, st, act, rng, cfg) {
     return t.level < 2 && LC.upgradeCost(G, t) <= G.shells - reserve;
   });
 
+  if (cfg.lens === 'skilled' || cfg.lens === 'casual') buyLenses(G, act, cfg);
+  if (cfg.lens === 'skilled' && st.safe !== false) reserve = Math.max(reserve, lensSaving(G, cfg)); // saving up for the next lens
   let fails = 0;
   for (let guard = 0; guard < (cfg.maxActions || 40); guard++) {
     const n = G.towers.length;
@@ -133,32 +156,37 @@ export function build(G, st, act, rng, cfg) {
     }
     if (!acted) break;
   }
-  buyLenses(G, act, cfg, reserve);
+  if (cfg.lens !== 'skilled' && cfg.lens !== 'casual') buyLenses(G, act, cfg);
 }
 
-// Lens policy. Called after the tower spending so lenses are a sink for leftovers, never a replacement for defence.
-function buyLenses(G, act, cfg, reserve) {
-  const mode = cfg.lens || 'none';
-  if (mode === 'none') return;
+// Lens policy. A skilled player treats the lens as part of the build order and saves up for it (skipping a tower or
+// two); everybody else buys it with leftovers. Returns the shells that must stay unspent for the next tier, or 0.
+function lensPlan(G, mode) {
+  const cost = LC.lensCost(G);
+  if (cost === null || mode === 'none') return null;
+  const tier = G.lens + 1, n = G.towers.length, w = G.wave + 1;
+  let want = false, keep = 0;
+  if (mode === 'skilled') {
+    // Lens I when the first defence stands and beam fog is near (wave 5), II mid-run (wave 8), Clockwork Keeper late (wave 11)
+    want = tier === 1 ? n >= 5 && w >= 5 : tier === 2 ? n >= 7 && w >= 8 : n >= 9 && w >= 11;
+    keep = tier === 1 ? 15 : tier === 2 ? 20 : 30;
+  } else if (mode === 'casual') {
+    // Lens I once snuffers and crawlers have shown up (wave 7), II from wave 10, III only when comfortably rich; never saves up
+    want = n >= 6 && (tier === 1 ? w >= 7 : tier === 2 ? w >= 10 : w >= 12);
+    keep = tier === 1 ? 30 : tier === 2 ? 40 : 100;
+  } else if (mode === 'newcomer') { want = tier === 1; keep = 200; }
+  else if (mode === 'beamonly') { want = true; keep = 0; }
+  return want ? { cost, keep, save: mode === 'skilled' } : null;
+}
+function buyLenses(G, act, cfg) {
   for (let guard = 0; guard < 3; guard++) {
-    const cost = LC.lensCost(G);
-    if (cost === null) return;
-    const tier = G.lens + 1, left = G.shells - cost;
-    let ok = false;
-    if (mode === 'skilled') {
-      // towers mostly upgraded (or capped out) and a reserve left for the next wave
-      const n = G.towers.length, up = G.towers.filter(t => t.level >= 1).length;
-      ok = n >= 5 && up >= 0.6 * n && left >= 60;
-    } else if (mode === 'casual') {
-      // late game only: Lens I / II from wave 8, Lens III only when comfortably rich
-      ok = G.wave + 1 >= 8 && (tier <= 2 ? left >= 40 : left >= 150);
-    } else if (mode === 'newcomer') {
-      ok = tier === 1 && left >= 200;
-    } else if (mode === 'beamonly') {
-      ok = left >= 0; // nothing else to spend on
-    }
-    if (!ok || !act.lens()) return;
+    const p = lensPlan(G, cfg.lens || 'none');
+    if (!p || G.shells - p.cost < p.keep || !act.lens()) return;
   }
+}
+function lensSaving(G, cfg) { // shells to hold back this prep while saving for the next lens tier
+  const p = lensPlan(G, cfg.lens || 'none');
+  return p && p.save && G.shells - p.cost < p.keep ? p.cost + p.keep : 0;
 }
 
 // ======================================================================================
@@ -246,8 +274,8 @@ export function personas() {
     maxTowers: 12, upgrade: 'newcomer', maxActions: 6
   });
   const casualCfg = () => ({
-    allowed: ALL, order: ['harpoon', 'harpoon', 'net', 'harpoon', 'mortar', 'net', 'harpoon', 'mortar'], reserve: 10, topN: 12, uniform: true, tideAware: true, spread: false,
-    lens: 'casual', maxTowers: 12, upgrade: 'casual', maxActions: 8
+    allowed: ALL, order: ['harpoon', 'harpoon', 'net', 'harpoon', 'mortar', 'net', 'harpoon', 'mortar'], reserve: 10, topN: 5, uniform: true, tideAware: true, spread: true,
+    lens: 'casual', maxTowers: 14, upgrade: 'casual', maxActions: 8
   });
 
   list.push(mk({ id: 'newcomer', label: 'Newcomer', buildSec: 15, tickEvery: 0.5, beam: 'newcomer', cfg: newcomerCfg }));
@@ -273,6 +301,9 @@ export function personas() {
   // Storm Tide (enemy HP x1.35, 15 lives)
   list.push(mk({ id: 'storm-casual', label: 'Casual, Storm Tide', group: 'storm', storm: true, buildSec: 10, tickEvery: 0.5, beam: 'casual', midBuild: true, cfg: casualCfg }));
   list.push(mk({ id: 'storm-skilled', label: 'Skilled, Storm Tide', group: 'storm', storm: true, callEarly: true, midBuild: true }));
+  list.push(mk({ id: 'storm-optimizer', label: 'Optimizer, Storm Tide', group: 'storm', storm: true, callEarly: true, beam: 'perfect', prep: optimizerPrep }));
+  list.push(mk({ id: 'storm-mono-harpoon', label: 'Harpoon-only, Storm Tide', group: 'storm', storm: true, callEarly: true, midBuild: true, cfg: () => skilledCfg({ allowed: ['harpoon'] }) }));
+  list.push(mk({ id: 'storm-mono-mortar', label: 'Mortar-only, Storm Tide', group: 'storm', storm: true, callEarly: true, midBuild: true, cfg: () => skilledCfg({ allowed: ['mortar'] }) }));
 
   // Monoculture probes (skilled policy, restricted)
   const probe = (id, label, over, extra) => list.push(mk(Object.assign({ id, label, group: 'probe', callEarly: true, midBuild: true, cfg: () => skilledCfg(over) }, extra || {})));

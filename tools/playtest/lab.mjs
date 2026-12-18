@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Playtest lab: runs scripted personas against src/sim.js and writes lab.json + lab.md.
-// Usage: node tools/playtest/lab.mjs [--runs N] [--out DIR] [--dt S]
+// Usage: node tools/playtest/lab.mjs [--runs N] [--out DIR] [--dt S] [--only id1,id2]
 // A/B a balance change: copy src/sim.js, edit the copy, run with LC_SIM=path/to/copy.js
 import fs from 'fs';
 import path from 'path';
@@ -15,7 +15,8 @@ const opts = { runs: Math.max(1, +arg('runs', 8) || 8), out: arg('out', 'playtes
 cfg.dt = opts.dt;
 
 const t0 = Date.now();
-const list = personas();
+const only = arg('only', '').split(',').filter(Boolean);
+const list = personas().filter(p => !only.length || only.includes(p.id));
 const runsBy = {};
 for (const p of list) {
   runsBy[p.id] = [];
