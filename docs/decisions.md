@@ -5,7 +5,7 @@ Choices made while building the first playable (spec: `docs/build-spec.md`).
 ## Rules and sim
 - Tide flips when a wave is cleared (entering the build phase of wave 4, 7, 10, 13), not at the instant the wave starts. Players see the new route and flooded beach before building, and enemies never share the map with a tide change. The HUD tide chip counts "in N" waves, and "next wave" plus a banner appear during the wave before a turn.
 - Spring Tide (daily) flips every 2 waves (low, low, high, high...).
-- Beam: reveal lasts 0.25 s after leaving the cone, damage ignores armor (it is a damage-over-time), enemy radius widens the cone slightly. Lamp origin is (7.0, 10.4) so it matches the lamp in the lighthouse art (spec said ~10.2).
+- Beam (current numbers: see Round 1 below): reveal lasts 0.25 s after leaving the cone, damage ignores armor (it is a damage-over-time), enemy radius widens the cone slightly. Lamp origin is (7.0, 10.4) so it matches the lamp in the lighthouse art (spec said ~10.2).
 - Net slow and beam slow combine multiplicatively with a 25% speed floor; net slows do not stack (strongest wins).
 - Mortar leads moving targets using the route, and lands where it is aimed (splash hits hidden enemies too).
 - Rewind (Second Tide) restores the snapshot from the start of wave max(1, N-1) but guarantees at least 8 lives, otherwise a rewind into a 2-life state is pointless. Waves cleared are restored to the snapshot value.
@@ -29,3 +29,19 @@ Choices made while building the first playable (spec: `docs/build-spec.md`).
 - Fonts (Fredoka, Nunito) are loaded at runtime from Google Fonts with system fallbacks, so offline or blocked fonts never break layout.
 - Village upgrades are bought with pearls and applied at the start of the next normal run.
 - Tutorial progress is stored in localStorage (`seen` flags plus `tutorialDone` after wave 5 or the first finished run).
+
+## Round 1 playtest changes
+Playtest findings and the owner's comments (holding the beam all game is excessive; flipping the tide by selling sand towers is a chore) led to these changes.
+- Beam damage bug: damage() clamps each hit to >= 1, so the beam did 1/dt hp/s (60 hp/s in game, 7.5x the design). The beam now uses an exact path (`rawDamage`): 8 hp/s base whatever the step size, no armor, no minimum hit. The lab's integrity probe checks this.
+- Snuffers stay revealed for 3 s after the beam touches them (was 0.25 s), so a quick flick works instead of holding. Bell reveal is unchanged.
+- Lighthouse Lens: a shell sink and new beam abilities, three tiers bought in order (costs x costMul); `G.lens` is saved in the Second Tide snapshot.
+  Lens I 120 (12 hp/s, cooling +40%), Lens II 250 (cone half-width 13 to 19 degrees, 16 hp/s), Lens III "Clockwork Keeper" 450 (auto mode).
+  Auto mode runs only while the player is not holding the beam: it turns (5 rad/s max) to the hidden, unrevealed enemy furthest along, else the most advanced enemy, at 60% damage, stops at heat 0.9 and resumes at 0.3, so it never hard-overheats. A player hold always wins and is full power.
+  UI: the beam meter is tappable and opens a lens panel in the bottom panel area; the meter shows the tier ("Beam II", an AUTO badge) and a "Lens <cost>" chip that glows when affordable. A one-time toast appears the first time Lens I is affordable.
+- Tide without chores: sand towers are no longer silenced at high tide. They are waterlogged: fire rate and bell pulse rate x0.6 (blue tint and ripples). Building on sand at high tide is still blocked and the route still switches. Nobody needs to sell towers before a flip any more.
+- Tower counters: Crawler armor 4 to 8 (the beam ignores it; piercing Harpoon L3, Mortar and Bell handle it, Net damage is clamped to 1). Puffs are fluffy: non-piercing harpoon hits deal 50%. First-appearance toasts per enemy type in a normal run (not Daily): Crawlers "Armored...", Puffs "Fluffy...". Snuffers keep their tutorial bubble and the Fog Whale its toast.
+- Storm Tide: unlocked by the first normal-mode win (`normalWins` in the store; an old save with stars > 0 counts). Enemy HP x1.35, 15 starting lives (Sea Wall still adds 5), village upgrades apply, best stars kept in `stormStars` separately from `stars`. Buttons on the menu and end overlay; locked shows "Win a run to unlock". Daily Tide enemies get HP x1.15 on top of their rules.
+- Economy: kill rewards x0.8 from wave 8 on; wave clear bonus 20 + 3w became 20 + 2w.
+- First minute: wave 1 is 7 wisps then 1 puff. The first tutorial bubbles (build, press play, upgrade) sit at the bottom of the board above the bottom bar so the top rows stay visible while placing.
+- Session length: late waves were too long (casual about 15 min at 1x, target 8-12). Per-wave count growth from wave 5 is +11% per wave over 4 (was +16%); gap scaling is unchanged.
+- Playtest tools: bots know the lenses (skilled buys with cost + 60 reserve once most towers are upgraded, casual buys Lens I/II from wave 8 and III when rich, newcomer Lens I only when 200 shells above cost, beam-only buys whatever it can, no-beam buys none), the sell-before-tide logic is gone, personas storm-casual and storm-skilled were added, and the report has waterlogged and lens tables. browser-play buys lenses through the real UI only.

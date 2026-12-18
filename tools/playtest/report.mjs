@@ -2,7 +2,7 @@
 import { LC, stats, mean, fmt } from './common.mjs';
 
 const W = LC.TOTAL_WAVES;
-const PW_KEYS = ['livesLost', 'tension', 'past75', 'shells0', 'unspent', 'dur', 'deadFrac', 'beamOn', 'overheats', 'quiet',
+const PW_KEYS = ['livesLost', 'tension', 'past75', 'shells0', 'unspent', 'dur', 'deadFrac', 'beamOn', 'overheats', 'wet', 'lens',
   'sold', 'kills', 'earned', 'spent', 'towers', 'towerLevels', 'earlyBonus'];
 
 // ---- aggregation -----------------------------------------------------------------------
@@ -26,6 +26,9 @@ export function aggregate(personas, runsBy) {
       rewindFrom: rw.map(r => r.rewind.fromWave),
       finalTowers: stats(runs.map(r => r.finalTowers)), finalLevels: stats(runs.map(r => r.finalLevels)),
       finalShells: stats(runs.map(r => r.finalShells)),
+      finalLens: stats(runs.map(r => r.lens || 0)),
+      // mean wave at which lens tier k was first owned (at the start of a wave), over runs that got there
+      lensWave: [1, 2, 3].map(k => stats(runs.map(r => { const e = r.waves.find(x => (x.lensEnd || 0) >= k); return e ? e.w : null; }))),
       perWave: []
     };
     for (let w = 1; w <= W; w++) {
@@ -51,8 +54,8 @@ export function aggregate(personas, runsBy) {
 }
 
 // ---- sim integrity probe -------------------------------------------------------------------
-// Beam damage should be 8 hp/s. damage() clamps every hit to >= 1, so a per-step hit of 8*dt
-// is promoted to 1 and the effective dps is 1/dt. Measured here from outside the sim.
+// Beam damage should be exactly 8 hp/s (no lens) whatever the step size. (An old bug clamped every hit to
+// >= 1 so the real dps was 1/dt.) Measured here from outside the sim on a stationary target.
 export function beamProbe(dt) {
   const G = LC.newGame({ seed: 1, noEvents: true });
   const R = LC.ROUTE.low;
@@ -76,9 +79,9 @@ export function computeFlags(A, ctx) {
 
   // sim integrity
   const dpsA = ctx.beamDps30, dpsB = ctx.beamDps60;
-  if (dpsA > 8 * 1.5) add('WARN', 'Beam damage depends on frame rate (likely sim bug)',
-    `Spec says the beam does 8 hp/s, but damage() clamps every hit to >= 1. Measured on a stationary target: ${fmt(dpsA, 1)} hp/s at dt=${fmt(ctx.opts.dt, 4)} and ${fmt(dpsB, 1)} hp/s at dt=1/60 (1/dt). ` +
-    `All results use dt=${fmt(ctx.opts.dt, 4)}, so the beam is ~${fmt(dpsA / 8, 1)}x stronger than designed, and a 60 fps client gets ~${fmt(dpsB / dpsA, 1)}x more than a 30 fps one. Treat beam-related findings (beam-only, no-beam, skilled invincibility) as inflated until fixed. Rerun with --dt 0.125 for a rough 'beam as designed' sensitivity run (beam is then ~8 hp/s; other timing is coarser).`);
+  if (Math.abs(dpsA - 8) > 0.4 || Math.abs(dpsB - 8) > 0.4) add('WARN', 'Beam damage is not 8 hp/s (sim bug)',
+    `Measured on a stationary target: ${fmt(dpsA, 2)} hp/s at dt=${fmt(ctx.opts.dt, 4)} and ${fmt(dpsB, 2)} hp/s at dt=1/60, expected 8 (no lens). Beam findings are unreliable until this matches.`);
+  else add('OK', 'Beam damage is frame-rate independent', `${fmt(dpsA, 2)} hp/s at dt=${fmt(ctx.opts.dt, 4)} and ${fmt(dpsB, 2)} hp/s at dt=1/60 (design 8 hp/s).`);
 
   // boring stretch
   const coreIds = ['newcomer', 'casual', 'skilled', 'optimizer', 'nobeam'].filter(id => A[id]);
@@ -119,7 +122,7 @@ export function computeFlags(A, ctx) {
   const winners = monos.filter(id => A[id].winRate >= 0.5);
   if (winners.length) add('WARN', 'Dominant / degenerate strategies exist',
     winners.map(id => `${A[id].label}: wins ${pct(A[id].winRate)}, lives ${fmt(A[id].lives.mean, 1)}, towers ${fmt(A[id].finalTowers.mean, 1)}`).join('; ') +
-    '. These probes use the skilled beam policy, so check the beam bug flag; a single-type army that wins means tower variety is optional.');
+    '. These probes use the skilled beam policy, so check the beam integrity flag; a single-type army that wins means tower variety is optional.');
   const weakMono = monos.filter(id => A[id].winRate < 0.5);
   if (weakMono.length) add('INFO', 'Monocultures that fail (variety matters there)', weakMono.map(id => `${A[id].label}: wins ${pct(A[id].winRate)}, cleared ${fmt(A[id].cleared.mean, 1)}`).join('; ') + '.');
 
@@ -166,6 +169,25 @@ export function computeFlags(A, ctx) {
   }
 
   // beam
+  // lens as a shell sink
+  const lensRows = ['newcomer', 'casual', 'skilled', 'optimizer', 'beamonly'].filter(id => A[id]);
+  if (lensRows.length) add('INFO', 'Lighthouse Lens uptake', lensRows.map(id => {
+    const a = A[id], lw = a.lensWave.map((x, i) => x.n ? `L${i + 1}@w${fmt(x.mean, 1)}` : null).filter(Boolean).join(' ') || 'never';
+    return `${id}: end tier ${fmt(a.finalLens.mean, 1)} (${lw})`;
+  }).join('; ') + '.');
+  if (A.skilled && A.skilled.finalLens.mean < 1) add('WARN', 'Skilled never gets a lens', `Mean end tier ${fmt(A.skilled.finalLens.mean, 2)}: the lens is not reachable as a sink for a strong player, or the bot policy is too conservative.`);
+  if (A.newcomer && A.newcomer.finalLens.mean > 0.5) add('INFO', 'Newcomers buy lenses', `Newcomer mean end tier ${fmt(A.newcomer.finalLens.mean, 2)} (policy: Lens I only when very rich).`);
+  // storm vs normal
+  for (const [sid, nid] of [['storm-casual', 'casual'], ['storm-skilled', 'skilled']]) {
+    if (!A[sid] || !A[nid]) continue;
+    add('INFO', `Storm Tide vs normal (${nid})`, `Normal: wins ${pct(A[nid].winRate)}, cleared ${fmt(A[nid].cleared.mean, 1)}, lives ${fmt(A[nid].lives.mean, 1)}. Storm: wins ${pct(A[sid].winRate)}, cleared ${fmt(A[sid].cleared.mean, 1)}, lives ${fmt(A[sid].lives.mean, 1)}.`);
+    if (A[sid].winRate >= 0.9 && A[sid].lives.mean >= 12) add('WARN', `Storm Tide is not a challenge for ${nid}-level play`, `Wins ${pct(A[sid].winRate)} with ${fmt(A[sid].lives.mean, 1)} lives left.`);
+  }
+  // waterlogged sand
+  if (A.skilled) {
+    const wet = A.skilled.perWave.filter(x => x.n && x.wet > 0);
+    if (wet.length) add('INFO', 'Waterlogged towers', `Skilled has on average ${fmt(mean(wet.map(x => x.wet)), 1)} waterlogged sand towers at the start of high-tide waves (they fire 40% slower, no selling needed).`);
+  }
   if (A.beamonly) {
     const a = A.beamonly;
     if (a.winRate > 0) add('WARN', 'Beam alone can win (beam too strong)', `Beam-only wins ${pct(a.winRate)} of runs, cleared ${fmt(a.cleared.mean, 1)} waves with ${fmt(a.finalTowers.mean, 1)} towers and ${fmt(a.finalShells.mean, 0)} shells hoarded.`);
@@ -229,7 +251,7 @@ export function computeFlags(A, ctx) {
 export function tideAnalysis(A) {
   const rows = []; const pool = { lost: [], neigh: [], tension: [], tensionNeigh: [] };
   for (const a of Object.values(A)) {
-    if (a.group === 'probe' || a.group === 'ablation' || a.id === 'beamonly') continue;
+    if (a.group === 'probe' || a.group === 'ablation' || a.group === 'storm' || a.id === 'beamonly') continue;
     const ch = a.perWave.filter(x => x.n && x.tideChanged && x.w > 1);
     const isCh = w => a.perWave[w - 1].tideChanged;
     const nb = ws => ws.filter(w => w >= 1 && w <= W && a.perWave[w - 1].n && !isCh(w));
@@ -288,8 +310,8 @@ export function renderMarkdown(ctx) {
 
   L.push('## Persona results');
   L.push('');
-  L.push(table(['persona', 'group', 'win%', 'cleared mean (min-max)', 'final lives mean (min-max)', 'rewind used', 'rewind rescued', 'session min mean (min-max)', 'towers/levels at end'],
-    ids.map(id => { const a = A[id]; return [`${id}: ${a.label}`, a.group, pct(a.winRate), `${fmt(a.cleared.mean, 1)} (${a.cleared.min}-${a.cleared.max})`, `${fmt(a.lives.mean, 1)} (${a.lives.min}-${a.lives.max})`, `${a.rewindN}/${a.n}`, a.rewindN ? `${a.rewindWon}/${a.rewindN}` : '-', `${fmt(a.sessionMin.mean, 1)} (${fmt(a.sessionMin.min, 1)}-${fmt(a.sessionMin.max, 1)})`, `${fmt(a.finalTowers.mean, 1)} / ${fmt(a.finalLevels.mean, 1)}`]; })));
+  L.push(table(['persona', 'group', 'win%', 'cleared mean (min-max)', 'final lives mean (min-max)', 'rewind used', 'rewind rescued', 'session min mean (min-max)', 'towers/levels at end', 'lens end'],
+    ids.map(id => { const a = A[id]; return [`${id}: ${a.label}`, a.group, pct(a.winRate), `${fmt(a.cleared.mean, 1)} (${a.cleared.min}-${a.cleared.max})`, `${fmt(a.lives.mean, 1)} (${a.lives.min}-${a.lives.max})`, `${a.rewindN}/${a.n}`, a.rewindN ? `${a.rewindWon}/${a.rewindN}` : '-', `${fmt(a.sessionMin.mean, 1)} (${fmt(a.sessionMin.min, 1)}-${fmt(a.sessionMin.max, 1)})`, `${fmt(a.finalTowers.mean, 1)} / ${fmt(a.finalLevels.mean, 1)}`, fmt(a.finalLens.mean, 1)]; })));
   L.push('');
 
   L.push('## Lives lost per wave (mean over runs, first attempts only)');
@@ -314,8 +336,8 @@ export function renderMarkdown(ctx) {
     L.push('');
     L.push(`### ${id}: ${A[id].label}`);
     L.push('');
-    L.push(table(['wave', 'tide', 'lives lost', 'tension', 'past75', 'shells start', 'unspent', 'rich', 'cells', 'dur s', 'dead%', 'beam s', 'oh', 'quiet', 'sold', 'kills', 'earned', 'spent', 'towers', 'early%'],
-      A[id].perWave.filter(x => x.n).map(x => [x.w, x.tideChanged ? 'CHANGE' : '', fmt(x.livesLost, 1), fmt(x.tension, 2), fmt(x.past75, 1), fmt(x.shells0, 0), fmt(x.unspent, 0), fmt(x.richActions, 1), fmt(x.richCells, 0), fmt(x.dur, 0), pct(x.deadFrac), fmt(x.beamOn, 1), fmt(x.overheats, 1), fmt(x.quiet, 1), fmt(x.sold, 1), fmt(x.kills, 0), fmt(x.earned, 0), fmt(x.spent, 0), fmt(x.towers, 1), pct(x.earlyRate)])));
+    L.push(table(['wave', 'tide', 'lives lost', 'tension', 'past75', 'shells start', 'unspent', 'rich', 'cells', 'dur s', 'dead%', 'beam s', 'oh', 'wet', 'lens', 'sold', 'kills', 'earned', 'spent', 'towers', 'early%'],
+      A[id].perWave.filter(x => x.n).map(x => [x.w, x.tideChanged ? 'CHANGE' : '', fmt(x.livesLost, 1), fmt(x.tension, 2), fmt(x.past75, 1), fmt(x.shells0, 0), fmt(x.unspent, 0), fmt(x.richActions, 1), fmt(x.richCells, 0), fmt(x.dur, 0), pct(x.deadFrac), fmt(x.beamOn, 1), fmt(x.overheats, 1), fmt(x.wet, 1), fmt(x.lens, 1), fmt(x.sold, 1), fmt(x.kills, 0), fmt(x.earned, 0), fmt(x.spent, 0), fmt(x.towers, 1), pct(x.earlyRate)])));
   }
   L.push('');
 
@@ -334,9 +356,19 @@ export function renderMarkdown(ctx) {
   L.push(table(['persona', 'change waves', 'lives lost (change)', 'lives lost (neighbours)', 'tension (change)', 'tension (neighbours)'],
     tide.rows.map(r => [r.id, r.waves.join(','), fmt(r.lost, 2), fmt(r.neigh, 2), fmt(r.tension, 2), fmt(r.tensionNeigh, 2)])));
   L.push('');
-  const q = ['newcomer', 'casual', 'skilled'].filter(i => A[i]).map(id => `${id}: ${A[id].perWave.map(x => x.n ? fmt(x.quiet, 1) : '-').join(' ')}`);
-  L.push('Flooded (quiet) sand towers standing at wave start, per wave:');
+  const q = ['newcomer', 'casual', 'skilled'].filter(i => A[i]).map(id => `${id}: ${A[id].perWave.map(x => x.n ? fmt(x.wet, 1) : '-').join(' ')}`);
+  L.push('Waterlogged sand towers (high tide, fire x0.6) standing at wave start, per wave:');
   q.forEach(s => L.push('- ' + s));
+  L.push('');
+
+  L.push('## Lighthouse Lens');
+  L.push('');
+  L.push('Lens tier owned at the start of each wave (mean over runs). Tiers: I 120 shells, II 250, III 450 (Clockwork Keeper, auto beam).');
+  L.push('');
+  L.push(matrix(A, 'lens', 1, ids));
+  L.push('');
+  L.push(table(['persona', 'end tier (mean)', 'Lens I at wave', 'Lens II at wave', 'Lens III at wave'],
+    ids.map(id => [id, fmt(A[id].finalLens.mean, 2), ...A[id].lensWave.map(x => x.n ? `${fmt(x.mean, 1)} (${x.n}/${A[id].n})` : '-')])));
   L.push('');
 
   L.push('## Ablation (marginal value of skilled-bot components)');

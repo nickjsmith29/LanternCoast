@@ -50,12 +50,12 @@ const readState = () => page.evaluate(() => {
   return {
     phase: G.phase, wave: G.wave, lives: G.lives, shells: G.shells, tide: G.tide, turns: LC.tideTurnsIn(G), towers: G.towers.length, cleared: G.wavesCleared,
     heat: G.beam.heat, over: G.beam.over, on: G.beam.on, t: G.t, selected: !!ui.selected, placing: ui.placing, overlayOpen: !!ui.overlayOpen, bell: !!G.bellOK, speed: ui.speed,
-    countdown: G.countdown, cdOn: !!G.countdownOn, rewound: !!G.rewound, paused: !!ui.paused,
+    lens: G.lens, lensCost: LC.lensCost(G), lensOpen: !!ui.lensOpen, countdown: G.countdown, cdOn: !!G.countdownOn, rewound: !!G.rewound, paused: !!ui.paused,
     bubble: document.getElementById('bubble').classList.contains('show'),
     enemies: G.enemies.filter((e) => !e.dead).map((e) => ({ x: e.x, y: e.y, s: e.s, hidden: !!e.hidden, type: e.type, hp: e.hp }))
   };
 });
-const readTowers = () => page.evaluate(() => App.G.towers.map((t) => ({ id: t.id, type: t.type, level: t.level, c: t.c, r: t.r, quiet: LC.isQuiet(App.G, t), upCost: LC.upgradeCost(App.G, t), terr: LC.terrain(t.c, t.r) })));
+const readTowers = () => page.evaluate(() => App.G.towers.map((t) => ({ id: t.id, type: t.type, level: t.level, c: t.c, r: t.r, wet: LC.isWaterlogged(App.G, t), upCost: LC.upgradeCost(App.G, t), terr: LC.terrain(t.c, t.r) })));
 const geom = async () => page.evaluate(() => { const r = document.getElementById('cv').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, T: LCR.L.T, lamp: LC.LAMP_POS }; });
 const bestCells = (type, n) => page.evaluate(([type, n]) => {
   const G = App.G, def = LC.TOWER_DEFS[type], range = def.levels[0].range, out = [];
@@ -154,7 +154,7 @@ async function selectTower(tw) {
   if (!s.selected) { failInput('tap tower ' + tw.type + ' at ' + tw.c + ',' + tw.r, 'not selected (top element ' + await topAt(x, y) + ')'); return false; }
   return true;
 }
-let shotSelected = false, shotQuiet = false;
+let shotSelected = false;
 async function upgradeTower(tw) {
   if (!await selectTower(tw)) return false;
   if (!shotSelected) { shotSelected = true; await shot('tower-selected-panel', 'Tower selected, upgrade/sell panel'); }
@@ -166,15 +166,26 @@ async function upgradeTower(tw) {
   await clickSel('#b-x'); await sleep(150);
   return !!done;
 }
-async function sellTower(tw) {
-  if (!await selectTower(tw)) return false;
-  if (!shotQuiet && tw.quiet) { shotQuiet = true; await shot('quiet-tower-selected', 'A sand tower selected at high tide (quiet) with sell option'); }
-  const b = await readState();
-  await clickSel('#b-sell'); await sleep(250);
-  const a = await readState();
-  if (a.towers < b.towers) { addEv('sold', tw.type + ' at ' + tw.c + ',' + tw.r + ' (shells ' + b.shells + ' -> ' + a.shells + ')'); return true; }
-  failInput('sell ' + tw.type, 'tower still there'); await clickSel('#b-x'); return false;
+// Buys the next Lighthouse Lens tier the way a player does: tap the beam meter, read the panel, tap Buy, close it.
+let lensShot = false;
+async function buyLensViaUi() {
+  const s0 = await readState();
+  if (s0.lensCost === null || s0.shells < s0.lensCost) return false;
+  await ensureNothingSelected();
+  if (!await clickSel('#beamwrap')) { failInput('tap beam meter', 'not tappable'); return false; }
+  await sleep(250);
+  const st = await readState();
+  if (!st.lensOpen) { failInput('tap beam meter', 'lens panel did not open'); return false; }
+  if (!lensShot) { lensShot = true; await shot('lens-panel', 'Lens panel open: next tier, effect and cost'); }
+  const ok = await clickSel('#b-lens'); await sleep(250);
+  const s1 = await readState();
+  if (s1.lens > s0.lens) addEv('bought_lens', 'Lens tier ' + s0.lens + ' -> ' + s1.lens + ' (shells ' + s0.shells + ' -> ' + s1.shells + ')');
+  else failInput('buy lens', ok ? 'tier unchanged (shells ' + s0.shells + ')' : 'Buy button not tappable');
+  if (s1.lens > s0.lens && s1.lens === 3) await shot('lens-3-panel', 'Lens III bought (Clockwork Keeper)');
+  await clickSel('#b-lx'); await sleep(200);
+  return s1.lens > s0.lens;
 }
+let shotWet = false;
 
 let upgCount = 0, typeIdx = 0, firstTowerShot = false, placingShot = false;
 const ORDER_SKILLED = ['harpoon', 'net', 'harpoon', 'mortar', 'harpoon', 'mortar', 'net', 'harpoon', 'mortar', 'harpoon'];
@@ -186,21 +197,23 @@ async function spend(maxActions) {
     const s = await readState();
     if (s.overlayOpen) break;
     const towers = await readTowers();
-    // skilled: abandon sand towers that go quiet at high tide
-    if (!NEW && s.tide === 'high' && s.phase === 'prep') {
-      const q = towers.find((t) => t.quiet);
-      if (q) { await sellTower(q); acted++; continue; }
-    }
+    // sand towers are waterlogged (slower) at high tide: nobody needs to sell them any more
+    if (!shotWet && s.tide === 'high' && towers.some((t) => t.wet)) { shotWet = true; await sleep(300); await shot('waterlogged-towers', 'High tide: sand towers waterlogged (blue tint and ripples)'); }
     // upgrade policy
     const cap = NEW ? 12 : 14;
     const upThreshold = NEW ? 5 + Math.floor(upgCount / 1.5) : Math.min(14, 4 + Math.floor(upgCount / 2));
     if (towers.length >= upThreshold) {
-      const cands = towers.filter((t) => t.upCost !== null && !t.quiet && t.upCost <= s.shells - (NEW ? 10 : 0));
+      const cands = towers.filter((t) => t.upCost !== null && t.upCost <= s.shells - (NEW ? 10 : 0));
       if (cands.length) {
         cands.sort((a, b) => NEW ? (rng() - 0.5) : ((a.level - b.level) || (a.type === 'harpoon' ? -1 : 1)));
         await upgradeTower(cands[0]); upgCount++; acted++; await pause(200); continue;
       }
     }
+    // skilled persona: lenses are a sink once most towers are upgraded and a reserve is left (same policy as the lab bot)
+    if (!NEW && s.lensCost !== null && towers.length >= 5 && towers.filter((t) => t.level >= 1).length >= 0.6 * towers.length && s.shells - s.lensCost >= 60) {
+      if (await buyLensViaUi()) { acted++; await pause(200); continue; }
+    }
+    if (NEW && s.lens === 0 && s.lensCost !== null && s.shells - s.lensCost >= 200) { if (await buyLensViaUi()) { acted++; await pause(200); continue; } }
     const type = order[typeIdx % order.length];
     const cost = await page.evaluate((t) => LC.towerCost(App.G, t), type);
     if (s.shells < cost + (NEW ? 10 : 0) || towers.length >= cap) break;

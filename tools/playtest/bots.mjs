@@ -73,8 +73,8 @@ export function beamTick(G, st, rng, mode) {
 // ======================================================================================
 // Builder. One configurable routine; personas differ by cfg.
 // cfg: allowed[], order[]|null, reserve, topN, jitter|uniform, tideAware, spread,
-//      sellQuiet: 'skilled'|'late'|'never', maxTowers, upgrade: 'skilled'|'casual'|'newcomer'|'first'|'none',
-//      maxActions, hold
+//      maxTowers, upgrade: 'skilled'|'casual'|'newcomer'|'first'|'none', maxActions, hold,
+//      lens: 'skilled'|'casual'|'newcomer'|'beamonly'|'none'  (when to buy Lighthouse Lens tiers)
 // ======================================================================================
 const ORDER = ['harpoon', 'net', 'harpoon', 'mortar', 'harpoon', 'mortar', 'net', 'harpoon', 'mortar', 'harpoon'];
 const ORDER_BELL = ['harpoon', 'bell', 'net', 'harpoon', 'mortar', 'bell', 'harpoon', 'mortar', 'net', 'harpoon', 'bell'];
@@ -90,17 +90,6 @@ export function build(G, st, act, rng, cfg) {
   if (!order.length) return;
   const reserve = cfg.reserve || 0;
 
-  // Flooded sand towers (only in prep; nobody sells mid-wave).
-  if (inPrep) {
-    const quiet = G.towers.filter(t => LC.isQuiet(G, t));
-    if (quiet.length) {
-      let doSell = false;
-      if (cfg.sellQuiet === 'skilled') { const turns = LC.tideTurnsIn(G); doSell = turns === null || turns >= 2; }
-      else if (cfg.sellQuiet === 'late') doSell = !!st.sawQuiet && rng() < 0.8;
-      if (doSell) quiet.forEach(t => act.sell(t));
-    }
-  }
-
   let upgLeft = Infinity;
   if (cfg.upgrade === 'newcomer') upgLeft = (G.towers.length >= 4 && rng() < 0.5) ? 1 : 0;
 
@@ -114,10 +103,7 @@ export function build(G, st, act, rng, cfg) {
     }
   };
   const upgradable = () => G.towers.filter(t => {
-    if (t.level >= 2 || LC.isQuiet(G, t) || LC.upgradeCost(G, t) > G.shells - reserve) return false;
-    // do not sink money into a sand tower right before the flood
-    if (cfg.tideAware && G.tide === 'low' && LC.terrain(t.c, t.r) === 'S' && LC.tideTurnsIn(G) === 1) return false;
-    return true;
+    return t.level < 2 && LC.upgradeCost(G, t) <= G.shells - reserve;
   });
 
   let fails = 0;
@@ -147,6 +133,32 @@ export function build(G, st, act, rng, cfg) {
     }
     if (!acted) break;
   }
+  buyLenses(G, act, cfg, reserve);
+}
+
+// Lens policy. Called after the tower spending so lenses are a sink for leftovers, never a replacement for defence.
+function buyLenses(G, act, cfg, reserve) {
+  const mode = cfg.lens || 'none';
+  if (mode === 'none') return;
+  for (let guard = 0; guard < 3; guard++) {
+    const cost = LC.lensCost(G);
+    if (cost === null) return;
+    const tier = G.lens + 1, left = G.shells - cost;
+    let ok = false;
+    if (mode === 'skilled') {
+      // towers mostly upgraded (or capped out) and a reserve left for the next wave
+      const n = G.towers.length, up = G.towers.filter(t => t.level >= 1).length;
+      ok = n >= 5 && up >= 0.6 * n && left >= 60;
+    } else if (mode === 'casual') {
+      // late game only: Lens I / II from wave 8, Lens III only when comfortably rich
+      ok = G.wave + 1 >= 8 && (tier <= 2 ? left >= 40 : left >= 150);
+    } else if (mode === 'newcomer') {
+      ok = tier === 1 && left >= 200;
+    } else if (mode === 'beamonly') {
+      ok = left >= 0; // nothing else to spend on
+    }
+    if (!ok || !act.lens()) return;
+  }
 }
 
 // ======================================================================================
@@ -157,7 +169,7 @@ const OPT_TICK = 0.25;
 function skilledCfg(over) {
   return Object.assign({
     allowed: ALL, order: null, reserve: 0, topN: 3, jitter: 0.25, tideAware: true, spread: true,
-    sellQuiet: 'skilled', maxTowers: 14, upgrade: 'skilled'
+    maxTowers: 14, upgrade: 'skilled', lens: 'skilled'
   }, over || {});
 }
 
@@ -181,7 +193,7 @@ function optimizerPlans(G) {
 }
 
 function applyPlan(G, st, plan, act) {
-  const stc = { idx: st.idx, upg: st.upg, sawQuiet: st.sawQuiet };
+  const stc = { idx: st.idx, upg: st.upg };
   build(G, stc, act || makeAct(G), LC.mulberry(plan.seed || 5), plan.cfg);
   return stc;
 }
@@ -230,32 +242,37 @@ export function personas() {
   const list = [];
   const newcomerCfg = () => ({
     allowed: ALL, order: ['harpoon', 'harpoon', 'net', 'harpoon', 'mortar', 'net', 'harpoon', 'mortar'],
-    reserve: 20, topN: 6, uniform: true, tideAware: false, spread: false, sellQuiet: 'late',
+    reserve: 20, topN: 6, uniform: true, tideAware: false, spread: false, lens: 'newcomer',
     maxTowers: 12, upgrade: 'newcomer', maxActions: 6
   });
   const casualCfg = () => ({
     allowed: ALL, order: ['harpoon', 'harpoon', 'net', 'harpoon', 'mortar', 'net', 'harpoon', 'mortar'], reserve: 10, topN: 12, uniform: true, tideAware: true, spread: false,
-    sellQuiet: 'late', maxTowers: 12, upgrade: 'casual', maxActions: 8
+    lens: 'casual', maxTowers: 12, upgrade: 'casual', maxActions: 8
   });
 
   list.push(mk({ id: 'newcomer', label: 'Newcomer', buildSec: 15, tickEvery: 0.5, beam: 'newcomer', cfg: newcomerCfg }));
   list.push(mk({ id: 'casual', label: 'Casual', buildSec: 10, tickEvery: 0.5, beam: 'casual', midBuild: true, cfg: casualCfg }));
   list.push(mk({ id: 'skilled', label: 'Skilled', callEarly: true, midBuild: true }));
-  list.push(mk({ id: 'nobeam', label: 'No-beam builder', beam: 'none', callEarly: true, midBuild: true }));
+  // no-beam never holds the beam and buys no lenses (Lens III's auto beam would quietly turn it into a beam player)
+  list.push(mk({ id: 'nobeam', label: 'No-beam builder', beam: 'none', callEarly: true, midBuild: true, cfg: () => skilledCfg({ lens: 'none' }) }));
   list.push(mk({
     id: 'beamonly', label: 'Beam-only (0 or 1 harpoon)', buildSec: 4, midBuild: false,
-    cfg: st => skilledCfg({ allowed: ['harpoon'], maxTowers: (st.run % 2) ? 1 : 0, upgrade: 'none' })
+    cfg: st => skilledCfg({ allowed: ['harpoon'], maxTowers: (st.run % 2) ? 1 : 0, upgrade: 'none', lens: 'beamonly' })
   }));
   list.push(mk({ id: 'optimizer', label: 'Optimizer (plan search)', callEarly: true, beam: 'perfect', prep: optimizerPrep }));
 
   // Variants: unlocked Bell, Daily Tide dates
   list.push(mk({ id: 'casual-bell', label: 'Casual + Bell', group: 'variant', meta: { chapel: 1 }, buildSec: 10, tickEvery: 0.5, beam: 'casual', midBuild: true, cfg: casualCfg }));
   list.push(mk({ id: 'skilled-bell', label: 'Skilled + Bell', group: 'variant', meta: { chapel: 1 }, callEarly: true, midBuild: true }));
-  list.push(mk({ id: 'nobeam-bell', label: 'No-beam + Bell', group: 'variant', meta: { chapel: 1 }, beam: 'none', callEarly: true, midBuild: true }));
+  list.push(mk({ id: 'nobeam-bell', label: 'No-beam + Bell', group: 'variant', meta: { chapel: 1 }, beam: 'none', callEarly: true, midBuild: true, cfg: () => skilledCfg({ lens: 'none' }) }));
   DAILY_DATES.forEach((d, i) => {
     const info = LC.dailyInfo(d);
     list.push(mk({ id: 'daily-' + (i + 1), label: 'Skilled, Daily ' + d + ' (' + info.rules.map(LC.ruleName).join(' + ') + ')', group: 'daily', daily: d, callEarly: true, midBuild: true }));
   });
+
+  // Storm Tide (enemy HP x1.35, 15 lives)
+  list.push(mk({ id: 'storm-casual', label: 'Casual, Storm Tide', group: 'storm', storm: true, buildSec: 10, tickEvery: 0.5, beam: 'casual', midBuild: true, cfg: casualCfg }));
+  list.push(mk({ id: 'storm-skilled', label: 'Skilled, Storm Tide', group: 'storm', storm: true, callEarly: true, midBuild: true }));
 
   // Monoculture probes (skilled policy, restricted)
   const probe = (id, label, over, extra) => list.push(mk(Object.assign({ id, label, group: 'probe', callEarly: true, midBuild: true, cfg: () => skilledCfg(over) }, extra || {})));

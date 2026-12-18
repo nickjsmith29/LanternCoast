@@ -45,26 +45,16 @@ export function coverageBoth(c, r, range) {
   return v;
 }
 
-// How much a sand cell is worth right now. Sand towers go quiet at high tide, so a
-// tide-aware player discounts sand the closer the next flood is.
-function sandFactor(G, tideAware) {
-  if (!tideAware) return 1;
-  if (G.tide === 'high') return 0.5;
-  const turns = LC.tideTurnsIn(G);
-  if (turns === null) return 0.9;
-  return turns >= 3 ? 0.6 : turns === 2 ? 0.4 : 0.25;
-}
-
 // Ranked list of legal cells (shell cost ignored) for a tower type.
 export function rankCells(G, type, opts = {}) {
   const range = LC.TOWER_DEFS[type].levels[0].range;
-  const sf = sandFactor(G, opts.tideAware);
   const same = opts.spread ? G.towers.filter(t => t.type === type) : [];
   const out = [];
   for (let r = 0; r < LC.ROWS; r++) for (let c = 0; c < LC.COLS; c++) {
     if (!LC.cellAllows(G, type, c, r)) continue;
     const cov = coverageBoth(c, r, range);
-    let s = LC.terrain(c, r) === 'S' ? cov.low * sf : cov.low + cov.high;
+    // sand towers are waterlogged (x0.6 fire rate) while the tide is high; a tide-aware player discounts that
+    let s = LC.terrain(c, r) === 'S' && opts.tideAware ? cov.low + 0.6 * cov.high : cov.low + cov.high;
     if (same.length) {
       let near = 0;
       for (const t of same) if ((t.c - c) ** 2 + (t.r - r) ** 2 <= 1.5 * 1.5) near++;
@@ -80,11 +70,12 @@ export function rankCells(G, type, opts = {}) {
 // All bots act through this so the lab can count shells spent / refunded per phase.
 export function makeAct(G) {
   const a = {
-    placed: 0, upgraded: 0, sold: 0, spent: 0, refund: 0,
-    reset() { a.placed = a.upgraded = a.sold = a.spent = a.refund = 0; },
+    placed: 0, upgraded: 0, sold: 0, spent: 0, refund: 0, lensBought: 0,
+    reset() { a.placed = a.upgraded = a.sold = a.spent = a.refund = a.lensBought = 0; },
     place(type, c, r) { const t = LC.place(G, type, c, r); if (t) { a.placed++; a.spent += t.spent; } return t; },
     upgrade(t) { const cost = LC.upgradeCost(G, t); const ok = LC.upgrade(G, t); if (ok) { a.upgraded++; a.spent += cost; } return ok; },
-    sell(t) { const v = LC.sell(G, t); a.sold++; a.refund += v; return v; }
+    sell(t) { const v = LC.sell(G, t); a.sold++; a.refund += v; return v; },
+    lens() { const cost = LC.lensCost(G); const ok = LC.buyLens(G); if (ok) { a.lensBought++; a.spent += cost; } return ok; }
   };
   return a;
 }
@@ -94,6 +85,7 @@ export function makeAct(G) {
 //  * one per tower type that is unlocked, affordable and has at least one "meaningful" cell
 //    (coverage within 60% of the best cell for that type)
 //  * one per tower that can be upgraded right now
+//  * one if the next Lighthouse Lens tier is affordable
 export function richness(G) {
   let types = 0, cells = 0, upgrades = 0;
   for (const type of LC.TOWER_ORDER) {
@@ -103,8 +95,9 @@ export function richness(G) {
     const meaningful = list.filter(x => x.s >= 0.6 * list[0].s).length;
     if (G.shells >= LC.towerCost(G, type)) { types++; cells += meaningful; }
   }
-  for (const t of G.towers) if (!LC.isQuiet(G, t) && t.level < 2 && LC.upgradeCost(G, t) <= G.shells) upgrades++;
-  return { types, cells, upgrades, actions: types + upgrades };
+  for (const t of G.towers) if (t.level < 2 && LC.upgradeCost(G, t) <= G.shells) upgrades++;
+  const lens = (LC.lensCost(G) !== null && LC.lensCost(G) <= G.shells) ? 1 : 0;
+  return { types, cells, upgrades, lens, actions: types + upgrades + lens };
 }
 
 // ---- wave driver shared by the real runner and the optimizer's rollouts ------------------------

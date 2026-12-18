@@ -88,6 +88,15 @@ await sleep(400);
 await shot(page, '07-after-wave1');
 check(await page.evaluate(() => App.G.lives) > 0, 'survived wave 1');
 
+// lens panel: tap the beam meter, buy Lens I through the UI
+await page.evaluate(() => { App.G.shells += 300; });
+await click('#beamwrap'); await sleep(300);
+await shot(page, '07b-lens-panel');
+check(await page.evaluate(() => getComputedStyle(document.getElementById('lp')).display) !== 'none', 'lens panel opens from the beam meter');
+await click('#b-lens'); await sleep(300);
+check(await page.evaluate(() => App.G.lens) === 1, 'Lens I bought via the panel');
+await click('#b-lx'); await sleep(200);
+
 // jump to wave 3 -> high tide, show flooded map, snuffers, bell
 await page.evaluate(() => { const G = App.G; G.wave = 3; G.tide = 'high'; G.shells += 400; LCUI.fillAfter(); LCUI.tutorialNext(4); });
 await sleep(2300);
@@ -105,6 +114,9 @@ await sleep(1500); await shot(page, '12-rewind');
 await page.evaluate(() => { LCUI.startRun('daily'); }); await sleep(800); await shot(page, '13-daily-start');
 await page.evaluate(() => { const G = App.G; G.wavesCleared = 12; G.lives = 7; G.phase = 'defeat'; G.rewound = true; LCUI.onEvent({ k: 'defeat' }); });
 await sleep(1500); await shot(page, '14-daily-results');
+await page.evaluate(() => { LCS.data.normalWins = 1; LCUI.startRun('storm'); }); await sleep(600);
+check(await page.evaluate(() => App.G.storm && App.G.hpMul > 1.3 && App.G.lives <= 20), 'storm run starts');
+await shot(page, '14b-storm-start');
 await page.evaluate(() => { LCUI.startRun('normal'); const G = App.G; G.wavesCleared = 15; G.wave = 15; G.lives = 16; G.phase = 'victory'; LCUI.showResults(); });
 await sleep(500); await shot(page, '15-victory');
 

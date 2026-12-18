@@ -19,8 +19,8 @@ Targets: 8-12 minute runs, playable on load, portrait phone first.
 
 1. `node tools/build.mjs` (fresh dist).
 2. Headless lab, about 15 s: `node tools/playtest/lab.mjs --out playtest-out/lab`.
-   It plays 21 personas (newcomer, casual, skilled, no-beam, beam-only, a search-based optimizer, Bell variants,
-   Daily dates, single-tower-type probes, upgrade probes, ablations) and writes `lab.md` (read it fully) and `lab.json`.
+   It plays 23 personas (newcomer, casual, skilled, no-beam, beam-only, a search-based optimizer, Bell variants,
+   Daily dates, Storm Tide casual/skilled, single-tower-type probes, upgrade probes, ablations) and writes `lab.md` (read it fully) and `lab.json`.
    The default step is 1/60 s, which matches the real game loop.
 3. Browser runs of the real build through real taps and drags, about 5-7 min each at 2x:
    `node tools/playtest/browser-play.mjs --persona skilled --out playtest-out/browser-skilled` and
@@ -38,7 +38,7 @@ Score each 1-5 with evidence and one concrete fix:
   ablations), whether upgrades vs new towers is a real trade-off.
 - **Difficulty curve and tension**: lives lost and tension per wave per persona, spikes, flat stretches,
   skill gap between newcomer and optimizer, whether a skilled player is ever at risk.
-- **Signature mechanics**: is the Tide felt (tension after flips, quiet towers, forced selling)?
+- **Signature mechanics**: is the Tide felt (tension after flips, waterlogged sand towers)? Do the Lighthouse Lens tiers make the beam a skill ability instead of a must-hold button?
   Is the beam a skill expression or a must-hold button? Does Second Tide actually rescue runs?
 - **Economy**: unspent shells by stage, whether income outruns sinks.
 - **Pacing and session length**: per-wave duration, dead time, total minutes vs the 8-12 target.

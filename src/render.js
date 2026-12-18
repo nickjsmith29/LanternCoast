@@ -35,6 +35,15 @@
     x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(8,14,36,0.55)'; x.fillRect(0, 0, c.width, c.height);
     return c;
   }
+  function wetted(src) {
+    var c = mk(src.width, src.height), x = c.getContext('2d');
+    x.drawImage(src, 0, 0);
+    x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(70,150,230,0.30)'; x.fillRect(0, 0, c.width, c.height);
+    var g = x.createLinearGradient(0, c.height * 0.55, 0, c.height);
+    g.addColorStop(0, 'rgba(90,190,255,0)'); g.addColorStop(1, 'rgba(90,190,255,0.35)');
+    x.fillStyle = g; x.fillRect(0, 0, c.width, c.height);
+    return c;
+  }
   function radial(size, stops) {
     var c = mk(size, size), x = c.getContext('2d'), g = x.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
     stops.forEach(function (s) { g.addColorStop(s[0], s[1]); });
@@ -53,7 +62,7 @@
     ['tile-deep-water', 'tile-shallow-water', 'tile-sand', 'tile-sand-flooded', 'tile-path', 'tile-grass', 'tile-rock', 'tile-dock'].forEach(function (n) {
       s[n] = raster(n, P, P);
     });
-    ['tower-harpoon', 'tower-net', 'tower-mortar', 'tower-bell'].forEach(function (n) { s[n] = raster(n, P, P); s[n + '-dim'] = dimmed(s[n]); });
+    ['tower-harpoon', 'tower-net', 'tower-mortar', 'tower-bell'].forEach(function (n) { s[n] = raster(n, P, P); s[n + '-wet'] = wetted(s[n]); });
     s['decor-house'] = raster('decor-house', P, P); s['decor-house-dim'] = dimmed(s['decor-house']);
     s['decor-lamp'] = raster('decor-lamp', P * 0.5, P); s['decor-lamp-dim'] = dimmed(s['decor-lamp']);
     s['tower-lighthouse'] = raster('tower-lighthouse', P * 2, P * 2);
@@ -229,7 +238,7 @@
   }
 
   function drawTowerSprite(G, t, now, alpha, x, y) {
-    var T = L.T, name = 'tower-' + t.type, quiet = t.quiet;
+    var T = L.T, name = 'tower-' + t.type, wet = t.wet;
     var bob = Math.sin(now * 2 + t.id) * 0.012;
     var sc = 1 + bob;
     var rec = t.fireT && now ? Math.max(0, 1 - (G.t - t.fireT) * 6) : 0;
@@ -238,7 +247,7 @@
     ctx.globalAlpha = alpha;
     ctx.translate(x + T / 2, y + T);
     ctx.scale(sc, sc * (1 + (t.type === 'bell' ? Math.sin(now * 2.4 + t.id) * 0.012 : 0)));
-    ctx.drawImage(Art.spr[quiet ? name + '-dim' : name], -T / 2, -T, T, T);
+    ctx.drawImage(Art.spr[wet ? name + '-wet' : name], -T / 2, -T, T, T);
     ctx.restore();
   }
 
@@ -271,11 +280,13 @@
       var pop = Math.min(1, (G.t - t.born) / 0.25);
       var yoff = (1 - pop) * -T * 0.5;
       drawTowerSprite(G, t, now, 0.35 + 0.65 * pop, t.c * T, t.r * T + yoff);
-      if (t.quiet) {
-        var rp = (now * 0.8 + t.id) % 1;
-        ctx.strokeStyle = 'rgba(190,240,255,' + (0.7 * (1 - rp)).toFixed(3) + ')'; ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.ellipse(t.x * T, (t.r + 0.82) * T, T * (0.22 + 0.25 * rp), T * (0.09 + 0.1 * rp), 0, 0, 6.283); ctx.stroke();
-        ctx.beginPath(); ctx.ellipse(t.x * T, (t.r + 0.82) * T, T * 0.18, T * 0.07, 0, 0, 6.283); ctx.stroke();
+      if (t.wet) {
+        var rp = (now * 0.5 + t.id * 0.37) % 1, rq = (rp + 0.5) % 1;
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = 'rgba(170,230,255,' + (0.6 * (1 - rp)).toFixed(3) + ')';
+        ctx.beginPath(); ctx.ellipse(t.x * T, (t.r + 0.86) * T, T * (0.2 + 0.3 * rp), T * (0.08 + 0.12 * rp), 0, 0, 6.283); ctx.stroke();
+        ctx.strokeStyle = 'rgba(170,230,255,' + (0.45 * (1 - rq)).toFixed(3) + ')';
+        ctx.beginPath(); ctx.ellipse(t.x * T, (t.r + 0.86) * T, T * (0.2 + 0.3 * rq), T * (0.08 + 0.12 * rq), 0, 0, 6.283); ctx.stroke();
       }
       drawPips(t);
     }
@@ -287,7 +298,7 @@
   }
 
   function drawBeamShape(c2, G, fill, reach) {
-    var T = L.T, b = G.beam, ox = LC.LAMP_POS.x * T, oy = LC.LAMP_POS.y * T, half = 13 * Math.PI / 180;
+    var T = L.T, b = G.beam, ox = LC.LAMP_POS.x * T, oy = LC.LAMP_POS.y * T, half = LC.beamStats(G).half * Math.PI / 180;
     c2.beginPath(); c2.moveTo(ox, oy); c2.arc(ox, oy, reach * T, b.angle - half, b.angle + half); c2.closePath();
     c2.fillStyle = fill; c2.fill();
   }
@@ -312,7 +323,7 @@
     lightAt(lp.x * T, lp.y * T, T * 3.8 * fl, 1);
     for (i = 0; i < LC.HOUSES.length; i++) if ((G.lit || G.meta)[LC.HOUSE_BUILDINGS[i]]) lightAt((LC.HOUSES[i][0] + 0.5) * T, (LC.HOUSES[i][1] + 0.55) * T, T * 1.7, 0.85);
     for (i = 0; i < LC.LAMPS.length; i++) if (G.lampLit[i]) lightAt((LC.LAMPS[i][0] + 0.5) * T, (LC.LAMPS[i][1] + 0.3) * T, T * 2.0 * fl, 0.9);
-    for (i = 0; i < G.towers.length; i++) { var t = G.towers[i]; if (!t.quiet) lightAt(t.x * T, (t.y - 0.1) * T, T * 1.05, 0.5); }
+    for (i = 0; i < G.towers.length; i++) { var t = G.towers[i]; lightAt(t.x * T, (t.y - 0.1) * T, T * 1.05, 0.5); }
     nctx.globalAlpha = 1;
     if (G.beam.on) {
       drawBeamShape(nctx, G, beamGradient(nctx, G, 0.95, 0.5, '255,255,255'), 14);
@@ -344,7 +355,7 @@
     // motes inside the beam
     var b = G.beam, lp = LC.LAMP_POS;
     for (var i = 0; i < 6; i++) {
-      var d = ((now * 3 + i * 2.3) % 14), off = Math.sin(now * 2 + i * 5) * 0.2 * d * Math.tan(13 * Math.PI / 180);
+      var d = ((now * 3 + i * 2.3) % 14), off = Math.sin(now * 2 + i * 5) * 0.2 * d * Math.tan(LC.beamStats(G).half * Math.PI / 180);
       var x = lp.x + Math.cos(b.angle) * d - Math.sin(b.angle) * off, y = lp.y + Math.sin(b.angle) * d + Math.cos(b.angle) * off;
       ctx.fillStyle = 'rgba(255,244,214,0.6)'; ctx.beginPath(); ctx.arc(x * T, y * T, T * 0.03, 0, 6.283); ctx.fill();
     }

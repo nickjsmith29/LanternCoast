@@ -64,8 +64,8 @@ Add a few decor-lamp posts along the land road for atmosphere (not on route cell
 ## The Tide (signature mechanic)
 - Tide changes at the start of waves 4, 7, 10, 13: waves 1-3 low, 4-6 high, 7-9 low, 10-12 high, 13-15 low.
 - High tide: all S tiles (incl. route cells on sand) render as tile-sand-flooded with a 1.5 s animated
-  transition (water creeping in). Towers on S tiles go "quiet": don't fire, drawn dimmed with a small
-  water-ripple marker. They return at low tide. Docks, rocks, grass, water towers unaffected.
+  transition (water creeping in). Towers on S tiles are "waterlogged" (updated in Round 1, see decisions.md): they keep firing at x0.6 rate,
+  drawn with a blue tint and water ripples. Docks, rocks, grass, water towers unaffected.
 - The enemy route switches accordingly. Tide only changes between waves, never with enemies on the map.
 - Can't build on S tiles during high tide (they're underwater).
 
@@ -124,7 +124,7 @@ One idea per wave, shown as a small speech bubble from the lighthouse keeper + p
   "Press play when ready."
 - Before wave 2: "Tap your tower to upgrade it."
 - Before wave 3: "Hold and drag on the sea to aim the lighthouse beam. It slows fog and reveals hidden sprites. Don't let it overheat."
-- Before wave 4: "High tide! The beach floods. Sand towers go quiet and the fog takes the sea lane. Docks, rocks and buoys keep working."
+- Before wave 4: "High tide! The fog takes the sea lane. Sand towers get waterlogged and fire slower."
 - Before wave 6 (first snuffer): "Snuffers hide in the dark. Light them up with the beam."
 Bubbles dismiss on tap or automatically after the player does the action.
 

@@ -43,7 +43,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
 /* stage */
 #stage{position:relative;flex:0 0 auto;margin:0 auto;background:#081024;overflow:hidden}
 #cv{display:block;touch-action:none;cursor:crosshair}
-#tops{position:absolute;left:0;right:0;top:6px;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;z-index:3}
+#tops{position:absolute;left:0;right:0;top:6px;bottom:0;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;z-index:3}
 .pill{padding:6px 14px;border-radius:999px;font:600 14px/1.1 Fredoka,Nunito,sans-serif;background:rgba(10,18,38,.88);
   border:1.5px solid var(--warm2);color:var(--warm);box-shadow:0 3px 10px rgba(0,0,0,.4);animation:pop .3s}
 .pill.tide{border-color:#6fd0ff;color:#bfeaff}
@@ -99,20 +99,20 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
 .card.lock .nm{font-size:11px;color:#a5b3d8}
 .card.lock .co{font:800 9px/1.1 Nunito,sans-serif;color:var(--warm);text-align:center;white-space:nowrap}
 .pulse{animation:pulsebtn 1s infinite}
-#tp{flex:1;display:flex;gap:6px;align-items:stretch}
-#tinfo{flex:1.35 1 0;min-width:0;display:flex;align-items:center;gap:7px;padding:4px 8px 4px 4px;border-radius:14px;background:rgba(5,10,30,.5);border:2px solid #243a6b}
-#tinfo .ti{width:50px;height:50px;flex:0 0 auto}
-#tinfo .tx{min-width:0;display:flex;flex-direction:column;gap:2px}
-#tinfo .tn{font:700 15px/1 Fredoka,sans-serif;white-space:nowrap}
-#tinfo .tn em{font-style:normal;color:var(--warm);font-size:12px;margin-left:3px}
-#tinfo .ts{font:700 11px/1.2 Nunito,sans-serif;color:#b9c8ee}
-#tinfo .tu{font:700 10.5px/1.2 Nunito,sans-serif;color:var(--ok)}
+#tp,#lp{flex:1;display:flex;gap:6px;align-items:stretch}
+#tinfo,#linfo{flex:1.35 1 0;min-width:0;display:flex;align-items:center;gap:7px;padding:4px 8px 4px 4px;border-radius:14px;background:rgba(5,10,30,.5);border:2px solid #243a6b}
+#tinfo .ti,#linfo .ti{width:50px;height:50px;flex:0 0 auto}
+#tinfo .tx,#linfo .tx{min-width:0;display:flex;flex-direction:column;gap:2px}
+#tinfo .tn,#linfo .tn{font:700 15px/1 Fredoka,sans-serif;white-space:nowrap}
+#tinfo .tn em,#linfo .tn em{font-style:normal;color:var(--warm);font-size:12px;margin-left:3px}
+#tinfo .ts,#linfo .ts{font:700 11px/1.2 Nunito,sans-serif;color:#b9c8ee}
+#tinfo .tu,#linfo .tu{font:700 10.5px/1.2 Nunito,sans-serif;color:var(--ok)}
 .act{flex:0 0 auto;width:80px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:14px;border:2px solid #0A1226;font:700 12px/1 Fredoka,sans-serif;position:relative}
 .act img{width:22px;height:22px}
 .act .co{display:flex;align-items:center;gap:3px;font-size:13px}
 .act .co img{width:13px;height:13px}
-#b-up{background:linear-gradient(#a6efba,#4fc079);color:#0d3a1f;box-shadow:0 3px 0 #0A1226}
-#b-up[disabled]{background:#34456f;color:#8fa2cf;filter:saturate(.5)}
+#b-up,#b-lens{background:linear-gradient(#a6efba,#4fc079);color:#0d3a1f;box-shadow:0 3px 0 #0A1226}
+#b-up[disabled],#b-lens[disabled]{background:#34456f;color:#8fa2cf;filter:saturate(.5)}
 #b-sell{background:linear-gradient(#ffc9b8,#ef8f78);color:#4a1a10;box-shadow:0 3px 0 #0A1226;width:66px}
 .act:active{transform:translateY(2px)}
 .xb{flex:0 0 36px;border-radius:12px;background:rgba(5,10,30,.55);border:1.5px solid var(--line);font:700 18px Fredoka,sans-serif;color:var(--cream)}
@@ -170,6 +170,22 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
 
 .btn:not(.alt):not(.dim) img{filter:brightness(.22) sepia(.6)}
 
+/* Round 1 playtest changes */
+#bubble.low{margin-top:auto;margin-bottom:8px}
+#bubble.low::after{display:none}
+#beamwrap{cursor:pointer;position:relative}
+#beamwrap.open{border-color:var(--warm2)}
+#beamauto{display:none;font:700 9px/1 Fredoka,sans-serif;font-style:normal;letter-spacing:.6px;padding:3px 5px;border-radius:7px;background:#243a6b;color:#9fb0dc;flex:0 0 auto}
+#beamauto.show{display:block}
+#beamauto.live{background:var(--teal);color:#06303a}
+#lensbtn{flex:0 0 auto;font:700 11px/1 Fredoka,sans-serif;padding:5px 7px;border-radius:9px;background:#243a6b;color:#9fb0dc;white-space:nowrap}
+#lensbtn.hide{display:none}
+#lensbtn.can{background:linear-gradient(#ffe3a0,#f1a93e);color:#3a2306;animation:pulsebtn 1.4s infinite}
+.btn small{display:block;margin-top:2px;font:700 11px/1 Nunito,sans-serif;opacity:.8}
+.btn.storm{background:linear-gradient(#5a6fb0,#35417a)}
+.btn.storm[disabled]{background:linear-gradient(#2b3858,#202b46)}
+.rule.storm{border-color:#8fa8ff;background:rgba(120,150,255,.18);color:#d3deff}
+
 </style>
 </head>
 <body>
@@ -192,11 +208,16 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
   </div>
   <footer id="bottom">
     <div id="strip">
-      <div id="beamwrap"><img data-a="ui-beam" alt=""><div id="beambar"><div id="beamfill"></div><span id="beamtxt">Beam</span></div></div>
+      <div id="beamwrap" role="button" aria-label="Lighthouse lens"><img data-a="ui-beam" alt=""><div id="beambar"><div id="beamfill"></div><span id="beamtxt">Beam</span></div><i id="beamauto">AUTO</i><span id="lensbtn">Lens</span></div>
       <button id="b-next"><img data-a="ui-play" alt=""><span><b id="t-next">Next wave</b><small id="t-next2"></small></span></button>
     </div>
     <div id="panel">
       <div id="shop" style="display:flex;gap:6px;flex:1;min-height:0"></div>
+      <div id="lp" style="display:none">
+        <div id="linfo"><img class="ti" data-a="ui-beam" alt=""><div class="tx"><div class="tn" id="lp-n"></div><div class="ts" id="lp-s"></div><div class="tu" id="lp-u"></div></div></div>
+        <button class="act" id="b-lens"><img data-a="ui-upgrade" alt=""><span id="lp-l">Buy</span><span class="co"><img data-a="ui-shell" alt=""><b id="lp-c"></b></span></button>
+        <button class="xb" id="b-lx" aria-label="Close">&times;</button>
+      </div>
       <div id="tp" style="display:none">
         <div id="tinfo"><img class="ti" id="tp-ic" alt=""><div class="tx"><div class="tn" id="tp-n"></div><div class="ts" id="tp-s"></div><div class="tu" id="tp-u"></div></div></div>
         <button class="act" id="b-up"><img data-a="ui-upgrade" alt=""><span id="up-l">Upgrade</span><span class="co"><img data-a="ui-shell" alt=""><b id="up-c"></b></span></button>
@@ -332,15 +353,15 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
 
   var ENEMY_DEFS = {
     wisp: { hp: 30, speed: 1.6, reward: 4, lives: 1, armor: 0, r: 0.3, size: 48 },
-    puff: { hp: 110, speed: 0.75, reward: 9, lives: 2, armor: 0, r: 0.36, size: 48 },
-    crawler: { hp: 60, speed: 1.1, reward: 7, lives: 1, armor: 4, r: 0.32, size: 48 },
+    puff: { hp: 110, speed: 0.75, reward: 9, lives: 2, armor: 0, r: 0.36, size: 48, fluffy: true },
+    crawler: { hp: 60, speed: 1.1, reward: 7, lives: 1, armor: 8, r: 0.32, size: 48 },
     snuffer: { hp: 45, speed: 1.3, reward: 8, lives: 1, armor: 0, r: 0.3, size: 48, hidden: true },
     fogwhale: { hp: 1500, speed: 0.45, reward: 80, lives: 10, armor: 2, r: 0.8, size: 128, boss: true }
   };
 
   // [type, count, gap seconds]
   var WAVES = [null,
-    [['wisp', 8, 1.2]],
+    [['wisp', 7, 1.2], ['puff', 1, 2.2]],
     [['wisp', 10, 1.0], ['puff', 3, 2.2]],
     [['wisp', 12, 0.9], ['puff', 5, 2.0]],
     [['wisp', 10, 0.8], ['crawler', 6, 1.6]],
@@ -376,6 +397,15 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
     shipwright: { name: 'Shipwright', cost: 30, desc: 'Dock and rock towers +15% range' }
   };
 
+  // Lighthouse Lens tiers, bought in order with shells (cost x G.costMul)
+  var LENS = [
+    { name: 'Lens I', cost: 120, dps: 12, half: 13, cool: 1.4, desc: 'Beam 12 hp/s, cools 40% faster' },
+    { name: 'Lens II', cost: 250, dps: 16, half: 19, cool: 1.4, desc: 'Wider cone (19 deg), beam 16 hp/s' },
+    { name: 'Clockwork Keeper', cost: 450, dps: 16, half: 19, cool: 1.4, auto: true, desc: 'Auto beam when you let go: hunts the lead and hidden fog at 60% power' }
+  ];
+  var BEAM_BASE = { dps: 8, half: 13 };
+  var AUTO_POWER = 0.6, AUTO_STOP = 0.9, AUTO_RESUME = 0.3, HIDDEN_REVEAL = 3;
+
   function dailyInfo(dateStr) {
     var rng = mulberry(hashStr('lantern-' + dateStr));
     var pool = DAILY_RULES.map(function (r) { return r.id; });
@@ -395,7 +425,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
       var gapScale = Math.max(0.55, 1 - 0.035 * (i - 1));
       for (j = 0; j < groups.length; j++) {
         if (groups[j][0] !== 'fogwhale') groups[j][2] = groups[j][2] * gapScale;
-        if (groups[j][0] !== 'fogwhale' && i >= 5) groups[j][1] = Math.round(groups[j][1] * (1 + 0.16 * (i - 4)));
+        if (groups[j][0] !== 'fogwhale' && i >= 5) groups[j][1] = Math.round(groups[j][1] * (1 + 0.11 * (i - 4)));
       }
       if (daily) {
         for (j = 0; j < groups.length; j++) {
@@ -442,17 +472,18 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
       tutorial: !!opts.tutorial,
       phase: 'prep', // prep | wave | victory | defeat
       wave: 0, tide: 'low', tideAnim: 0, // tideAnim 0 = dry, 1 = flooded
-      lives: 20 + (meta.seawall ? 5 : 0),
+      storm: !!opts.storm && !daily, lens: 0,
+      lives: (opts.storm && !daily ? 15 : 20) + (meta.seawall ? 5 : 0),
       shells: Math.round((130 + (meta.netloft ? 30 : 0)) * (rules.lean ? 0.75 : 1)),
       costMul: rules.bounty ? 1.2 : 1, rewardMul: rules.bounty ? 1.3 : 1,
-      hpMul: rules.heavy ? 1.25 : 1, speedMul: rules.swift ? 1.2 : 1,
+      hpMul: (rules.heavy ? 1.25 : 1) * (daily ? 1.15 : 1) * (opts.storm && !daily ? 1.35 : 1), speedMul: rules.swift ? 1.2 : 1,
       towers: [], grid: [], enemies: [], projs: [], queue: [], ev: [],
       nextId: 1, countdown: 0, countdownOn: false, countdownHold: false,
-      beam: { want: false, on: false, angle: -Math.PI / 2, heat: 0, over: false },
+      beam: { want: false, on: false, auto: false, autoOn: true, angle: -Math.PI / 2, heat: 0, over: false },
       waves: buildWaves(daily), snaps: [], rewound: false, wavesCleared: 0,
       leaks: 0, kills: 0, lampLit: LAMPS.map(function () { return true; }),
       clearedFlags: [], noEvents: !!opts.noEvents, waveT: 0, bellOK: !!(meta.chapel || daily),
-      shake: 0
+      shake: 0, seen: {}
     };
     for (var r = 0; r < ROWS; r++) { G.grid.push(new Array(COLS).fill(null)); }
     G.tide = tideFor(G, 1);
@@ -475,7 +506,23 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
     if (G.meta.shipwright) { var ch = terrain(t.c, t.r); if (ch === 'K' || ch === 'R') r *= 1.15; }
     return r;
   }
-  function isQuiet(G, t) { return G.tide === 'high' && terrain(t.c, t.r) === 'S'; }
+  // Sand towers are waterlogged at high tide: they still fire, 40% slower.
+  function isWaterlogged(G, t) { return G.tide === 'high' && terrain(t.c, t.r) === 'S'; }
+  function lensCost(G) { return G.lens >= LENS.length ? null : Math.round(LENS[G.lens].cost * G.costMul); }
+  function buyLens(G) {
+    var c = lensCost(G);
+    if (c === null || G.shells < c) return false;
+    G.shells -= c; G.lens++;
+    ev(G, { k: 'lens', n: G.lens });
+    return true;
+  }
+  // current beam numbers: dps (hp/s), half cone (degrees), cooling multiplier, auto flag
+  function beamStats(G) {
+    var n = G.lens | 0;
+    if (!n) return { dps: BEAM_BASE.dps, half: BEAM_BASE.half, cool: 1, auto: false };
+    var L = LENS[n - 1];
+    return { dps: L.dps, half: L.half, cool: L.cool, auto: !!L.auto };
+  }
 
   function canPlace(G, type, c, r) {
     if (c < 0 || r < 0 || c >= COLS || r >= ROWS) return { ok: false, reason: 'off' };
@@ -527,7 +574,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
   // ---- waves ----
   function snapshot(G, w) {
     return {
-      wave: w, shells: G.shells, lives: G.lives, tide: G.tide, wavesCleared: G.wavesCleared,
+      wave: w, shells: G.shells, lives: G.lives, tide: G.tide, wavesCleared: G.wavesCleared, lens: G.lens,
       towers: G.towers.map(function (t) { return { type: t.type, c: t.c, r: t.r, level: t.level, spent: t.spent }; })
     };
   }
@@ -561,6 +608,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
     };
     pointAt(e.R, 0, e);
     G.enemies.push(e);
+    if (!G.seen[type]) { G.seen[type] = true; ev(G, { k: 'first', type: type }); }
     if (d.boss) { G.shake = Math.max(G.shake, 0.6); ev(G, { k: 'boss' }); }
     return e;
   }
@@ -574,10 +622,16 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
     e.hp -= dmg; e.flash = 1;
     if (e.hp <= 0) killEnemy(G, e);
   }
+  // exact damage over time (the beam): no armor, no minimum hit, independent of the step size
+  function rawDamage(G, e, amt) {
+    if (e.dead) return;
+    e.hp -= amt;
+    if (e.hp <= 0) killEnemy(G, e);
+  }
   function killEnemy(G, e) {
     if (e.dead) return;
     e.dead = true;
-    var rw = Math.round(e.d.reward * G.rewardMul);
+    var rw = Math.round(e.d.reward * G.rewardMul * (G.wave >= 8 ? 0.8 : 1));
     G.shells += rw; G.kills++;
     ev(G, { k: 'kill', x: e.x, y: e.y, reward: rw, type: e.type, boss: !!e.d.boss });
   }
@@ -599,33 +653,62 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
     if (dur > e.slowT) e.slowT = dur;
   }
 
+  // Auto aim (Clockwork Keeper): hidden fog nobody has revealed first, else the most advanced enemy.
+  function autoTarget(G) {
+    var best = null, bh = false, bs = -1;
+    for (var i = 0; i < G.enemies.length; i++) {
+      var e = G.enemies[i];
+      if (e.dead) continue;
+      var h = !!e.hidden && e.revealUntil <= G.t;
+      if (h && !bh) { best = e; bh = true; bs = e.s; }
+      else if (h === bh && e.s > bs) { best = e; bs = e.s; }
+    }
+    return best;
+  }
+
   function beamUpdate(G, dt) {
-    var b = G.beam, cool = 0.4 * (G.meta.lamp ? 1.35 : 1) * (G.rules.bright ? 2 : 1);
-    var active = b.want && !b.over && G.phase !== 'victory' && G.phase !== 'defeat';
+    var b = G.beam, bs = beamStats(G);
+    var cool = 0.4 * (G.meta.lamp ? 1.35 : 1) * (G.rules.bright ? 2 : 1) * bs.cool;
+    var live = G.phase !== 'victory' && G.phase !== 'defeat';
+    var manual = b.want && !b.over && live, auto = false, power = 1;
+    if (!manual && bs.auto && live && !b.over) {
+      // never hard-overheats: stop at 0.9 heat, resume at 0.3
+      if (b.heat >= AUTO_STOP) b.autoOn = false; else if (b.heat <= AUTO_RESUME) b.autoOn = true;
+      var tg = b.want ? null : autoTarget(G);
+      if (tg && !b.want) {
+        var want = Math.atan2(tg.y - LAMP_POS.y, tg.x - LAMP_POS.x), diff = want - b.angle;
+        while (diff > Math.PI) diff -= 2 * Math.PI;
+        while (diff < -Math.PI) diff += 2 * Math.PI;
+        var mx = 5 * dt;
+        b.angle += Math.abs(diff) <= mx ? diff : (diff > 0 ? mx : -mx);
+        auto = b.autoOn; power = AUTO_POWER;
+      }
+    }
+    var active = manual || auto;
     if (active) {
       b.heat += 0.25 * dt;
-      if (b.heat >= 1) { b.heat = 1; b.over = true; active = false; ev(G, { k: 'overheat' }); }
+      if (b.heat >= 1) { b.heat = 1; b.over = true; active = false; auto = false; ev(G, { k: 'overheat' }); }
     } else {
       b.heat = Math.max(0, b.heat - cool * dt);
       if (b.over && b.heat <= 0) { b.over = false; }
     }
-    b.on = active;
+    b.on = active; b.auto = active && auto;
     var i, e;
     for (i = 0; i < G.enemies.length; i++) G.enemies[i].beamSlow = false;
     if (!active) return;
-    var ca = Math.cos(b.angle), sa = Math.sin(b.angle), cosHalf = Math.cos(13 * Math.PI / 180);
+    var ca = Math.cos(b.angle), sa = Math.sin(b.angle), half = bs.half * Math.PI / 180;
     for (i = 0; i < G.enemies.length; i++) {
       e = G.enemies[i];
+      if (e.dead) continue;
       var dx = e.x - LAMP_POS.x, dy = e.y - LAMP_POS.y, d = Math.sqrt(dx * dx + dy * dy);
       if (d > 14 || d < 0.01) continue;
       var cosA = (dx * ca + dy * sa) / d;
       // widen slightly by enemy radius
       var ang = Math.acos(Math.min(1, cosA));
-      var halfW = 13 * Math.PI / 180 + Math.atan2(e.d.r, d);
+      var halfW = half + Math.atan2(e.d.r, d);
       if (ang <= halfW) {
-        e.beamSlow = true; e.revealUntil = G.t + 0.25;
-        damage(G, e, 8 * dt, true);
-        e.flash = Math.max(e.flash, 0.0);
+        e.beamSlow = true; e.revealUntil = Math.max(e.revealUntil, G.t + HIDDEN_REVEAL);
+        rawDamage(G, e, bs.dps * power * dt);
       }
     }
   }
@@ -647,10 +730,9 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
     for (i = 0; i < G.towers.length; i++) {
       t = G.towers[i]; L = lvl(t);
       t.flash = Math.max(0, t.flash - dt * 3);
-      t.quiet = isQuiet(G, t);
-      if (t.quiet) continue;
+      t.wet = isWaterlogged(G, t);
       var range = towerRange(G, t);
-      t.cd -= dt;
+      t.cd -= dt * (t.wet ? 0.6 : 1);
       if (t.type === 'bell') {
         var r2 = range * range, any = false;
         for (j = 0; j < G.enemies.length; j++) {
@@ -726,7 +808,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
         p.ang = Math.atan2(dy, dx);
         if (d <= stp + 0.05) {
           if (tgt && !tgt.dead) {
-            if (p.kind === 'harpoon') { damage(G, tgt, p.dmg, p.pierce); ev(G, { k: 'hit', x: tgt.x, y: tgt.y }); }
+            if (p.kind === 'harpoon') { damage(G, tgt, (!p.pierce && tgt.d.fluffy) ? p.dmg * 0.5 : p.dmg, p.pierce); ev(G, { k: 'hit', x: tgt.x, y: tgt.y }); }
           }
           if (p.kind === 'net') {
             splash(G, p.tx, p.ty, p.L.splash, p.L.dmg, p.L.slow, p.L.slowT);
@@ -798,7 +880,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
   function endWave(G) {
     var w = G.wave;
     G.wavesCleared = Math.max(G.wavesCleared, w);
-    var bonus = Math.round((20 + 3 * w) * (G.rules.calm ? 1.5 : 1));
+    var bonus = Math.round((20 + 2 * w) * (G.rules.calm ? 1.5 : 1));
     G.shells += bonus;
     G.projs.length = 0;
     for (var k = 0; k < G.lampLit.length; k++) G.lampLit[k] = true;
@@ -830,10 +912,10 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
       var t = { id: G.nextId++, type: o.type, c: o.c, r: o.r, x: o.c + 0.5, y: o.r + 0.5, level: o.level, spent: o.spent, cd: 0.3, angle: -Math.PI / 2, flash: 0, born: G.t };
       G.towers.push(t); G.grid[o.r][o.c] = t;
     });
-    G.shells = s.shells; G.lives = Math.max(s.lives, 8); G.wave = w - 1; G.wavesCleared = s.wavesCleared;
+    G.shells = s.shells; G.lens = s.lens || 0; G.lives = Math.max(s.lives, 8); G.wave = w - 1; G.wavesCleared = s.wavesCleared;
     G.tide = s.tide; G.tideAnim = s.tide === 'high' ? 1 : 0;
     G.phase = 'prep'; G.countdownOn = false; G.countdown = 0;
-    G.beam.heat = 0; G.beam.over = false; G.beam.want = false;
+    G.beam.heat = 0; G.beam.over = false; G.beam.want = false; G.beam.on = false; G.beam.auto = false; G.beam.autoOn = true;
     for (var k = 0; k < G.lampLit.length; k++) G.lampLit[k] = true;
     ev(G, { k: 'rewind' });
     return true;
@@ -845,7 +927,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
     if (won) { stars = 1; if (G.lives >= 15) stars++; if (!G.rewound) stars++; }
     var pearls = G.wavesCleared + (won ? 10 : 0) + (G.daily ? 5 : 0);
     var score = 100 * G.wavesCleared + 20 * G.lives + (won ? 500 : 0);
-    return { won: won, stars: stars, pearls: pearls, score: score, waves: G.wavesCleared, lives: G.lives, rewound: G.rewound };
+    return { won: won, stars: stars, pearls: pearls, score: score, waves: G.wavesCleared, lives: G.lives, rewound: G.rewound, storm: !!G.storm };
   }
 
   function shareText(G) {
@@ -864,7 +946,8 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
     setBeam: setBeam, canPlace: canPlace, cellAllows: cellAllows, towerCost: towerCost, upgradeCost: upgradeCost,
     sellValue: sellValue, towerRange: towerRange, tideFor: tideFor, tideTurnsIn: tideTurnsIn, lvl: lvl,
     canRewind: canRewind, rewindTarget: rewindTarget, rewind: rewind, result: result, shareText: shareText,
-    dailyInfo: dailyInfo, ruleName: ruleName, isTargetable: isTargetable, isQuiet: isQuiet
+    dailyInfo: dailyInfo, ruleName: ruleName, isTargetable: isTargetable, isWaterlogged: isWaterlogged,
+    LENS: LENS, lensCost: lensCost, buyLens: buyLens, beamStats: beamStats
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = LC;
   else root.LC = LC;
@@ -877,7 +960,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
   'use strict';
   var KEY = 'lantern-coast-v1';
   var mem = null;
-  var data = { pearls: 0, upgrades: {}, stars: 0, tutorialDone: false, muted: false, seen: {}, dailyBest: {}, dailyOverall: 0, runs: 0 };
+  var data = { pearls: 0, upgrades: {}, stars: 0, tutorialDone: false, muted: false, seen: {}, dailyBest: {}, dailyOverall: 0, runs: 0, normalWins: 0, stormStars: 0, stormWins: 0 };
   function load() {
     try {
       var raw = root.localStorage && root.localStorage.getItem(KEY);
@@ -1008,6 +1091,15 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
     x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(8,14,36,0.55)'; x.fillRect(0, 0, c.width, c.height);
     return c;
   }
+  function wetted(src) {
+    var c = mk(src.width, src.height), x = c.getContext('2d');
+    x.drawImage(src, 0, 0);
+    x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(70,150,230,0.30)'; x.fillRect(0, 0, c.width, c.height);
+    var g = x.createLinearGradient(0, c.height * 0.55, 0, c.height);
+    g.addColorStop(0, 'rgba(90,190,255,0)'); g.addColorStop(1, 'rgba(90,190,255,0.35)');
+    x.fillStyle = g; x.fillRect(0, 0, c.width, c.height);
+    return c;
+  }
   function radial(size, stops) {
     var c = mk(size, size), x = c.getContext('2d'), g = x.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
     stops.forEach(function (s) { g.addColorStop(s[0], s[1]); });
@@ -1026,7 +1118,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
     ['tile-deep-water', 'tile-shallow-water', 'tile-sand', 'tile-sand-flooded', 'tile-path', 'tile-grass', 'tile-rock', 'tile-dock'].forEach(function (n) {
       s[n] = raster(n, P, P);
     });
-    ['tower-harpoon', 'tower-net', 'tower-mortar', 'tower-bell'].forEach(function (n) { s[n] = raster(n, P, P); s[n + '-dim'] = dimmed(s[n]); });
+    ['tower-harpoon', 'tower-net', 'tower-mortar', 'tower-bell'].forEach(function (n) { s[n] = raster(n, P, P); s[n + '-wet'] = wetted(s[n]); });
     s['decor-house'] = raster('decor-house', P, P); s['decor-house-dim'] = dimmed(s['decor-house']);
     s['decor-lamp'] = raster('decor-lamp', P * 0.5, P); s['decor-lamp-dim'] = dimmed(s['decor-lamp']);
     s['tower-lighthouse'] = raster('tower-lighthouse', P * 2, P * 2);
@@ -1202,7 +1294,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
   }
 
   function drawTowerSprite(G, t, now, alpha, x, y) {
-    var T = L.T, name = 'tower-' + t.type, quiet = t.quiet;
+    var T = L.T, name = 'tower-' + t.type, wet = t.wet;
     var bob = Math.sin(now * 2 + t.id) * 0.012;
     var sc = 1 + bob;
     var rec = t.fireT && now ? Math.max(0, 1 - (G.t - t.fireT) * 6) : 0;
@@ -1211,7 +1303,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
     ctx.globalAlpha = alpha;
     ctx.translate(x + T / 2, y + T);
     ctx.scale(sc, sc * (1 + (t.type === 'bell' ? Math.sin(now * 2.4 + t.id) * 0.012 : 0)));
-    ctx.drawImage(Art.spr[quiet ? name + '-dim' : name], -T / 2, -T, T, T);
+    ctx.drawImage(Art.spr[wet ? name + '-wet' : name], -T / 2, -T, T, T);
     ctx.restore();
   }
 
@@ -1244,11 +1336,13 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
       var pop = Math.min(1, (G.t - t.born) / 0.25);
       var yoff = (1 - pop) * -T * 0.5;
       drawTowerSprite(G, t, now, 0.35 + 0.65 * pop, t.c * T, t.r * T + yoff);
-      if (t.quiet) {
-        var rp = (now * 0.8 + t.id) % 1;
-        ctx.strokeStyle = 'rgba(190,240,255,' + (0.7 * (1 - rp)).toFixed(3) + ')'; ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.ellipse(t.x * T, (t.r + 0.82) * T, T * (0.22 + 0.25 * rp), T * (0.09 + 0.1 * rp), 0, 0, 6.283); ctx.stroke();
-        ctx.beginPath(); ctx.ellipse(t.x * T, (t.r + 0.82) * T, T * 0.18, T * 0.07, 0, 0, 6.283); ctx.stroke();
+      if (t.wet) {
+        var rp = (now * 0.5 + t.id * 0.37) % 1, rq = (rp + 0.5) % 1;
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = 'rgba(170,230,255,' + (0.6 * (1 - rp)).toFixed(3) + ')';
+        ctx.beginPath(); ctx.ellipse(t.x * T, (t.r + 0.86) * T, T * (0.2 + 0.3 * rp), T * (0.08 + 0.12 * rp), 0, 0, 6.283); ctx.stroke();
+        ctx.strokeStyle = 'rgba(170,230,255,' + (0.45 * (1 - rq)).toFixed(3) + ')';
+        ctx.beginPath(); ctx.ellipse(t.x * T, (t.r + 0.86) * T, T * (0.2 + 0.3 * rq), T * (0.08 + 0.12 * rq), 0, 0, 6.283); ctx.stroke();
       }
       drawPips(t);
     }
@@ -1260,7 +1354,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
   }
 
   function drawBeamShape(c2, G, fill, reach) {
-    var T = L.T, b = G.beam, ox = LC.LAMP_POS.x * T, oy = LC.LAMP_POS.y * T, half = 13 * Math.PI / 180;
+    var T = L.T, b = G.beam, ox = LC.LAMP_POS.x * T, oy = LC.LAMP_POS.y * T, half = LC.beamStats(G).half * Math.PI / 180;
     c2.beginPath(); c2.moveTo(ox, oy); c2.arc(ox, oy, reach * T, b.angle - half, b.angle + half); c2.closePath();
     c2.fillStyle = fill; c2.fill();
   }
@@ -1285,7 +1379,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
     lightAt(lp.x * T, lp.y * T, T * 3.8 * fl, 1);
     for (i = 0; i < LC.HOUSES.length; i++) if ((G.lit || G.meta)[LC.HOUSE_BUILDINGS[i]]) lightAt((LC.HOUSES[i][0] + 0.5) * T, (LC.HOUSES[i][1] + 0.55) * T, T * 1.7, 0.85);
     for (i = 0; i < LC.LAMPS.length; i++) if (G.lampLit[i]) lightAt((LC.LAMPS[i][0] + 0.5) * T, (LC.LAMPS[i][1] + 0.3) * T, T * 2.0 * fl, 0.9);
-    for (i = 0; i < G.towers.length; i++) { var t = G.towers[i]; if (!t.quiet) lightAt(t.x * T, (t.y - 0.1) * T, T * 1.05, 0.5); }
+    for (i = 0; i < G.towers.length; i++) { var t = G.towers[i]; lightAt(t.x * T, (t.y - 0.1) * T, T * 1.05, 0.5); }
     nctx.globalAlpha = 1;
     if (G.beam.on) {
       drawBeamShape(nctx, G, beamGradient(nctx, G, 0.95, 0.5, '255,255,255'), 14);
@@ -1317,7 +1411,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
     // motes inside the beam
     var b = G.beam, lp = LC.LAMP_POS;
     for (var i = 0; i < 6; i++) {
-      var d = ((now * 3 + i * 2.3) % 14), off = Math.sin(now * 2 + i * 5) * 0.2 * d * Math.tan(13 * Math.PI / 180);
+      var d = ((now * 3 + i * 2.3) % 14), off = Math.sin(now * 2 + i * 5) * 0.2 * d * Math.tan(LC.beamStats(G).half * Math.PI / 180);
       var x = lp.x + Math.cos(b.angle) * d - Math.sin(b.angle) * off, y = lp.y + Math.sin(b.angle) * d + Math.cos(b.angle) * off;
       ctx.fillStyle = 'rgba(255,244,214,0.6)'; ctx.beginPath(); ctx.arc(x * T, y * T, T * 0.03, 0, 6.283); ctx.fill();
     }
@@ -1542,7 +1636,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
   function $(id) { return document.getElementById(id); }
   var App = root.App = {
     G: null, mode: 'normal', daily: null,
-    ui: { placing: null, selected: null, hover: null, hint: null, paused: false, speed: 1, reduceMotion: false }
+    ui: { placing: null, selected: null, hover: null, hint: null, paused: false, speed: 1, reduceMotion: false, lensOpen: false }
   };
   var UI = root.LCUI = {};
   var cache = {};
@@ -1623,17 +1717,25 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
   function updatePanel(G) {
     var ui = App.ui, t = ui.selected;
     if (t && G.towers.indexOf(t) < 0) { ui.selected = t = null; }
-    var showT = !!t;
-    setCls($('shop'), 'hidden', showT, 'shopHidden');
-    if (cache.panelMode !== showT) { cache.panelMode = showT; $('shop').style.display = showT ? 'none' : 'flex'; $('tp').style.display = showT ? 'flex' : 'none'; }
+    var showT = !!t, showL = !showT && !!ui.lensOpen;
+    setCls($('shop'), 'hidden', showT || showL, 'shopHidden');
+    var mode = showT ? 't' : showL ? 'l' : 's';
+    if (cache.panelMode !== mode) {
+      cache.panelMode = mode;
+      $('shop').style.display = mode === 's' ? 'flex' : 'none';
+      $('tp').style.display = mode === 't' ? 'flex' : 'none';
+      $('lp').style.display = mode === 'l' ? 'flex' : 'none';
+      cache.lkey = null;
+    }
+    if (showL) { updateLens(G); return; }
     if (!showT) { updateShop(G); return; }
-    var key = t.id + ':' + t.level + ':' + (G.tide === 'high' && t.quiet ? 1 : 0);
+    var key = t.id + ':' + t.level + ':' + (t.wet ? 1 : 0);
     if (cache.tkey !== key) {
       cache.tkey = key;
       var def = LC.TOWER_DEFS[t.type];
       $('tp-ic').src = LCArt.src('tower-' + t.type);
       $('tp-n').innerHTML = def.name + '<em>Lv ' + (t.level + 1) + '</em>';
-      $('tp-s').textContent = t.quiet ? 'Underwater at high tide: quiet' : tstats(G, t);
+      $('tp-s').textContent = t.wet ? 'Waterlogged at high tide: fires 40% slower' : tstats(G, t);
       $('tp-u').textContent = nextDesc(t);
       $('sell-c').textContent = '+' + LC.sellValue(t);
       var uc = LC.upgradeCost(G, t);
@@ -1645,6 +1747,34 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
     var dis = uc2 === null || G.shells < uc2;
     if (cache.upDis !== dis) { cache.upDis = dis; $('b-up').disabled = dis; }
     setCls($('b-up'), 'pulse', tut.on && tut.key === 'upgrade' && !dis, 'upPulse');
+  }
+
+  // ---------- lighthouse lens ----------
+  var ROMAN = ['', ' I', ' II', ' III'];
+  function lensNowText(G) {
+    var bs = LC.beamStats(G);
+    return 'Beam ' + bs.dps + ' hp/s \u00B7 cone ' + bs.half * 2 + '\u00B0' + (bs.auto ? ' \u00B7 auto' : '');
+  }
+  function updateLens(G) {
+    var cost = LC.lensCost(G), n = G.lens, key = n + ':' + (cost === null ? 'x' : cost);
+    if (cache.lkey !== key) {
+      cache.lkey = key;
+      var nx = cost === null ? null : LC.LENS[n];
+      $('lp-n').innerHTML = 'Lighthouse Lens<em>' + (n ? 'Tier ' + n + '/3' : 'Plain glass') + '</em>';
+      $('lp-s').textContent = lensNowText(G);
+      $('lp-u').textContent = nx ? 'Next: ' + nx.name + ' \u2013 ' + nx.desc : 'Clockwork Keeper: the beam aims itself when you let go';
+      $('lp-c').textContent = cost === null ? '' : cost;
+      $('lp-l').textContent = cost === null ? 'Max' : 'Buy';
+      $('b-lens').querySelector('.co').style.display = cost === null ? 'none' : 'flex';
+    }
+    var dis = cost === null || G.shells < cost;
+    if (cache.lDis !== dis) { cache.lDis = dis; $('b-lens').disabled = dis; }
+  }
+  function openLens(open) {
+    var ui = App.ui;
+    ui.lensOpen = open;
+    if (open) { ui.selected = null; ui.placing = null; }
+    LCA.play('tap');
   }
 
   // ---------- HUD ----------
@@ -1673,7 +1803,19 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
     $('beamfill').style.width = Math.round(b.heat * 100) + '%';
     setCls($('beambar'), 'over', b.over, 'bover');
     setCls($('beambar'), 'hot', b.heat > 0.7 && !b.over, 'bhot');
-    setText($('beamtxt'), b.over ? 'Overheated' : (b.on ? 'Beam' : 'Beam ready'), 'btxt');
+    var lensN = G.lens | 0, lc = LC.lensCost(G);
+    setText($('beamtxt'), b.over ? 'Overheated' : lensN >= 3 ? (b.auto ? 'Auto beam' : b.on ? 'Beam III' : 'Beam III \u00B7 Auto') : (b.on ? 'Beam' : 'Beam') + ROMAN[lensN] + (b.on ? '' : ' ready'), 'btxt');
+    setCls($('beamauto'), 'show', lensN >= 3, 'bauto');
+    setCls($('beamauto'), 'live', b.auto, 'bautol');
+    var canLens = lc !== null && sh >= lc;
+    setText($('lensbtn'), lc === null ? '' : 'Lens ' + lc, 'lbt');
+    setCls($('lensbtn'), 'hide', lc === null, 'lbh');
+    setCls($('lensbtn'), 'can', canLens, 'lbc');
+    setCls($('beamwrap'), 'open', !!ui.lensOpen, 'bwo');
+    if (canLens && lensN === 0 && !LCS.data.seen.lens && G.phase !== 'defeat') {
+      LCS.data.seen.lens = true; LCS.save();
+      UI.toast('Lens I is affordable! Tap the beam meter to upgrade the beam.', '', 4200);
+    }
     // next wave button
     var nb = $('b-next'), can = G.phase === 'prep', t1, t2 = '';
     if (G.phase === 'prep') {
@@ -1730,7 +1872,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
   function chooseCard(type) {
     var G = App.G, ui = App.ui;
     if (type === 'bell' && !G.bellOK) { UI.toast('Rebuild the Chapel in the village to unlock the Bell Buoy', '', 2600); return; }
-    ui.selected = null;
+    ui.selected = null; ui.lensOpen = false;
     ui.placing = ui.placing === type ? null : type;
     LCA.play('tap');
     if (ui.placing && G.shells < LC.towerCost(G, type)) UI.toast('Not enough shells yet', 'warn', 1400);
@@ -1741,11 +1883,12 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
     1: ['Tap a tower, then a glowing tile to build.', 'build'],
     2: ['Tap your tower to upgrade it.', 'upgrade'],
     3: ['Hold and drag on the sea to aim the lighthouse beam. It slows fog and reveals hidden sprites. Don\'t let it overheat.', 'beam'],
-    4: ['High tide! The beach floods. Sand towers go quiet and the fog takes the sea lane. Docks, rocks and buoys keep working.', 'tide'],
+    4: ['High tide! The fog takes the sea lane. Sand towers get waterlogged and fire slower.', 'tide'],
     6: ['Snuffers hide in the dark. Light them up with the beam.', 'snuffer']
   };
   UI.showBubble = function (text, key) {
     var b = $('bubble'); $('bubble-t').textContent = text; b.classList.add('show'); tut.key = key;
+    b.classList.toggle('low', key === 'build' || key === 'play' || key === 'upgrade'); // keep the top rows free while building
     App.ui.hint = key === 'upgrade' ? 'tower' : key === 'beam' ? 'beam' : null;
     if (App.G) App.G.countdownHold = true;
   };
@@ -1781,8 +1924,15 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
         break;
       case 'tide':
         LCA.play('tide');
-        UI.toast(e.tide === 'high' ? 'High tide: the fog takes the sea lane' : 'Low tide: the beach lane returns', 'tide', 3000);
+        UI.toast(e.tide === 'high' ? 'High tide: sea lane open, sand towers waterlogged' : 'Low tide: the beach lane returns', 'tide', 3000);
         break;
+      case 'first':
+        if (!G.daily) {
+          if (e.type === 'crawler') UI.toast('Armored: Mortars and upgraded Harpoons crack them', 'warn', 3600);
+          else if (e.type === 'puff') UI.toast('Fluffy: Nets and Mortars work best', 'warn', 3600);
+        }
+        break;
+      case 'lens': LCA.play('upgrade'); UI.toast(G.lens >= 3 ? 'Clockwork Keeper: the beam now aims itself' : LC.LENS[G.lens - 1].name + ' fitted', 'tide', 2600); cache.lkey = null; break;
       case 'boss': LCA.play('boss'); UI.toast('A Fog Whale approaches!', 'warn', 3000); break;
       case 'leak': LCA.play('leak'); break;
       case 'overheat': LCA.play('overheat'); break;
@@ -1832,6 +1982,11 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
     return '<svg viewBox="0 0 24 24" class="' + (on ? 'on' : '') + '"><path d="M12 2.5l2.9 6 6.6.8-4.8 4.6 1.2 6.5L12 17.2 6.1 20.4l1.2-6.5L2.5 9.3l6.6-.8z" fill="' + (on ? '#FFD25A' : '#27345a') + '" stroke="#0A1226" stroke-width="1.6" stroke-linejoin="round"/></svg>';
   }
 
+  function stormUnlocked() { var d = LCS.data; return (d.normalWins || 0) > 0 || (d.stars || 0) > 0; }
+  function stormBtn() {
+    var u = stormUnlocked(), d = LCS.data;
+    return '<button class="btn alt storm" id="o-storm"' + (u ? '' : ' disabled') + '><span>Storm Tide<small>' + (u ? 'Fog +35% HP, 15 lives \u00B7 best ' + (d.stormStars || 0) + '/3 stars' : 'Win a run to unlock') + '</small></span></button>';
+  }
   function showResults() {
     var G = App.G, r = LC.result(G), d = LCS.data;
     if (!G.paid) {
@@ -1841,24 +1996,27 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
         G.newBest = r.score > best;
         if (r.score > best) d.dailyBest[G.daily.date] = r.score;
         if (r.score > (d.dailyOverall || 0)) d.dailyOverall = r.score;
-      } else if (r.stars > (d.stars || 0)) d.stars = r.stars;
+      } else if (G.storm) { if (r.stars > (d.stormStars || 0)) d.stormStars = r.stars; if (r.won) d.stormWins = (d.stormWins || 0) + 1; }
+      else { if (r.stars > (d.stars || 0)) d.stars = r.stars; if (r.won) d.normalWins = (d.normalWins || 0) + 1; }
       LCS.save();
     }
     var html = '<div class="modal"><h2 class="' + (r.won ? '' : 'bad') + '">' + (r.won ? 'Victory!' : 'The fog won this time') + '</h2>';
+    if (G.storm) html += '<div><span class="rule storm">Storm Tide</span></div>';
     html += '<p class="sub">' + (r.won ? 'The lanterns burn bright. The harbor is safe.' : 'The village survives to try again.') + '</p>';
     if (!G.daily) html += '<div class="stars">' + starSvg(r.stars >= 1) + starSvg(r.stars >= 2) + starSvg(r.stars >= 3) + '</div>';
     html += '<div class="stats"><span>Waves cleared</span><b>' + r.waves + ' / ' + LC.TOTAL_WAVES + '</b><span>Lives left</span><b>' + r.lives + '</b>';
     if (G.daily) html += '<span>Score</span><b>' + r.score + '</b><span>Best today</span><b>' + (d.dailyBest[G.daily.date] || 0) + (G.newBest ? ' new!' : '') + '</b>';
-    else html += '<span>Best stars</span><b>' + (d.stars || 0) + ' / 3</b>';
+    else html += G.storm ? '<span>Best Storm stars</span><b>' + (d.stormStars || 0) + ' / 3</b>' : '<span>Best stars</span><b>' + (d.stars || 0) + ' / 3</b>';
     html += '<span class="pe">Pearls earned</span><b style="color:#bfeaff">+' + r.pearls + '</b></div>';
     if (!G.daily && r.won) html += '<div class="dly">Stars: win \u00B7 15+ lives left \u00B7 no Second Tide</div>';
     if (G.daily) {
       html += '<div>' + G.daily.rules.map(function (x) { return '<span class="rule">' + LC.ruleName(x) + '</span>'; }).join('') + '</div>';
       html += '<button class="btn alt" id="o-copy">Copy result</button><textarea class="share" id="o-share" readonly style="display:none"></textarea>';
     }
-    html += '<button class="btn" id="o-again">Play again</button><div class="row2"><button class="btn alt" id="o-daily">' + ic('ui-daily') + 'Daily Tide</button><button class="btn alt" id="o-vil">Village</button></div></div>';
+    html += '<button class="btn" id="o-again">Play again</button>' + stormBtn() + '<div class="row2"><button class="btn alt" id="o-daily">' + ic('ui-daily') + 'Daily Tide</button><button class="btn alt" id="o-vil">Village</button></div></div>';
     overlay(html);
-    on('#o-again', function () { UI.startRun('normal'); });
+    on('#o-again', function () { UI.startRun(G.storm ? 'storm' : 'normal'); });
+    on('#o-storm', function () { if (stormUnlocked()) UI.startRun('storm'); });
     on('#o-daily', function () { UI.startRun('daily'); });
     on('#o-vil', function () { showVillage(showResults); });
     on('#o-copy', function () {
@@ -1906,8 +2064,8 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
     var ui = App.ui; ui.paused = true;
     var html = '<div class="modal"><h2>Lantern Coast</h2>';
     if (App.G.daily) html += '<p class="sub">Daily Tide ' + App.G.daily.date + '<br>' + App.G.daily.rules.map(function (x) { return '<span class="rule">' + LC.ruleName(x) + '</span>'; }).join('') + '</p>';
-    else html += '<p class="sub">Paused</p>';
-    html += '<button class="btn" id="o-res">Resume</button><button class="btn alt" id="o-rst">Restart</button><button class="btn alt" id="o-daily">' + ic('ui-daily') + 'Daily Tide</button>' +
+    else html += '<p class="sub">' + (App.G.storm ? 'Storm Tide \u00B7 paused' : 'Paused') + '</p>';
+    html += '<button class="btn" id="o-res">Resume</button><button class="btn alt" id="o-rst">Restart</button>' + stormBtn() + '<button class="btn alt" id="o-daily">' + ic('ui-daily') + 'Daily Tide</button>' +
       '<button class="btn alt" id="o-vil">Village</button><button class="btn dim" id="o-snd">Sound: ' + (LCA.muted ? 'off' : 'on') + '</button></div>';
     overlay(html);
     var armed = false;
@@ -1917,6 +2075,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
       UI.startRun(App.mode);
     });
     on('#o-daily', function () { UI.startRun('daily'); });
+    on('#o-storm', function () { if (stormUnlocked()) UI.startRun('storm'); });
     on('#o-vil', function () { showVillage(showMenu); });
     on('#o-snd', function () { LCA.setMuted(!LCA.muted); LCS.data.muted = LCA.muted; LCS.save(); $('o-snd').textContent = 'Sound: ' + (LCA.muted ? 'off' : 'on'); });
   }
@@ -1934,15 +2093,17 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
     App.mode = mode;
     var seed = daily ? daily.seed : ((Date.now() / 1000) | 0);
     var tutorial = !daily && !d.tutorialDone;
-    var G = LC.newGame({ seed: seed, meta: daily ? {} : d.upgrades, daily: daily, tutorial: tutorial });
+    var storm = mode === 'storm' && !daily;
+    var G = LC.newGame({ seed: seed, meta: daily ? {} : d.upgrades, daily: daily, tutorial: tutorial, storm: storm });
     G.lit = d.upgrades;
     App.G = G;
-    ui.placing = null; ui.selected = null; ui.hover = null; ui.hint = null; ui.paused = false; down = null;
+    ui.placing = null; ui.selected = null; ui.hover = null; ui.hint = null; ui.paused = false; ui.lensOpen = false; down = null;
     LCR.clearFx();
     UI.closeOverlay(); UI.hideBubble(); $('tops').querySelectorAll('.pill').forEach(function (n) { n.remove(); });
     cache = {}; tut.on = tutorial; tut.key = null;
     buildShop();
     if (daily) UI.toast('Daily Tide: ' + daily.rules.map(LC.ruleName).join(' \u00B7 '), 'tide', 4200);
+    if (storm) UI.toast('Storm Tide: fog has 35% more HP, 15 lives', 'warn', 4200);
     if (tutorial) tutorialFor(1);
   };
 
@@ -1991,7 +2152,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
       if (cancel) return;
       if (ui.placing) { UI.tryPlace(p.c, p.r); return; }
       if (d.tower && G.towers.indexOf(d.tower) >= 0) {
-        ui.selected = d.tower; ui.placing = null; LCA.play('tap');
+        ui.selected = d.tower; ui.placing = null; ui.lensOpen = false; LCA.play('tap');
         if (tut.key === 'upgrade') { /* keep bubble until upgrade */ }
       } else { ui.selected = null; }
     }
@@ -2025,6 +2186,9 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
       var G = App.G, t = App.ui.selected;
       if (t) { LC.sell(G, t); App.ui.selected = null; }
     });
+    $('beamwrap').addEventListener('click', function () { LCA.unlock(); openLens(!App.ui.lensOpen); });
+    $('b-lens').addEventListener('click', function () { if (LC.buyLens(App.G)) cache.lkey = null; });
+    $('b-lx').addEventListener('click', function () { openLens(false); });
     $('b-x').addEventListener('click', function () { App.ui.selected = null; LCA.play('tap'); });
     $('b-pause').addEventListener('click', function () { LCA.unlock(); App.ui.paused = !App.ui.paused; LCA.play('tap'); });
     $('b-fast').addEventListener('click', function () { LCA.unlock(); App.ui.speed = App.ui.speed === 1 ? 2 : 1; LCA.play('tap'); });

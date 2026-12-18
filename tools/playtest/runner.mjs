@@ -6,8 +6,8 @@ export function runGame(persona, runIdx) {
   const seed = 1000 + runIdx;
   const rng = LC.mulberry((LC.hashStr(persona.id) ^ Math.imul(seed, 2654435761)) >>> 0);
   const daily = persona.daily ? LC.dailyInfo(persona.daily) : null;
-  const G = LC.newGame({ seed, meta: persona.meta, daily, noEvents: true });
-  const st = { idx: 0, upg: 0, run: runIdx, safe: false, sawQuiet: false, lastMid: 0, beamSt: {} };
+  const G = LC.newGame({ seed, meta: persona.meta, daily, storm: !!persona.storm, noEvents: true });
+  const st = { idx: 0, upg: 0, run: runIdx, safe: false, lastMid: 0, beamSt: {} };
   const act = makeAct(G);
   const cfgFor = () => persona.cfg(st);
   const prep = persona.prep || ((g, s, a, r) => build(g, s, a, r, cfgFor()));
@@ -30,7 +30,8 @@ export function runGame(persona, runIdx) {
     entry.placed = act.placed; entry.upgraded = act.upgraded; entry.sold = act.sold;
     entry.towers = G.towers.length;
     entry.towerLevels = G.towers.reduce((a, t) => a + t.level, 0);
-    entry.quiet = G.towers.filter(t => LC.isQuiet(G, t)).length;
+    entry.wet = G.towers.filter(t => LC.isWaterlogged(G, t)).length; // waterlogged sand towers (high tide)
+    entry.lens = G.lens; entry.lensBought = act.lensBought;
 
     // ---- start: an early call banks the countdown left; otherwise the auto timer runs out (no bonus)
     const early = persona.callEarly && w > 1 && st.safe;
@@ -83,17 +84,17 @@ export function runGame(persona, runIdx) {
     entry.midSpent = act.spent;
     entry.earned = G.shells - entry.unspent + act.spent - act.refund; // kills + clear bonus + early bonus
     entry.spent = entry.prepSpent + entry.midSpent;
+    entry.lensEnd = G.lens;
     run.waves.push(entry);
 
     st.safe = entry.livesLost === 0 && entry.tension < 0.85 && G.lives >= 8;
-    st.sawQuiet = entry.quiet > 0;
 
     // ---- defeat: players use Second Tide when available and carry on
     if (G.phase === 'defeat') {
       if (LC.canRewind(G)) {
         run.rewind = { fromWave: G.wave, toWave: LC.rewindTarget(G) };
         LC.rewind(G);
-        st.safe = false; st.sawQuiet = false;
+        st.safe = false;
         continue;
       }
       break;
@@ -109,7 +110,7 @@ export function runGame(persona, runIdx) {
   run.sessionMin = (G.t + prepSec) / 60;
   run.finalTowers = G.towers.length;
   run.finalLevels = G.towers.reduce((a, t) => a + t.level, 0);
-  run.finalShells = G.shells;
+  run.finalShells = G.shells; run.lens = G.lens;
   run.mix = G.towers.reduce((m, t) => (m[t.type] = (m[t.type] || 0) + 1, m), {});
   if (st.optLog) run.optPlans = st.optLog;
   return run;
