@@ -396,7 +396,7 @@
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     var flick = 0.85 + 0.15 * Math.sin(now * 25);
-    drawBeamShape(ctx, G, beamGradient(ctx, G, 0.42 * flick, 0.08, '255,226,150'), 14);
+    drawBeamShape(ctx, G, beamGradient(ctx, G, 0.42 * flick, 0.08, R.beamRGB || '255,226,150'), 14);
     ctx.restore();
     // motes inside the beam
     var b = G.beam, lp = LC.LAMP_POS;

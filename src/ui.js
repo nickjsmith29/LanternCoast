@@ -276,7 +276,7 @@
     started: function () { var d = LCS.data; return (d.runs || 0) > 0 || Object.keys(d.campaign.won).length > 0; },
     stars: function () { var t = 0; for (var n = 1; n <= 12; n++) t += Camp.won(n); return t; },
     storm: function () { var d = LCS.data; return !!d.campaign.won[12] || (d.normalWins || 0) > 0; },
-    daily: function () { var d = LCS.data; return !!d.campaign.won[10] || (d.normalWins || 0) > 0; },
+    daily: function () { var d = LCS.data; return !!d.campaign.won[3] || !!d.campaign.won[10] || (d.normalWins || 0) > 0; }, // Daily Tide opens after Night 3
     // towers a player has unlocked so far (the base Harpoon plus every tower reward from a night they won)
     towers: function () {
       var out = ['harpoon'];
@@ -420,6 +420,31 @@
   }
   UI.trackQuit = trackQuit;
   // One-time "Add to Home Screen" tip for iPhone/iPad Safari: Safari clears a site's saved data after 7 days away unless it is installed.
+  // ---------- daily streak, next goal ----------
+  function dateStr(dt) { var p = function (x) { return (x < 10 ? '0' : '') + x; }; return dt.getFullYear() + '-' + p(dt.getMonth() + 1) + '-' + p(dt.getDate()); }
+  function dayOffset(k) { var n = new Date(); n.setDate(n.getDate() + k); return dateStr(n); }
+  UI.bumpStreak = function () {
+    var d = LCS.data, s = d.dailyStreak || (d.dailyStreak = { last: '', n: 0, best: 0 }), t = dayOffset(0);
+    if (s.last === t) return;
+    s.n = s.last === dayOffset(-1) ? s.n + 1 : 1; s.last = t; s.best = Math.max(s.best || 0, s.n);
+  };
+  // streak as shown: it only counts if you played today or yesterday
+  UI.streak = function () { var s = LCS.data.dailyStreak; return s && (s.last === dayOffset(0) || s.last === dayOffset(-1)) ? s.n : 0; };
+  UI.dailyDone = function (k) { return LCS.data.dailyBest[dayOffset(k)] !== undefined; };
+  function hoursLeft() { var n = new Date(), m = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1); var mins = Math.max(1, Math.round((m - n) / 60000)); return mins >= 90 ? Math.round(mins / 60) + ' h' : mins + ' min'; }
+  UI.hoursLeft = hoursLeft;
+  // the one thing to do next, shown on the night select and the end screens
+  UI.nextGoal = function () {
+    var n, N;
+    for (n = 1; n <= 12; n++) if (!Camp.won(n)) { N = LC.NIGHTS[n]; return 'Next: Night ' + n + ' \u00B7 ' + N.name; }
+    for (n = 1; n <= 12; n++) if (Camp.won(n) < 3) return 'Star challenge, Night ' + n + ': ' + LC.challengeText(n).replace(/^Win /, '').replace(/^./, function (c) { return c.toLowerCase(); });
+    if (Camp.daily() && !UI.dailyDone(0)) return 'Today\'s Daily Tide is waiting';
+    return Camp.daily() ? 'Daily Tide resets in ' + hoursLeft() : 'Replay a night for a better score';
+  };
+
+  UI.dailyNote = function (n) {
+    return n === 3 ? '<div class="addhome"><b>Also unlocked: Daily Tide</b> A new seeded night every day. Play it free, any time, and keep your streak.</div>' : '';
+  };
   UI.homeTipHtml = function () {
     var d = LCS.data;
     if (d.seen.homeTip || !root.LCAn || root.LCAn.platform() !== 'ios' || root.LCAn.standalone()) return '';
@@ -467,6 +492,7 @@
       G.newBest = r.score > best;
       if (r.score > best) d.dailyBest[G.daily.date] = r.score;
       if (r.score > (d.dailyOverall || 0)) d.dailyOverall = r.score;
+      UI.bumpStreak();
     } else if (G.storm) { if (r.stars > (d.stormStars || 0)) d.stormStars = r.stars; if (r.won) d.stormWins = (d.stormWins || 0) + 1; }
     else {
       var n = G.night || 12, prev = c.won[n] || 0;
@@ -481,6 +507,18 @@
     LCS.save();
   }
 
+  function resultGoal(G, r) {
+    if (G.daily) return 'Daily Tide resets in ' + hoursLeft() + (UI.streak() ? ' \u00B7 ' + UI.streak() + '-day streak' : '');
+    if (G.storm) return 'Best Storm Tide: ' + (LCS.data.stormStars || 0) + ' / 3 stars';
+    var n = G.night || 12;
+    if (!r.won) return 'Win Night ' + n + ' to ' + (n < 12 ? 'open Night ' + (n + 1) : 'unlock Storm Tide');
+    var parts = [];
+    if (n < 12) parts.push('Next: Night ' + (n + 1) + ' \u00B7 ' + LC.NIGHTS[n + 1].name);
+    if (r.challenge && r.stars < 3) parts.push('Star challenge left: ' + LC.challengeText(n).replace(/^Win /, '').replace(/^./, function (c) { return c.toLowerCase(); }));
+    if (!parts.length) parts.push(UI.nextGoal());
+    return parts.join('<br>');
+  }
+  UI.resultGoal = resultGoal;
   function showResults() {
     var G = App.G, r = LC.result(G), d = LCS.data;
     if (!G.paid) pay(G, r);
@@ -494,7 +532,9 @@
     if (G.daily) html += '<span>Score</span><b>' + r.score + '</b><span>Best today</span><b>' + (d.dailyBest[G.daily.date] || 0) + (G.newBest ? ' new!' : '') + '</b>';
     else html += G.storm ? '<span>Best Storm stars</span><b>' + (d.stormStars || 0) + ' / 3</b>' : '<span>Best stars</span><b>' + Camp.won(G.night || 12) + ' / 3</b>';
     html += '<span class="pe">Pearls earned</span><b style="color:#bfeaff">+' + r.pearls + '</b></div>';
-    if (!G.daily && r.won) html += '<div class="dly">Stars: win \u00B7 15+ lives left \u00B7 no Second Tide</div>';
+    if (!G.daily && r.won && r.challenge) html += '<div class="dly star-list"><span class="ok">\u2605 Won</span><span class="' + (r.lost <= 2 ? 'ok' : '') + '">\u2605 Lost ' + r.lost + ' ' + (r.lost === 1 ? 'life' : 'lives') + ' (2 or fewer)</span><span class="' + (r.challengeMet ? 'ok' : '') + '">\u2605 ' + LC.challengeText(G.night) + '</span></div>';
+    else if (!G.daily && r.won) html += '<div class="dly">Stars: win \u00B7 15+ lives left \u00B7 no Second Tide</div>';
+    html += '<div class="goal">' + resultGoal(G, r) + '</div>';
     if (G.daily) {
       html += '<div>' + G.daily.rules.map(function (x) { return '<span class="rule">' + LC.ruleName(x) + '</span>'; }).join('') + '</div>';
       html += '<button class="btn alt" id="o-copy">Copy result</button><textarea class="share" id="o-share" readonly style="display:none"></textarea>';
@@ -604,6 +644,7 @@
     App.G = G;
     ui.placing = null; ui.selected = null; ui.hover = null; ui.hint = null; ui.paused = false; ui.lensOpen = false; down = null;
     LCR.clearFx();
+    LCR.beamRGB = Camp.won(10) ? '190,224,255' : null; // Night 10 reward: moonlight lamp
     UI.closeOverlay(); UI.hideBubble(); $('tops').querySelectorAll('.pill').forEach(function (n) { n.remove(); });
     cache = {}; tut.on = tutorial; tut.key = null;
     buildShop();

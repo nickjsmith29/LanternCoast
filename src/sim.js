@@ -328,7 +328,7 @@
         [['shellback', 8, 1.2], ['crawler', 8, 1.0], ['puff', 5, 1.4]]] },
     { n: 10, name: 'Spring Tide', sub: 'The tide turns every 2 waves', towers: ['harpoon', 'net', 'mortar', 'lamppost', 'bell', 'foghorn', 'tidemill', 'kelp', 'crabpot'], lens: true, tides: 'LLHHLLHHH', shells: 170, hpGrow: 0.08, hpGrow2: 0.047, bonus: 1.0, cmul: 1.0, wm: [0.45, 0.63, 0.45, 0.45, 0.91, 1, 1, 1, 1],
       newTower: 'crabpot', newEnemy: null,
-      reward: { kind: 'mode', id: 'daily' },
+      reward: { kind: 'lamp', id: 'moon' },
       waves: [null,
         [['wisp', 12, 0.7], ['shellback', 2, 1.8], ['drifter', 2, 1.8]],
         [['crawler', 8, 1.1], ['snuffer', 4, 1.2], ['puff', 3, 1.8]],
@@ -357,6 +357,35 @@
       newTower: null, newEnemy: null, total: 15, classic: true,
       reward: { kind: 'storm' } }
   ];
+  // Star 3 on each night is a challenge (shown on the night card before play). Star 1 = win, star 2 = lose at most 2 lives.
+  // kinds: maxTowers (builds in total), noTower (never build a type), noBeam, noOverheat, flawless (lose no lives)
+  var CHALLENGES = [null,
+    { kind: 'maxTowers', n: 5 }, { kind: 'maxTowers', n: 6 }, { kind: 'maxTowers', n: 7 }, { kind: 'noTower', type: 'mortar' },
+    { kind: 'maxTowers', n: 7 }, { kind: 'noTower', type: 'net' }, { kind: 'maxTowers', n: 8 }, { kind: 'noTower', type: 'mortar' },
+    { kind: 'noOverheat' }, { kind: 'flawless' }, { kind: 'maxTowers', n: 9 }, { kind: 'flawless' }];
+  NIGHTS.forEach(function (nt, i) { if (nt) nt.challenge = CHALLENGES[i]; });
+  function challengeText(n) {
+    var c = NIGHTS[n] && NIGHTS[n].challenge; if (!c) return '';
+    switch (c.kind) {
+      case 'maxTowers': return 'Win with ' + c.n + ' towers built or fewer';
+      case 'noTower': return 'Win without building a ' + TOWER_DEFS[c.type].name;
+      case 'noBeam': return 'Win without using the beam';
+      case 'noOverheat': return 'Win without overheating the beam';
+      case 'flawless': return 'Win without losing a life';
+    }
+    return '';
+  }
+  function challengeMet(G) {
+    var c = G.nightDef && G.nightDef.challenge, st = G.st; if (!c || !st) return false;
+    switch (c.kind) {
+      case 'maxTowers': return st.built <= c.n;
+      case 'noTower': return !st.types[c.type];
+      case 'noBeam': return !st.beam;
+      case 'noOverheat': return st.over === 0;
+      case 'flawless': return G.lives >= st.lives0;
+    }
+    return false;
+  }
   NIGHTS.forEach(function (nt) { if (nt) nt.total = nt.total || (nt.waves.length - 1); });
 
   var DAILY_RULES = [
@@ -487,6 +516,7 @@
       clearedFlags: [], noEvents: !!opts.noEvents, waveT: 0,
       shake: 0, seen: {}
     };
+    G.st = { lives0: G.lives, built: 0, types: {}, upgrades: 0, beam: false, over: 0 }; // per-run counters for stars and challenges
     for (var r = 0; r < ROWS; r++) { G.grid.push(new Array(COLS).fill(null)); }
     G.tide = tideFor(G, 1);
     G.tideAnim = G.tide === 'high' ? 1 : 0;
@@ -564,13 +594,14 @@
     G.shells -= cost;
     var t = { id: G.nextId++, type: type, c: c, r: r, x: c + 0.5, y: r + 0.5, level: 0, spent: cost, cd: 0.3, angle: -Math.PI / 2, flash: 0, born: G.t, buff: 0 };
     G.towers.push(t); G.grid[r][c] = t;
+    G.st.built++; G.st.types[type] = (G.st.types[type] || 0) + 1;
     ev(G, { k: 'place', t: t });
     return t;
   }
   function upgrade(G, t) {
     var cost = upgradeCost(G, t);
     if (cost === null || G.shells < cost) return false;
-    G.shells -= cost; t.spent += cost; t.level++; t.flash = 1;
+    G.shells -= cost; t.spent += cost; t.level++; t.flash = 1; G.st.upgrades++;
     ev(G, { k: 'upgrade', t: t });
     return true;
   }
@@ -733,9 +764,10 @@
       }
     }
     var active = manual || auto;
+    if (manual) G.st.beam = true;
     if (active) {
       b.heat += 0.25 * dt;
-      if (b.heat >= 1) { b.heat = 1; b.over = true; active = false; auto = false; ev(G, { k: 'overheat' }); }
+      if (b.heat >= 1) { b.heat = 1; b.over = true; active = false; auto = false; G.st.over++; ev(G, { k: 'overheat' }); }
     } else {
       b.heat = Math.max(0, b.heat - cool * dt);
       if (b.over && b.heat <= 0) { b.over = false; }
@@ -1063,10 +1095,15 @@
   function result(G) {
     var won = G.phase === 'victory';
     var stars = 0;
-    if (won) { stars = 1; if (G.lives >= 15) stars++; if (!G.rewound) stars++; }
+    var chal = !!(G.night && !G.daily && !G.storm && G.nightDef && G.nightDef.challenge);
+    if (won) {
+      stars = 1;
+      if (chal) { if (G.st.lives0 - G.lives <= 2) stars++; if (challengeMet(G)) stars++; } // nights: lose <= 2 lives, then the night's challenge
+      else { if (G.lives >= 15) stars++; if (!G.rewound) stars++; } // Storm Tide keeps the original rule
+    }
     var pearls = G.wavesCleared + (won ? (G.night && G.night < 12 ? 5 : 10) : 0) + (G.daily ? 5 : 0);
     var score = 100 * G.wavesCleared + 20 * G.lives + (won ? 500 : 0);
-    return { won: won, stars: stars, pearls: pearls, score: score, waves: G.wavesCleared, lives: G.lives, rewound: G.rewound, storm: !!G.storm, night: G.night || 0, total: G.total };
+    return { won: won, stars: stars, pearls: pearls, score: score, waves: G.wavesCleared, lives: G.lives, rewound: G.rewound, challenge: chal, challengeMet: chal && won && challengeMet(G), lost: G.st.lives0 - G.lives, storm: !!G.storm, night: G.night || 0, total: G.total };
   }
 
   function shareText(G) {
@@ -1084,7 +1121,7 @@
     newGame: newGame, step: step, place: place, upgrade: upgrade, sell: sell, startWave: startWave,
     setBeam: setBeam, canPlace: canPlace, cellAllows: cellAllows, towerCost: towerCost, upgradeCost: upgradeCost,
     sellValue: sellValue, towerRange: towerRange, tideFor: tideFor, tideTurnsIn: tideTurnsIn, lvl: lvl,
-    canRewind: canRewind, rewindTarget: rewindTarget, rewind: rewind, result: result, shareText: shareText,
+    canRewind: canRewind, rewindTarget: rewindTarget, rewind: rewind, result: result, shareText: shareText, challengeText: challengeText, challengeMet: challengeMet,
     dailyInfo: dailyInfo, ruleName: ruleName, isTargetable: isTargetable, isWaterlogged: isWaterlogged,
     LENS: LENS, lensCost: lensCost, buyLens: buyLens, beamStats: beamStats,
     NIGHTS: NIGHTS, ENEMY_ORDER: ENEMY_ORDER, CLASSIC_TOWERS: CLASSIC_TOWERS, ALL_TOWERS: ALL_TOWERS, hasTower: hasTower
