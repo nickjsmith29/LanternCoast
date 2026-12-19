@@ -661,6 +661,8 @@
     var d = ENEMY_DEFS[type];
     var e = mkEnemy(G, type, G.tide === 'high' ? 'high' : 'low', 0);
     if (!G.seen[type]) { G.seen[type] = true; ev(G, { k: 'first', type: type }); }
+    // Night 1 tutorial: the first Wisp is sturdy and quick enough to slip past the Harpoons, so the player reaches for the beam in wave 1
+    if (G.tutorial && G.night === 1 && G.wave === 1 && !G.slipper) { G.slipper = true; e.hp = e.maxhp = e.hp * 5; e.speedMul = 1.25; e.slipper = true; }
     if (d.boss) { G.shake = Math.max(G.shake, 0.6); ev(G, { k: 'boss' }); }
     return e;
   }
@@ -719,10 +721,11 @@
   }
   var _nm = 0;
   function currentSpeedFactor(e) {
-    if (e.shell > 0) return 1; // an intact shell shrugs off every slow
+    var m = e.speedMul || 1;
+    if (e.shell > 0) return m; // an intact shell shrugs off every slow
     var f = e.slowT > 0 ? e.slowF : 1;
     if (e.beamSlow) f *= 0.6;
-    return Math.max(0.25, f);
+    return Math.max(0.25, f) * m;
   }
 
   function applySlow(e, slow, dur) {
