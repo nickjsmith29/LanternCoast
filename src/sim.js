@@ -450,6 +450,21 @@
       newTower: null, newEnemy: null, reward: { kind: 'pearls', n: d[11] }, waves: genWaves(d[5], total, d[6])
     };
   });
+  // ---- Endless Long Night: after the campaign, waves keep coming and keep growing. Score = waves cleared. ----
+  var ENDLESS = { n: 0, name: 'Endless Long Night', sub: 'How long can the harbor hold?', towers: ALL_TOWERS.slice(), lens: true, cycle: 'LLLHHH', tides: null, shells: 170,
+    hpGrow: 0.12, hpGrow2: 0.008, bonus: 1.0, cmul: 1, newTower: null, newEnemy: null, total: 9999, endless: true, waves: [null] };
+  function endlessWave(G, w) {
+    var rng = mulberry((G.seed ^ Math.imul(w, 7919)) >>> 0), pool = ['wisp', 'puff'], groups = [], i, t, b, cnt, n = w > 12 ? 4 : 3;
+    if (w >= 3) pool.push('crawler'); if (w >= 4) pool.push('snuffer'); if (w >= 6) pool.push('drifter'); if (w >= 8) pool.push('shellback');
+    for (i = 0; i < n; i++) {
+      t = pool[Math.floor(rng() * pool.length)]; b = BASE[t];
+      cnt = Math.min(60, Math.max(2, Math.round(b[0] * (0.45 + 0.08 * w) * (i === 0 ? 0.95 : 0.7))));
+      groups.push([t, cnt, Math.max(0.3, +(b[1] * (1.1 - 0.015 * Math.min(w, 40))).toFixed(2))]);
+    }
+    if (w % 10 === 0) groups.unshift(['fogwhale', 1 + Math.floor(w / 25), 1]);
+    return groups;
+  }
+
   // Star 3 on each night is a challenge (shown on the night card before play). Star 1 = win, star 2 = lose at most 2 lives.
   // kinds: maxTowers (builds in total), noTower (never build a type), noBeam, noOverheat, flawless (lose no lives)
   var CHALLENGES = [null,
@@ -525,6 +540,14 @@
     for (var k = 0; k < 2; k++) picks.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
     return { date: dateStr, seed: hashStr('lc-' + dateStr), rules: picks };
   }
+  // Weekly Tide: one seeded run per week (Monday 00:00 UTC), on a map picked by the seed, with three fixed rules.
+  function weekStart(ms) { var d = new Date(ms), day = (d.getUTCDay() + 6) % 7; d = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - day)); return d.toISOString().slice(0, 10); }
+  function weeklyInfo(ws) {
+    var rng = mulberry(hashStr('lantern-week-' + ws)), pool = DAILY_RULES.map(function (r) { return r.id; }), picks = [], k;
+    for (k = 0; k < 3; k++) picks.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
+    var ids = ['harbor', 'kelp', 'ice'];
+    return { date: ws, seed: hashStr('lc-week-' + ws), rules: picks, map: ids[Math.floor(rng() * ids.length)], weekly: true };
+  }
   function ruleName(id) { for (var i = 0; i < DAILY_RULES.length; i++) if (DAILY_RULES[i].id === id) return DAILY_RULES[i].name; return id; }
 
   function buildWaves(daily, night) {
@@ -565,6 +588,7 @@
   }
 
   function tideFor(G, w) {
+    if (G.nightDef && G.nightDef.cycle) return G.nightDef.cycle.charAt((w - 1) % G.nightDef.cycle.length) === 'H' ? 'high' : 'low';
     if (G.nightDef && G.nightDef.tides) return G.nightDef.tides.charAt(Math.min(w, G.nightDef.tides.length) - 1) === 'H' ? 'high' : 'low';
     if (G.rules.spring) return (Math.floor((w - 1) / 2) % 2) ? 'high' : 'low';
     if (w <= 3) return 'low';
@@ -589,12 +613,12 @@
     var daily = opts.daily || null;
     var rules = {};
     if (daily) daily.rules.forEach(function (r) { rules[r] = true; });
-    var nightDef = opts.night ? NIGHTS[opts.night] : null;
-    var mapDef = useMap(nightDef && nightDef.map || opts.map || 'harbor');
+    var nightDef = opts.endless ? ENDLESS : opts.night ? NIGHTS[opts.night] : null;
+    var mapDef = useMap(nightDef && nightDef.map || opts.map || (opts.daily && opts.daily.map) || 'harbor');
     var towerSet = opts.towers || (nightDef ? nightDef.towers : CLASSIC_TOWERS.concat(daily ? ['bell'] : []));
     var G = {
       seed: opts.seed || 1, map: mapDef.id, t: 0, rules: rules, daily: daily, meta: meta,
-      night: nightDef ? nightDef.n : 0, nightDef: nightDef, total: nightDef ? nightDef.total : TOTAL_WAVES,
+      night: nightDef ? nightDef.n : 0, nightDef: nightDef, endless: !!(nightDef && nightDef.endless), total: nightDef ? nightDef.total : TOTAL_WAVES,
       towerSet: towerSet.slice(), lensOK: nightDef ? !!nightDef.lens : true, hpGrow: nightDef ? nightDef.hpGrow : 0.21, hpGrow2: nightDef && nightDef.hpGrow2 || 0,
       spawnQ: [], millIncome: 0,
       tutorial: !!opts.tutorial,
@@ -727,7 +751,7 @@
     G.snaps[w] = snapshot(G, w);
     G.wave = w; G.phase = 'wave'; G.waveT = 0;
     // build spawn queue
-    var q = [], tm = 0, groups = G.waves[w];
+    var q = [], tm = 0, groups = G.waves[w] || (G.endless ? (G.waves[w] = endlessWave(G, w)) : null);
     groups.forEach(function (g) {
       for (var i = 0; i < g[1]; i++) { q.push({ t: tm, type: g[0] }); if (i < g[1] - 1) tm += g[2]; }
       tm += (g[0] === 'fogwhale' ? 3 : 1.5);
@@ -1201,6 +1225,7 @@
       if (chal) { if (G.st.lives0 - G.lives <= 2) stars++; if (challengeMet(G)) stars++; } // nights: lose <= 2 lives, then the night's challenge
       else { if (G.lives >= 15) stars++; if (!G.rewound) stars++; } // Storm Tide keeps the original rule
     }
+    if (G.endless) return { won: false, stars: 0, pearls: Math.floor(G.wavesCleared / 2), score: G.wavesCleared, waves: G.wavesCleared, lives: G.lives, rewound: G.rewound, endless: true, challenge: false, lost: G.st.lives0 - G.lives, night: 0, total: 0 };
     var pearls = G.wavesCleared + (won ? (G.night && G.night < 12 ? 5 : 10) : 0) + (G.daily ? 5 : 0);
     var score = 100 * G.wavesCleared + 20 * G.lives + (won ? 500 : 0);
     return { won: won, stars: stars, pearls: pearls, score: score, waves: G.wavesCleared, lives: G.lives, rewound: G.rewound, challenge: chal, challengeMet: chal && won && challengeMet(G), lost: G.st.lives0 - G.lives, storm: !!G.storm, night: G.night || 0, total: G.total };
@@ -1209,16 +1234,16 @@
   function shareText(G) {
     var r = result(G), d = G.daily, sq = '';
     for (var i = 1; i <= G.total; i++) sq += i <= r.waves ? '\uD83D\uDFE8' : '\u2B1B';
-    return 'Lantern Coast \u00B7 Daily Tide ' + d.date + '\n' + d.rules.map(ruleName).join(' \u00B7 ') +
+    return 'Lantern Coast \u00B7 ' + (d.weekly ? 'Weekly Tide ' : 'Daily Tide ') + d.date + '\n' + d.rules.map(ruleName).join(' \u00B7 ') +
       '\nWave ' + r.waves + '/' + G.total + ' \u00B7 ' + r.lives + ' lives\n' + sq + '\nScore ' + r.score;
   }
 
   var LC = {
-    MAPS: MAPS, useMap: useMap,
+    MAPS: MAPS, useMap: useMap, ENDLESS: ENDLESS,
     COLS: COLS, ROWS: ROWS, COUNTDOWN: COUNTDOWN, TOTAL_WAVES: TOTAL_WAVES, MAP: MAP, HOUSES: HOUSES, HOUSE_BUILDINGS: HOUSE_BUILDINGS,
     LAMPS: LAMPS, LAMP_POS: LAMP_POS, ROUTES: ROUTES, ROUTE: ROUTE, TOWER_DEFS: TOWER_DEFS, TOWER_ORDER: TOWER_ORDER,
     ENEMY_DEFS: ENEMY_DEFS, UPGRADES: UPGRADES, DAILY_RULES: DAILY_RULES, WAVES: WAVES,
-    mulberry: mulberry, hashStr: hashStr, pointAt: pointAt, isRouteCell: isRouteCell, terrain: terrain,
+    weekStart: weekStart, weeklyInfo: weeklyInfo, mulberry: mulberry, hashStr: hashStr, pointAt: pointAt, isRouteCell: isRouteCell, terrain: terrain,
     newGame: newGame, step: step, place: place, upgrade: upgrade, sell: sell, startWave: startWave,
     setBeam: setBeam, canPlace: canPlace, cellAllows: cellAllows, towerCost: towerCost, upgradeCost: upgradeCost,
     sellValue: sellValue, towerRange: towerRange, tideFor: tideFor, tideTurnsIn: tideTurnsIn, lvl: lvl,

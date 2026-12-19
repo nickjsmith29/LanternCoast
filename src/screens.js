@@ -77,6 +77,9 @@
     html += '<div class="ns-foot"><div id="ns-msg"></div>' + dailyCal() + '<div class="modes">' +
       modeBtn('m-storm', 'ui-tide-high', 'Storm Tide', Camp.storm() ? 'best ' + (d.stormStars || 0) + '/3' : 'Win night 12', Camp.storm()) +
       modeBtn('m-daily', 'ui-daily', 'Daily Tide', Camp.daily() ? 'new today' : 'Win night 3', Camp.daily()) +
+      '</div><div class="modes">' +
+      modeBtn('m-endless', 'ui-wave', 'Endless', Camp.storm() ? LC.MAPS[endMap()].name + ' \u00B7 best ' + (d.endlessBest || 0) : 'Win night 12', Camp.storm()) +
+      modeBtn('m-weekly', 'ui-daily', 'Weekly Tide', Camp.daily() ? (UI.weeklyDone() ? 'resets in ' + UI.weekLeft() : 'new this week') : 'Win night 3', Camp.daily()) +
       '</div><div class="row2"><button class="btn alt sm" id="ns-vil">' + ic('decor-house') + 'Village</button><button class="btn alt sm" id="ns-log">' + BOOK + 'Keeper\'s Log<small>' + lg.have + '/' + lg.all + '</small></button></div></div></div>';
     UI.overlay(html, 'full');
     var list = $('ns-list');
@@ -96,11 +99,25 @@
       });
     });
     UI.on('#m-storm', function () { if (Camp.storm()) UI.startRun('storm', 12); else msg('Win The Long Night to unlock Storm Tide'); });
+    var eb = $('m-endless');
+    if (Camp.storm() && endMaps().length > 1) { var chip = document.createElement('i'); chip.className = 'mapchip'; chip.textContent = '\u21BB'; chip.setAttribute('aria-label', 'Change coast'); eb.appendChild(chip); }
+    UI.on('#m-endless', function (ev) {
+      if (!Camp.storm()) { msg('Win The Long Night to unlock Endless'); return; }
+      if (ev.target.closest && ev.target.closest('.mapchip')) {
+        var m = endMaps(); LCS.data.endlessMap = m[(m.indexOf(endMap()) + 1) % m.length]; LCS.save();
+        eb.querySelector('small').textContent = LC.MAPS[endMap()].name + ' \u00B7 best ' + (LCS.data.endlessBest || 0); return;
+      }
+      UI.startRun('endless', 0, { map: endMap() });
+    });
+    UI.on('#m-weekly', function () { if (Camp.daily()) UI.startRun('weekly'); else msg('Win Night 3 to unlock the Weekly Tide'); });
     UI.on('#m-daily', function () { if (Camp.daily()) UI.startRun('daily'); else msg('Win Night 3 to unlock the Daily Tide'); });
     UI.on('#ns-vil', function () { UI.showVillage(function () { UI.showNights(back); }); });
     UI.on('#ns-log', function () { UI.showLog(function () { UI.showNights(back); }); });
     UI.on('#ns-back', function () { if (back) back(); });
   };
+  // Endless runs on a coast you have reached (its first night is open); tap the map chip to change coast
+  function endMaps() { var out = ['harbor']; if (Camp.unlocked(13)) out.push('kelp'); if (Camp.unlocked(21)) out.push('ice'); return out; }
+  function endMap() { var m = endMaps(), c = LCS.data.endlessMap; return m.indexOf(c) >= 0 ? c : 'harbor'; }
   function modeBtn(id, art, name, sub, ok) {
     return '<button class="mode' + (ok ? '' : ' lock') + '" id="' + id + '">' + ic(art) + '<b>' + name + '</b><small>' + sub + '</small></button>';
   }

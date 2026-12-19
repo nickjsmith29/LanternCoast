@@ -307,6 +307,27 @@ await page.evaluate(() => { LCUI.showNights(); });
 await sleep(300); await shot(page, '27-night-select-maps');
 check(await page.evaluate(() => document.querySelectorAll('#overlay .mh').length) === 3, 'night select shows three coast headers');
 
+// ---- Phase 2: Endless, Weekly
+await page.evaluate(() => { LCS.data.normalWins = 1; LCS.data.endlessTop = []; LCS.data.endlessBest = 0; LCUI.showNights(); });
+await sleep(300); await shot(page, '28-night-select-modes');
+check(await page.evaluate(() => !!document.getElementById('m-endless') && !document.getElementById('m-endless').classList.contains('lock') && !!document.querySelector('#m-endless .mapchip')), 'Endless is open after the Long Night and offers a coast switch');
+await page.evaluate(() => document.getElementById('m-endless').click()); await sleep(500);
+check(await page.evaluate(() => App.G.endless && App.G.map === 'harbor' && /W1/.test(document.getElementById('v-wave').textContent)), 'Endless starts on the chosen coast with a wave counter');
+const endl = await page.evaluate(() => { const G = App.G; G.shells = 999; let n = 0; for (let w = 1; w <= 12; w++) { G.phase = 'prep'; LC.startWave(G); n += G.queue.length; G.enemies.length = 0; G.queue.length = 0; G.wavesCleared = w; G.phase = 'prep'; } return { n, tide: G.tide, waves: Object.keys(G.waves).length }; });
+check(endl.n > 100 && endl.waves >= 12, 'Endless keeps generating waves (' + endl.n + ' fog over 12 waves)');
+await page.evaluate(() => { const G = App.G; G.wavesCleared = 14; G.lives = 0; G.phase = 'defeat'; LCUI.showResults(); });
+await sleep(500);
+check(await page.evaluate(() => /14/.test(document.querySelector('.bigw').innerText) && document.querySelectorAll('.top10 span').length === 1 && LCS.data.endlessBest === 14), 'Endless results show waves cleared and a local top 10');
+await shot(page, '29-endless-results');
+await page.evaluate(() => { LCUI.startRun('weekly'); LCUI.closeOverlay(); });
+check(await page.evaluate(() => App.G.daily && App.G.daily.weekly && App.G.daily.rules.length === 3 && App.G.map === App.G.daily.map), 'Weekly Tide: three fixed rules on the week\'s coast');
+check(await page.evaluate(() => LC.weekStart(Date.parse('2026-12-23T10:00:00Z')) === '2026-12-21' && LC.weekStart(Date.parse('2026-12-27T23:59:00Z')) === '2026-12-21' && LC.weekStart(Date.parse('2026-12-28T00:00:00Z')) === '2026-12-28'), 'the week turns over Monday 00:00 UTC');
+check(await page.evaluate(() => JSON.stringify(LC.weeklyInfo('2026-12-21')) === JSON.stringify(LC.weeklyInfo('2026-12-21'))), 'the weekly seed is stable for everyone in the same week');
+await page.evaluate(() => { const G = App.G; G.wavesCleared = 9; G.lives = 4; G.phase = 'defeat'; LCUI.showResults(); });
+await sleep(400);
+check(await page.evaluate(() => /Weekly Tide/.test(document.getElementById('overlay').innerText) && LCS.data.dailyBest['w' + LC.weekStart(Date.now())] > 0), 'Weekly result is saved separately from the Daily');
+await page.evaluate(() => { LCUI.startRun('night', 1, { quiet: true }); LCUI.closeOverlay(); });
+
 check(errors.length === 0, 'no console/page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 await browser.close();
 console.log(fail ? 'SMOKE FAILED (' + fail + ')' : 'SMOKE PASSED', tag);
