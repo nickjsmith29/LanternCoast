@@ -3,18 +3,40 @@
   'use strict';
 
   var COLS = 8, ROWS = 13, TOTAL_WAVES = 15, COUNTDOWN = 10;
-  var MAP = [
-    'DDDDDDDD', 'WWWWWWWW', 'SSSRSWWK', 'SSSSSWWW', 'SSSSSWWK', 'SRSSSKWW', 'SSSSSWWW',
-    'GGGGGGGG', 'GGGGGGGG', 'GHGGGGGG', 'GGGGGGLL', 'HGGGHGLL', 'GHGGGHGG'
-  ];
-  var HOUSES = [[1, 9], [0, 11], [4, 11], [1, 12], [5, 12]]; // [col,row]
-  var HOUSE_BUILDINGS = ['chapel', 'netloft', 'lamp', 'seawall', 'shipwright'];
-  var LAMPS = [[2, 9], [4, 10], [2, 12], [5, 9]];
-  var LAMP_POS = { x: 7.0, y: 10.4 };
-  var ROUTES = {
-    low: [[1, -1], [1, 3], [4, 3], [4, 5], [2, 5], [2, 8], [3, 8], [3, 13]],
-    high: [[6, -1], [6, 8], [3, 8], [3, 13]]
+  // ---- maps ----
+  // Every map is an 8x13 grid. Letters: D deep water, W shallow water, S sand (floods at high tide), I ice (acts like sand, thaws at high tide),
+  // R rock, K dock, G grass, H house, L lighthouse base. `lamps` are decor lamp posts (no building), `lamp` is the beam origin,
+  // `routes.low` / `routes.high` are the fog's waypoints [col,row] at each tide. The active map is switched in place with useMap(),
+  // so MAP, HOUSES, LAMPS, LAMP_POS, ROUTES and ROUTE keep their identity for the renderer and the tools.
+  var MAPS = {
+    harbor: {
+      id: 'harbor', name: 'Harbor Village',
+      rows: ['DDDDDDDD', 'WWWWWWWW', 'SSSRSWWK', 'SSSSSWWW', 'SSSSSWWK', 'SRSSSKWW', 'SSSSSWWW',
+        'GGGGGGGG', 'GGGGGGGG', 'GHGGGGGG', 'GGGGGGLL', 'HGGGHGLL', 'GHGGGHGG'],
+      houses: [[1, 9], [0, 11], [4, 11], [1, 12], [5, 12]], // [col,row]
+      lamps: [[2, 9], [4, 10], [2, 12], [5, 9]],
+      lamp: { x: 7.0, y: 10.4 }, lighthouse: [6, 10],
+      routes: {
+        low: [[1, -1], [1, 3], [4, 3], [4, 5], [2, 5], [2, 8], [3, 8], [3, 13]],
+        high: [[6, -1], [6, 8], [3, 8], [3, 13]]
+      }
+    }
   };
+  var HOUSE_BUILDINGS = ['chapel', 'netloft', 'lamp', 'seawall', 'shipwright'];
+  var MAP = [], HOUSES = [], LAMPS = [], LAMP_POS = { x: 0, y: 0 }, ROUTES = { low: [], high: [] }, ROUTE = { low: null, high: null };
+  var CUR_MAP = null;
+  function useMap(id) {
+    var m = MAPS[id] || MAPS.harbor;
+    if (CUR_MAP === m.id) return m;
+    CUR_MAP = m.id;
+    MAP.length = 0; m.rows.forEach(function (r) { MAP.push(r); });
+    HOUSES.length = 0; m.houses.forEach(function (h) { HOUSES.push(h); });
+    LAMPS.length = 0; m.lamps.forEach(function (l) { LAMPS.push(l); });
+    LAMP_POS.x = m.lamp.x; LAMP_POS.y = m.lamp.y;
+    ROUTES.low = m.routes.low; ROUTES.high = m.routes.high;
+    ROUTE.low = buildRoute(m.routes.low); ROUTE.high = buildRoute(m.routes.high);
+    return m;
+  }
 
   // ---- RNG ----
   function mulberry(a) {
@@ -51,7 +73,7 @@
     }
     return { pts: pts, cum: cum, len: cum[cum.length - 1], cells: cells };
   }
-  var ROUTE = { low: buildRoute(ROUTES.low), high: buildRoute(ROUTES.high) };
+  useMap('harbor');
 
   function pointAt(route, s, out) {
     out = out || {};
@@ -494,9 +516,10 @@
     var rules = {};
     if (daily) daily.rules.forEach(function (r) { rules[r] = true; });
     var nightDef = opts.night ? NIGHTS[opts.night] : null;
+    var mapDef = useMap(nightDef && nightDef.map || opts.map || 'harbor');
     var towerSet = opts.towers || (nightDef ? nightDef.towers : CLASSIC_TOWERS.concat(daily ? ['bell'] : []));
     var G = {
-      seed: opts.seed || 1, t: 0, rules: rules, daily: daily, meta: meta,
+      seed: opts.seed || 1, map: mapDef.id, t: 0, rules: rules, daily: daily, meta: meta,
       night: nightDef ? nightDef.n : 0, nightDef: nightDef, total: nightDef ? nightDef.total : TOTAL_WAVES,
       towerSet: towerSet.slice(), lensOK: nightDef ? !!nightDef.lens : true, hpGrow: nightDef ? nightDef.hpGrow : 0.21, hpGrow2: nightDef && nightDef.hpGrow2 || 0,
       spawnQ: [], millIncome: 0,
@@ -1117,6 +1140,7 @@
   }
 
   var LC = {
+    MAPS: MAPS, useMap: useMap,
     COLS: COLS, ROWS: ROWS, COUNTDOWN: COUNTDOWN, TOTAL_WAVES: TOTAL_WAVES, MAP: MAP, HOUSES: HOUSES, HOUSE_BUILDINGS: HOUSE_BUILDINGS,
     LAMPS: LAMPS, LAMP_POS: LAMP_POS, ROUTES: ROUTES, ROUTE: ROUTE, TOWER_DEFS: TOWER_DEFS, TOWER_ORDER: TOWER_ORDER,
     ENEMY_DEFS: ENEMY_DEFS, UPGRADES: UPGRADES, DAILY_RULES: DAILY_RULES, WAVES: WAVES,
