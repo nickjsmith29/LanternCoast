@@ -359,6 +359,17 @@ const st5 = await page.evaluate(() => ({ hp: App.G.hpMul, stars: LC.result(App.G
 check(st5.diff === 'stormy' && st5.hp > 1.2 && st5.stars >= 2, 'Stormy night: tougher fog, stars still count');
 await page.evaluate(() => { LCS.data.diff = {}; LCUI.startRun('night', 1, { quiet: true }); LCUI.closeOverlay(); });
 
+// ---- Phase 2: branching final upgrades
+await page.evaluate(() => { LCUI.startRun('night', 2, { quiet: true }); LCUI.closeOverlay(); const G = App.G; G.shells = 2000; App.ui.placing = 'harpoon'; LCUI.tryPlace(4, 9); const t = G.towers[0]; LC.upgrade(G, t); App.ui.selected = t; LCUI.refresh && LCUI.refresh(); });
+await sleep(150);
+await page.evaluate(() => document.getElementById('b-up').click());
+await sleep(150);
+check(await page.evaluate(() => document.querySelectorAll('#overlay .brb').length) === 2, 'level-2 Upgrade opens a two-way final-form chooser');
+await page.evaluate(() => document.querySelector('#overlay .brb[data-i="1"]').click());
+await sleep(100);
+const brn = await page.evaluate(() => { const t = App.G.towers[0]; return { level: t.level, branch: t.branch, name: LC.lvl(t).name, a: LC.TOWER_DEFS.harpoon.levels[2].name, st: App.G.st.branches.harpoon1 }; });
+check(brn.level === 2 && brn.branch === 1 && brn.name !== brn.a && brn.st === 1, 'picking form B sets branch 1 and records it');
+
 check(errors.length === 0, 'no console/page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 await browser.close();
 console.log(fail ? 'SMOKE FAILED (' + fail + ')' : 'SMOKE PASSED', tag);

@@ -52,3 +52,6 @@ LC_SIM=/tmp/my-sim.js node tools/playtest/lab.mjs --out playtest-out/ab   # A/B 
 Layout: `src/sim.js` (pure deterministic logic, Node-runnable), `src/render.js` (canvas), `src/ui.js` (HUD, overlays, input, tutorial), `src/screens.js` (night select, unlock reveal, Keeper's Log),
 `src/audio.js` (WebAudio synth), `src/store.js` (localStorage with fallback), `src/main.js` (loop). Art lives in `assets/`.
 See `docs/decisions.md` for design choices.
+
+## Phase 2 features
+Three maps (Harbor, Kelp Cove, Ice Pier) across 28 nights, Endless and Weekly Tide modes, a 15-building village with lamp colours, Calm/Normal/Stormy per night, and a choice of two final forms for every tower.

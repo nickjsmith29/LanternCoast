@@ -163,3 +163,15 @@ Not reached: skilled still loses almost no lives on nights 9-10 (it sits at 20 u
 - Stars on nights 1-12: star 1 = win, star 2 = lose at most 2 lives, star 3 = that night's challenge (`CHALLENGES` in `src/sim.js`, shown on the night card). Storm Tide keeps the old rule (win, 15+ lives, no Second Tide). Old saves keep the best stars they already earned.
 - Campaign lab, 16 runs, after the change: win rates are identical to the "after" column above (sim balance did not change; the Night 1 sturdy Wisp only applies to the tutorial run). New columns `stars` and `star3` in `campaign.json`. Skilled bot averages 2.32 stars on nights 4-12 (target: under 2.6). The bots do not plan for challenges, so a player who does can reach 3 stars more often than the bots do; watch real star-3 rates in analytics (`night_end` carries stars) and tune challenges, not difficulty.
 - Night 1 tutorial: the first Wisp of wave 1 has 5x HP and 1.25x speed and the beam prompt appears 2 s into the wave, so the beam is used in the first 20 s.
+
+## Phase 2: content and depth
+
+Added: Kelp Cove (nights 13-20) and Ice Pier (21-28) as data-driven maps, Endless and Weekly Tide, a 15-building village, a per-night Calm/Normal/Stormy toggle, and branching final upgrades (each tower picks one of two forms at level 3, same cost).
+
+Lab, `node tools/playtest/lab.mjs --campaign --runs 16`, all 28 nights:
+- Nights 1-12 are unchanged from Phase 1 (skilled bot still averages 2.32 stars on nights 4-12).
+- Nights 13-28: skilled wins 16/16 on every night (lives 11.0 to 20.0, lowest on night 28). Casual wins 9/16 to 16/16 (night 28 is the hard gate, 9/16 with 2.8 lives left). Newcomer is 5/16 to 16/16 and is weakest on nights 20, 22, 24 and 28; accepted, since Calm mode covers them.
+- Difficulty (12 runs): Calm gives newcomers 92-100% on nights 6-11 (normal 25-75%); Stormy gives newcomers 0% but skilled still wins with fewer lives.
+- Endless (5 runs, harbor): newcomer reaches wave 18, casual 38, skilled 45. Kelp and ice endless were not measured.
+- Branching: all-A, all-B and mixed bot runs on nights 8, 10, 11, 12, 18 and 25 (casual and skilled) gave the same win rates and lives within about 1 life. The bots pick Harpoon and Mortar forms by upcoming armor, the rest by coin flip.
+- Known gap: the branches were checked for balance, not for how they feel; the two new maps' night content is untuned for fun.

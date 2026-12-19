@@ -137,8 +137,9 @@
       levels: [
         { dmg: 14, rate: 1.4, range: 2.6 },
         { dmg: 24, rate: 1.6, range: 2.6, cost: 60 },
-        { dmg: 40, rate: 1.8, range: 3.0, cost: 110, pierce: true }
-      ]
+        { dmg: 40, rate: 1.8, range: 3.0, cost: 110, pierce: true, name: 'Whaler', bd: 'Heavy bolts that pierce armor' }
+      ],
+      alt: { dmg: 22, rate: 3.4, range: 2.8, cost: 110, name: 'Twin Harpoon', bd: 'Rapid fire, best on fast and light fog' }
     },
     net: {
       name: 'Net', cost: 60, water: false,
@@ -148,8 +149,9 @@
       levels: [
         { dmg: 4, rate: 0.8, range: 2.2, splash: 0.8, slow: 0.45, slowT: 1.6 },
         { dmg: 4, rate: 0.8, range: 2.2, splash: 1.0, slow: 0.55, slowT: 2.0, cost: 60 },
-        { dmg: 10, rate: 0.8, range: 2.6, splash: 1.0, slow: 0.60, slowT: 2.0, cost: 100 }
-      ]
+        { dmg: 10, rate: 0.8, range: 2.6, splash: 1.0, slow: 0.60, slowT: 2.0, cost: 100, name: 'Deep Net', bd: 'Stronger slow and some damage' }
+      ],
+      alt: { dmg: 4, rate: 1.1, range: 2.4, splash: 1.4, slow: 0.50, slowT: 3.2, cost: 100, name: 'Tangle Net', bd: 'A wider net that holds fog much longer' }
     },
     mortar: {
       name: 'Mortar', cost: 100, water: false,
@@ -159,8 +161,9 @@
       levels: [
         { dmg: 35, rate: 0.45, range: 3.6, minRange: 1.0, splash: 1.1 },
         { dmg: 60, rate: 0.45, range: 3.6, minRange: 1.0, splash: 1.1, cost: 90 },
-        { dmg: 95, rate: 0.45, range: 3.6, minRange: 1.0, splash: 1.4, cost: 150 }
-      ]
+        { dmg: 95, rate: 0.45, range: 3.6, minRange: 1.0, splash: 1.4, cost: 150, name: 'Siege Mortar', bd: 'Huge blasts, great against armor and giants' }
+      ],
+      alt: { dmg: 55, rate: 0.8, range: 3.6, minRange: 1.0, splash: 1.1, cost: 150, name: 'Cluster Mortar', bd: 'More shells, better against crowds' }
     },
     bell: {
       name: 'Bell Buoy', cost: 85, water: true,
@@ -170,8 +173,9 @@
       levels: [
         { dmg: 30, pulse: 1.1, range: 1.8 },
         { dmg: 46, pulse: 1.1, range: 2.0, cost: 80 },
-        { dmg: 68, pulse: 1.1, range: 2.0, cost: 130, stun: 0.3 }
-      ]
+        { dmg: 68, pulse: 1.1, range: 2.0, cost: 130, stun: 0.3, name: 'Great Bell', bd: 'Hard pulses that stun' }
+      ],
+      alt: { dmg: 36, pulse: 0.6, range: 2.4, cost: 130, name: 'Wind Chimes', bd: 'Fast, wide pulses that keep Snuffers lit' }
     },
     lamppost: {
       name: 'Lamp Post', cost: 70, place: 'land', support: true,
@@ -181,8 +185,9 @@
       levels: [
         { range: 1.5, buff: 0.25 },
         { range: 1.5, buff: 0.35, cost: 60 },
-        { range: 1.5, buff: 0.45, cost: 100 }
-      ]
+        { range: 1.5, buff: 0.45, cost: 100, name: 'Hearth Lamp', bd: 'A strong boost to the 8 towers around it' }
+      ],
+      alt: { range: 2.5, buff: 0.30, cost: 100, name: 'Beacon', bd: 'A smaller boost that reaches further' }
     },
     foghorn: {
       name: 'Foghorn', cost: 120, place: 'land',
@@ -192,8 +197,9 @@
       levels: [
         { dmg: 12, period: 3, range: 2.4, push: 2.6, bossSlow: 0.35 },
         { dmg: 20, period: 2.6, range: 2.6, push: 2.8, bossSlow: 0.4, cost: 90 },
-        { dmg: 32, period: 2.2, range: 3.0, push: 3.2, bossSlow: 0.45, cost: 140 }
-      ]
+        { dmg: 32, period: 2.2, range: 3.0, push: 3.2, bossSlow: 0.45, cost: 140, name: 'Gale Horn', bd: 'Pushes fog back further, more often' }
+      ],
+      alt: { dmg: 70, period: 3.0, range: 3.0, push: 2.0, bossSlow: 0.45, cost: 140, name: 'Storm Horn', bd: 'Less push, heavy damage' }
     },
     tidemill: {
       name: 'Tide Mill', cost: 55, place: 'sand', econ: true,
@@ -203,8 +209,9 @@
       levels: [
         { range: 0, income: 48 },
         { range: 0, income: 68, cost: 55 },
-        { range: 0, income: 94, cost: 85 }
-      ]
+        { range: 0, income: 94, cost: 85, name: 'Tide Mill III', bd: 'The most shells on dry sand' },
+      ],
+      alt: { range: 0, income: 80, dry: true, cost: 85, name: 'Floodgate Mill', bd: 'Slightly less, but never waterlogged' }
     },
     kelp: {
       name: 'Kelp Snare', cost: 40, place: 'path',
@@ -214,8 +221,9 @@
       levels: [
         { range: 0.5, snare: 3.5, recharge: 2.5, area: 1.3 },
         { range: 0.5, snare: 4.0, recharge: 2.5, area: 1.3, cost: 45 },
-        { range: 0.5, snare: 4.5, recharge: 2.2, area: 1.3, cost: 70 }
-      ]
+        { range: 0.5, snare: 4.5, recharge: 2.2, area: 1.3, cost: 70, name: 'Strong Kelp', bd: 'Holds the bunch longest' }
+      ],
+      alt: { range: 0.5, snare: 3.6, recharge: 1.6, area: 2.0, cost: 70, name: 'Kelp Forest', bd: 'A wider snare that recharges fast' }
     },
     crabpot: {
       name: 'Crab Pot', cost: 90, place: 'water', water: true,
@@ -225,8 +233,9 @@
       levels: [
         { dmg: 180, period: 1.9, range: 1.6 },
         { dmg: 290, period: 1.6, range: 1.6, cost: 80 },
-        { dmg: 430, period: 1.3, range: 1.7, cost: 120 }
-      ]
+        { dmg: 430, period: 1.3, range: 1.7, cost: 120, name: 'Giant Crab', bd: 'Crushes one fog hard' }
+      ],
+      alt: { dmg: 250, period: 0.75, range: 1.9, cost: 120, name: 'Crab Trap', bd: 'Faster grabs, wider reach' }
     }
   };
   // shop and unlock order
@@ -665,7 +674,7 @@
   // ---- queries ----
   function hasTower(G, type) { return G.towerSet.indexOf(type) >= 0; }
   function towerCost(G, type) { return Math.round(TOWER_DEFS[type].cost * G.costMul * (type === 'bell' && G.meta.chapel ? 0.8 : 1) * (G.meta.shellmarket ? 0.95 : 1)); }
-  function lvl(t) { return TOWER_DEFS[t.type].levels[t.level]; }
+  function lvl(t) { var d = TOWER_DEFS[t.type]; return t.level === 2 && t.branch === 1 && d.alt ? d.alt : d.levels[t.level]; }
   function upgradeCost(G, t) {
     if (t.level >= 2) return null;
     return Math.round(TOWER_DEFS[t.type].levels[t.level + 1].cost * G.costMul * (t.type === 'bell' && G.meta.chapel ? 0.8 : 1) * (G.meta.ropewalk ? 0.92 : 1) * (G.meta.shellmarket ? 0.95 : 1));
@@ -737,9 +746,11 @@
     ev(G, { k: 'place', t: t });
     return t;
   }
-  function upgrade(G, t) {
+  // The last upgrade is a choice of two: branch 0 (the original level 3) or 1 (the alternative in TOWER_DEFS[type].alt)
+  function upgrade(G, t, branch) {
     var cost = upgradeCost(G, t);
     if (cost === null || G.shells < cost) return false;
+    if (t.level === 1) { t.branch = branch === 1 ? 1 : 0; G.st.branches = G.st.branches || {}; var bk = t.type + t.branch; G.st.branches[bk] = (G.st.branches[bk] || 0) + 1; }
     G.shells -= cost; t.spent += cost; t.level++; t.flash = 1; G.st.upgrades++;
     ev(G, { k: 'upgrade', t: t });
     return true;
@@ -1191,7 +1202,7 @@
     for (var mi = 0; mi < G.towers.length; mi++) {
       var mt = G.towers[mi];
       if (mt.type !== 'tidemill') continue;
-      var inc = Math.round(lvl(mt).income * (isWaterlogged(G, mt) ? 0.6 : 1) * (G.meta.tideclock ? 1.2 : 1));
+      var inc = Math.round(lvl(mt).income * (isWaterlogged(G, mt) && !lvl(mt).dry ? 0.6 : 1) * (G.meta.tideclock ? 1.2 : 1));
       G.shells += inc; G.millIncome += inc;
       ev(G, { k: 'mill', t: mt, v: inc });
     }
