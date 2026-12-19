@@ -350,3 +350,5 @@ img.sil{filter:brightness(0) opacity(.55)}
 .skin i{flex:0 0 18px;height:18px;border-radius:50%;box-shadow:0 0 8px currentColor}
 .skin span{flex:1}.skin small{font:700 10px Nunito,sans-serif;color:#ffd98a}
 .skin.cur{border-color:#ffd98a}.skin:disabled{opacity:.5}
+.dif{margin-left:auto;padding:1px 8px;border-radius:9px;border:1.5px solid #3b5aa0;background:#16264e;color:#c7d3f2;font:700 10.5px/1.5 Nunito,sans-serif;font-style:normal}
+.dif.calm{border-color:#7fd1b0;color:#9fe6c8}.dif.stormy{border-color:#ff9d6e;color:#ffb48a}

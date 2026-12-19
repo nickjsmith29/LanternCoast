@@ -619,6 +619,8 @@
   }
 
   // ---- game creation ----
+  // Per-night difficulty (P2.6): Calm helps players who are stuck (no extra stars), Stormy is for players who want pressure mid-campaign (+25% pearls).
+  var DIFF_HP = { calm: 0.8, normal: 1, stormy: 1.25 }, DIFF_SPEED = { calm: 0.92, normal: 1, stormy: 1.07 };
   function newGame(opts) {
     opts = opts || {};
     var meta = opts.meta || {};
@@ -626,6 +628,7 @@
     var rules = {};
     if (daily) daily.rules.forEach(function (r) { rules[r] = true; });
     var nightDef = opts.endless ? ENDLESS : opts.night ? NIGHTS[opts.night] : null;
+    var diff = nightDef && nightDef.n && !daily && !opts.endless && DIFF_HP[opts.diff] ? opts.diff : 'normal';
     var mapDef = useMap(nightDef && nightDef.map || opts.map || (opts.daily && opts.daily.map) || 'harbor');
     var towerSet = opts.towers || (nightDef ? nightDef.towers : CLASSIC_TOWERS.concat(daily ? ['bell'] : []));
     var G = {
@@ -640,7 +643,8 @@
       lives: (opts.storm && !daily ? STORM.lives : 20) + (meta.seawall ? 5 : 0) + (meta.keepershall ? 3 : 0),
       shells: Math.round(((nightDef ? nightDef.shells : 130) + (meta.netloft ? 30 : 0) + (meta.greathall ? 40 : 0)) * (rules.lean ? 0.75 : 1)),
       costMul: rules.bounty ? 1.2 : 1, rewardMul: rules.bounty ? 1.3 : 1,
-      hpMul: (rules.heavy ? 1.25 : 1) * (daily ? 1.15 : 1), speedMul: FOG_SPEED * (rules.swift ? 1.2 : 1) * (opts.storm && !daily ? STORM.speed : 1),
+      diff: diff, // night difficulty: calm | normal | stormy
+      hpMul: (rules.heavy ? 1.25 : 1) * (daily ? 1.15 : 1) * DIFF_HP[diff], speedMul: FOG_SPEED * (rules.swift ? 1.2 : 1) * (opts.storm && !daily ? STORM.speed : 1) * DIFF_SPEED[diff],
       towers: [], grid: [], enemies: [], projs: [], queue: [], ev: [],
       nextId: 1, countdown: 0, countdownOn: false, countdownHold: false,
       beam: { want: false, on: false, auto: false, autoOn: true, angle: -Math.PI / 2, heat: 0, over: false },
@@ -1242,7 +1246,9 @@
     if (G.endless) return { won: false, stars: 0, pearls: Math.floor(G.wavesCleared / 2), score: G.wavesCleared, waves: G.wavesCleared, lives: G.lives, rewound: G.rewound, endless: true, challenge: false, lost: G.st.lives0 - G.lives, night: 0, total: 0 };
     var pearls = G.wavesCleared + (won ? (G.night && G.night < 12 ? 5 : 10) : 0) + (G.daily ? 5 : 0);
     var score = 100 * G.wavesCleared + 20 * G.lives + (won ? 500 : 0);
-    return { won: won, stars: stars, pearls: pearls, score: score, waves: G.wavesCleared, lives: G.lives, rewound: G.rewound, challenge: chal, challengeMet: chal && won && challengeMet(G), lost: G.st.lives0 - G.lives, storm: !!G.storm, night: G.night || 0, total: G.total };
+    if (G.diff === 'calm' && stars > 1) stars = 1; // stars only count on Normal or Stormy
+    if (G.diff === 'stormy') pearls = Math.round(pearls * 1.25);
+    return { diff: G.diff, won: won, stars: stars, pearls: pearls, score: score, waves: G.wavesCleared, lives: G.lives, rewound: G.rewound, challenge: chal, challengeMet: chal && won && challengeMet(G), lost: G.st.lives0 - G.lives, storm: !!G.storm, night: G.night || 0, total: G.total };
   }
 
   function shareText(G) {
@@ -1253,7 +1259,7 @@
   }
 
   var LC = {
-    VILLAGE_ORDER: VILLAGE_ORDER, MAPS: MAPS, useMap: useMap, ENDLESS: ENDLESS,
+    DIFFS: ['calm', 'normal', 'stormy'], VILLAGE_ORDER: VILLAGE_ORDER, MAPS: MAPS, useMap: useMap, ENDLESS: ENDLESS,
     COLS: COLS, ROWS: ROWS, COUNTDOWN: COUNTDOWN, TOTAL_WAVES: TOTAL_WAVES, MAP: MAP, HOUSES: HOUSES, HOUSE_BUILDINGS: HOUSE_BUILDINGS,
     LAMPS: LAMPS, LAMP_POS: LAMP_POS, ROUTES: ROUTES, ROUTE: ROUTE, TOWER_DEFS: TOWER_DEFS, TOWER_ORDER: TOWER_ORDER,
     ENEMY_DEFS: ENEMY_DEFS, UPGRADES: UPGRADES, DAILY_RULES: DAILY_RULES, WAVES: WAVES,

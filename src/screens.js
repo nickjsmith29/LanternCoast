@@ -50,6 +50,9 @@
     for (k = -6; k <= 0; k++) dots += '<i class="' + (UI.dailyDone(k) ? 'on' : '') + (k === 0 ? ' today' : '') + '"></i>';
     return '<div class="dcal"><span>' + (st ? '<b>' + st + '</b>-day streak' : 'Daily streak') + '</span><span class="dots">' + dots + '</span></div>';
   }
+  // difficulty per night: tap the chip on a night card to cycle Calm, Normal, Stormy (saved)
+  function diffOf(n) { var d = LCS.data.diff; return (d && d[n]) || 'normal'; }
+  function diffName(x) { return x.charAt(0).toUpperCase() + x.slice(1); }
   UI.showNights = function (back) {
     var d = LCS.data, next = Camp.next(), html = '', n, N, LAST = LC.NIGHTS.length - 1, curMap = '';
     var tot = Camp.stars();
@@ -68,7 +71,7 @@
       html += '<button class="nc' + (won ? ' won' : '') + (isNext ? ' next' : '') + (!open ? ' lock' : '') + (n === 12 ? ' long' : '') + '" data-n="' + n + '">' +
         '<span class="node"><b>' + n + '</b>' + (open ? '' : LOCK) + '</span>' +
         '<span class="nb"><span class="nn">' + N.name + '</span><span class="nsb">' + N.sub + '</span>' +
-        (open && won < 3 ? '<span class="chl">\u2605 ' + LC.challengeText(n) + '</span>' : '') + '<span class="nmeta"><i>' + N.total + ' waves</i>' + (tideNote(N) ? '<i class="tdn">' + tideNote(N) + '</i>' : '') + (won ? miniStars(won) : '') + '</span></span>' +
+        (open && won < 3 ? '<span class="chl">\u2605 ' + LC.challengeText(n) + '</span>' : '') + '<span class="nmeta"><i>' + N.total + ' waves</i>' + (open && n !== 12 ? '<i class="dif ' + diffOf(n) + '" data-n="' + n + '">' + diffName(diffOf(n)) + '</i>' : '') + (tideNote(N) ? '<i class="tdn">' + tideNote(N) + '</i>' : '') + (won ? miniStars(won) : '') + '</span></span>' +
         '<span class="rw' + (won ? ' got' : '') + '">' + (won ? '<span class="rwa">' + artHtml(rw) + '</span><em>' + rw.short + '</em>' : '<span class="rwa q"><b>?</b></span><em>Win to reveal</em>') + '</span>' +
         (isNext ? '<span class="go">Play</span>' : '') + '</button>';
     }
@@ -90,6 +93,15 @@
     if (card) list.scrollTop = Math.max(0, card.offsetTop - list.clientHeight / 2 + card.offsetHeight / 2);
     var msgT = 0;
     function msg(t) { var m = $('ns-msg'); m.textContent = t; m.classList.add('show'); clearTimeout(msgT); msgT = setTimeout(function () { m.classList.remove('show'); }, 2200); }
+    Array.prototype.forEach.call(list.querySelectorAll('.dif'), function (chip) {
+      chip.addEventListener('click', function (ev) {
+        ev.stopPropagation(); ev.preventDefault();
+        var n = +chip.getAttribute('data-n'), L = LC.DIFFS, nx = L[(L.indexOf(diffOf(n)) + 1) % L.length];
+        var d = LCS.data; d.diff = d.diff || {}; if (nx === 'normal') delete d.diff[n]; else d.diff[n] = nx; LCS.save();
+        chip.className = 'dif ' + nx; chip.textContent = diffName(nx); LCA.play('tap');
+        msg(nx === 'calm' ? 'Calm: gentler fog, no extra stars' : nx === 'stormy' ? 'Stormy: tougher fog, +25% pearls' : 'Normal');
+      });
+    });
     Array.prototype.forEach.call(list.querySelectorAll('.nc'), function (b) {
       b.addEventListener('click', function (ev) {
         ev.stopPropagation();

@@ -10,7 +10,7 @@ export function runGame(persona, runIdx, opts = {}) {
   let towers = persona.towers;
   if (opts.night) { towers = LC.NIGHTS[opts.night].towers; if (opts.ban) towers = towers.filter(t => !opts.ban.includes(t)); }
   if (opts.endless) towers = LC.ENDLESS.towers; // opts.endless: the Endless Long Night on opts.map
-  const G = LC.newGame({ seed, meta: persona.meta, daily, storm: !!persona.storm, noEvents: true, night: opts.night || 0, towers, endless: !!opts.endless, map: opts.map });
+  const G = LC.newGame({ seed, meta: persona.meta, daily, storm: !!persona.storm, noEvents: true, night: opts.night || 0, towers, endless: !!opts.endless, map: opts.map, diff: opts.diff });
   const st = { idx: 0, upg: 0, run: runIdx, safe: false, lastMid: 0, beamSt: {} };
   const act = makeAct(G);
   const cfgFor = () => (opts.noLens ? Object.assign({}, persona.cfg(st), { lens: 'none' }) : persona.cfg(st));

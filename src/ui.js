@@ -572,7 +572,7 @@
   function title(G) {
     if (G.daily) return dailyName(G) + ' ' + G.daily.date;
     if (G.endless) return 'Endless Long Night';
-    if (G.night) return 'Night ' + G.night + ' \u00B7 ' + (G.storm ? 'Storm Tide' : G.nightDef.name);
+    if (G.night) return 'Night ' + G.night + ' \u00B7 ' + (G.storm ? 'Storm Tide' : G.nightDef.name) + (G.diff && G.diff !== 'normal' ? ' \u00B7 ' + G.diff.charAt(0).toUpperCase() + G.diff.slice(1) : '');
     return 'Lantern Coast';
   }
 
@@ -580,7 +580,7 @@
     var d = LCS.data, c = d.campaign;
     G.paid = true;
     if (G.daily) track('daily_end', { weekly: !!G.daily.weekly, date: G.daily.date, won: r.won, score: r.score, waves: r.waves, lives: r.lives, secs: Math.round(G.t) });
-    else track('night_end', { mode: runMode(G), night: G.night || 12, won: r.won, stars: r.stars, waves: r.waves, lives: r.lives, secs: Math.round(G.t), rewound: !!r.rewound, towers: towerCounts(G) });
+    else track('night_end', { mode: runMode(G), night: G.night || 12, diff: G.diff, map: G.map, won: r.won, stars: r.stars, waves: r.waves, lives: r.lives, secs: Math.round(G.t), rewound: !!r.rewound, towers: towerCounts(G) });
     d.pearls += r.pearls; d.runs = (d.runs || 0) + 1; d.tutorialDone = true;
     if (G.daily) {
       var best = d.dailyBest[dKey(G)] || 0;
@@ -647,7 +647,9 @@
     if (G.daily) html += '<span>Score</span><b>' + r.score + '</b><span>' + (G.daily.weekly ? 'Best this week' : 'Best today') + '</span><b>' + (d.dailyBest[dKey(G)] || 0) + (G.newBest ? ' new!' : '') + '</b>';
     else html += G.storm ? '<span>Best Storm stars</span><b>' + (d.stormStars || 0) + ' / 3</b>' : '<span>Best stars</span><b>' + Camp.won(G.night || 12) + ' / 3</b>';
     html += '<span class="pe">Pearls earned</span><b style="color:#bfeaff">+' + r.pearls + '</b></div>';
-    if (!G.daily && r.won && r.challenge) html += '<div class="dly star-list"><span class="ok">\u2605 Won</span><span class="' + (r.lost <= 2 ? 'ok' : '') + '">\u2605 Lost ' + r.lost + ' ' + (r.lost === 1 ? 'life' : 'lives') + ' (2 or fewer)</span><span class="' + (r.challengeMet ? 'ok' : '') + '">\u2605 ' + LC.challengeText(G.night) + '</span></div>';
+    if (G.diff === 'calm' && r.won) html += '<div class="dly">Calm night: it counts as a win, but stars only come from Normal or Stormy.</div>';
+    else if (G.diff === 'stormy' && r.won) html += '<div class="dly">Stormy night: +25% pearls.</div>';
+    if (!G.daily && r.won && r.challenge && G.diff !== 'calm') html += '<div class="dly star-list"><span class="ok">\u2605 Won</span><span class="' + (r.lost <= 2 ? 'ok' : '') + '">\u2605 Lost ' + r.lost + ' ' + (r.lost === 1 ? 'life' : 'lives') + ' (2 or fewer)</span><span class="' + (r.challengeMet ? 'ok' : '') + '">\u2605 ' + LC.challengeText(G.night) + '</span></div>';
     else if (!G.daily && r.won) html += '<div class="dly">Stars: win \u00B7 15+ lives left \u00B7 no Second Tide</div>';
     html += '<div class="goal">' + resultGoal(G, r) + '</div>';
     if (G.daily) {
@@ -786,7 +788,8 @@
     var tutorial = !daily && night === 1 && !d.tutorialDone && !opts.quiet;
     var storm = mode === 'storm' && !daily;
     var towers = daily ? LC.TOWER_ORDER.filter(function (t) { return Camp.tower(t) || t === 'bell'; }) : null;
-    var G = LC.newGame({ seed: seed, meta: daily ? {} : d.upgrades, daily: daily, tutorial: tutorial, storm: storm, night: night, towers: towers || undefined, endless: endless, map: endless ? App.map : undefined });
+    var diff = night && !daily && !endless && mode === 'night' ? (opts.diff || (d.diff && d.diff[night]) || 'normal') : 'normal';
+    var G = LC.newGame({ seed: seed, diff: diff, meta: daily ? {} : d.upgrades, daily: daily, tutorial: tutorial, storm: storm, night: night, towers: towers || undefined, endless: endless, map: endless ? App.map : undefined });
     G.lit = d.upgrades;
     App.G = G;
     ui.placing = null; ui.selected = null; ui.hover = null; ui.hint = null; ui.paused = false; ui.lensOpen = false; down = null;
@@ -796,7 +799,7 @@
     cache = {}; tut.on = tutorial; tut.key = null;
     buildShop();
     if (opts.quiet) return;
-    if (daily) track('daily_start', { date: daily.date, weekly: !!daily.weekly }); else track('night_start', { mode: mode, night: night, tutorial: !!tutorial, map: G.map });
+    if (daily) track('daily_start', { date: daily.date, weekly: !!daily.weekly }); else track('night_start', { mode: mode, night: night, tutorial: !!tutorial, map: G.map, diff: G.diff });
     if (endless) UI.toast('Endless Long Night on ' + LC.MAPS[G.map].name + ': hold out as long as you can', 'tide', 4200);
     else if (daily) UI.toast(dailyName(G) + ': ' + daily.rules.map(LC.ruleName).join(' \u00B7 '), 'tide', 4200);
     else if (storm) UI.toast('Storm Tide: faster fog that toughens late, 15 lives', 'warn', 4200);

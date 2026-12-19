@@ -345,6 +345,20 @@ check(await page.evaluate(() => LCS.data.skins.rose && LCS.data.beamSkin === 'ro
 await shot(page, '30-village');
 await page.evaluate(() => { LCUI.closeOverlay(); });
 
+// ---- Phase 2: difficulty per night
+await page.evaluate(() => { LCS.data.diff = {}; LCS.data.campaign.won = { 1: 3, 2: 3, 3: 3, 4: 1 }; LCS.data.normalWins = 0; LCUI.showNights(); });
+await sleep(300);
+await page.evaluate(() => document.querySelector('.dif[data-n="5"]').click());
+check(await page.evaluate(() => LCS.data.diff[5] === 'calm' && document.querySelector('.dif[data-n="5"]').textContent === 'Calm'), 'tapping the chip on a night card sets Calm and saves it');
+await page.evaluate(() => { document.querySelector('.nc[data-n="5"]').click(); });
+await sleep(300);
+const cm = await page.evaluate(() => { const G = App.G; const hp = G.hpMul; G.wavesCleared = 7; G.wave = 7; G.lives = 20; G.phase = 'victory'; return { diff: G.diff, hp, stars: LC.result(G).stars }; });
+check(cm.diff === 'calm' && cm.hp < 1 && cm.stars === 1, 'Calm night: fog has less HP and a win gives 1 star at most');
+await page.evaluate(() => { LCS.data.diff[5] = 'stormy'; LCUI.startRun('night', 5); const G = App.G; G.wavesCleared = 7; G.lives = 20; G.phase = 'victory'; });
+const st5 = await page.evaluate(() => ({ hp: App.G.hpMul, stars: LC.result(App.G).stars, diff: App.G.diff }));
+check(st5.diff === 'stormy' && st5.hp > 1.2 && st5.stars >= 2, 'Stormy night: tougher fog, stars still count');
+await page.evaluate(() => { LCS.data.diff = {}; LCUI.startRun('night', 1, { quiet: true }); LCUI.closeOverlay(); });
+
 check(errors.length === 0, 'no console/page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 await browser.close();
 console.log(fail ? 'SMOKE FAILED (' + fail + ')' : 'SMOKE PASSED', tag);
