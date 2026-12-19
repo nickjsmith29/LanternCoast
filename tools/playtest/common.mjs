@@ -175,13 +175,29 @@ export function rankCells(G, type, opts = {}) {
 
 // ---- action accounting -----------------------------------------------------------------
 // All bots act through this so the lab can count shells spent / refunded per phase.
+// Final-form choice for the bots (LC_BRANCH=a|b forces one branch for balance probes). Harpoon and Mortar read the next waves
+// (armor and giants favour the heavy form, crowds and light fog the rapid one); everything else is a stable coin flip per tower.
+const BR = process.env.LC_BRANCH;
+export function pickBranch(G, t) {
+  if (!LC.TOWER_DEFS[t.type].alt) return 0;
+  if (BR === 'a') return 0;
+  if (BR === 'b') return 1;
+  let heavy = 0, light = 0;
+  for (let w = G.wave + 1; w <= Math.min(G.total, G.wave + 3); w++) for (const g of (G.waves[w] || [])) {
+    const n = g[1]; if (['crawler', 'shellback', 'fogwhale'].includes(g[0])) heavy += n * (g[0] === 'fogwhale' ? 10 : 1); else light += n;
+  }
+  const armored = heavy / Math.max(1, heavy + light);
+  if (t.type === 'harpoon') return armored > 0.3 ? 0 : 1;
+  if (t.type === 'mortar') return armored > 0.4 ? 0 : 1;
+  return (t.id * 2654435761 + G.seed) % 2 === 0 ? 0 : 1;
+}
 export function makeAct(G) {
   const a = {
     placed: 0, upgraded: 0, sold: 0, spent: 0, refund: 0, lensBought: 0,
     reset() { a.placed = a.upgraded = a.sold = a.spent = a.refund = a.lensBought = 0; },
     byType: {}, // gross shells spent over the whole run: towers placed + upgrades, per type, plus 'lens'
     place(type, c, r) { const t = LC.place(G, type, c, r); if (t) { a.placed++; a.spent += t.spent; a.byType[type] = (a.byType[type] || 0) + t.spent; } return t; },
-    upgrade(t) { const cost = LC.upgradeCost(G, t); const ok = LC.upgrade(G, t); if (ok) { a.upgraded++; a.spent += cost; a.byType[t.type] = (a.byType[t.type] || 0) + cost; } return ok; },
+    upgrade(t) { const cost = LC.upgradeCost(G, t); const ok = LC.upgrade(G, t, t.level === 1 ? pickBranch(G, t) : 0); if (ok) { a.upgraded++; a.spent += cost; a.byType[t.type] = (a.byType[t.type] || 0) + cost; } return ok; },
     sell(t) { const v = LC.sell(G, t); a.sold++; a.refund += v; return v; },
     lens() { const cost = LC.lensCost(G); const ok = LC.buyLens(G); if (ok) { a.lensBought++; a.spent += cost; a.byType.lens = (a.byType.lens || 0) + cost; } return ok; }
   };

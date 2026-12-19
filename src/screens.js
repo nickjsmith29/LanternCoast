@@ -50,21 +50,28 @@
     for (k = -6; k <= 0; k++) dots += '<i class="' + (UI.dailyDone(k) ? 'on' : '') + (k === 0 ? ' today' : '') + '"></i>';
     return '<div class="dcal"><span>' + (st ? '<b>' + st + '</b>-day streak' : 'Daily streak') + '</span><span class="dots">' + dots + '</span></div>';
   }
+  // difficulty per night: tap the chip on a night card to cycle Calm, Normal, Stormy (saved)
+  function diffOf(n) { var d = LCS.data.diff; return (d && d[n]) || 'normal'; }
+  function diffName(x) { return x.charAt(0).toUpperCase() + x.slice(1); }
   UI.showNights = function (back) {
-    var d = LCS.data, next = Camp.next(), html = '', n, N;
+    var d = LCS.data, next = Camp.next(), html = '', n, N, LAST = LC.NIGHTS.length - 1, curMap = '';
     var tot = Camp.stars();
     html += '<div class="ns"><div class="ns-top">' + (back ? '<button class="bk-btn" id="ns-back" aria-label="Back">&lsaquo;</button>' : '<span class="moon"></span>') +
-      '<div class="tt"><h1>Lantern Coast</h1><small>' + UI.nextGoal() + ' \u00B7 <b>' + tot + '</b>/36\u2605</small></div>' +
+      '<div class="tt"><h1>Lantern Coast</h1><small>' + UI.nextGoal() + ' \u00B7 <b>' + tot + '</b>/' + (LAST * 3) + '\u2605</small></div>' +
       '<div class="pearls sm"><span class="pearl"></span><span>' + d.pearls + '</span></div></div>';
-    html += '<div class="ns-list" id="ns-list"><div class="trail"></div><div class="trail lit" style="height:' + ((Math.min(next, 12) - 1) * 98) + 'px"></div>';
-    for (n = 1; n <= 12; n++) {
+    html += '<div class="ns-list" id="ns-list"><div class="trail" id="tr"></div><div class="trail lit" id="trl"></div>';
+    for (n = 1; n <= LAST; n++) {
       N = LC.NIGHTS[n];
+      if ((N.map || 'harbor') !== curMap) {
+        curMap = N.map || 'harbor'; var M = LC.MAPS[curMap];
+        html += '<div class="mh"><span>' + M.name + '</span><small>Nights ' + n + '\u2013' + (curMap === 'harbor' ? 12 : n + 7) + '</small></div>';
+      }
       var won = Camp.won(n), open = Camp.unlocked(n), isNext = open && !won && n === next;
       var rw = rewardInfo(N.reward);
       html += '<button class="nc' + (won ? ' won' : '') + (isNext ? ' next' : '') + (!open ? ' lock' : '') + (n === 12 ? ' long' : '') + '" data-n="' + n + '">' +
         '<span class="node"><b>' + n + '</b>' + (open ? '' : LOCK) + '</span>' +
         '<span class="nb"><span class="nn">' + N.name + '</span><span class="nsb">' + N.sub + '</span>' +
-        (open && won < 3 ? '<span class="chl">\u2605 ' + LC.challengeText(n) + '</span>' : '') + '<span class="nmeta"><i>' + N.total + ' waves</i>' + (tideNote(N) ? '<i class="tdn">' + tideNote(N) + '</i>' : '') + (won ? miniStars(won) : '') + '</span></span>' +
+        (open && won < 3 ? '<span class="chl">\u2605 ' + LC.challengeText(n) + '</span>' : '') + '<span class="nmeta"><i>' + N.total + ' waves</i>' + (open && n !== 12 ? '<i class="dif ' + diffOf(n) + '" data-n="' + n + '">' + diffName(diffOf(n)) + '</i>' : '') + (tideNote(N) ? '<i class="tdn">' + tideNote(N) + '</i>' : '') + (won ? miniStars(won) : '') + '</span></span>' +
         '<span class="rw' + (won ? ' got' : '') + '">' + (won ? '<span class="rwa">' + artHtml(rw) + '</span><em>' + rw.short + '</em>' : '<span class="rwa q"><b>?</b></span><em>Win to reveal</em>') + '</span>' +
         (isNext ? '<span class="go">Play</span>' : '') + '</button>';
     }
@@ -73,13 +80,28 @@
     html += '<div class="ns-foot"><div id="ns-msg"></div>' + dailyCal() + '<div class="modes">' +
       modeBtn('m-storm', 'ui-tide-high', 'Storm Tide', Camp.storm() ? 'best ' + (d.stormStars || 0) + '/3' : 'Win night 12', Camp.storm()) +
       modeBtn('m-daily', 'ui-daily', 'Daily Tide', Camp.daily() ? 'new today' : 'Win night 3', Camp.daily()) +
+      '</div><div class="modes">' +
+      modeBtn('m-endless', 'ui-wave', 'Endless', Camp.storm() ? LC.MAPS[endMap()].name + ' \u00B7 best ' + (d.endlessBest || 0) : 'Win night 12', Camp.storm()) +
+      modeBtn('m-weekly', 'ui-daily', 'Weekly Tide', Camp.daily() ? (UI.weeklyDone() ? 'resets in ' + UI.weekLeft() : 'new this week') : 'Win night 3', Camp.daily()) +
       '</div><div class="row2"><button class="btn alt sm" id="ns-vil">' + ic('decor-house') + 'Village</button><button class="btn alt sm" id="ns-log">' + BOOK + 'Keeper\'s Log<small>' + lg.have + '/' + lg.all + '</small></button></div></div></div>';
     UI.overlay(html, 'full');
     var list = $('ns-list');
+    var cards = list.querySelectorAll('.nc'), first = cards[0], lastC = cards[cards.length - 1];
     var card = list.querySelector('.nc[data-n="' + next + '"]');
+    $('tr').style.top = (first.offsetTop + 44) + 'px'; $('tr').style.height = (lastC.offsetTop - first.offsetTop) + 'px';
+    $('trl').style.top = (first.offsetTop + 44) + 'px'; $('trl').style.height = Math.max(0, (card ? card.offsetTop : lastC.offsetTop) - first.offsetTop) + 'px';
     if (card) list.scrollTop = Math.max(0, card.offsetTop - list.clientHeight / 2 + card.offsetHeight / 2);
     var msgT = 0;
     function msg(t) { var m = $('ns-msg'); m.textContent = t; m.classList.add('show'); clearTimeout(msgT); msgT = setTimeout(function () { m.classList.remove('show'); }, 2200); }
+    Array.prototype.forEach.call(list.querySelectorAll('.dif'), function (chip) {
+      chip.addEventListener('click', function (ev) {
+        ev.stopPropagation(); ev.preventDefault();
+        var n = +chip.getAttribute('data-n'), L = ['normal', 'calm', 'stormy'], nx = L[(L.indexOf(diffOf(n)) + 1) % L.length];
+        var d = LCS.data; d.diff = d.diff || {}; if (nx === 'normal') delete d.diff[n]; else d.diff[n] = nx; LCS.save();
+        chip.className = 'dif ' + nx; chip.textContent = diffName(nx); LCA.play('tap');
+        msg(nx === 'calm' ? 'Calm: gentler fog, no extra stars' : nx === 'stormy' ? 'Stormy: tougher fog, +25% pearls' : 'Normal');
+      });
+    });
     Array.prototype.forEach.call(list.querySelectorAll('.nc'), function (b) {
       b.addEventListener('click', function (ev) {
         ev.stopPropagation();
@@ -89,11 +111,25 @@
       });
     });
     UI.on('#m-storm', function () { if (Camp.storm()) UI.startRun('storm', 12); else msg('Win The Long Night to unlock Storm Tide'); });
+    var eb = $('m-endless');
+    if (Camp.storm() && endMaps().length > 1) { var chip = document.createElement('i'); chip.className = 'mapchip'; chip.textContent = '\u21BB'; chip.setAttribute('aria-label', 'Change coast'); eb.appendChild(chip); }
+    UI.on('#m-endless', function (ev) {
+      if (!Camp.storm()) { msg('Win The Long Night to unlock Endless'); return; }
+      if (ev.target.closest && ev.target.closest('.mapchip')) {
+        var m = endMaps(); LCS.data.endlessMap = m[(m.indexOf(endMap()) + 1) % m.length]; LCS.save();
+        eb.querySelector('small').textContent = LC.MAPS[endMap()].name + ' \u00B7 best ' + (LCS.data.endlessBest || 0); return;
+      }
+      UI.startRun('endless', 0, { map: endMap() });
+    });
+    UI.on('#m-weekly', function () { if (Camp.daily()) UI.startRun('weekly'); else msg('Win Night 3 to unlock the Weekly Tide'); });
     UI.on('#m-daily', function () { if (Camp.daily()) UI.startRun('daily'); else msg('Win Night 3 to unlock the Daily Tide'); });
     UI.on('#ns-vil', function () { UI.showVillage(function () { UI.showNights(back); }); });
     UI.on('#ns-log', function () { UI.showLog(function () { UI.showNights(back); }); });
     UI.on('#ns-back', function () { if (back) back(); });
   };
+  // Endless runs on a coast you have reached (its first night is open); tap the map chip to change coast
+  function endMaps() { var out = ['harbor']; if (Camp.unlocked(13)) out.push('kelp'); if (Camp.unlocked(21)) out.push('ice'); return out; }
+  function endMap() { var m = endMaps(), c = LCS.data.endlessMap; return m.indexOf(c) >= 0 ? c : 'harbor'; }
   function modeBtn(id, art, name, sub, ok) {
     return '<button class="mode' + (ok ? '' : ' lock') + '" id="' + id + '">' + ic(art) + '<b>' + name + '</b><small>' + sub + '</small></button>';
   }
@@ -112,7 +148,7 @@
     if (rw.kind === 'tower' || rw.kind === 'lens') { primary = 'Try it next night'; act = function () { UI.startRun('night', n + 1); }; }
     else if (rw.kind === 'mode' && rw.id === 'daily') { primary = 'Play Daily Tide'; act = function () { UI.startRun('daily'); }; }
     else if (rw.kind === 'storm') { primary = 'Try Storm Tide'; act = function () { UI.startRun('storm', 12); }; }
-    else { primary = n < 12 ? 'Next night' : 'Night select'; act = function () { if (n < 12) UI.startRun('night', n + 1); else UI.showNights(); }; }
+    else { var lastN = LC.NIGHTS.length - 1; primary = n < lastN ? 'Next night' : 'Night select'; act = function () { if (n < lastN) UI.startRun('night', n + 1); else UI.showNights(); }; }
     html += '<button class="btn glow" id="rv-go">' + primary + '</button><button class="btn alt" id="rv-nights">Night select</button><button class="btn alt" id="rv-share">Share</button>' + UI.dailyNote(n) + UI.homeTipHtml() + '</div>';
     UI.overlay(html, 'reveal-bg');
     UI.track('unlock_seen', { night: n, kind: rw.kind, id: rw.id || rw.type || '', stars: r.stars });

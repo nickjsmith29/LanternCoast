@@ -329,3 +329,36 @@ img.sil{filter:brightness(0) opacity(.55)}
 .dcal .dots i{width:11px;height:11px;border-radius:50%;background:#27345a;border:1.5px solid #0A1226}
 .dcal .dots i.on{background:#ffd25a;box-shadow:0 0 6px rgba(255,210,90,.7)}
 .dcal .dots i.today{outline:2px solid #ffe9b0;outline-offset:1px}
+
+/* Phase 2: map headers on the night select */
+.mh{display:flex;align-items:baseline;justify-content:space-between;margin:6px 4px 8px 56px;padding-bottom:3px;border-bottom:2px solid #2a4278;font:700 15px/1 Fredoka,sans-serif;color:#ffd98a}
+.mh small{font:700 11px/1 Nunito,sans-serif;color:#9fb3e6}
+.trail{height:0}
+.ns-top .tt small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.modes + .modes .mode{height:54px}
+.mode{position:relative}
+.mapchip{position:absolute;top:3px;right:5px;width:24px;height:24px;border-radius:50%;background:#0A1226;color:#ffd98a;font:700 16px/24px Nunito,sans-serif;text-align:center;font-style:normal}
+.bigw{display:flex;flex-direction:column;align-items:center;margin:2px 0 8px}.bigw b{font:700 54px/1 Fredoka,sans-serif;color:#ffd98a}.bigw span{font:700 13px Nunito,sans-serif;color:#c7d3f2}
+.top10{text-align:left;margin:8px 0;font:700 13px Nunito,sans-serif;color:#c7d3f2}.top10>b{display:block;color:#ffd98a;margin-bottom:3px}
+.top10 span{display:flex;gap:8px;padding:2px 0;border-top:1px solid #27345a}.top10 i{font-style:normal;color:#9fb3e6;width:16px}.top10 em{margin-left:auto;font-style:normal;color:#9fb3e6}
+.modal.vil{max-width:380px}
+.tier{display:flex;align-items:baseline;justify-content:space-between;margin:10px 2px 4px;font:700 14px Fredoka,sans-serif;color:#ffd98a;text-align:left}
+.tier small{font:700 11px Nunito,sans-serif;color:#9fb3e6}
+.bld.shut{opacity:.45}
+.skins{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin:4px 0 8px}
+.skin{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:12px;border:2px solid #0A1226;background:#223566;color:#eaf0ff;font:700 13px Nunito,sans-serif;text-align:left}
+.skin i{flex:0 0 18px;height:18px;border-radius:50%;box-shadow:0 0 8px currentColor}
+.skin span{flex:1}.skin small{font:700 10px Nunito,sans-serif;color:#ffd98a}
+.skin.cur{border-color:#ffd98a}.skin:disabled{opacity:.5}
+.dif{margin-left:auto;padding:1px 8px;border-radius:9px;border:1.5px solid #3b5aa0;background:#16264e;color:#c7d3f2;font:700 10.5px/1.5 Nunito,sans-serif;font-style:normal}
+.dif.calm{border-color:#7fd1b0;color:#9fe6c8}.dif.stormy{border-color:#ff9d6e;color:#ffb48a}
+/* Phase 2: final-form choice */
+.modal.br{max-width:360px}.brs{display:flex;flex-direction:column;gap:8px;margin:6px 0 10px}
+.brb{display:grid;grid-template-columns:48px 1fr;column-gap:10px;align-items:center;text-align:left;padding:8px 10px;border-radius:14px;border:2.5px solid #0A1226;background:linear-gradient(#35538f,#26407a);color:#eaf0ff}
+.brb .ti{grid-row:1/4;width:48px;height:48px}.brb b{font:700 16px Fredoka,sans-serif;color:#ffd98a}.brb span{font:700 12px Nunito,sans-serif}.brb small{font:700 11px Nunito,sans-serif;color:#9fc3ff}
+.brb:disabled{opacity:.55}
+/* Phase 2: final-form choice */
+.modal.br{max-width:360px}.brs{display:flex;flex-direction:column;gap:8px;margin:6px 0 10px}
+.brb{display:grid;grid-template-columns:48px 1fr;column-gap:10px;align-items:center;text-align:left;padding:8px 10px;border-radius:14px;border:2.5px solid #0A1226;background:linear-gradient(#35538f,#26407a);color:#eaf0ff}
+.brb .ti{grid-row:1/4;width:48px;height:48px}.brb b{font:700 16px Fredoka,sans-serif;color:#ffd98a}.brb span{font:700 12px Nunito,sans-serif}.brb small{font:700 11px Nunito,sans-serif;color:#9fc3ff}
+.brb:disabled{opacity:.55}
