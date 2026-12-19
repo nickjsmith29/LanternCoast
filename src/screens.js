@@ -96,7 +96,7 @@
     Array.prototype.forEach.call(list.querySelectorAll('.dif'), function (chip) {
       chip.addEventListener('click', function (ev) {
         ev.stopPropagation(); ev.preventDefault();
-        var n = +chip.getAttribute('data-n'), L = LC.DIFFS, nx = L[(L.indexOf(diffOf(n)) + 1) % L.length];
+        var n = +chip.getAttribute('data-n'), L = ['normal', 'calm', 'stormy'], nx = L[(L.indexOf(diffOf(n)) + 1) % L.length];
         var d = LCS.data; d.diff = d.diff || {}; if (nx === 'normal') delete d.diff[n]; else d.diff[n] = nx; LCS.save();
         chip.className = 'dif ' + nx; chip.textContent = diffName(nx); LCA.play('tap');
         msg(nx === 'calm' ? 'Calm: gentler fog, no extra stars' : nx === 'stormy' ? 'Stormy: tougher fog, +25% pearls' : 'Normal');
