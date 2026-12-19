@@ -372,7 +372,7 @@
     var lp = LC.LAMP_POS;
     lightAt(lp.x * T, lp.y * T, T * 3.8 * fl, 1);
     for (i = 0; i < LC.HOUSES.length; i++) if ((G.lit || G.meta)[LC.HOUSE_BUILDINGS[i]]) lightAt((LC.HOUSES[i][0] + 0.5) * T, (LC.HOUSES[i][1] + 0.55) * T, T * 1.7, 0.85);
-    for (i = 0; i < LC.LAMPS.length; i++) if (G.lampLit[i]) lightAt((LC.LAMPS[i][0] + 0.5) * T, (LC.LAMPS[i][1] + 0.3) * T, T * 2.0 * fl, 0.9);
+    for (i = 0; i < LC.LAMPS.length; i++) if (G.lampLit[i]) lightAt((LC.LAMPS[i][0] + 0.5) * T, (LC.LAMPS[i][1] + 0.3) * T, T * 2.0 * fl * (1 + 0.5 * (R.villageGlow || 0)), 0.9);
     for (i = 0; i < G.towers.length; i++) { var t = G.towers[i]; if (t.type === 'lamppost') lightAt(t.x * T, (t.y - 0.1) * T, T * 2.1, 0.92); else lightAt(t.x * T, (t.y - 0.1) * T, T * 1.05, 0.5); }
     nctx.globalAlpha = 1;
     if (G.beam.on) {

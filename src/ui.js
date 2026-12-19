@@ -682,28 +682,53 @@
   }
   UI.showResults = showResults;
 
+  // Lamp colours: Moonlight comes from Night 10, the others are earned with pearls (cosmetic only)
+  var SKINS = { gold: { name: 'Gold', rgb: null, cost: 0 }, moon: { name: 'Moonlight', rgb: '190,224,255', cost: 0, need: 'Win Night 10' },
+    rose: { name: 'Rose', rgb: '255,176,200', cost: 120 }, emerald: { name: 'Emerald', rgb: '150,240,190', cost: 160 }, aurora: { name: 'Aurora', rgb: '200,170,255', cost: 200 } };
+  function skinOwned(id) { var d = LCS.data; return id === 'gold' || (id === 'moon' ? Camp.won(10) > 0 : !!(d.skins && d.skins[id])); }
+  UI.beamRGB = function () { var id = LCS.data.beamSkin || (Camp.won(10) ? 'moon' : 'gold'); if (!skinOwned(id)) id = 'gold'; return SKINS[id].rgb; };
+  UI.villageGlow = function () { var n = 0, d = LCS.data; LC.VILLAGE_ORDER.forEach(function (id) { if (d.upgrades[id]) n++; }); return n / LC.VILLAGE_ORDER.length; };
+  function tierOpen(t) {
+    if (t === 1) return true;
+    var d = LCS.data, have = 0;
+    LC.VILLAGE_ORDER.forEach(function (id) { if (LC.UPGRADES[id].tier === t - 1 || (t === 2 && !LC.UPGRADES[id].tier)) { if (d.upgrades[id]) have++; } });
+    return have >= 3;
+  }
   function showVillage(back) {
-    var d = LCS.data, html = '<div class="modal"><h2>Lantern Village</h2><div class="pearls"><span class="pearl"></span><span id="pc">' + d.pearls + '</span> pearls</div>';
-    var order = ['chapel', 'netloft', 'lamp', 'seawall', 'shipwright'], next = null;
-    order.forEach(function (id) {
-      var u = LC.UPGRADES[id], own = !!d.upgrades[id], can = d.pearls >= u.cost;
-      if (!own && !next) next = id;
-      html += '<div class="bld ' + (own ? 'own' : 'off') + '"><div class="hi">' + ic('decor-house') + '</div><div class="tx"><div class="tn">' + u.name + '</div><div class="td">' + u.desc + '</div></div>' +
-        (own ? '<div class="owned">Rebuilt</div>' : '<button data-b="' + id + '"' + (can ? '' : ' disabled') + '><span class="pearl"></span>' + u.cost + '</button>') + '</div>';
+    var d = LCS.data, html = '<div class="modal vil"><h2>Lantern Village</h2><div class="pearls"><span class="pearl"></span><span id="pc">' + d.pearls + '</span> pearls</div>';
+    var tiers = { 1: [], 2: [], 3: [] }, nOwn = 0;
+    LC.VILLAGE_ORDER.forEach(function (id) { var u = LC.UPGRADES[id]; tiers[u.tier || 1].push(id); if (d.upgrades[id]) nOwn++; });
+    html += '<div class="hint">' + nOwn + ' of ' + LC.VILLAGE_ORDER.length + ' rebuilt. The more you rebuild, the brighter the harbor glows.</div>';
+    [1, 2, 3].forEach(function (t) {
+      var open = tierOpen(t), art = t === 1 ? 'decor-house' : t === 2 ? 'decor-lamp' : 'tower-lighthouse';
+      html += '<div class="tier"><b>' + (t === 1 ? 'The first homes' : t === 2 ? 'Harbor works' : 'The grand keep') + '</b>' + (open ? '' : '<small>Rebuild any 3 of the tier above to open</small>') + '</div>';
+      tiers[t].forEach(function (id) {
+        var u = LC.UPGRADES[id], own = !!d.upgrades[id], can = open && d.pearls >= u.cost;
+        html += '<div class="bld ' + (own ? 'own' : 'off') + (open ? '' : ' shut') + '"><div class="hi">' + ic(art) + '</div><div class="tx"><div class="tn">' + u.name + '</div><div class="td">' + u.desc + '</div></div>' +
+          (own ? '<div class="owned">Rebuilt</div>' : '<button data-b="' + id + '"' + (can ? '' : ' disabled') + '><span class="pearl"></span>' + u.cost + '</button>') + '</div>';
+      });
     });
-    if (next) {
-      var nu = LC.UPGRADES[next], need = nu.cost - d.pearls;
-      html += '<div class="hint">Next: rebuild the ' + nu.name + ' (' + nu.desc.toLowerCase() + ').' + (need > 0 ? ' ' + need + ' more pearls needed; earn them by clearing waves.' : '') + '</div>';
-    } else html += '<div class="hint">The whole village is rebuilt. Well done, keeper!</div>';
-    html += '<div class="dly">Rebuilt homes light up on the map. Upgrades apply from your next night.</div>';
+    html += '<div class="tier"><b>Lamp colours</b><small>Earned with pearls. Looks only.</small></div><div class="skins">';
+    Object.keys(SKINS).forEach(function (id) {
+      var k = SKINS[id], own = skinOwned(id), cur = (d.beamSkin || (Camp.won(10) ? 'moon' : 'gold')) === id;
+      html += '<button class="skin' + (cur ? ' cur' : '') + '" data-s="' + id + '"' + (!own && (k.need || d.pearls < k.cost) ? ' disabled' : '') + '><i style="background:rgb(' + (k.rgb || '255,226,150') + ')"></i><span>' + k.name + '</span><small>' + (cur ? 'In use' : own ? 'Use' : k.need ? k.need : k.cost + ' pearls') + '</small></button>';
+    });
+    html += '</div><div class="dly">Rebuilt homes light up on the map. Upgrades apply from your next night. Daily and Weekly Tides ignore village perks.</div>';
     html += '<button class="btn" id="o-back">' + (back ? 'Back' : 'Close') + '</button></div>';
     overlay(html);
-    var bs = $('overlay').querySelectorAll('button[data-b]');
-    Array.prototype.forEach.call(bs, function (b) {
+    Array.prototype.forEach.call($('overlay').querySelectorAll('button[data-b]'), function (b) {
       b.addEventListener('click', function (ev) {
         ev.stopPropagation();
         var id = b.getAttribute('data-b'), u = LC.UPGRADES[id];
-        if (d.pearls >= u.cost && !d.upgrades[id]) { d.pearls -= u.cost; d.upgrades[id] = 1; LCS.save(); LCA.play('upgrade'); showVillage(back); }
+        if (tierOpen(u.tier || 1) && d.pearls >= u.cost && !d.upgrades[id]) { d.pearls -= u.cost; d.upgrades[id] = 1; LCS.save(); LCA.play('upgrade'); LCR.villageGlow = UI.villageGlow(); showVillage(back); }
+      });
+    });
+    Array.prototype.forEach.call($('overlay').querySelectorAll('button[data-s]'), function (b) {
+      b.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        var id = b.getAttribute('data-s'), k = SKINS[id];
+        if (!skinOwned(id)) { if (k.need || d.pearls < k.cost) return; d.pearls -= k.cost; d.skins = d.skins || {}; d.skins[id] = 1; }
+        d.beamSkin = id; LCS.save(); LCA.play('upgrade'); LCR.beamRGB = UI.beamRGB(); showVillage(back);
       });
     });
     on('#o-back', function () { if (back) back(); else UI.closeOverlay(); });
@@ -766,7 +791,7 @@
     App.G = G;
     ui.placing = null; ui.selected = null; ui.hover = null; ui.hint = null; ui.paused = false; ui.lensOpen = false; down = null;
     LCR.clearFx();
-    LCR.beamRGB = Camp.won(10) ? '190,224,255' : null; // Night 10 reward: moonlight lamp
+    LCR.beamRGB = UI.beamRGB(); LCR.villageGlow = UI.villageGlow(); // lamp colour (Night 10 Moonlight, or one bought with pearls) and the village glow
     UI.closeOverlay(); UI.messagesReset(); UI.hideBubble(); $('tops').querySelectorAll('.pill').forEach(function (n) { n.remove(); });
     cache = {}; tut.on = tutorial; tut.key = null;
     buildShop();

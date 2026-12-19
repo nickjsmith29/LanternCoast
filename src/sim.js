@@ -515,8 +515,20 @@
     netloft: { name: 'Net Loft', cost: 15, desc: '+30 starting shells' },
     lamp: { name: 'Lamplighters', cost: 20, desc: 'Beam cools 35% faster' },
     seawall: { name: 'Sea Wall', cost: 20, desc: '+5 starting lives' },
-    shipwright: { name: 'Shipwright', cost: 30, desc: 'Dock and rock towers +15% range' }
+    shipwright: { name: 'Shipwright', cost: 30, desc: 'Dock and rock towers +15% range' },
+    // tier 2 opens once three tier-1 buildings are rebuilt, tier 3 once three tier-2 buildings are
+    harbormaster: { tier: 2, name: 'Harbor Master', cost: 40, desc: 'Selling a tower returns 80% (was 70%)' },
+    granary: { tier: 2, name: 'Granary', cost: 45, desc: 'Wave-clear bonus +15%' },
+    ropewalk: { tier: 2, name: 'Rope Walk', cost: 50, desc: 'Tower upgrades cost 8% less' },
+    tideclock: { tier: 2, name: 'Tide Clock', cost: 55, desc: 'Tide Mills pay 20% more' },
+    lensmaker: { tier: 2, name: 'Lens Maker', cost: 60, desc: 'Lighthouse Lens costs 10% less' },
+    shellmarket: { tier: 3, name: 'Shell Market', cost: 90, desc: 'Towers cost 5% less' },
+    keepershall: { tier: 3, name: 'Keeper\'s Hall', cost: 100, desc: '+3 starting lives' },
+    annex: { tier: 3, name: 'Lamp Annex', cost: 110, desc: 'The beam heats 10% slower' },
+    greathall: { tier: 3, name: 'Great Hall', cost: 120, desc: '+40 starting shells' },
+    lookout: { tier: 3, name: 'Lookout Tower', cost: 140, desc: 'All towers +4% range' }
   };
+  var VILLAGE_ORDER = ['chapel', 'netloft', 'lamp', 'seawall', 'shipwright', 'harbormaster', 'granary', 'ropewalk', 'tideclock', 'lensmaker', 'shellmarket', 'keepershall', 'annex', 'greathall', 'lookout'];
 
   // Lighthouse Lens tiers, bought in order with shells (cost x G.costMul)
   var LENS = [
@@ -625,8 +637,8 @@
       phase: 'prep', // prep | wave | victory | defeat
       wave: 0, tide: 'low', tideAnim: 0, // tideAnim 0 = dry, 1 = flooded
       storm: !!opts.storm && !daily, lens: 0,
-      lives: (opts.storm && !daily ? STORM.lives : 20) + (meta.seawall ? 5 : 0),
-      shells: Math.round(((nightDef ? nightDef.shells : 130) + (meta.netloft ? 30 : 0)) * (rules.lean ? 0.75 : 1)),
+      lives: (opts.storm && !daily ? STORM.lives : 20) + (meta.seawall ? 5 : 0) + (meta.keepershall ? 3 : 0),
+      shells: Math.round(((nightDef ? nightDef.shells : 130) + (meta.netloft ? 30 : 0) + (meta.greathall ? 40 : 0)) * (rules.lean ? 0.75 : 1)),
       costMul: rules.bounty ? 1.2 : 1, rewardMul: rules.bounty ? 1.3 : 1,
       hpMul: (rules.heavy ? 1.25 : 1) * (daily ? 1.15 : 1), speedMul: FOG_SPEED * (rules.swift ? 1.2 : 1) * (opts.storm && !daily ? STORM.speed : 1),
       towers: [], grid: [], enemies: [], projs: [], queue: [], ev: [],
@@ -648,21 +660,22 @@
 
   // ---- queries ----
   function hasTower(G, type) { return G.towerSet.indexOf(type) >= 0; }
-  function towerCost(G, type) { return Math.round(TOWER_DEFS[type].cost * G.costMul * (type === 'bell' && G.meta.chapel ? 0.8 : 1)); }
+  function towerCost(G, type) { return Math.round(TOWER_DEFS[type].cost * G.costMul * (type === 'bell' && G.meta.chapel ? 0.8 : 1) * (G.meta.shellmarket ? 0.95 : 1)); }
   function lvl(t) { return TOWER_DEFS[t.type].levels[t.level]; }
   function upgradeCost(G, t) {
     if (t.level >= 2) return null;
-    return Math.round(TOWER_DEFS[t.type].levels[t.level + 1].cost * G.costMul * (t.type === 'bell' && G.meta.chapel ? 0.8 : 1));
+    return Math.round(TOWER_DEFS[t.type].levels[t.level + 1].cost * G.costMul * (t.type === 'bell' && G.meta.chapel ? 0.8 : 1) * (G.meta.ropewalk ? 0.92 : 1) * (G.meta.shellmarket ? 0.95 : 1));
   }
-  function sellValue(t) { return Math.floor(t.spent * 0.7); }
+  function sellValue(t) { return Math.floor(t.spent * (t.sellPct || 0.7)); }
   function towerRange(G, t) {
     var r = lvl(t).range;
     if (G.meta.shipwright) { var ch = terrain(t.c, t.r); if (ch === 'K' || ch === 'R') r *= 1.15; }
+    if (G.meta.lookout) r *= 1.04;
     return r;
   }
   // Sand towers are waterlogged at high tide: they still fire, 40% slower.
   function isWaterlogged(G, t) { return G.tide === 'high' && terrain(t.c, t.r) === 'S'; }
-  function lensCost(G) { return G.lens >= LENS.length ? null : Math.round(LENS[G.lens].cost * G.costMul); }
+  function lensCost(G) { return G.lens >= LENS.length ? null : Math.round(LENS[G.lens].cost * G.costMul * (G.meta.lensmaker ? 0.9 : 1)); }
   function buyLens(G) {
     var c = lensCost(G);
     if (!G.lensOK || c === null || G.shells < c) return false;
@@ -714,6 +727,7 @@
     var cost = towerCost(G, type);
     G.shells -= cost;
     var t = { id: G.nextId++, type: type, c: c, r: r, x: c + 0.5, y: r + 0.5, level: 0, spent: cost, cd: 0.3, angle: -Math.PI / 2, flash: 0, born: G.t, buff: 0 };
+    if (G.meta.harbormaster) t.sellPct = 0.8;
     G.towers.push(t); G.grid[r][c] = t;
     G.st.built++; G.st.types[type] = (G.st.types[type] || 0) + 1;
     ev(G, { k: 'place', t: t });
@@ -890,7 +904,7 @@
     var active = manual || auto;
     if (manual) G.st.beam = true;
     if (active) {
-      b.heat += 0.25 * dt;
+      b.heat += 0.25 * (G.meta.annex ? 0.9 : 1) * dt;
       if (b.heat >= 1) { b.heat = 1; b.over = true; active = false; auto = false; G.st.over++; ev(G, { k: 'overheat' }); }
     } else {
       b.heat = Math.max(0, b.heat - cool * dt);
@@ -1169,11 +1183,11 @@
     var w = G.wave;
     G.wavesCleared = Math.max(G.wavesCleared, w);
     var bonus = Math.round((20 + w + (w <= 5 ? EARLY_BONUS : w <= 10 ? 6 : 0)) * (G.rules.calm ? 1.5 : 1));
-    G.shells += Math.round(bonus * (G.nightDef ? G.nightDef.bonus : 1));
+    G.shells += Math.round(bonus * (G.nightDef ? G.nightDef.bonus : 1) * (G.meta.granary ? 1.15 : 1));
     for (var mi = 0; mi < G.towers.length; mi++) {
       var mt = G.towers[mi];
       if (mt.type !== 'tidemill') continue;
-      var inc = Math.round(lvl(mt).income * (isWaterlogged(G, mt) ? 0.6 : 1));
+      var inc = Math.round(lvl(mt).income * (isWaterlogged(G, mt) ? 0.6 : 1) * (G.meta.tideclock ? 1.2 : 1));
       G.shells += inc; G.millIncome += inc;
       ev(G, { k: 'mill', t: mt, v: inc });
     }
@@ -1239,7 +1253,7 @@
   }
 
   var LC = {
-    MAPS: MAPS, useMap: useMap, ENDLESS: ENDLESS,
+    VILLAGE_ORDER: VILLAGE_ORDER, MAPS: MAPS, useMap: useMap, ENDLESS: ENDLESS,
     COLS: COLS, ROWS: ROWS, COUNTDOWN: COUNTDOWN, TOTAL_WAVES: TOTAL_WAVES, MAP: MAP, HOUSES: HOUSES, HOUSE_BUILDINGS: HOUSE_BUILDINGS,
     LAMPS: LAMPS, LAMP_POS: LAMP_POS, ROUTES: ROUTES, ROUTE: ROUTE, TOWER_DEFS: TOWER_DEFS, TOWER_ORDER: TOWER_ORDER,
     ENEMY_DEFS: ENEMY_DEFS, UPGRADES: UPGRADES, DAILY_RULES: DAILY_RULES, WAVES: WAVES,

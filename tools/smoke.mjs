@@ -328,6 +328,23 @@ await sleep(400);
 check(await page.evaluate(() => /Weekly Tide/.test(document.getElementById('overlay').innerText) && LCS.data.dailyBest['w' + LC.weekStart(Date.now())] > 0), 'Weekly result is saved separately from the Daily');
 await page.evaluate(() => { LCUI.startRun('night', 1, { quiet: true }); LCUI.closeOverlay(); });
 
+// ---- Phase 2: deeper village
+await page.evaluate(() => { LCS.data.pearls = 1000; LCS.data.upgrades = {}; LCS.data.skins = {}; LCUI.showVillage(); });
+await sleep(200);
+check(await page.evaluate(() => document.querySelectorAll('#overlay .bld').length) === 15, 'the village has 15 buildings in three tiers');
+check(await page.evaluate(() => [...document.querySelectorAll('#overlay .bld.shut button')].every((b) => b.disabled) && document.querySelectorAll('#overlay .bld.shut').length === 10), 'tiers 2 and 3 are shut until three buildings of the tier above are rebuilt');
+for (const id of ['chapel', 'netloft', 'lamp']) { await page.evaluate((i) => document.querySelector('button[data-b="' + i + '"]').click(), id); await sleep(80); }
+check(await page.evaluate(() => document.querySelectorAll('#overlay .bld.shut').length) === 5 && await page.evaluate(() => !document.querySelector('button[data-b="granary"]').disabled), 'three tier-1 buildings open tier 2');
+await page.evaluate(() => { document.querySelector('button[data-b="harbormaster"]').click(); });
+await sleep(80);
+const perk = await page.evaluate(() => { LCS.data.upgrades.keepershall = 1; LCS.data.upgrades.greathall = 1; LCS.data.upgrades.harbormaster = 1; const G = LC.newGame({ seed: 1, meta: LCS.data.upgrades, night: 5 }); const t = LC.place(G, 'harpoon', 4, 9); return { lives: G.lives, shells: G.shells, sell: LC.sellValue(t), cost: t.spent }; });
+check(perk.lives === 23 && perk.sell === Math.floor(perk.cost * 0.8), 'village perks apply: +3 lives, Harbor Master sells for 80%');
+await page.evaluate(() => { LCUI.showVillage(); document.querySelector('button[data-s="rose"]').click(); });
+await sleep(100);
+check(await page.evaluate(() => LCS.data.skins.rose && LCS.data.beamSkin === 'rose' && LCR.beamRGB === '255,176,200' && LCS.data.pearls < 1000), 'a lamp colour can be bought with pearls and is used on the beam');
+await shot(page, '30-village');
+await page.evaluate(() => { LCUI.closeOverlay(); });
+
 check(errors.length === 0, 'no console/page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 await browser.close();
 console.log(fail ? 'SMOKE FAILED (' + fail + ')' : 'SMOKE PASSED', tag);
