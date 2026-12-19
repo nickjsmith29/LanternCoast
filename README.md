@@ -22,11 +22,18 @@ Plain JS + canvas, no dependencies. Portrait phone first, works on desktop too.
 - New towers: Lamp Post (buffs neighbours, lights fog), Foghorn (pushes enemies back), Tide Mill (income each wave), Kelp Snare (placed on the route, snares), Crab Pot (water tiles, hits enemies standing in water, cracks shells). New enemies: Drifter (splits in two) and Shellback (shell soaks damage and blocks slows).
 - Village: pearls from runs rebuild houses for permanent perks. Daily Tide: a seeded daily run with two rule twists and a shareable result. Storm Tide (unlocked by your first win): fog is a little faster, gets much tougher in the last waves, and you start with 15 lives; its stars are tracked separately.
 
+## Install, analytics and save backups (Phase 0)
+
+- `node tools/build.mjs` also writes `dist/index.html`, `manifest.webmanifest`, `sw.js` and the icons/share image from `pwa/`. Host the whole `dist/` folder over HTTPS and the game installs to the home screen and plays offline. Set `SITE_URL=https://your.domain/` at build time so the share image tag is absolute (needed by most link previews). Regenerate the icons with `node tools/icons.mjs`.
+- Analytics: `src/analytics.js`, `LCAn.track(event, props)`. Anonymous install id, no personal data. Events are only sent when you build with `LC_ANALYTICS_URL=https://your.endpoint/collect` (POST, `text/plain` JSON body `{id, s, v, ev:[{e, t, p}]}`); without it nothing leaves the device. Players can switch it off in Menu > Analytics. Events: app_open, first_tower, wave_start, wave_end, night_start, night_end, quit_mid_night, unlock_seen, daily_start, daily_end, share. `paywall_seen` and `purchase` are defined but fire from Phase 3.
+- Save safety: the game asks the browser for persistent storage, Menu > Save code exports/imports the whole save as one `LC1.` line, and iPhone Safari players get a one-time Add to Home Screen tip after their first win. Save format is now v2 (old saves migrate, nothing resets).
+
 ## Build and test
 
 ```
 node tools/build.mjs        # -> dist/lantern-coast.html
 node tools/sim-harness.mjs  # headless balance harness (optional arg: runs per strategy)
+node tools/pwa-test.mjs     # Phase 0 over HTTP: analytics batches and opt-out, manifest, offline service worker, save code across browsers (~50 s)
 node tools/smoke.mjs        # Playwright smoke test of dist (optional: --w 1280 --h 800); screenshots go to shots/
 ```
 

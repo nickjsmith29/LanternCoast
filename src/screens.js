@@ -104,11 +104,41 @@
     else if (rw.kind === 'mode' && rw.id === 'daily') { primary = 'Play Daily Tide'; act = function () { UI.startRun('daily'); }; }
     else if (rw.kind === 'storm') { primary = 'Try Storm Tide'; act = function () { UI.startRun('storm', 12); }; }
     else { primary = n < 12 ? 'Next night' : 'Night select'; act = function () { if (n < 12) UI.startRun('night', n + 1); else UI.showNights(); }; }
-    html += '<button class="btn glow" id="rv-go">' + primary + '</button><button class="btn alt" id="rv-nights">Night select</button></div>';
+    html += '<button class="btn glow" id="rv-go">' + primary + '</button><button class="btn alt" id="rv-nights">Night select</button>' + UI.homeTipHtml() + '</div>';
     UI.overlay(html, 'reveal-bg');
+    UI.track('unlock_seen', { night: n, kind: rw.kind, id: rw.id || rw.type || '', stars: r.stars });
     LCA.play('reveal');
     UI.on('#rv-go', act);
     UI.on('#rv-nights', function () { UI.showNights(); });
+  };
+
+  // ---------- save code (export / import) ----------
+  UI.showSaveCode = function (back) {
+    var html = '<div class="modal sc"><h2>Save code</h2><p class="sub">Your whole save as one line of text. Copy it to keep a backup, or paste it on another phone or browser to continue there.</p>' +
+      '<textarea class="share" id="sc-out" readonly rows="3"></textarea><button class="btn alt" id="sc-copy">Copy my code</button>' +
+      '<p class="sub" style="margin-top:14px">Restore from a code</p><textarea class="share" id="sc-in" rows="3" placeholder="Paste a code that starts with LC1."></textarea>' +
+      '<div class="scmsg" id="sc-msg"></div><button class="btn alt" id="sc-go">Restore</button><button class="btn dim" id="sc-back">Back</button></div>';
+    UI.overlay(html);
+    var out = $('sc-out'), msg = $('sc-msg');
+    out.value = LCS.exportCode();
+    function say(t, bad) { msg.textContent = t; msg.className = 'scmsg' + (bad ? ' bad' : ''); }
+    UI.on('#sc-copy', function () {
+      out.focus(); out.select(); try { out.setSelectionRange(0, 99999); } catch (e) { /* ignore */ }
+      var ok = false;
+      try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(out.value).then(function () { say('Copied.'); }, function () { say('Select the text above and copy it.'); }); ok = true; } } catch (e) { ok = false; }
+      if (!ok) say('Select the text above and copy it.');
+    });
+    var armed = false;
+    UI.on('#sc-go', function () {
+      var v = $('sc-in').value;
+      if (!v.trim()) { say('Paste a save code first.', true); return; }
+      if (!armed) { armed = true; $('sc-go').textContent = 'Tap again: replaces this save'; say('Restoring replaces the progress on this device.'); return; }
+      var res = LCS.importCode(v);
+      if (!res.ok) { armed = false; $('sc-go').textContent = 'Restore'; say(res.error, true); return; }
+      say('Restored. Loading...');
+      setTimeout(function () { try { root.location.reload(); } catch (e) { UI.boot(); } }, 500);
+    });
+    UI.on('#sc-back', function () { if (back) back(); else UI.closeOverlay(); });
   };
 
   // ---------- Keeper's Log ----------

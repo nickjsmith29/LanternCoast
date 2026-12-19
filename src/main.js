@@ -54,9 +54,19 @@
     UI.boot();
     root.addEventListener('resize', layout);
     root.addEventListener('orientationchange', function () { setTimeout(layout, 120); });
-    document.addEventListener('visibilitychange', function () { if (document.hidden) App.ui.paused = true; });
+    document.addEventListener('visibilitychange', function () { if (document.hidden) { App.ui.paused = true; UI.trackQuit(App.G, 'hidden'); } });
+    root.addEventListener('pagehide', function () { UI.trackQuit(App.G, 'hidden'); });
     root.requestAnimationFrame(function (ts) { last = ts / 1000; frame(ts); });
     loadFonts();
   }
+  // offline play: the built game registers its service worker (never on file:// or the dev server)
+  function registerSW() {
+    try {
+      if (root.LC_CONFIG && root.LC_CONFIG.sw && 'serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+        root.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () { /* optional */ }); });
+      }
+    } catch (e) { /* optional */ }
+  }
+  registerSW();
   LCArt.load().then(boot);
 })(window);
