@@ -144,8 +144,8 @@ await page.evaluate(() => { LCUI.showVillage(null); }); await sleep(300); await 
 
 // night select
 await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 2, 3: 3, 4: 1, 5: 2 }; LCUI.showNights(); }); await sleep(500);
-check(await page.evaluate(() => document.querySelectorAll('#overlay .nc').length) === 12, 'night select lists 12 nights');
-check(await page.evaluate(() => document.querySelectorAll('#overlay .nc.lock').length) === 6 && await page.evaluate(() => document.querySelectorAll('#overlay .nc.next').length) === 1, 'locked nights dimmed, one next night highlighted');
+check(await page.evaluate(() => document.querySelectorAll('#overlay .nc').length) === 28, 'night select lists 28 nights on three coasts');
+check(await page.evaluate(() => document.querySelectorAll('#overlay .nc.lock').length) === 22 && await page.evaluate(() => document.querySelectorAll('#overlay .nc.next').length) === 1, 'locked nights dimmed, one next night highlighted');
 await shot(page, '12-night-select');
 await page.evaluate(() => { document.querySelector('#overlay .nc[data-n="9"]').click(); }); await sleep(300);
 check(await page.evaluate(() => App.ui.overlayOpen && !!document.querySelector('.ns')), 'tapping a locked night does not start it');
@@ -188,7 +188,7 @@ await sleep(900); await shot(page, '19-victory');
 await page.evaluate(() => { localStorage.setItem('lantern-coast-v1', JSON.stringify({ pearls: 12, stars: 2, normalWins: 1, runs: 3, tutorialDone: true, upgrades: { chapel: 1 } })); });
 await page.reload(); await page.waitForFunction(() => window.App && window.App.G, null, { timeout: 15000 }); await sleep(900);
 check(await page.evaluate(() => !!document.querySelector('#overlay .ns')), 'a returning player lands on the night select');
-check(await page.evaluate(() => document.querySelectorAll('#overlay .nc.lock').length) === 0 && await page.evaluate(() => LCS.data.campaign.won[12] === 2), 'old save with a win: all nights open, Long Night keeps its stars');
+check(await page.evaluate(() => document.querySelectorAll('#overlay .nc.lock').length) === 15 && await page.evaluate(() => LCS.data.campaign.won[12] === 2), 'old save with a win: nights 1 to 13 open, Long Night keeps its stars');
 await shot(page, '20-night-select-old-save');
 await page.evaluate(() => { document.querySelector('#overlay .nc[data-n="12"]').click(); }); await sleep(400);
 check(await page.evaluate(() => App.G.night === 12 && document.querySelectorAll('#shop .card').length === 9), 'old save can play The Long Night with every tower');
@@ -291,6 +291,21 @@ check(!!dlf && /lantern-coast\.png/.test(dlf.suggestedFilename()), 'without a sh
 await page.evaluate(() => { LCUI.startRun('daily'); const G = App.G; G.wavesCleared = 4; G.phase = 'defeat'; LCUI.showResults(); });
 check(await page.evaluate(() => !!document.getElementById('o-sharecard')), 'every Daily result has a Share button');
 await shot(page, '24-results-share');
+
+// ---- Phase 2: maps
+await page.evaluate(() => { LCS.data.campaign.won = {}; for (let n = 1; n <= 12; n++) LCS.data.campaign.won[n] = 3; LCUI.startRun('night', 13); LCUI.closeOverlay(); App.ui.paused = false; });
+await sleep(600); await shot(page, '25-kelp-cove');
+check(await page.evaluate(() => App.G.map === 'kelp' && LC.MAP[10].startsWith('LL') && App.G.nightDef.name === 'Low Tide Landing' && document.querySelectorAll('#shop .card').length === 9), 'Night 13 plays on Kelp Cove with every tower');
+await page.evaluate(() => { LCUI.startRun('night', 21); LCUI.closeOverlay(); App.ui.paused = false; });
+await sleep(600); await shot(page, '26-ice-pier');
+check(await page.evaluate(() => App.G.map === 'ice' && LC.MAP[2].indexOf('I') >= 0 && LC.terrain(0, 2) === 'S'), 'Night 21 plays on Ice Pier; ice counts as sand for the rules');
+const icePlace = await page.evaluate(() => { const G = App.G; G.shells = 999; const lo = LC.canPlace(G, 'harpoon', 1, 3).ok; G.tide = 'high'; const hi = LC.canPlace(G, 'harpoon', 1, 3); G.tide = 'low'; return [lo, hi.ok, hi.reason]; });
+check(icePlace[0] && !icePlace[1] && icePlace[2] === 'flooded', 'ice is buildable at low tide and flooded at high tide');
+await page.evaluate(() => { LCUI.startRun('night', 1, { quiet: true }); LCUI.closeOverlay(); });
+check(await page.evaluate(() => App.G.map === 'harbor' && LC.MAP[10] === 'GGGGGGLL'), 'going back to Night 1 restores the Harbor map');
+await page.evaluate(() => { LCUI.showNights(); });
+await sleep(300); await shot(page, '27-night-select-maps');
+check(await page.evaluate(() => document.querySelectorAll('#overlay .mh').length) === 3, 'night select shows three coast headers');
 
 check(errors.length === 0, 'no console/page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 await browser.close();

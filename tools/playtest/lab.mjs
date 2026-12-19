@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // Playtest lab: runs scripted personas against src/sim.js and writes lab.json + lab.md.
 // Usage: node tools/playtest/lab.mjs [--runs N] [--out DIR] [--dt S] [--only id1,id2]
-//        node tools/playtest/lab.mjs --campaign [--nights 1,4,6] [--personas newcomer,casual] [--no-ablate]  (night campaign lab -> campaign.md)
+//        node tools/playtest/lab.mjs --campaign [--nights 1,4,6 | 13-28] [--personas newcomer,casual] [--no-ablate]  (night campaign lab -> campaign.md)
 // A/B a balance change: copy src/sim.js, edit the copy, run with LC_SIM=path/to/copy.js
 import fs from 'fs';
 import path from 'path';
-import { cfg } from './common.mjs';
+import { cfg, LC } from './common.mjs';
 import { personas } from './bots.mjs';
 import { runGame } from './runner.mjs';
 import { aggregate, beamProbe, computeFlags, renderMarkdown, tideAnalysis } from './report.mjs';
@@ -19,7 +19,9 @@ const t0 = Date.now();
 if (argv.includes('--campaign')) {
   const { runCampaign, renderCampaign, CORE } = await import('./campaign.mjs');
   const nightsArg = arg('nights', '');
-  const nights = nightsArg ? nightsArg.split(',').map(Number).filter(n => n >= 1 && n <= 12) : Array.from({ length: 12 }, (_, i) => i + 1);
+  const lastNight = LC.NIGHTS.length - 1;
+  // accepts 1,4,6 and ranges such as 13-28; default is every night on every map
+  const nights = (nightsArg ? nightsArg.split(',').flatMap(t => { const m = t.match(/^(\d+)-(\d+)$/); return m ? Array.from({ length: +m[2] - +m[1] + 1 }, (_, i) => +m[1] + i) : [Number(t)]; }) : Array.from({ length: lastNight }, (_, i) => i + 1)).filter(n => n >= 1 && n <= lastNight);
   const pArg = arg('personas', CORE.join(',')).split(',');
   const res = runCampaign({ runs: opts.runs, dt: opts.dt, nights, personas: pArg, ablate: !argv.includes('--no-ablate'), stress: +arg('stress', 1.3) || 1.3 });
   fs.mkdirSync(opts.out, { recursive: true });

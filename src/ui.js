@@ -298,9 +298,10 @@
     c: function () { return LCS.data.campaign; },
     won: function (n) { return LCS.data.campaign.won[n] || 0; },
     unlocked: function (n) { return n === 1 || !!LCS.data.campaign.won[n - 1]; },
-    next: function () { for (var n = 1; n <= 12; n++) if (!Camp.won(n)) return n; return 12; },
+    last: function () { return LC.NIGHTS.length - 1; },
+    next: function () { for (var n = 1; n <= Camp.last(); n++) if (!Camp.won(n)) return n; return Camp.last(); },
     started: function () { var d = LCS.data; return (d.runs || 0) > 0 || Object.keys(d.campaign.won).length > 0; },
-    stars: function () { var t = 0; for (var n = 1; n <= 12; n++) t += Camp.won(n); return t; },
+    stars: function () { var t = 0; for (var n = 1; n <= Camp.last(); n++) t += Camp.won(n); return t; },
     storm: function () { var d = LCS.data; return !!d.campaign.won[12] || (d.normalWins || 0) > 0; },
     daily: function () { var d = LCS.data; return !!d.campaign.won[3] || !!d.campaign.won[10] || (d.normalWins || 0) > 0; }, // Daily Tide opens after Night 3
     // towers a player has unlocked so far (the base Harpoon plus every tower reward from a night they won)
@@ -469,8 +470,8 @@
   // the one thing to do next, shown on the night select and the end screens
   UI.nextGoal = function () {
     var n, N;
-    for (n = 1; n <= 12; n++) if (!Camp.won(n)) { N = LC.NIGHTS[n]; return 'Next: Night ' + n + ' \u00B7 ' + N.name; }
-    for (n = 1; n <= 12; n++) if (Camp.won(n) < 3) return 'Star challenge, Night ' + n + ': ' + LC.challengeText(n).replace(/^Win /, '').replace(/^./, function (c) { return c.toLowerCase(); });
+    for (n = 1; n <= Camp.last(); n++) if (!Camp.won(n)) { N = LC.NIGHTS[n]; return 'Next: Night ' + n + ' \u00B7 ' + N.name; }
+    for (n = 1; n <= Camp.last(); n++) if (Camp.won(n) < 3) return 'Star challenge, Night ' + n + ': ' + LC.challengeText(n).replace(/^Win /, '').replace(/^./, function (c) { return c.toLowerCase(); });
     if (Camp.daily() && !UI.dailyDone(0)) return 'Today\'s Daily Tide is waiting';
     return Camp.daily() ? 'Daily Tide resets in ' + hoursLeft() : 'Replay a night for a better score';
   };
@@ -599,9 +600,9 @@
     if (G.daily) return 'Daily Tide resets in ' + hoursLeft() + (UI.streak() ? ' \u00B7 ' + UI.streak() + '-day streak' : '');
     if (G.storm) return 'Best Storm Tide: ' + (LCS.data.stormStars || 0) + ' / 3 stars';
     var n = G.night || 12;
-    if (!r.won) return 'Win Night ' + n + ' to ' + (n < 12 ? 'open Night ' + (n + 1) : 'unlock Storm Tide');
+    if (!r.won) return 'Win Night ' + n + ' to ' + (n === 12 ? 'unlock Storm Tide' : n < Camp.last() ? 'open Night ' + (n + 1) : 'finish the coast');
     var parts = [];
-    if (n < 12) parts.push('Next: Night ' + (n + 1) + ' \u00B7 ' + LC.NIGHTS[n + 1].name);
+    if (n < Camp.last() && !G.storm) parts.push('Next: Night ' + (n + 1) + ' \u00B7 ' + LC.NIGHTS[n + 1].name);
     if (r.challenge && r.stars < 3) parts.push('Star challenge left: ' + LC.challengeText(n).replace(/^Win /, '').replace(/^./, function (c) { return c.toLowerCase(); }));
     if (!parts.length) parts.push(UI.nextGoal());
     return parts.join('<br>');
@@ -628,7 +629,7 @@
       html += '<button class="btn alt" id="o-copy">Copy result</button><textarea class="share" id="o-share" readonly style="display:none"></textarea>';
     }
     if (r.won && !G.daily) html += UI.homeTipHtml();
-    var nxt = (G.night && !G.daily && !G.storm && r.won && G.night < 12) ? G.night + 1 : 0;
+    var nxt = (G.night && !G.daily && !G.storm && r.won && G.night < Camp.last()) ? G.night + 1 : 0;
     if (nxt) html += '<button class="btn" id="o-next">Next night<small>Night ' + nxt + ' \u00B7 ' + LC.NIGHTS[nxt].name + '</small></button><button class="btn alt" id="o-again">Replay this night</button>';
     else html += '<button class="btn" id="o-again">' + (r.won ? 'Play again' : 'Try again') + '</button>';
     if (G.night === 12 && !G.daily && !G.storm && r.won) html += stormBtn();
@@ -726,7 +727,7 @@
     if (mode === 'normal') { mode = 'night'; night = 12; }
     if (mode === 'storm') night = 12;
     var daily = mode === 'daily' ? LC.dailyInfo(todayStr()) : null;
-    night = daily ? 0 : Math.max(1, Math.min(12, night || 1));
+    night = daily ? 0 : Math.max(1, Math.min(Camp.last(), night || 1));
     App.mode = mode; App.night = night || App.night;
     var seed = daily ? daily.seed : ((Date.now() / 1000) | 0);
     var tutorial = !daily && night === 1 && !d.tutorialDone && !opts.quiet;

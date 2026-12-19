@@ -20,6 +20,32 @@
         low: [[1, -1], [1, 3], [4, 3], [4, 5], [2, 5], [2, 8], [3, 8], [3, 13]],
         high: [[6, -1], [6, 8], [3, 8], [3, 13]]
       }
+    },
+    // Kelp Cove: the lighthouse sits on the west bluff, the shallows are wide (room for Bell Buoys and Crab Pots) and the two lanes split far apart
+    kelp: {
+      id: 'kelp', name: 'Kelp Cove',
+      rows: ['DDDDDDDD', 'WWWWWWWW', 'SSSWWWWK', 'SSSWWWWW', 'SSSWWWWK', 'SRSWWWWW', 'SSSSWWWW',
+        'GGGGGGGG', 'GHGGGGGG', 'GGGGGGHG', 'LLGGGGGG', 'LLGHGGGH', 'GGGGGHGG'],
+      houses: [[1, 8], [6, 9], [3, 11], [7, 11], [5, 12]],
+      lamps: [[2, 10], [3, 9], [6, 11], [1, 12]],
+      lamp: { x: 1.0, y: 10.4 }, lighthouse: [0, 10],
+      routes: {
+        low: [[1, -1], [1, 4], [2, 4], [2, 8], [4, 8], [4, 13]],
+        high: [[5, -1], [5, 8], [4, 8], [4, 13]]
+      }
+    },
+    // Ice Pier: a frozen pier of ice that thaws at high tide (ice builds like sand, then floods)
+    ice: {
+      id: 'ice', name: 'Ice Pier',
+      rows: ['DDDDDDDD', 'WWWWWWWW', 'IIIIWWWK', 'IIIIWWWW', 'IRIIWWWK', 'IIIIIWWW', 'IIIIIWWW',
+        'GGGGGGGG', 'GGGGGGGG', 'HGGGGGHG', 'GGGLLGGG', 'GHGLLGHG', 'GGGHGGGG'],
+      houses: [[0, 9], [6, 9], [1, 11], [6, 11], [3, 12]],
+      lamps: [[1, 10], [5, 10], [0, 12], [6, 12]],
+      lamp: { x: 4.0, y: 10.4 }, lighthouse: [3, 10],
+      routes: {
+        low: [[0, -1], [0, 5], [3, 5], [3, 8], [2, 8], [2, 13]],
+        high: [[5, -1], [5, 8], [2, 8], [2, 13]]
+      }
     }
   };
   var HOUSE_BUILDINGS = ['chapel', 'netloft', 'lamp', 'seawall', 'shipwright'];
@@ -94,7 +120,8 @@
     var k = r * COLS + c;
     return !!(ROUTE.low.cells[k] || ROUTE.high.cells[k]);
   }
-  function terrain(c, r) { return MAP[r].charAt(c); }
+  // game logic sees ice as sand (it thaws at high tide); only the renderer tells them apart
+  function terrain(c, r) { var ch = MAP[r].charAt(c); return ch === 'I' ? 'S' : ch; }
   function isLampCell(c, r) {
     for (var i = 0; i < LAMPS.length; i++) if (LAMPS[i][0] === c && LAMPS[i][1] === r) return true;
     return false;
@@ -379,12 +406,59 @@
       newTower: null, newEnemy: null, total: 15, classic: true,
       reward: { kind: 'storm' } }
   ];
+  // ---- Nights 13-28: two more coasts (Kelp Cove 13-20, Ice Pier 21-28), eight nights each, every tower and the Lens open from the start.
+  // Waves are built from a short table per night: [enemy, base count, gap]; counts ramp up through the night.
+  var BASE = { wisp: [12, 0.6], puff: [5, 1.6], crawler: [8, 1.1], snuffer: [6, 1.1], drifter: [6, 1.2], shellback: [4, 1.5] };
+  function genWaves(mix, total, boss) {
+    var out = [null], i, g, groups, k, t, b, cnt;
+    for (i = 1; i <= total; i++) {
+      groups = [];
+      var ngroups = i <= 2 ? 2 : 3;
+      for (g = 0; g < ngroups; g++) {
+        t = mix[(i + g * 2 + (i > 4 ? 1 : 0)) % mix.length]; b = BASE[t];
+        cnt = Math.max(2, Math.round(b[0] * (0.45 + 0.085 * i) * (g === 0 ? 1 : 0.8)));
+        groups.push([t, cnt, Math.max(0.35, +(b[1] * (1.15 - 0.03 * i)).toFixed(2))]);
+      }
+      if (boss && i === total) groups.unshift(['fogwhale', 1, 1]);
+      out.push(groups);
+    }
+    return out;
+  }
+  var NEW_NIGHTS = [
+    // [n, map, name, sub, tides, mix, boss, cmul, hpGrow, hpGrow2, shells, reward pearls]
+    [13, 'kelp', 'Low Tide Landing', 'Kelp Cove: a new coast, a new lighthouse', 'LLLLLLL', ['wisp', 'puff', 'crawler'], false, 0.95, 0.10, 0.02, 160, 30],
+    [14, 'kelp', 'Two Doors', 'The lanes swap sides every two waves', 'LLHHLLHH', ['wisp', 'crawler', 'puff', 'drifter'], false, 0.8, 0.10, 0.025, 160, 30],
+    [15, 'kelp', 'Deep Shallows', 'Long high tides: use the water', 'LLHHHHHH', ['puff', 'drifter', 'wisp', 'shellback'], false, 0.8, 0.10, 0.025, 165, 30],
+    [16, 'kelp', 'Lights Out', 'Snuffers everywhere', 'LHLHLHLH', ['snuffer', 'wisp', 'crawler', 'drifter'], false, 1.0, 0.10, 0.025, 165, 30],
+    [17, 'kelp', 'Shell Garden', 'Shellbacks in the kelp', 'LLHHLLHH', ['shellback', 'puff', 'snuffer', 'crawler'], false, 0.95, 0.10, 0.03, 170, 30],
+    [18, 'kelp', 'Drift and Pop', 'Everything splits', 'LLLHHHLLHH', ['drifter', 'wisp', 'shellback', 'puff'], false, 0.75, 0.10, 0.03, 170, 30],
+    [19, 'kelp', 'Fog Bank', 'A little of everything, a lot of it', 'LHHLLHHLLH', ['crawler', 'snuffer', 'shellback', 'drifter', 'puff'], false, 0.7, 0.10, 0.03, 175, 30],
+    [20, 'kelp', 'The Cove Whale', 'The giant comes up the cove', 'LLHHLLHHLL', ['shellback', 'drifter', 'snuffer', 'puff'], true, 0.65, 0.10, 0.03, 180, 40],
+    [21, 'ice', 'First Frost', 'Ice Pier: ice you can build on, until it thaws', 'LLLLLLL', ['wisp', 'puff', 'crawler'], false, 0.8, 0.10, 0.02, 160, 30],
+    [22, 'ice', 'The Thaw', 'High tide melts the pier', 'LLLHHHLL', ['wisp', 'crawler', 'puff', 'drifter'], false, 0.8, 0.10, 0.025, 160, 30],
+    [23, 'ice', 'Cracking Pier', 'Waves of shells on thin ice', 'LHLHLHLH', ['shellback', 'wisp', 'puff', 'crawler'], false, 0.8, 0.10, 0.025, 165, 30],
+    [24, 'ice', 'White Out', 'Snuffers in a blizzard', 'LLHHLLHH', ['snuffer', 'drifter', 'wisp', 'crawler'], false, 0.65, 0.10, 0.025, 165, 30],
+    [25, 'ice', 'Floes', 'Fog slides in bunches', 'LLHHHLLHH', ['puff', 'drifter', 'shellback', 'wisp'], false, 0.75, 0.10, 0.03, 170, 30],
+    [26, 'ice', 'Deep Freeze', 'Long lows, sudden floods', 'LLLLHHHHH', ['crawler', 'shellback', 'snuffer', 'puff'], false, 0.95, 0.10, 0.03, 170, 30],
+    [27, 'ice', 'Midnight Pier', 'Every kind of fog on the ice', 'LHHLLHHLLH', ['drifter', 'snuffer', 'shellback', 'crawler', 'wisp'], false, 0.55, 0.10, 0.03, 175, 30],
+    [28, 'ice', 'The Frozen Whale', 'The last giant of the coast', 'LLHHLLHHLLHH', ['shellback', 'snuffer', 'drifter', 'crawler', 'puff'], true, 0.65, 0.10, 0.03, 180, 60]
+  ];
+  NEW_NIGHTS.forEach(function (d) {
+    var total = d[4].length;
+    NIGHTS[d[0]] = {
+      n: d[0], name: d[2], sub: d[3], map: d[1], towers: ALL_TOWERS.slice(), lens: true, tides: d[4], shells: d[10], hpGrow: d[8], hpGrow2: d[9], bonus: 1.0, cmul: d[7],
+      newTower: null, newEnemy: null, reward: { kind: 'pearls', n: d[11] }, waves: genWaves(d[5], total, d[6])
+    };
+  });
   // Star 3 on each night is a challenge (shown on the night card before play). Star 1 = win, star 2 = lose at most 2 lives.
   // kinds: maxTowers (builds in total), noTower (never build a type), noBeam, noOverheat, flawless (lose no lives)
   var CHALLENGES = [null,
     { kind: 'maxTowers', n: 5 }, { kind: 'maxTowers', n: 6 }, { kind: 'maxTowers', n: 7 }, { kind: 'noTower', type: 'mortar' },
     { kind: 'maxTowers', n: 7 }, { kind: 'noTower', type: 'net' }, { kind: 'maxTowers', n: 8 }, { kind: 'noTower', type: 'mortar' },
-    { kind: 'noOverheat' }, { kind: 'flawless' }, { kind: 'maxTowers', n: 9 }, { kind: 'flawless' }];
+    { kind: 'noOverheat' }, { kind: 'flawless' }, { kind: 'maxTowers', n: 9 }, { kind: 'flawless' },
+    // Kelp Cove, Ice Pier
+    { kind: 'maxTowers', n: 8 }, { kind: 'noTower', type: 'mortar' }, { kind: 'maxTowers', n: 9 }, { kind: 'noOverheat' }, { kind: 'noTower', type: 'net' }, { kind: 'maxTowers', n: 9 }, { kind: 'noTower', type: 'foghorn' }, { kind: 'flawless' },
+    { kind: 'maxTowers', n: 8 }, { kind: 'noTower', type: 'net' }, { kind: 'maxTowers', n: 9 }, { kind: 'noOverheat' }, { kind: 'noTower', type: 'mortar' }, { kind: 'maxTowers', n: 10 }, { kind: 'noTower', type: 'tidemill' }, { kind: 'flawless' }];
   NIGHTS.forEach(function (nt, i) { if (nt) nt.challenge = CHALLENGES[i]; });
   function challengeText(n) {
     var c = NIGHTS[n] && NIGHTS[n].challenge; if (!c) return '';
