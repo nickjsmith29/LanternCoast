@@ -34,6 +34,13 @@ export function beamTick(G, st, rng, mode) {
   const lead = live.reduce((m, e) => (!m || e.s > m.s ? e : m), null);
   const nowLead = anyLead(G);
 
+  // everyone who plays reacts to a whale's fog bank (and skilled players relight doused towers) with a flash
+  const bank = G.banks.length ? G.banks[0] : null;
+  if (bank && !flashing && ab.charges >= 1 && (mode === 'skilled' || mode === 'perfect' || rng() < 0.5)) { LC.castFlash(G, lampAngle(bank.x, bank.y) + (mode === 'perfect' ? 0 : (rng() - 0.5) * 0.1)); return; }
+  if ((mode === 'skilled' || mode === 'perfect') && !flashing && ab.charges >= 1) {
+    const dark = G.towers.find(t => t.doused > G.t);
+    if (dark && ab.charges >= 2) { LC.castFlash(G, lampAngle(dark.x, dark.y)); return; }
+  }
   if (mode === 'skilled' || mode === 'perfect') {
     // Picks the most dangerous fog (furthest along, snuffers and giants first), leads it a second, re-steers while burning.
     let best = null, bs = -1;

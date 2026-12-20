@@ -462,6 +462,8 @@
       case 'victory': LCA.play('win'); LCA.haptic('win'); document.body.classList.add('dawn'); queueEnd(1900); break;
       case 'kill': onKill(e, G); break;
       case 'leak': var lf = $('leakfx'); lf.classList.add('on'); setTimeout(function () { lf.classList.remove('on'); }, 120); LCA.play('leak'); LCA.haptic('life'); break;
+      case 'douse': UI.toast('A Snuffer put out a lamp! Flash the beam over it, or ring the Bell', 'warn', 2600); LCA.play('leak'); break;
+      case 'sound': LCA.play('boss'); UI.toast('The Fog Whale breathes a fog bank! Flash the beam to clear it', 'warn', 3200); break;
       case 'charge': LCA.play('ready'); break;
       case 'bellready': LCA.play('ready'); break;
       case 'shoot': LCA.play(e.type); break;

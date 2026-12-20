@@ -270,7 +270,7 @@
     var rec = t.fireT && now ? Math.max(0, 1 - (G.t - t.fireT) * 6) : 0;
     sc += rec * 0.06 + t.flash * 0.1;
     ctx.save();
-    ctx.globalAlpha = alpha;
+    ctx.globalAlpha = t.doused > G.t ? alpha * 0.45 : alpha;
     ctx.translate(x + T / 2, y + T);
     ctx.scale(sc, sc * (1 + (t.type === 'bell' ? Math.sin(now * 2.4 + t.id) * 0.012 : 0)));
     ctx.drawImage(Art.spr[wet ? name + '-wet' : name], -T / 2, -T, T, T);
@@ -411,6 +411,26 @@
   function enemyAlpha(G, e) {
     if (!e.hidden) return 1;
     return e.revealUntil > G.t ? 1 : 0.5;
+  }
+
+  // doused towers: a dark ring and a small smoke wisp; fog banks: soft pale puffs
+  function drawBanks(G, now) {
+    var T = L.T, i, b, k;
+    for (i = 0; i < G.towers.length; i++) {
+      var t = G.towers[i];
+      if (!(t.doused > G.t)) continue;
+      ctx.fillStyle = 'rgba(5,8,22,0.55)'; ctx.beginPath(); ctx.arc(t.x * T, (t.y - 0.1) * T, T * 0.46, 0, 6.283); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,235,170,' + (0.4 + 0.3 * Math.sin(now * 6)).toFixed(2) + ')'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(t.x * T, (t.y - 0.1) * T, T * 0.5, 0, 6.283 * Math.max(0.05, Math.min(1, (t.doused - G.t) / 5))); ctx.stroke();
+    }
+    for (i = 0; i < G.banks.length; i++) {
+      b = G.banks[i];
+      for (k = 0; k < 7; k++) {
+        var a = now * 0.6 + k * 0.9, rr = b.r * (0.35 + 0.45 * ((k * 37) % 10) / 10);
+        ctx.fillStyle = 'rgba(226,236,255,' + (0.28 + 0.12 * Math.sin(now * 2 + k)).toFixed(2) + ')';
+        ctx.beginPath(); ctx.arc((b.x + Math.cos(a) * rr * 0.6) * T, (b.y + Math.sin(a) * rr * 0.6) * T, T * (0.5 + 0.12 * (k % 3)), 0, 6.283); ctx.fill();
+      }
+    }
   }
 
   function drawEnemies(G, now) {
@@ -645,6 +665,7 @@
     if (ui.placing) drawPlacing(G, ui, now);
     drawBeam(G, now);
     drawEnemies(G, now);
+    drawBanks(G, now);
     drawProjs(G, now);
     drawFx(ui.paused ? 0 : dt);
     if (ui.selected) {

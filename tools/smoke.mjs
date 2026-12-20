@@ -309,6 +309,21 @@ check(await page.evaluate(() => LC.canCallEarly(App.G) && !document.getElementBy
 await page.evaluate(() => LCUI.callWave());
 check(await page.evaluate((s) => App.G.wave === 2 && App.G.shells > s + 14 && App.G.st.early === 1, sh0), 'early call during a wave starts the next wave and pays a bonus');
 
+// ---- core fun: dousing, fog banks
+const dz = await page.evaluate(() => {
+  LCUI.startRun('night', 8, { quiet: true }); LCUI.closeOverlay(); const G = App.G; G.shells = 900;
+  const a = LC.place(G, 'harpoon', 4, 9), b = LC.place(G, 'harpoon', 1, 10);
+  G.phase = 'wave'; const sn = { x: a.x + 0.5, y: a.y + 0.2 };
+  const e = LC.testSpawn ? null : null;
+  a.doused = G.t + 5; const before = a.doused > G.t;
+  LC.castBell(G); const after = a.doused > G.t;
+  const w = { x: 3, y: 4, r: 1.25, until: G.t + 5 }; G.banks.push(w);
+  const fake = { x: 3, y: 4, hidden: false, revealUntil: 0 };
+  const hid = !LC.isTargetable(G, fake); LC.castBell(G); G.ab.bell = 0; LC.castBell(G);
+  return { before, after, hid, cleared: G.banks.length === 0 };
+});
+check(dz.before && !dz.after && dz.hid && dz.cleared, 'Storm Bell relights doused towers and clears fog banks; fog inside a bank cannot be targeted');
+
 check(errors.length === 0, 'no console/page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 await browser.close();
 console.log(fail ? 'SMOKE FAILED (' + fail + ')' : 'SMOKE PASSED', tag);

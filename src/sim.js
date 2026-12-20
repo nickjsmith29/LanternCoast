@@ -126,13 +126,13 @@
     },
     lamppost: {
       name: 'Lamp Post', cost: 70, place: 'land', support: true,
-      desc: 'No attack. Towers around it fire faster and see hidden fog',
-      blurb: 'Does no damage, but the 8 towers around it fire up to 45% faster and hidden fog nearby is lit up',
-      tip: 'Pack towers around it. Lit neighbors reveal Snuffers without the beam.',
+      desc: 'No attack. Towers within 2 tiles fire faster, cannot be doused, and see hidden fog',
+      blurb: 'Does no damage, but every tower within 2 tiles fires up to 36% faster, cannot be doused, and hidden fog nearby is lit up',
+      tip: 'Pack towers around it. Lit neighbors reveal Snuffers and shrug off dousing.',
       levels: [
-        { range: 1.5, buff: 0.25 },
-        { range: 1.5, buff: 0.35, cost: 60 },
-        { range: 1.5, buff: 0.45, cost: 100 }
+        { range: 1.5, buff: 0.20 },
+        { range: 1.5, buff: 0.28, cost: 60 },
+        { range: 1.5, buff: 0.36, cost: 100 }
       ]
     },
     foghorn: {
@@ -422,7 +422,7 @@
   var FLUFFY_HARPOON = 0.65, NIMBLE_SPLASH = 0.5; // non-piercing harpoon vs puffs; mortar shell splash vs wisps
   var SPLASH_FALLOFF = 0.4; // mortar blasts hit the edge of the circle at 60% damage
   var FOG_SPEED = 1.1; // all fog moves 10% faster than the ENEMY_DEFS speeds (shorter waves, less dead time)
-  var HIDDEN_REVEAL = 3, FOGBANK = 1.5; // the last wave of a night is a fog bank: 1.5x the fog
+  var DOUSE = 5, BANK_T = 5, HIDDEN_REVEAL = 3, FOGBANK = 1.5; // the last wave of a night is a fog bank: 1.5x the fog
   // Keeper's abilities: Beam Flash (tap) and Storm Bell (button)
   var FLASH = { dur: 2.5, half: 13, dps: 24, charges: 2, recharge: 7, reveal: 3 };
   var BELL = { stun: 2.5, reveal: 5, cooldown: 50 };
@@ -518,7 +518,7 @@
       nextId: 1, countdown: 0, countdownOn: false, countdownHold: false,
       beam: { want: false, on: false, auto: false, autoOn: true, angle: -Math.PI / 2, heat: 0, over: false },
       ab: { charges: FLASH.charges, rech: 0, end: 0, power: 1, bell: 0, bellOK: nightDef ? nightDef.n >= 4 : true, keeper: !!opts.keeper },
-      rtScale: 1, dmgT: 0, dmgAb: 0, waveN: 0, waveK0: 0,
+      banks: [], rtScale: 1, dmgT: 0, dmgAb: 0, waveN: 0, waveK0: 0,
       waves: buildWaves(daily, nightDef && nightDef.classic ? null : nightDef), snaps: [], rewound: false, wavesCleared: 0,
       leaks: 0, kills: 0, lampLit: LAMPS.map(function () { return true; }),
       clearedFlags: [], noEvents: !!opts.noEvents, waveT: 0,
@@ -655,7 +655,7 @@
   }
 
   // per-night fog HP multiplier on top of hpGrow (core-fun retune: abilities made the old numbers too soft)
-  var HPM = { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1.25, 6: 1.2, 7: 1.0, 8: 1.25, 9: 1.15, 10: 1.15, 11: 1.15, 12: 1.2 };
+  var HPM = { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1.15, 6: 1.15, 7: 0.9, 8: 1.1, 9: 1.15, 10: 1.15, 11: 1.05, 12: 1.1 };
   if (typeof process !== 'undefined' && process.env && process.env.LC_HPM) { try { Object.assign(HPM, JSON.parse(process.env.LC_HPM)); } catch (e) { /* tuning only */ } }
   function hpScale(G) {
     return (G.night && HPM[G.night] || 1) * (1 + G.hpGrow * (G.wave - 1) + G.hpGrow2 * (G.wave - 1) * (G.wave - 1)) * G.hpMul * (G.storm ? STORM.base + STORM.perWave * Math.max(0, G.wave - STORM.from) : 1);
@@ -695,7 +695,7 @@
     G.spawnQ.length = 0;
   }
 
-  function isTargetable(G, e) { return !e.hidden || e.revealUntil > G.t; }
+  function isTargetable(G, e) { return (!e.hidden || e.revealUntil > G.t) && !(G.banks.length && inBank(G, e)); }
 
   // crack: Mortar blasts and Crab Pots break Shellback shells at double
   function damage(G, e, amt, ignoreArmor, crack) {
@@ -786,6 +786,8 @@
       e.stun = Math.max(e.stun || 0, BELL.stun);
       e.revealUntil = Math.max(e.revealUntil, G.t + BELL.reveal);
     }
+    G.banks.length = 0;
+    for (var ti = 0; ti < G.towers.length; ti++) relight(G, G.towers[ti]);
     ev(G, { k: 'stormbell' });
     return true;
   }
@@ -814,6 +816,15 @@
         rawDamage(G, e, FLASH.dps * a.power * dt);
       }
     }
+    // the beam clears fog banks and relights doused towers it sweeps across
+    var k, o, q;
+    for (k = G.banks.length - 1; k >= 0; k--) { q = G.banks[k]; if (inCone(q.x, q.y, ca, sa, half, q.r)) G.banks.splice(k, 1); }
+    for (k = 0; k < G.towers.length; k++) { o = G.towers[k]; if (o.doused > G.t && inCone(o.x, o.y, ca, sa, half, 0.5)) relight(G, o); }
+  }
+  function inCone(x, y, ca, sa, half, r) {
+    var dx = x - LAMP_POS.x, dy = y - LAMP_POS.y, d = Math.sqrt(dx * dx + dy * dy);
+    if (d < 0.01) return true;
+    return Math.acos(Math.min(1, (dx * ca + dy * sa) / d)) <= half + Math.atan2(r, d);
   }
 
   function findTarget(G, t, range, minRange) {
@@ -828,7 +839,7 @@
     return best;
   }
 
-  // Lamp Posts: the 8 neighbors fire faster (best lamp wins, no stacking) and hidden fog near a lamp is lit up
+  // Lamp Posts: towers within 2 tiles fire faster (best lamp wins, no stacking) and hidden fog near a lamp is lit up
   function lampUpdate(G) {
     var i, j, t, u, e, L;
     for (i = 0; i < G.towers.length; i++) G.towers[i].buff = 0;
@@ -838,7 +849,7 @@
       L = lvl(t);
       for (j = 0; j < G.towers.length; j++) {
         u = G.towers[j];
-        if (u !== t && u.type !== 'lamppost' && Math.abs(u.c - t.c) <= 1 && Math.abs(u.r - t.r) <= 1 && L.buff > u.buff) u.buff = L.buff;
+        if (u !== t && u.type !== 'lamppost' && (u.c - t.c) * (u.c - t.c) + (u.r - t.r) * (u.r - t.r) <= 4 && L.buff > u.buff) u.buff = L.buff;
       }
       for (j = 0; j < G.enemies.length; j++) {
         e = G.enemies[j];
@@ -857,6 +868,7 @@
       t.wet = isWaterlogged(G, t);
       var range = towerRange(G, t);
       t.cd -= dt * (t.wet ? 0.6 : 1) * (1 + (t.buff || 0));
+      if (t.doused > G.t) { if (t.cd < 0.3) t.cd = 0.3; continue; } // doused: dark until it relights
       if (t.type === 'lamppost' || t.type === 'tidemill') { if (t.cd < 0) t.cd = 0; continue; }
       if (t.type === 'foghorn') {
         var r2h = range * range, anyH = false;
@@ -932,6 +944,7 @@
             dx = e.x - t.x; dy = e.y - t.y;
             if (dx * dx + dy * dy <= r2) { damage(G, e, L.dmg, false); if (L.stun) e.stun = Math.max(e.stun, L.stun); }
           }
+          for (j = 0; j < G.towers.length; j++) { var tw2 = G.towers[j]; if (tw2.doused > G.t && (tw2.x - t.x) * (tw2.x - t.x) + (tw2.y - t.y) * (tw2.y - t.y) <= r2) relight(G, tw2); }
           ev(G, { k: 'bell', t: t, range: range });
         } else if (t.cd < 0) t.cd = 0;
         continue;
@@ -1005,6 +1018,40 @@
     }
   }
 
+  // Snuffers put out the nearest tower within 1.2 tiles, once; towers under a Lamp Post are safe
+  function douse(G, e) {
+    var best = null, bd = 1.44, i, t, d2;
+    for (i = 0; i < G.towers.length; i++) {
+      t = G.towers[i];
+      if (t.doused > G.t || t.buff > 0) continue;
+      d2 = (t.x - e.x) * (t.x - e.x) + (t.y - e.y) * (t.y - e.y);
+      if (d2 < bd) { bd = d2; best = t; }
+    }
+    if (best) { best.doused = G.t + DOUSE; e.dousedOne = true; G.st.doused = (G.st.doused || 0) + 1; ev(G, { k: 'douse', t: best }); }
+  }
+  function relight(G, t) { if (t.doused > G.t) { t.doused = 0; ev(G, { k: 'relight', t: t }); } }
+  // Fog Whale: at 66% and 33% health it breathes a fog bank (untargetable inside) and releases wisps; faster below 20%
+  function whaleUpdate(G, e) {
+    var f = e.hp / e.maxhp;
+    if (f <= 0.66 && !(e.sounds >= 1) || f <= 0.33 && !(e.sounds >= 2)) {
+      e.sounds = (e.sounds || 0) + 1;
+      G.banks.push({ follow: e, x: e.x, y: e.y, r: 1.25, until: G.t + BANK_T });
+      G.spawnQ.push({ type: 'wisp', n: 6, route: e.route, s: e.s, x: e.x, y: e.y });
+      ev(G, { k: 'sound', x: e.x, y: e.y });
+    }
+    if (f < 0.2) e.speedMul = 1.3;
+  }
+  function inBank(G, e) {
+    for (var i = 0; i < G.banks.length; i++) { var b = G.banks[i]; if ((e.x - b.x) * (e.x - b.x) + (e.y - b.y) * (e.y - b.y) <= b.r * b.r) return true; }
+    return false;
+  }
+  function banksUpdate(G) {
+    for (var i = G.banks.length - 1; i >= 0; i--) {
+      var b = G.banks[i];
+      if (G.t >= b.until || (b.follow && b.follow.dead)) { G.banks.splice(i, 1); continue; }
+      if (b.follow) { b.x = b.follow.x; b.y = b.follow.y; }
+    }
+  }
   function enemiesUpdate(G, dt) {
     for (var i = G.enemies.length - 1; i >= 0; i--) {
       var e = G.enemies[i];
@@ -1026,6 +1073,8 @@
         continue;
       }
       pointAt(e.R, e.s, e);
+      if (e.type === 'snuffer' && !e.dousedOne) douse(G, e);
+      if (e.type === 'fogwhale') whaleUpdate(G, e);
       if (e.type === 'snuffer') {
         for (var k = 0; k < LAMPS.length; k++) {
           var lx = LAMPS[k][0] + 0.5 - e.x, ly = LAMPS[k][1] + 0.5 - e.y;
@@ -1045,7 +1094,7 @@
       var dd = dt / 1.5;
       G.tideAnim = target > G.tideAnim ? Math.min(target, G.tideAnim + dd) : Math.max(target, G.tideAnim - dd);
     }
-    abilityUpdate(G, dt);
+    abilityUpdate(G, dt); banksUpdate(G);
     if (G.phase === 'wave') {
       G.waveT += dt;
       while (G.queue.length && G.queue[0].t <= G.waveT) spawn(G, G.queue.shift().type);
