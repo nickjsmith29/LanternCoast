@@ -300,6 +300,7 @@
   UI.callWave = function () {
     var G = App.G;
     if (!G || (G.phase !== 'prep' && !LC.canCallEarly(G)) || App.ui.paused) return;
+    if (G.phase === 'prep' && G.wave === 0 && !G.towers.length) { UI.toast('Build a tower first: tap a card, then a glowing tile', 'warn', 2200); return; }
     if (LC.startWave(G)) {
       G._wl = G.lives; (G.waves[G.wave] || []).forEach(function (g) { LCS.data.seen['pv-' + g[0]] = true; }); cache.pvk = null;
       track('wave_start', { mode: runMode(G), night: G.night || 0, wave: G.wave, lives: G.lives, shells: G.shells, tide: G.tide });
@@ -442,7 +443,6 @@
   UI.onEvent = function (e) {
     var G = App.G;
     switch (e.k) {
-      case 'wave': if (LC.tideTurnsIn(G) === 1) UI.toast('Tide turns next wave: the fog will switch lanes', 'tide', 3600); break;
       case 'clear':
         track('wave_end', { mode: runMode(G), night: G.night || 0, wave: e.w, lives_lost: Math.max(0, (G._wl == null ? G.lives : G._wl) - G.lives), lives: G.lives, shells: G.shells });
         LCA.play('clear');
@@ -683,7 +683,7 @@
     var html = '<div class="modal"><h2 class="' + (r.won ? '' : 'bad') + '">' + (r.won ? 'Victory!' : 'The fog won this time') + '</h2>';
     html += '<div class="ntag">' + title(G) + '</div>';
     if (G.storm) html += '<div><span class="rule storm">Storm Tide</span></div>';
-    html += '<p class="sub">' + (r.won ? 'The lanterns burn bright. The harbor is safe.' : 'The village survives to try again.') + '</p>';
+    html += '<p class="sub">' + (r.won ? (r.lost >= 10 ? 'The lanterns burn, but the harbor took a hit.' : 'The lanterns burn bright. The harbor is safe.') : 'The village survives to try again.') + '</p>';
     if (!G.daily) html += '<div class="stars">' + UI.starsHtml(r.stars) + '</div>';
     html += '<div class="stats"><span>Waves cleared</span><b>' + r.waves + ' / ' + G.total + '</b><span>Lives left</span><b>' + r.lives + '</b>';
     if (G.daily) html += '<span>Score</span><b>' + r.score + '</b><span>Best today</span><b>' + (d.dailyBest[G.daily.date] || 0) + (G.newBest ? ' new!' : '') + '</b>';
@@ -726,10 +726,10 @@
 
   function showVillage(back) {
     var d = LCS.data, html = '<div class="modal"><h2>Lantern Village</h2><div class="pearls"><span class="pearl"></span><span id="pc">' + d.pearls + '</span> pearls</div>';
-    var order = ['chapel', 'netloft', 'lamp', 'seawall', 'shipwright'], next = null;
+    var order = ['chapel', 'netloft', 'lamp', 'seawall', 'shipwright'], next = null, pick = ['seawall', 'netloft', 'shipwright', 'lamp', 'chapel'];
+    pick.forEach(function (id) { if (!d.upgrades[id] && !next) next = id; });
     order.forEach(function (id) {
       var u = LC.UPGRADES[id], own = !!d.upgrades[id], can = d.pearls >= u.cost;
-      if (!own && !next) next = id;
       html += '<div class="bld ' + (own ? 'own' : 'off') + '"><div class="hi">' + ic('decor-house') + '</div><div class="tx"><div class="tn">' + u.name + '</div><div class="td">' + u.desc + '</div></div>' +
         (own ? '<div class="owned">Rebuilt</div>' : '<button data-b="' + id + '"' + (can ? '' : ' disabled') + '><span class="pearl"></span>' + u.cost + '</button>') + '</div>';
     });
@@ -815,7 +815,7 @@
     buildShop();
     if (opts.quiet) return;
     if (daily) track('daily_start', { date: daily.date }); else track('night_start', { mode: mode, night: night, tutorial: !!tutorial });
-    if (daily) UI.toast('Daily Tide: ' + daily.rules.map(LC.ruleName).join(' \u00B7 '), 'tide', 4200);
+    if (daily) UI.toast('Daily Tide: ' + daily.rules.map(function (x) { var d = LC.DAILY_RULES.filter(function (q) { return q.id === x; })[0]; return LC.ruleName(x) + ' (' + (d ? d.desc.toLowerCase() : '') + ')'; }).join(' \u00B7 '), 'tide', 6500);
     else if (storm) UI.toast('Storm Tide: faster fog that toughens late, 15 lives', 'warn', 4200);
     else startHints(G);
     if (tutorial) tutorialFor(1);

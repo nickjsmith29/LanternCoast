@@ -194,3 +194,22 @@ Acceptance checks, honestly:
 - Skilled loses 1 to 4 lives on nights 6-11 and wins 95%+: partly. Wins 100%; lives lost 3.1, 7.8, 4.1, 0.1, 0, 4.2 on nights 6-11.
 - Casual 75 to 90% on nights 5-12: partly (92, 100, 75, 100, 83, 92, 92, 100). Newcomer 60%+ on nights 1-8: fails on nights 5 and 8 (50%, 58%).
 - Not measured: first shot within 3 s, time with no fog in range, night lengths, the harpoon-only and new-tower-ignored checks, 60 fps with 45 fog, and the spec 6 acceptance checks (no-answer Night 5 build, whale kill needing 2 casts).
+
+### Core-fun follow-up (same branch)
+Added: Haul (once per tide turn and once at the start, free, build phase; selected-tower panel), Kelp placement highlights (gold ring where both tides cross, red dot where sand floods), two extra dock/rock cells beside the sea lane, the Old Fog Night 12 finale (3,600 HP, same fog-bank and wisp phases as the Whale, tide flips at half health and Haul refreshes, 20 lives if it leaks), and the doc's bug list: real-time countdown (done earlier), a warning when starting with no towers, one tide-turn toast, the beam cone stops at victory, Daily rule descriptions in the start toast, Daily button reads "played today", Night 12 card shows "Tide turns 4x", the victory line changes after a 10-life leak, the village hint suggests Sea Wall first. Fog now starts 1.6 tiles in on campaign nights (first shot sooner). Flash is 20 hp/s (spec says 30; ability share needed it), Keeper casts at 40% power and only when the lead is past 40% of the route. Nights 2, 3 and 6 cmul changed to 1.2, 1.6 and 0.7. Night HP multipliers are now 1.0, 1.05, 0.85, 0.95, 1.05, 1.05, 0.95, 0.85 for nights 5-12.
+
+Final lab, 12 runs (win % / lives lost / ability share), nights 4-12:
+| Night | Newcomer | Casual | Skilled |
+|---|---|---|---|
+| 4 | 100 / 0.8 / 29% | 100 / 0.1 / 32% | 100 / 0 / 45% |
+| 5 | 75 / 13.8 / 21% | 92 / 5.1 / 20% | 100 / 0.3 / 28% |
+| 6 | 67 / 15.3 / 24% | 100 / 7.2 / 19% | 100 / 3.9 / 20% |
+| 7 | 100 / 7.3 / 21% | 75 / 12 / 18% | 100 / 7.3 / 23% |
+| 8 | 58 / 15.4 / 26% | 100 / 2.8 / 23% | 100 / 1.2 / 28% |
+| 9 | 67 / 10.3 / 26% | 92 / 7.7 / 22% | 100 / 0.4 / 23% |
+| 10 | 83 / 12 / 13% | 83 / 9.7 / 11% | 100 / 0 / 11% |
+| 11 | 75 / 15 / 19% | 92 / 13.9 / 18% | 100 / 0.8 / 18% |
+| 12 | 8 / 18.3 / 13% | 100 / 6.6 / 19% | 100 / 0.8 / 17% |
+
+Measured (8-run probe, `fun.mjs`): first shot after a wave starts is 1.4 to 3.2 s on Nights 1-7 and 2.9 to 4.4 s on Night 8 and later (target 3 s). Session length at 1x including the 8 s countdowns, skilled: Night 1 2.4 min, Night 2 4.0, Night 3 4.8, Night 4 4.6, Nights 5-11 3.7 to 5.9, Night 12 about 11 (targets 2, 3, 3.5, 4, 4.5-6.5, 9-10). Night 12 waves still run up to 143 s because its classic waves were not reshaped. Frame rate: headless Chromium (software rendering) held 16.6 ms frames, p95 16.8 ms, with 45 fog on screen; not tried on a phone.
+Still open: the two lanes still share their last five tiles (the map has no free lane to split onto), manual vs Keeper-only is 3.4 lives apart on average (at 1.3x HP, nights 7-12; 1.8 to 4.4 per night), always-calling skilled loses 0 to 3 lives and its shells and finish time were not measured, newcomer is 58% on Night 8 and 8% on Night 12, Night 12 pacing, Haul and the new abilities have no bot support for Haul.

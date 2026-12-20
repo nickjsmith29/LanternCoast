@@ -29,7 +29,7 @@
     return info.art ? ic(info.art, cls) : '<span class="pearl big ' + (cls || '') + '"></span>';
   }
   function tideNote(N) {
-    if (!N.tides) return '';
+    if (!N.tides) return N.n === 12 ? 'Tide turns 4x' : '';
     var turns = 0; for (var i = 1; i < N.tides.length; i++) if (N.tides.charAt(i) !== N.tides.charAt(i - 1)) turns++;
     return turns ? 'Tide turns ' + (turns === 1 ? 'once' : turns + 'x') : '';
   }
@@ -72,7 +72,7 @@
     var lg = Camp.logCount();
     html += '<div class="ns-foot"><div id="ns-msg"></div>' + dailyCal() + '<div class="modes">' +
       modeBtn('m-storm', 'ui-tide-high', 'Storm Tide', Camp.storm() ? 'best ' + (d.stormStars || 0) + '/3' : 'Win night 12', Camp.storm()) +
-      modeBtn('m-daily', 'ui-daily', 'Daily Tide', Camp.daily() ? 'new today' : 'Win night 3', Camp.daily()) +
+      modeBtn('m-daily', 'ui-daily', 'Daily Tide', Camp.daily() ? (UI.dailyDone(0) ? 'played today' : 'new today') : 'Win night 3', Camp.daily()) +
       '</div><div class="row2"><button class="btn alt sm" id="ns-vil">' + ic('decor-house') + 'Village</button><button class="btn alt sm" id="ns-log">' + BOOK + 'Keeper\'s Log<small>' + lg.have + '/' + lg.all + '</small></button></div></div></div>';
     UI.overlay(html, 'full');
     var list = $('ns-list');

@@ -63,7 +63,9 @@ export function runGame(persona, runIdx, opts = {}) {
         build(G, st, act, rng, Object.assign({}, cfgFor(), { maxActions: 3 }));
       }
     };
+    let firstShot = null;
     driveWave(G, tick, persona.tickEvery, g => {
+      if (firstShot === null && (g.projs.length || g.kills > kills0)) firstShot = g.waveT;
       let any = false;
       for (const e of g.enemies) {
         if (e.dead) continue;
@@ -81,7 +83,7 @@ export function runGame(persona, runIdx, opts = {}) {
     entry.defeated = G.phase === 'defeat';
     entry.tension = entry.livesLost > 0 ? 1 : tension;   // a leak means it reached 100%
     entry.past75 = past.size;
-    entry.dur = G.waveT;
+    entry.dur = G.waveT; entry.firstShot = firstShot;
     entry.deadFrac = G.waveT ? dead / G.waveT : 0;
     entry.beamOn = beamOn; entry.overheats = overheats;
     entry.kills = G.kills - kills0;

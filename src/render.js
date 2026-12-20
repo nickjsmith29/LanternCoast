@@ -7,7 +7,7 @@
   var ASSETS = ['tile-deep-water', 'tile-shallow-water', 'tile-sand', 'tile-sand-flooded', 'tile-path', 'tile-grass', 'tile-rock', 'tile-dock',
     'decor-house', 'decor-lamp', 'tower-harpoon', 'tower-net', 'tower-mortar', 'tower-bell', 'tower-lighthouse',
     'tower-lamppost', 'tower-foghorn', 'tower-tidemill', 'tower-kelp', 'tower-crabpot',
-    'enemy-wisp', 'enemy-puff', 'enemy-crawler', 'enemy-snuffer', 'enemy-fogwhale', 'enemy-drifter', 'enemy-shellback',
+    'enemy-wisp', 'enemy-puff', 'enemy-crawler', 'enemy-snuffer', 'enemy-fogwhale', 'enemy-oldfog', 'enemy-drifter', 'enemy-shellback',
     'fx-harpoon', 'fx-net', 'fx-burst', 'fx-bell-ring', 'fx-flare', 'fx-beam',
     'ui-beam', 'ui-daily', 'ui-fast', 'ui-lives', 'ui-pause', 'ui-play', 'ui-rewind', 'ui-sell', 'ui-shell', 'ui-tide-high', 'ui-tide-low', 'ui-upgrade', 'ui-wave'];
 
@@ -84,6 +84,7 @@
     s['tower-lighthouse'] = raster('tower-lighthouse', P * 2, P * 2);
     ['enemy-wisp', 'enemy-puff', 'enemy-crawler', 'enemy-snuffer', 'enemy-drifter', 'enemy-shellback'].forEach(function (n) { s[n] = raster(n, P * 0.75, P * 0.75); });
     s['enemy-fogwhale'] = raster('enemy-fogwhale', P * 2, P * 1.5);
+    s['enemy-oldfog'] = raster('enemy-oldfog', P * 2.4, P * 1.8);
     s['fx-harpoon'] = raster('fx-harpoon', P * 0.25, P * 0.625);
     s['fx-net'] = raster('fx-net', P * 0.75, P * 0.75);
     s['fx-burst'] = raster('fx-burst', P * 1.5, P * 1.5);

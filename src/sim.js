@@ -200,6 +200,9 @@
       desc: 'A shell soaks the first 60 damage and shrugs off slows while it holds.', tip: 'Mortars and Crab Pots crack shells at double. A Kelp Snare holds it still.' },
     fogwhale: { name: 'Fog Whale', hp: 1500, speed: 0.45, reward: 80, lives: 10, armor: 2, r: 0.8, size: 128, boss: true,
       desc: 'A giant. Costs 10 lives if it reaches the village.', tip: 'Hold the beam on it. Foghorns and Kelp only slow it; Nets help.' }
+    ,
+    oldfog: { name: 'The Old Fog', hp: 3600, speed: 0.4, reward: 150, lives: 20, armor: 3, r: 0.95, size: 150, boss: true,
+      desc: 'The fog that started it all. Three phases, and the tide turns mid-fight.', tip: 'Flash the beam to clear its fog banks. At half health the tide turns: move your towers with Haul.' }
   };
   var ENEMY_ORDER = ['wisp', 'puff', 'crawler', 'snuffer', 'drifter', 'shellback', 'fogwhale'];
 
@@ -235,7 +238,7 @@
         [['wisp', 10, 1.1]],
         [['wisp', 12, 1.0]],
         [['wisp', 15, 0.9]]] },
-    { n: 2, name: 'Puffs Drift In', sub: 'Fluffy, slow and tough', towers: ['harpoon', 'net'], lens: false, tides: 'LLLLLL', shells: 130, hpGrow: 0.12, bonus: 1.0, cmul: 2,
+    { n: 2, name: 'Puffs Drift In', sub: 'Fluffy, slow and tough', towers: ['harpoon', 'net'], lens: false, tides: 'LLLLLL', shells: 130, hpGrow: 0.12, bonus: 1.0, cmul: 1.2,
       newTower: 'net', newEnemy: 'puff',
       reward: { kind: 'tower', id: 'mortar' },
       waves: [null,
@@ -245,7 +248,7 @@
         [['wisp', 10, 0.9], ['puff', 4, 1.8]],
         [['wisp', 12, 0.8], ['puff', 5, 1.8]],
         [['wisp', 12, 0.8], ['puff', 6, 1.6]]] },
-    { n: 3, name: 'Armored Crawlers', sub: 'Shells that shrug off hits', towers: ['harpoon', 'net', 'mortar'], lens: false, tides: 'LLLLLL', shells: 130, hpGrow: 0.13, bonus: 1.0, cmul: 3,
+    { n: 3, name: 'Armored Crawlers', sub: 'Shells that shrug off hits', towers: ['harpoon', 'net', 'mortar'], lens: false, tides: 'LLLLLL', shells: 130, hpGrow: 0.13, bonus: 1.0, cmul: 1.6,
       newTower: 'mortar', newEnemy: 'crawler',
       reward: { kind: 'lens' },
       waves: [null,
@@ -277,7 +280,7 @@
         [['crawler', 6, 1.2], ['snuffer', 4, 1.3], ['puff', 3, 1.9]],
         [['wisp', 14, 0.6], ['snuffer', 5, 1.2], ['crawler', 4, 1.3]],
         [['puff', 6, 1.5], ['snuffer', 6, 1.1], ['crawler', 6, 1.1]]] },
-    { n: 6, name: 'Drifters', sub: 'Pop one, get two', towers: ['harpoon', 'net', 'mortar', 'lamppost', 'bell'], lens: true, tides: 'LLLHHHLL', shells: 150, hpGrow: 0.09, hpGrow2: 0.0346, bonus: 1.0, cmul: 0.6, wm: [1, 1, 1, 0.45, 0.45, 0.45, 1, 1],
+    { n: 6, name: 'Drifters', sub: 'Pop one, get two', towers: ['harpoon', 'net', 'mortar', 'lamppost', 'bell'], lens: true, tides: 'LLLHHHLL', shells: 150, hpGrow: 0.09, hpGrow2: 0.0346, bonus: 1.0, cmul: 0.7, wm: [1, 1, 1, 0.45, 0.45, 0.45, 1, 1],
       newTower: 'bell', newEnemy: 'drifter',
       reward: { kind: 'tower', id: 'foghorn' },
       waves: [null,
@@ -526,6 +529,7 @@
     };
     G.st = { lives0: G.lives, built: 0, types: {}, upgrades: 0, beam: false, over: 0, casts: 0, bells: 0, early: 0 }; // per-run counters for stars and challenges
     for (var r = 0; r < ROWS; r++) { G.grid.push(new Array(COLS).fill(null)); }
+    if (G.night === 12 && !G.storm && G.waves[15]) G.waves[15] = G.waves[15].filter(function (g) { return g[0] !== 'fogwhale'; }).concat([['oldfog', 1, 1]]); // the campaign ends on something new
     G.tide = tideFor(G, 1);
     G.tideAnim = G.tide === 'high' ? 1 : 0;
     return G;
@@ -668,7 +672,7 @@
   }
 
   // per-night fog HP multiplier on top of hpGrow (core-fun retune: abilities made the old numbers too soft)
-  var HPM = { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1.0, 6: 1.05, 7: 0.85, 8: 0.95, 9: 1.05, 10: 1.05, 11: 0.95, 12: 1.0 };
+  var HPM = { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1.0, 6: 1.05, 7: 0.85, 8: 0.95, 9: 1.05, 10: 1.05, 11: 0.95, 12: 0.85 };
   if (typeof process !== 'undefined' && process.env && process.env.LC_HPM) { try { Object.assign(HPM, JSON.parse(process.env.LC_HPM)); } catch (e) { /* tuning only */ } }
   function hpScale(G) {
     return (G.night && HPM[G.night] || 1) * (1 + G.hpGrow * (G.wave - 1) + G.hpGrow2 * (G.wave - 1) * (G.wave - 1)) * G.hpMul * (G.storm ? STORM.base + STORM.perWave * Math.max(0, G.wave - STORM.from) : 1);
@@ -689,7 +693,7 @@
   }
   function spawn(G, type) {
     var d = ENEMY_DEFS[type];
-    var e = mkEnemy(G, type, G.tide === 'high' ? 'high' : 'low', 0);
+    var e = mkEnemy(G, type, G.tide === 'high' ? 'high' : 'low', G.night ? 1.6 : 0); // campaign fog starts 1.6 tiles in: the first shot lands sooner
     if (!G.seen[type]) { G.seen[type] = true; ev(G, { k: 'first', type: type }); }
     // Night 1 tutorial: the first Wisp is sturdy and quick enough to slip past the Harpoons, so the player reaches for the beam in wave 1
     if (G.tutorial && G.night === 1 && G.wave === 1 && !G.slipper) { G.slipper = true; e.hp = e.maxhp = e.hp * 5; e.speedMul = 1.25; e.slipper = true; }
@@ -1053,6 +1057,9 @@
       ev(G, { k: 'sound', x: e.x, y: e.y });
     }
     if (f < 0.2) e.speedMul = 1.3;
+    if (e.type === 'oldfog' && f <= 0.5 && !e.turned) { // the tide turns mid-fight
+      e.turned = true; G.tide = G.tide === 'high' ? 'low' : 'high'; G.haul = 1; ev(G, { k: 'tide', tide: G.tide });
+    }
   }
   function inBank(G, e) {
     for (var i = 0; i < G.banks.length; i++) { var b = G.banks[i]; if ((e.x - b.x) * (e.x - b.x) + (e.y - b.y) * (e.y - b.y) <= b.r * b.r) return true; }
@@ -1087,7 +1094,7 @@
       }
       pointAt(e.R, e.s, e);
       if (e.type === 'snuffer' && !e.dousedOne) douse(G, e);
-      if (e.type === 'fogwhale') whaleUpdate(G, e);
+      if (e.type === 'fogwhale' || e.type === 'oldfog') whaleUpdate(G, e);
       if (e.type === 'snuffer') {
         for (var k = 0; k < LAMPS.length; k++) {
           var lx = LAMPS[k][0] + 0.5 - e.x, ly = LAMPS[k][1] + 0.5 - e.y;
@@ -1098,7 +1105,7 @@
   }
 
   function step(G, dt) {
-    if (G.phase === 'victory' || G.phase === 'defeat') return;
+    if (G.phase === 'victory' || G.phase === 'defeat') { G.beam.on = false; return; }
     G.t += dt;
     G.shake = Math.max(0, G.shake - dt * 1.5);
     // tide animation
