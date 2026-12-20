@@ -163,3 +163,34 @@ Not reached: skilled still loses almost no lives on nights 9-10 (it sits at 20 u
 - Stars on nights 1-12: star 1 = win, star 2 = lose at most 2 lives, star 3 = that night's challenge (`CHALLENGES` in `src/sim.js`, shown on the night card). Storm Tide keeps the old rule (win, 15+ lives, no Second Tide). Old saves keep the best stars they already earned.
 - Campaign lab, 16 runs, after the change: win rates are identical to the "after" column above (sim balance did not change; the Night 1 sturdy Wisp only applies to the tutorial run). New columns `stars` and `star3` in `campaign.json`. Skilled bot averages 2.32 stars on nights 4-12 (target: under 2.6). The bots do not plan for challenges, so a player who does can reach 3 stars more often than the bots do; watch real star-3 rates in analytics (`night_end` carries stars) and tune challenges, not difficulty.
 - Night 1 tutorial: the first Wisp of wave 1 has 5x HP and 1.25x speed and the beam prompt appears 2 s into the wave, so the beam is used in the first 20 s.
+
+## Core-fun phase (specs 1-4 and 6 of the gameplay fun pass; spec 5 not built)
+
+Built: Beam Flash (tap the sea, 2 charges, 2.5 s, 24 hp/s, recharge 7 s) and Storm Bell (button, unlocked after Night 3, 50 s) replace the held beam and the shell-bought lens. Wave preview chips with a tide/boss forecast. Early call during prep (3 shells per second left, max 30) and during a wave once it has finished spawning (clear bonus now, plus 15 + live fog up to 40; takes 5 s off both cooldowns; not across a tide turn). Prep countdown is 8 s of real time. Per-night fog HP multipliers, a fog bank finale (last wave 1.5x fog, banner), stars 1/2/3 = win / lose 5 or fewer / lose none without Second Tide. Feedback: combo callouts and a rising pop, shake on 6+, wave progress bar, boss bar, leak flash, dawn/dusk, slow motion on the last kill, drum layer on the finale, charge chimes. Snuffers douse the nearest tower within 1.2 tiles for 5 s (Lamp Post aura protects; Flash, Bell or Storm Bell relight). The Fog Whale breathes a fog bank at 66% and 33% (6 wisps, untargetable inside, cleared by Flash or Storm Bell) and speeds up below 20%. Lamp Post now buffs every tower within 2 tiles (20/28/36%). Clockwork Keeper is a Menu setting after Night 5.
+Not built: spec 5 (split routes, Haul, Kelp highlights), the Old Fog Night 12 boss, the bug list, bots for new Haul. The difficulty toggle and branching upgrades from PR 5 are not in this branch.
+
+Lab (`node tools/playtest/fun.mjs`, 12 runs for the persona table, win % / lives lost / ability share of damage):
+
+| Night | Newcomer | Casual | Skilled |
+|---|---|---|---|
+| 1-3 | 100 / 0 / 5-7% | 100 / 0 / 39-49% | 100 / 0 / 45-59% |
+| 4 | 100 / 1.6 / 33% | 100 / 0 / 44% | 100 / 0 / 58% |
+| 5 | 50 / 15.6 / 25% | 92 / 6.3 / 26% | 100 / 1.3 / 36% |
+| 6 | 83 / 12.8 / 26% | 100 / 9.5 / 26% | 100 / 3.1 / 27% |
+| 7 | 100 / 8.1 / 24% | 75 / 15.3 / 25% | 100 / 7.8 / 31% |
+| 8 | 58 / 15.6 / 30% | 100 / 6.3 / 30% | 100 / 4.1 / 36% |
+| 9 | 58 / 11.4 / 29% | 83 / 8.8 / 28% | 100 / 0.1 / 30% |
+| 10 | 58 / 14.2 / 15% | 92 / 9.4 / 14% | 100 / 0 / 16% |
+| 11 | 75 / 16.3 / 22% | 92 / 15 / 24% | 100 / 4.2 / 25% |
+| 12 | 33 / 17.8 / 21% | 100 / 11.3 / 23% | 100 / 2.5 / 24% |
+
+Before (Phase 1 branch, 16 runs, held beam): skilled 100% on every night with 17-20 lives left, casual 94-100% on nights 5-12 except nights 7 and 11 (69-94%), newcomer 6/16 to 10/16 on nights 10-12. Taps are easier for bots than the held beam, so the numbers had to be pushed back with fog HP.
+
+Acceptance checks, honestly:
+- Abilities deal 15 to 25% of damage on Nights 5-12: partly. Casual and skilled sit at 14-36% (skilled 24-36% on nights 5-9). Flash was cut from 30 to 24 hp/s to help.
+- Skilled without casting: wins Nights 1-4 (loses 0 to 6 lives, night 4 is rough) and loses at least 6 lives on every night 7-11 (passes).
+- Manual beats Clockwork Keeper by 3+ lives at 1.3x HP on nights 7-12: fails. Skilled manual and Keeper are within about 1 life on nights 7-12 (manual wins by 1.9 lives only on night 5). The Keeper needs to be weaker, or the skilled bot casts too passively.
+- Skilled that always early-calls loses 3 to 8 lives on nights 7-11: fails, it loses 0 to 3 (10 on night 11). Shells and finish time were not measured.
+- Skilled loses 1 to 4 lives on nights 6-11 and wins 95%+: partly. Wins 100%; lives lost 3.1, 7.8, 4.1, 0.1, 0, 4.2 on nights 6-11.
+- Casual 75 to 90% on nights 5-12: partly (92, 100, 75, 100, 83, 92, 92, 100). Newcomer 60%+ on nights 1-8: fails on nights 5 and 8 (50%, 58%).
+- Not measured: first shot within 3 s, time with no fog in range, night lengths, the harpoon-only and new-tower-ignored checks, 60 fps with 45 fog, and the spec 6 acceptance checks (no-answer Night 5 build, whale kill needing 2 casts).
