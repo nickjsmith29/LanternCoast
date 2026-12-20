@@ -7,13 +7,13 @@
     'DDDDDDDD', 'WWWWWWWW', 'SSSRSWWK', 'SSSSSWWK', 'SSSSSWWK', 'SRSSSKWR', 'SSSSSWWW',
     'GGGGGGGG', 'GGGGGGGG', 'GHGGGGGG', 'GGGGGGLL', 'HGGGHGLL', 'GHGGGHGG'
   ];
-  var HOUSES = [[1, 9], [0, 11], [4, 11], [1, 12], [5, 12]]; // [col,row]
+  var HOUSES = [[1, 9], [0, 11], [4, 11], [1, 12], [7, 12]]; // [col,row]
   var HOUSE_BUILDINGS = ['chapel', 'netloft', 'lamp', 'seawall', 'shipwright'];
-  var LAMPS = [[2, 9], [4, 10], [2, 12], [5, 9]];
+  var LAMPS = [[2, 9], [4, 10], [2, 12], [7, 9]];
   var LAMP_POS = { x: 7.0, y: 10.4 };
   var ROUTES = {
     low: [[1, -1], [1, 3], [4, 3], [4, 5], [2, 5], [2, 8], [3, 8], [3, 13]],
-    high: [[6, -1], [6, 8], [3, 8], [3, 13]]
+    high: [[6, -1], [6, 7], [5, 7], [5, 13]] // split lanes: the two routes never share a tile
   };
 
   // ---- RNG ----
