@@ -468,7 +468,7 @@
   // Keeper tree: permanent lighthouse upgrades bought with pearls, free respec
   var KEEPER_TREE = [
     { id: 'k_flash3', name: 'Third charge', cost: 60, desc: 'Beam Flash holds 3 charges' },
-    { id: 'k_recharge', name: 'Quick lamp', cost: 50, desc: 'Flash charges come back 2 s sooner' },
+    { id: 'k_recharge', name: 'Quick lamp', cost: 50, desc: 'Flash charges come back 3 s sooner' },
     { id: 'k_cone', name: 'Wide lens', cost: 40, desc: 'Flash cone 19 degrees' },
     { id: 'k_burn', name: 'Long burn', cost: 50, desc: 'Flash burns 3.5 s' },
     { id: 'k_lens', name: 'Hot lens', cost: 50, desc: 'Flash does 30% more damage' },
@@ -496,7 +496,7 @@
   var FOG_SPEED = 1.1; // all fog moves 10% faster than the ENEMY_DEFS speeds (shorter waves, less dead time)
   var DOUSE = 5, BANK_T = 5, HIDDEN_REVEAL = 3, FOGBANK = 1.5; // the last wave of a night is a fog bank: 1.5x the fog
   // Keeper's abilities: Beam Flash (tap) and Storm Bell (button)
-  var FLASH = { dur: 2.5, half: 13, dps: 20, charges: 2, recharge: 7, reveal: 3 };
+  var FLASH = { dur: 2.5, half: 13, dps: 34, charges: 2, recharge: 12, reveal: 3 };
   var BELL = { stun: 2.5, reveal: 5, cooldown: 50 };
   var EARLY = { perSec: 3, maxPrep: 30, waveBase: 15, waveMax: 40, cdCut: 5 };
 
@@ -657,7 +657,7 @@
       nextId: 1, countdown: 0, countdownOn: false, countdownHold: false,
       beam: { want: false, on: false, auto: false, autoOn: true, angle: -Math.PI / 2, heat: 0, over: false },
       ab: { max: FLASH.charges + (meta.k_flash3 ? 1 : 0), bellCd: BELL.cooldown - (meta.k_bell ? 15 : 0) - (meta.chapelB ? 8 : 0), charges: FLASH.charges + (meta.k_flash3 ? 1 : 0), rech: 0, end: 0, power: 1, bell: 0, bellOK: nightDef && !nightDef.endless ? nightDef.n >= 4 : true, keeper: !!opts.keeper },
-      fl: { dur: FLASH.dur + (meta.k_burn ? 1 : 0), half: FLASH.half + (meta.k_cone ? 6 : 0), dps: FLASH.dps * (meta.k_lens ? 1.3 : 1), recharge: FLASH.recharge - (meta.k_recharge ? 2 : 0) - (meta.lampA ? 1 : 0), stun: BELL.stun + (meta.k_stun ? 1 : 0) }, leakBy: {}, shifts: null, offer: null, fSeen: {}, offers: 0, freeTower: null, whet: 0, boost: {}, thickUntil: 0, attempt: opts.attempt || 0, haul: meta.netloftB ? 2 : 1, banks: [], rtScale: 1, dmgT: 0, dmgAb: 0, waveN: 0, waveK0: 0,
+      fl: { dur: FLASH.dur + (meta.k_burn ? 1 : 0), half: FLASH.half + (meta.k_cone ? 6 : 0), dps: FLASH.dps * (meta.k_lens ? 1.3 : 1), recharge: FLASH.recharge - (meta.k_recharge ? 3 : 0) - (meta.lampA ? 1 : 0), stun: BELL.stun + (meta.k_stun ? 1 : 0) }, leakBy: {}, shifts: null, offer: null, fSeen: {}, offers: 0, freeTower: null, whet: 0, boost: {}, thickUntil: 0, attempt: opts.attempt || 0, haul: meta.netloftB ? 2 : 1, banks: [], rtScale: 1, dmgT: 0, dmgAb: 0, waveN: 0, waveK0: 0,
       waves: buildWaves(daily, nightDef && nightDef.classic ? null : nightDef), snaps: [], rewound: false, wavesCleared: 0,
       leaks: 0, kills: 0, lampLit: LAMPS.map(function () { return true; }),
       clearedFlags: [], noEvents: !!opts.noEvents, waveT: 0,

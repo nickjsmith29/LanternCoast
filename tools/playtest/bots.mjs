@@ -34,6 +34,13 @@ export function beamTick(G, st, rng, mode) {
   const lead = live.reduce((m, e) => (!m || e.s > m.s ? e : m), null);
   const nowLead = anyLead(G);
 
+  // mindless: fires blind the moment a charge is ready at whatever is furthest along, rings the Bell the moment it is ready
+  if (mode === 'mindless') {
+    if (flashing) return;
+    if (ab.charges >= 1) LC.castFlash(G, aimAt(lead, G, 0));
+    if (G.ab.bellOK && ab.bell <= 0) LC.castBell(G);
+    return;
+  }
   // everyone who plays reacts to a whale's fog bank (and skilled players relight doused towers) with a flash
   const bank = G.banks.length ? G.banks[0] : null;
   if (bank && !flashing && ab.charges >= 1 && (mode === 'skilled' || mode === 'perfect' || rng() < 0.5)) { LC.castFlash(G, lampAngle(bank.x, bank.y) + (mode === 'perfect' ? 0 : (rng() - 0.5) * 0.1)); return; }
@@ -413,6 +420,7 @@ export function personas() {
   list.push(mk({ id: 'casual', label: 'Casual', buildSec: 10, tickEvery: 0.5, beam: 'casual', midBuild: true, cfg: casualCfg }));
   list.push(mk({ id: 'skilled', label: 'Skilled', callEarly: true, midBuild: true }));
   // no-beam never holds the beam and buys no lenses (Lens II's auto beam would quietly turn it into a beam player)
+  list.push(mk({ id: 'mindless', label: 'Mindless caster', beam: 'mindless', callEarly: true, midBuild: true }));
   list.push(mk({ id: 'nobeam', label: 'No-beam builder', beam: 'none', callEarly: true, midBuild: true, cfg: () => skilledCfg({ lens: 'none' }) }));
   list.push(mk({
     id: 'beamonly', label: 'Beam-only (0 or 1 harpoon)', buildSec: 4, midBuild: false,
