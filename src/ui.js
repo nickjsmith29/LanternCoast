@@ -466,6 +466,8 @@
         }
         break;
       case 'wave': if (e.bank) { UI.big('A fog bank rolls in'); LCA.play('boss'); } break;
+      case 'offer': setTimeout(function () { if (App.G && App.G.offer && !App.ui.overlayOpen) UI.showOffer(); }, 450); break;
+      case 'picked': LCA.play('upgrade'); break;
       case 'flash': LCA.play('tap'); break;
       case 'stormbell': LCA.play('boss'); LCA.haptic('life'); break;
       case 'charge': LCA.play('tap'); break;
@@ -910,6 +912,25 @@
       b.addEventListener('click', function (ev) { ev.stopPropagation(); if (LC.upgrade(G, t, +b.getAttribute('data-i'))) { cache.tkey = null; } UI.closeOverlay(); LCA.play('upgrade'); });
     });
     on('#br-x', function () { UI.closeOverlay(); });
+  };
+  // Flotsam: three cards washed up at each tide turn, keep one
+  UI.showOffer = function () {
+    var G = App.G, o = G.offer; if (!o) return;
+    var html = '<div class="modal br"><h2>The tide washes up\u2026</h2><p class="sub">Keep one. The tide turns now.</p><div class="brs">';
+    o.cards.forEach(function (c, i) {
+      var d = LC.FLOTSAM[c.id], desc = c.id === 'driftwood' && c.type ? 'A free ' + LC.TOWER_DEFS[c.type].name + ' (your next one)' : d.desc;
+      html += '<button class="brb ' + d.kind + '" data-i="' + i + '">' + ic(c.type ? 'tower-' + c.type : 'ui-shell', 'ti') + '<b>' + d.name + '</b><span>' + desc + '</span><small>' + (d.kind === 'gift' ? 'Gift' : d.kind === 'boost' ? 'Lasts the night' : 'Bargain') + '</small></button>';
+    });
+    html += '</div></div>';
+    overlay(html);
+    Array.prototype.forEach.call($('overlay').querySelectorAll('button[data-i]'), function (b) {
+      b.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        var c = o.cards[+b.getAttribute('data-i')];
+        if (LC.pickFlotsam(G, +b.getAttribute('data-i'))) { track('flotsam', { id: c.id, night: G.night || 0 }); UI.toast(LC.FLOTSAM[c.id].name + ': ' + LC.FLOTSAM[c.id].desc, 'tide', 2600); }
+        UI.closeOverlay();
+      });
+    });
   };
   UI.tick = function () {
     // Night 1: show the signature verb in wave 1, as soon as the sturdy Wisp is on the board

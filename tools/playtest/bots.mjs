@@ -113,6 +113,20 @@ const highSoon = G => { // high tide now or on the next wave, and some high tide
   return G.tide === 'high' || LC.tideFor(G, Math.min(G.total, G.wave + 1)) === 'high';
 };
 
+// Flotsam: value each card in shells, noisy; newcomers pick at random.
+export function flotsamPick(G, rng, mode) {
+  const o = G.offer; if (!o) return;
+  const has = ty => G.towers.some(q => q.type === ty);
+  let best = 0, bv = -1e9;
+  o.cards.forEach((c, i) => {
+    const v = { salvage: 60, driftwood: c.type ? LC.TOWER_DEFS[c.type].cost * 0.7 : 45, whetstone: 55, lampoil: 50, slack: 50,
+      tar: has('net') ? 55 : 30, fuse: has('mortar') ? 55 : 30, lamps: has('lamppost') ? 70 : 35, bellmetal: 52,
+      thick: G.lives > 14 ? 58 : 20, swift: G.lives > 14 ? 55 : 20, wrecker: G.lives > 14 ? 52 : 5 }[c.id];
+    const s = mode === 'newcomer' ? rng() : v * (0.65 + 0.7 * rng());
+    if (s > bv) { bv = s; best = i; }
+  });
+  LC.pickFlotsam(G, best);
+}
 // Haul: once per tide turn, move the tower that sees the least of the coming wave's lane to the cell that sees the most.
 function covCount(cx, cy, range, route) {
   let n = 0;

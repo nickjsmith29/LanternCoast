@@ -347,6 +347,15 @@ check(brn.level === 2 && brn.branch === 1 && brn.name === 'Rapid Reel' && brn.st
 const cap = await page.evaluate(() => { LCUI.startRun('night', 8, { quiet: true }); LCUI.closeOverlay(); const G = App.G; G.shells = 900; const a = LC.place(G, 'tidemill', 1, 3) || LC.place(G, 'tidemill', 0, 3), b = LC.place(G, 'tidemill', 2, 3) || LC.place(G, 'tidemill', 1, 4), c = LC.canPlace(G, 'tidemill', 0, 5); return { n: G.towers.length, reason: c.reason }; });
 check(cap.reason === 'cap' || cap.reason === 'occupied' || cap.n <= 2, 'at most two Tide Mills per night');
 
+// ---- core fun: Flotsam
+await page.evaluate(() => { LCUI.startRun('night', 10, { quiet: true }); LCUI.closeOverlay(); const G = App.G; G.shells = 500; App.ui.placing = 'harpoon'; LCUI.tryPlace(4, 9); G.wave = 2; G.phase = 'wave'; G.queue = []; G.enemies = []; });
+await sleep(900);
+check(await page.evaluate(() => !!App.G.offer && document.querySelectorAll('#overlay .brb').length === 3), 'a tide turn washes up three Flotsam cards');
+const f0 = await page.evaluate(() => ({ s: App.G.shells, cd: App.G.countdown, n: App.G.wave }));
+await page.evaluate(() => document.querySelector('#overlay .brb[data-i="0"]').click());
+await sleep(200);
+check(await page.evaluate(() => !App.G.offer && App.G.st.flot === 1 && !document.querySelector('#overlay .brb')), 'keeping one card closes the offer and applies it');
+
 check(errors.length === 0, 'no console/page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 await browser.close();
 console.log(fail ? 'SMOKE FAILED (' + fail + ')' : 'SMOKE PASSED', tag);
