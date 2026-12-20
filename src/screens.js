@@ -120,16 +120,17 @@
       '<div class="rv-tag">' + info.tag + '</div>' +
       '<div class="rv-art"><div class="rays"></div><div class="halo"></div><div class="sparks">' + spark + '</div>' + artHtml(info, 'art') + '</div>' +
       '<h2>' + info.name + '</h2><p class="what">' + info.line + '</p>';
-    var primary, act;
+    var primary, act, second = '';
     if (rw.kind === 'tower' || rw.kind === 'lens') { primary = 'Try it next night'; act = function () { UI.startRun('night', n + 1); }; }
-    else if (rw.kind === 'mode' && rw.id === 'daily') { primary = 'Play Daily Tide'; act = function () { UI.startRun('daily'); }; }
-    else if (rw.kind === 'storm') { primary = 'Try Storm Tide'; act = function () { UI.startRun('storm', 12); }; }
+    else if (rw.kind === 'mode' && rw.id === 'daily') { primary = 'Next night: ' + LC.NIGHTS[n + 1].name; act = function () { UI.startRun('night', n + 1); }; second = '<button class="btn alt" id="rv-daily">Play Daily Tide</button>'; }
+    else if (rw.kind === 'storm') { var more = n < Camp.last(); primary = more ? 'Next night: ' + LC.NIGHTS[n + 1].name : 'Try Storm Tide'; act = function () { if (more) UI.startRun('night', n + 1); else UI.startRun('storm', 12); }; if (more) second = '<button class="btn alt" id="rv-storm">Try Storm Tide</button>'; }
     else { var lastN = Camp.last(); primary = n < lastN ? 'Next night' : 'Night select'; act = function () { if (n < lastN) UI.startRun('night', n + 1); else UI.showNights(); }; }
-    html += '<button class="btn glow" id="rv-go">' + primary + '</button><button class="btn alt" id="rv-nights">Night select</button><button class="btn alt" id="rv-share">Share</button>' + UI.dailyNote(n) + UI.homeTipHtml() + '</div>';
+    html += '<button class="btn glow" id="rv-go">' + primary + '</button>' + second + '<button class="btn alt" id="rv-nights">Night select</button><button class="btn alt" id="rv-share">Share</button>' + UI.dailyNote(n) + UI.homeTipHtml() + '</div>';
     UI.overlay(html, 'reveal-bg');
     UI.track('unlock_seen', { night: n, kind: rw.kind, id: rw.id || rw.type || '', stars: r.stars });
     LCA.play('reveal');
     UI.on('#rv-go', act);
+    if (second) { UI.on('#rv-daily', function () { UI.startRun('daily'); }); UI.on('#rv-storm', function () { UI.startRun('storm', 12); }); }
     UI.on('#rv-nights', function () { UI.showNights(); });
     UI.on('#rv-share', function () { UI.share(G, r, $('rv-share')); });
   };

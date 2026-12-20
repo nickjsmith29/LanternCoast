@@ -478,6 +478,23 @@ check(errors.length === 0, 'no console/page errors' + (errors.length ? ': ' + er
   const expect = 60 * Math.min(2.5, 0.1 + 0.3 * r.n) * r.n;
   check(r.ok && r.ch === 1 && r.hits >= r.n && Math.abs(r.dealt - expect) < expect * 0.35, 'a Lantern Burst deals more to a bigger clump (' + JSON.stringify(r) + ', expected about ' + Math.round(expect) + ')');
 }
+// ---- the gold button after every night from 1 to 12 leads to the next campaign night
+{
+  const wrong = [];
+  for (let n = 1; n <= 12; n++) {
+    const next = await page.evaluate((n) => {
+      LCS.data.campaign.won = Object.fromEntries(Array.from({ length: n - 1 }, (_, i) => [i + 1, 3])); LCS.data.loadout = null; LCS.data.seen = { tidehint: true };
+      LCUI.startRun('night', n); const G = App.G; G.wavesCleared = G.total; G.wave = G.total; G.lives = 18; G.phase = 'victory'; LCUI.showResults();
+      return new Promise((res) => setTimeout(() => {
+        const go = () => document.getElementById('rv-go') || document.getElementById('o-next');
+        const b1 = document.getElementById('o-next'); if (b1) b1.click();
+        setTimeout(() => { const b = document.getElementById('rv-go') || document.getElementById('o-next'); if (b) b.click(); setTimeout(() => { const lo = document.getElementById('lo-go'); if (lo) lo.click(); setTimeout(() => res(App.G.night), 150); }, 150); }, 200);
+      }, 250));
+    }, n);
+    if (next !== n + 1) wrong.push(n + '->' + next);
+  }
+  check(!wrong.length, 'the main button after every night from 1 to 12 leads to the next night (' + wrong.join(', ') + ')');
+}
 // ---- Storm on every night: a medal chip on won nights, 15 lives and one restriction
 {
   await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3, 3: 3, 4: 3 }; LCS.data.stormWon = {}; LCUI.showNights(); });

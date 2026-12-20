@@ -393,3 +393,6 @@ body:has(#tops .pill) #pv{opacity:0}
 #held{position:absolute;right:6px;top:34px;z-index:5;display:flex;flex-direction:column;align-items:flex-end;gap:3px;pointer-events:none}
 #held i{display:flex;align-items:center;gap:4px;padding:2px 7px 2px 3px;border-radius:12px;background:rgba(10,18,38,.82);border:1px solid #3a4c80;font-style:normal}
 #held img{width:18px;height:18px}#held b{font:700 10.5px/1 Nunito,sans-serif;color:#e8d9a8}
+
+#pvg{margin-top:3px;font:700 10.5px/1.25 Nunito,sans-serif;color:#ffe4a3;text-shadow:0 1px 2px #000;max-width:100%}
+.nc .chl{white-space:normal;overflow:visible;text-overflow:clip;display:block;line-height:1.25}

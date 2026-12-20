@@ -622,7 +622,7 @@
   };
 
   UI.dailyNote = function (n) {
-    return n === 3 ? '<div class="addhome"><b>Also unlocked: Daily Tide</b> A new seeded night every day. Play it free, any time, and keep your streak.</div>' : '';
+    return '';
   };
   UI.homeTipHtml = function () {
     var d = LCS.data;
@@ -877,7 +877,7 @@
     var tutorial = !daily && night === 1 && !d.tutorialDone && !opts.quiet;
     var storm = mode === 'storm' && !daily;
     var towers = opts.loadout || (daily ? LC.TOWER_ORDER.filter(function (t) { return Camp.tower(t) || t === 'bell'; }) : null);
-    var G = LC.newGame({ seed: seed, meta: daily ? {} : UI.meta(d), daily: daily, tutorial: tutorial, storm: storm, night: night, towers: towers || undefined, endless: endless, keeper: !!d.keeper && Camp.won(5) >= 1 });
+    var G = LC.newGame({ seed: seed, noBargains: (daily || endless) && Camp.won(6) < 1, meta: daily ? {} : UI.meta(d), daily: daily, tutorial: tutorial, storm: storm, night: night, towers: towers || undefined, endless: endless, keeper: !!d.keeper && Camp.won(5) >= 1 });
     document.body.classList.remove('dawn', 'dusk'); ui.slowUntil = 0;
     G.lit = d.upgrades;
     App.G = G;
@@ -887,6 +887,7 @@
     UI.closeOverlay(); UI.messagesReset(); UI.hideBubble(); $('tops').querySelectorAll('.pill').forEach(function (n) { n.remove(); });
     cache = {}; tut.on = tutorial; tut.key = null;
     buildShop();
+    $('pvg').textContent = G.night && !daily && !storm && !endless ? '\u2605 ' + LC.challengeText(G.night) : ''; // the third-star goal, always in view
     if (opts.quiet) return;
     if (endless) UI.toast('Endless Long Night: the waves never stop. How far can you go?', 'tide', 3600);
     if (daily) track('daily_start', { date: daily.date }); else track('night_start', { mode: mode, night: night, tutorial: !!tutorial });

@@ -417,7 +417,7 @@
   // kinds: maxTowers (builds in total), noTower (never build a type), noBeam, noOverheat, flawless (lose no lives)
   // The third star is a flawless night plus one side condition (nights 1 to 3 and 10 and 12 are flawless only).
   var CHALLENGES = [null,
-    { kind: 'flawless' }, { kind: 'flawless' }, { kind: 'flawless' }, { kind: 'noTower', type: 'mortar' },
+    { kind: 'flawless' }, { kind: 'maxTowers', n: 5 }, { kind: 'noTower', type: 'net' }, { kind: 'noTower', type: 'mortar' },
     { kind: 'maxTowers', n: 7 }, { kind: 'noTower', type: 'net' }, { kind: 'maxTowers', n: 8 }, { kind: 'noTower', type: 'foghorn' },
     { kind: 'noBell' }, { kind: 'flawless' }, { kind: 'maxTowers', n: 10 }, { kind: 'noBell' }];
   NIGHTS.forEach(function (nt, i) { if (nt) nt.challenge = CHALLENGES[i]; });
@@ -641,7 +641,7 @@
     var mapDef = useMap(nightDef && nightDef.map || opts.map || 'harbor');
     var towerSet = opts.towers || (nightDef && nightDef.towers ? nightDef.towers : nightDef && nightDef.endless ? ALL_TOWERS : CLASSIC_TOWERS.concat(daily ? ['bell'] : []));
     var G = {
-      seed: opts.seed || 1, map: mapDef.id, tideTurns: 0, spot: null, t: 0, rules: rules, daily: daily, meta: meta,
+      seed: opts.seed || 1, map: mapDef.id, tideTurns: 0, spot: null, noBargains: !!opts.noBargains, t: 0, rules: rules, daily: daily, meta: meta,
       night: nightDef ? nightDef.n : 0, nightDef: nightDef, endless: !!(nightDef && nightDef.endless), total: nightDef ? nightDef.total : TOTAL_WAVES,
       towerSet: towerSet.slice(), lensOK: false, hpGrow: nightDef ? nightDef.hpGrow : 0.21, hpGrow2: nightDef && nightDef.hpGrow2 || 0,
       spawnQ: [], millIncome: 0,
@@ -810,7 +810,7 @@
     var rng = mulberry(hashStr(key + ':' + G.offers));
     var pool = FLOTSAM_ORDER.filter(function (id) { return flotsamOK(G, id); }), cards = [], bargain = false, guard = 0;
     // newcomers and anyone short on lives only see gifts: a bargain is a trap before Night 6 or at 12 lives or fewer
-    if ((G.night && G.night < 6) || G.lives <= 12) pool = pool.filter(function (id) { return FLOTSAM[id].kind !== 'bargain'; });
+    if ((G.night && G.night < 6) || G.noBargains || G.lives <= 12) pool = pool.filter(function (id) { return FLOTSAM[id].kind !== 'bargain'; });
     while (cards.length < 3 && pool.length && guard++ < 50) {
       var i = Math.floor(rng() * pool.length), id = pool[i];
       if (FLOTSAM[id].kind === 'bargain' && bargain) { pool.splice(i, 1); continue; }
@@ -895,7 +895,7 @@
   }
 
   // per-night fog HP multiplier on top of hpGrow (core-fun retune: abilities made the old numbers too soft)
-  var HPM = { 1: 1, 2: 2.05, 3: 1.9, 4: 1, 5: 0.9, 6: 0.85, 7: 0.72, 8: 0.72, 9: 0.8, 10: 0.9, 11: 0.72, 12: 0.58, 13: 1.3, 14: 0.9, 15: 0.9, 16: 0.9, 17: 0.9, 18: 0.9, 19: 0.9, 20: 0.38, 21: 1.6, 22: 0.9, 23: 0.9, 24: 0.9, 25: 0.9, 26: 0.8, 27: 0.9, 28: 0.62 };
+  var HPM = { 1: 1, 2: 1.75, 3: 1.5, 4: 1.15, 5: 0.9, 6: 0.85, 7: 0.72, 8: 0.72, 9: 0.8, 10: 0.9, 11: 0.72, 12: 0.58, 13: 1.3, 14: 0.9, 15: 0.9, 16: 0.9, 17: 0.9, 18: 0.9, 19: 0.9, 20: 0.38, 21: 1.6, 22: 0.9, 23: 0.9, 24: 0.9, 25: 0.9, 26: 0.8, 27: 0.9, 28: 0.62 };
   if (typeof process !== 'undefined' && process.env && process.env.LC_HPM) { try { Object.assign(HPM, JSON.parse(process.env.LC_HPM)); } catch (e) { /* tuning only */ } }
   function hpScale(G) {
     return (G.thickUntil >= G.wave && G.thickUntil ? 1.3 : 1) * (G.night && HPM[G.night] || 1) * (1 + G.hpGrow * (G.wave - 1) + G.hpGrow2 * (G.wave - 1) * (G.wave - 1)) * G.hpMul * (G.storm ? STORM.base + STORM.perWave * Math.max(0, G.wave - (G.night === 12 ? STORM.from : Math.max(3, G.total - 4))) : 1);
