@@ -432,6 +432,24 @@ check(errors.length === 0, 'no console/page errors' + (errors.length ? ': ' + er
   });
   check(r.turned && r.held && r.started, 'a build phase after a tide turn never starts by itself (' + JSON.stringify(r) + ')');
 }
+// ---- phone layout: tower panel buttons and the new shop card stay on screen
+{
+  const bad = [];
+  for (const n of [5, 6, 7, 8, 9, 10]) {
+    const r = await page.evaluate((n) => {
+      LCS.data.campaign.won = Object.fromEntries(Array.from({ length: n - 1 }, (_, i) => [i + 1, 3])); LCS.data.loadout = null; LCUI.startRun('night', n);
+      const G = App.G; LCUI.hideBubble(); G.shells = 900; App.ui.placing = 'harpoon'; LCUI.tryPlace(4, 9); App.ui.placing = null; G.tideTurns = 1; G.haul = 1; App.ui.selected = G.towers[0];
+      return new Promise((res) => setTimeout(() => {
+        const W = innerWidth, out = [];
+        document.querySelectorAll('#tp button').forEach((b) => { const q = b.getBoundingClientRect(); if (q.width && b.offsetParent && (q.right > W + 1 || q.left < -1)) out.push(b.id + ' ' + Math.round(q.left) + '-' + Math.round(q.right)); });
+        const f = document.querySelector('#shop .fresh'); if (f) { const q = f.getBoundingClientRect(); if (q.right > W + 1 || q.left < -1) out.push('new card ' + Math.round(q.left) + '-' + Math.round(q.right)); }
+        res(out);
+      }, 350));
+    }, n);
+    if (r.length) bad.push('night ' + n + ': ' + r.join(', '));
+  }
+  check(!bad.length, 'every tower panel button and the NEW shop card sit inside the screen on nights 5 to 10 (' + bad.join('; ') + ')');
+}
 // ---- Storm on every night: a medal chip on won nights, 15 lives and one restriction
 {
   await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3, 3: 3, 4: 1 }; LCS.data.stormWon = {}; LCUI.showNights(); });

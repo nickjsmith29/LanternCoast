@@ -381,3 +381,11 @@ body:has(#tops .pill) #pv{opacity:0}
 
 .stm{margin-left:auto;padding:2px 7px;border-radius:9px;border:1px solid #3a4c80;color:#7f93c8;font:700 10px/1.3 Nunito,sans-serif;font-style:normal;text-transform:uppercase;letter-spacing:.04em}
 .stm.on{border-color:#ffb547;color:#1a1204;background:linear-gradient(#ffd98a,#ffb547)}
+/* phones: the tower panel keeps Upgrade, Haul, Sell and the close button inside the screen */
+@media (max-width:430px){
+  .act{width:60px;font-size:11px}#b-sell{width:54px}.xb{flex-basis:30px}
+  #tinfo .ti{width:38px;height:38px}#tinfo .tw{width:38px;height:38px}#tinfo .tn{font-size:14px}#tinfo .ts{font-size:10.5px}
+  #tp{gap:4px}
+}
+@media (max-width:370px){.act{width:54px}#b-sell{width:50px}#tinfo{padding-right:4px}}
+#shop.more{-webkit-mask-image:linear-gradient(90deg,#000 90%,transparent);mask-image:linear-gradient(90deg,#000 90%,transparent)}

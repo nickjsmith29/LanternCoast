@@ -76,8 +76,13 @@
     });
     $('shop').innerHTML = html;
     $('shop').scrollLeft = 0;
+    var fr = $('shop').querySelector('.fresh'); // the night's new tower is always in view when the night starts
+    if (fr) $('shop').scrollLeft = Math.max(0, fr.offsetLeft + fr.offsetWidth - $('shop').clientWidth + 12);
+    shopFade();
     cache.shopKey = null;
   }
+  // a soft fade on the shop's right edge while there are more cards off screen
+  function shopFade() { var sh = $('shop'); sh.classList.toggle('more', sh.scrollWidth - sh.clientWidth - sh.scrollLeft > 6); }
 
   function updateShop(G) {
     var cards = $('shop').children, ui = App.ui;
@@ -1054,6 +1059,7 @@
       if (t && t.level === 1 && LC.TOWER_DEFS[t.type].alt) { UI.showBranch(t); return; } // the last upgrade is a choice of two
       if (t && LC.upgrade(G, t)) { cache.tkey = null; }
     });
+    $('shop').addEventListener('scroll', shopFade);
     $('b-haul').addEventListener('click', function () {
       var t = App.ui.selected; if (!t || !LC.haulReady(App.G)) return;
       App.ui.hauling = t; App.ui.placing = t.type; App.ui.selected = null; App.ui.hover = null;
