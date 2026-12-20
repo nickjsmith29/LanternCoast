@@ -895,7 +895,7 @@
   }
 
   // per-night fog HP multiplier on top of hpGrow (core-fun retune: abilities made the old numbers too soft)
-  var HPM = { 1: 1, 2: 1.75, 3: 1.3, 4: 1.15, 5: 0.85, 6: 0.85, 7: 0.72, 8: 0.62, 9: 0.8, 10: 0.8, 11: 0.5, 12: 0.52, 13: 1.3, 14: 0.9, 15: 0.9, 16: 0.9, 17: 0.9, 18: 0.9, 19: 0.82, 20: 0.34, 21: 1.6, 22: 0.9, 23: 0.9, 24: 0.9, 25: 0.9, 26: 0.68, 27: 0.9, 28: 0.55 };
+  var HPM = { 1: 1, 2: 1.75, 3: 1.42, 4: 1.15, 5: 0.85, 6: 0.85, 7: 0.72, 8: 0.62, 9: 0.8, 10: 0.8, 11: 0.5, 12: 0.52, 13: 1.3, 14: 0.9, 15: 0.9, 16: 0.9, 17: 0.9, 18: 0.9, 19: 0.82, 20: 0.34, 21: 1.6, 22: 0.9, 23: 0.9, 24: 0.9, 25: 0.9, 26: 0.68, 27: 0.9, 28: 0.55 };
   if (typeof process !== 'undefined' && process.env && process.env.LC_HPM) { try { Object.assign(HPM, JSON.parse(process.env.LC_HPM)); } catch (e) { /* tuning only */ } }
   function hpScale(G) {
     return (G.thickUntil >= G.wave && G.thickUntil ? 1.3 : 1) * (G.night && HPM[G.night] || 1) * (1 + G.hpGrow * (G.wave - 1) + G.hpGrow2 * (G.wave - 1) * (G.wave - 1)) * G.hpMul * (G.storm ? STORM.base + STORM.perWave * Math.max(0, G.wave - (G.night === 12 ? STORM.from : Math.max(3, G.total - STORM.lead))) : 1);
