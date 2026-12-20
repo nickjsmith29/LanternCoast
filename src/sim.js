@@ -1391,7 +1391,9 @@
       var t = { id: G.nextId++, type: o.type, c: o.c, r: o.r, x: o.c + 0.5, y: o.r + 0.5, level: o.level, branch: o.branch || 0, spent: o.spent, cd: 0.3, angle: -Math.PI / 2, flash: 0, born: G.t };
       G.towers.push(t); G.grid[o.r][o.c] = t;
     });
-    G.shells = s.shells + (G.meta.seawallB ? 100 : 50); G.lens = s.lens || 0; // Second Tide adds 50 shells so the retry can change something; G.lives = Math.max(s.lives, 8); G.wave = w - 1; G.wavesCleared = s.wavesCleared;
+    // Second Tide adds 50 shells (100 with the Sea Wall B perk) so the retry can change something
+    G.shells = s.shells + (G.meta.seawallB ? 100 : 50); G.lens = s.lens || 0;
+    G.lives = Math.max(s.lives, 8); G.wave = w - 1; G.wavesCleared = s.wavesCleared;
     G.tide = s.tide; G.tideAnim = s.tide === 'high' ? 1 : 0;
     G.phase = 'prep'; G.countdownOn = false; G.countdown = 0;
     G.beam.heat = 0; G.beam.over = false; G.beam.want = false; G.beam.on = false; G.beam.auto = false; G.beam.autoOn = true;

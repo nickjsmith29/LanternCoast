@@ -4,7 +4,7 @@
   var LC = root.LC;
   var COLS = LC.COLS, ROWS = LC.ROWS;
 
-  var ASSETS = ['tile-deep-water', 'tile-shallow-water', 'tile-sand', 'tile-sand-flooded', 'tile-path', 'tile-grass', 'tile-rock', 'tile-dock',
+  var ASSETS = ['tile-ice', 'tile-deep-water', 'tile-shallow-water', 'tile-sand', 'tile-sand-flooded', 'tile-path', 'tile-grass', 'tile-rock', 'tile-dock',
     'decor-house', 'decor-lamp', 'tower-harpoon', 'tower-net', 'tower-mortar', 'tower-bell', 'tower-lighthouse',
     'tower-lamppost', 'tower-foghorn', 'tower-tidemill', 'tower-kelp', 'tower-crabpot',
     'enemy-wisp', 'enemy-puff', 'enemy-crawler', 'enemy-snuffer', 'enemy-fogwhale', 'enemy-oldfog', 'enemy-drifter', 'enemy-shellback',
@@ -75,7 +75,7 @@
 
   function buildSprites(T, dpr) {
     var P = T * dpr, s = Art.spr = {};
-    ['tile-deep-water', 'tile-shallow-water', 'tile-sand', 'tile-sand-flooded', 'tile-path', 'tile-grass', 'tile-rock', 'tile-dock'].forEach(function (n) {
+    ['tile-ice', 'tile-deep-water', 'tile-shallow-water', 'tile-sand', 'tile-sand-flooded', 'tile-path', 'tile-grass', 'tile-rock', 'tile-dock'].forEach(function (n) {
       s[n] = raster(n, P, P);
     });
     ['tower-harpoon', 'tower-net', 'tower-mortar', 'tower-bell', 'tower-lamppost', 'tower-foghorn', 'tower-tidemill', 'tower-kelp', 'tower-crabpot'].forEach(function (n) { s[n] = raster(n, P, P); s[n + '-wet'] = wetted(s[n]); });
@@ -188,15 +188,20 @@
             if (lowCells[rc] && anim < 1) { ctx.globalAlpha = 1 - anim; spr('tile-path', x, y, T, T); ctx.globalAlpha = 1; }
             if (anim > 0) { ctx.globalAlpha = anim; spr('tile-sand-flooded', x, y, T, T); ctx.globalAlpha = 1; }
             break;
+          case 'I':
+            spr('tile-ice', x, y, T, T);
+            if (lowCells[rc] && anim < 1) { ctx.globalAlpha = 1 - anim; spr('tile-path', x, y, T, T); ctx.globalAlpha = 1; }
+            if (anim > 0) { ctx.globalAlpha = anim; spr('tile-shallow-water', x, y, T, T); ctx.globalAlpha = 1; }
+            break;
           case 'R': spr('tile-rock', x, y, T, T); break;
           case 'K': spr('tile-dock', x, y, T, T); break;
           default:
             spr('tile-grass', x, y, T, T);
             if (lowCells[rc] || highCells[rc]) spr('tile-path', x, y, T, T);
         }
-        if (ch === 'D' || ch === 'W' || (ch === 'S' && anim > 0)) {
+        if (ch === 'D' || ch === 'W' || ((ch === 'S' || ch === 'I') && anim > 0)) {
           // shimmer
-          var a = (ch === 'S' ? anim : 1) * 0.16;
+          var a = (ch === 'S' || ch === 'I' ? anim : 1) * 0.16;
           ctx.strokeStyle = 'rgba(220,245,255,' + a.toFixed(3) + ')'; ctx.lineWidth = Math.max(1, T / 24);
           ctx.beginPath();
           var ph = now * 0.6 + c * 1.7 + r * 2.3;
@@ -299,7 +304,8 @@
       var lp = LC.LAMPS[i], lon = G.lampLit[i];
       spr(lon ? 'decor-lamp' : 'decor-lamp-dim', lp[0] * T + T * 0.25, (lp[1] + 1) * T - T, T * 0.5, T);
     }
-    spr('tower-lighthouse', 6 * T, 10 * T, T * 2, T * 2);
+    var lhp = LC.MAPS[LC.curMap()].lighthouse;
+    spr('tower-lighthouse', lhp[0] * T, lhp[1] * T, T * 2, T * 2);
     // towers
     var ts = G.towers.slice().sort(function (a, b) { return a.r - b.r; });
     for (i = 0; i < ts.length; i++) {
