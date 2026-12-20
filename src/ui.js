@@ -844,13 +844,19 @@
     var d = LCS.data, ui = App.ui;
     if (mode === 'normal') { mode = 'night'; night = 12; }
     if (mode === 'storm') night = 12;
+    if (!opts.quiet && !opts.loadout && mode !== 'endless') {
+      var pool = null, lock = null, nd = LC.NIGHTS[night];
+      if (mode === 'daily' || mode === 'weekly') pool = LC.TOWER_ORDER.filter(function (t) { return Camp.tower(t) || t === 'bell'; });
+      else if (nd && night >= 7) { pool = nd.towers.slice(); lock = night < 12 ? nd.newTower : null; }
+      if (pool && pool.length > LOADOUT) { UI.showLoadout(pool, lock, nd && mode === 'night' ? nd.tides : null, function (pick) { var o2 = {}; for (var k in opts) o2[k] = opts[k]; o2.loadout = pick; UI.startRun(mode, night, o2); }); return; }
+    }
     var daily = mode === 'daily' ? LC.dailyInfo(todayStr()) : mode === 'weekly' ? LC.weeklyInfo(LC.weekStart(Date.now())) : null, endless = mode === 'endless';
     night = daily || endless ? 0 : Math.max(1, Math.min(12, night || 1));
     App.mode = mode; App.night = night || App.night;
     var seed = daily ? daily.seed : ((Date.now() / 1000) | 0);
     var tutorial = !daily && night === 1 && !d.tutorialDone && !opts.quiet;
     var storm = mode === 'storm' && !daily;
-    var towers = daily ? LC.TOWER_ORDER.filter(function (t) { return Camp.tower(t) || t === 'bell'; }) : null;
+    var towers = opts.loadout || (daily ? LC.TOWER_ORDER.filter(function (t) { return Camp.tower(t) || t === 'bell'; }) : null);
     var G = LC.newGame({ seed: seed, meta: daily ? {} : UI.meta(d), daily: daily, tutorial: tutorial, storm: storm, night: night, towers: towers || undefined, endless: endless, keeper: !!d.keeper && Camp.won(5) >= 1 });
     document.body.classList.remove('dawn', 'dusk'); ui.slowUntil = 0;
     G.lit = d.upgrades;
@@ -935,6 +941,37 @@
   }
   // called every frame: long-press -> beam on tower tiles
   // final upgrade: pick one of two capstones (the sim's upgrade(G, t, branch))
+  var LOADOUT = 6;
+  // Loadout: from Night 7 pick six towers before the night, with the tide forecast in view. The night's new tower is locked in.
+  UI.showLoadout = function (pool, lock, tides, go) {
+    var d = LCS.data, saved = (d.loadout || []).filter(function (t) { return pool.indexOf(t) >= 0 && t !== lock; });
+    var pick = lock ? [lock] : [];
+    saved.forEach(function (t) { if (pick.length < LOADOUT) pick.push(t); });
+    pool.forEach(function (t) { if (pick.length < LOADOUT && pick.indexOf(t) < 0) pick.push(t); });
+    var html = '<div class="modal br"><h2>Pick six towers</h2><p class="sub">' + (lock ? LC.TOWER_DEFS[lock].name + ' is new tonight and stays in. ' : '') + 'Change your mind any time before the night.</p>';
+    if (tides) { html += '<div class="fc">'; for (var i = 0; i < tides.length; i++) html += '<i class="' + (tides.charAt(i) === 'H' ? 'h' : '') + '"></i>'; html += '<small>' + tides.replace(/L/g, 'low ').replace(/H/g, 'high ').trim().split(' ').length + ' waves, high tides dark</small></div>'; }
+    html += '<div class="brs" id="lo">';
+    pool.forEach(function (t) { var D = LC.TOWER_DEFS[t]; html += '<button class="brb" data-t="' + t + '">' + ic('tower-' + t, 'ti') + '<b>' + D.name + '</b><span>' + (D.bd || D.desc || '') + '</span></button>'; });
+    html += '</div><button class="btn" id="lo-go">Start</button></div>';
+    overlay(html);
+    function paint() {
+      Array.prototype.forEach.call($('overlay').querySelectorAll('button[data-t]'), function (b) {
+        var t = b.getAttribute('data-t'), on_ = pick.indexOf(t) >= 0;
+        b.style.opacity = on_ ? 1 : 0.45; b.style.outline = on_ ? '2px solid #f4c15d' : 'none';
+      });
+      var go_ = $('lo-go'); go_.disabled = pick.length !== LOADOUT; go_.textContent = pick.length === LOADOUT ? 'Start the night' : 'Pick ' + (LOADOUT - pick.length) + ' more';
+    }
+    Array.prototype.forEach.call($('overlay').querySelectorAll('button[data-t]'), function (b) {
+      b.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        var t = b.getAttribute('data-t'); if (t === lock) return;
+        var i = pick.indexOf(t); if (i >= 0) pick.splice(i, 1); else if (pick.length < LOADOUT) pick.push(t);
+        paint();
+      });
+    });
+    on('#lo-go', function () { if (pick.length !== LOADOUT) return; d.loadout = pick.slice(); LCS.save(); UI.closeOverlay(); go(pick.slice()); });
+    paint();
+  };
   UI.showBranch = function (t) {
     var G = App.G, def = LC.TOWER_DEFS[t.type], cost = LC.upgradeCost(G, t), opts = [def.levels[2], def.alt], html = '<div class="modal br"><h2>Choose a final form</h2><p class="sub">' + def.name + ' \u00B7 ' + cost + ' shells. Both cost the same.</p><div class="brs">';
     opts.forEach(function (o, i) {

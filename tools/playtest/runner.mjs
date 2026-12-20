@@ -9,6 +9,14 @@ export function runGame(persona, runIdx, opts = {}) {
   const daily = persona.daily ? LC.dailyInfo(persona.daily) : null;
   let towers = persona.towers;
   if (opts.night) { towers = LC.NIGHTS[opts.night].towers; if (opts.ban) towers = towers.filter(t => !opts.ban.includes(t)); }
+  // six-tower loadout from Night 7: the night's new tower stays, then the bot keeps what it values most (or opts.loadout)
+  if (opts.night >= 7 && towers.length > 6 && !opts.noLoadout) {
+    const lock = opts.night < 12 ? LC.NIGHTS[opts.night].newTower : null;
+    const keep = opts.loadout || ['harpoon', 'net', 'mortar', 'lamppost', 'bell', 'tidemill', 'kelp', 'crabpot', 'foghorn'];
+    const pick = []; if (lock && towers.includes(lock)) pick.push(lock);
+    for (const t of keep) if (pick.length < 6 && towers.includes(t) && !pick.includes(t)) pick.push(t);
+    towers = pick;
+  }
   const G = LC.newGame({ seed, meta: persona.meta, daily, storm: !!persona.storm, noEvents: true, night: opts.night || 0, towers: opts.endless ? undefined : towers, keeper: !!opts.keeper, endless: !!opts.endless });
   if (opts.hp) G.hpMul *= opts.hp;
   if (opts.bell) G.ab.bellOK = true;
