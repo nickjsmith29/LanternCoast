@@ -218,7 +218,7 @@
     var ab = G.ab, ch = ab.charges, fill = ch >= 2 ? 100 : ch === 1 ? 50 + 50 * (1 - ab.rech / LC.FLASH.recharge) : 50 * (1 - ab.rech / LC.FLASH.recharge);
     $('beamfill').style.width = Math.round(fill) + '%';
     setCls($('beambar'), 'hot', b.on, 'bhot');
-    setText($('beamtxt'), b.on ? 'Flash' : ch >= 2 ? 'Flash \u25CF\u25CF' : ch === 1 ? 'Flash \u25CF\u25CB' : 'Flash \u25CB\u25CB', 'btxt');
+    setText($('beamtxt'), b.on ? 'Burst' : ch >= 2 ? 'Burst \u25CF\u25CF' : ch === 1 ? 'Burst \u25CF\u25CB' : 'Burst \u25CB\u25CB', 'btxt');
     setCls($('beamauto'), 'show', !!ab.keeper, 'bauto');
     setCls($('beamauto'), 'live', !!ab.keeper && b.on, 'bautol');
     setCls($('lensbtn'), 'hide', true, 'lbh');
@@ -227,6 +227,7 @@
     setCls($('b-bell'), 'rdy', bellRdy, 'bellr');
     setText($('bellt'), bellRdy ? 'Bell' : Math.ceil(ab.bell) + 's', 'bellt');
     updatePreview(G); updateProgress(G); updateHeld(G);
+    if (G.night && !G.daily && !G.storm && $('pvg')) setCls($('pvg'), 'fail', !LC.goalAlive(G), 'pvgf');
     // next wave button
     var nb = $('b-next'), can = G.phase === 'prep' || LC.canCallEarly(G), t1, t2 = '';
     if (G.phase === 'prep') {
@@ -273,7 +274,7 @@
   function updateHeld(G) {
     var h = LC.heldCards(G), key = h.map(function (x) { return x.id; }).join(',');
     if (cache.heldKey === key) return; cache.heldKey = key;
-    $('held').innerHTML = h.map(function (x) { var d = LC.FLOTSAM[x.id]; return '<i title="' + d.name + ': ' + d.desc + '">' + ic('flot-' + x.id) + '<b>' + d.name + '</b></i>'; }).join('');
+    $('held').innerHTML = h.map(function (x) { var d = LC.FLOTSAM[x.id]; return '<i title="' + d.name + ': ' + d.desc + '">' + ic('flot-' + x.id) + '</i>'; }).join('');
   }
   function updatePreview(G) {
     var box = $('pv'), nx = G.wave + (G.phase === 'prep' ? 1 : 1), over = G.phase === 'victory' || G.phase === 'defeat' || nx > G.total || (G.tutorial && G.night === 1 && G.wave === 0);
@@ -400,7 +401,7 @@
     2: ['Tap your tower to upgrade it.', 'upgrade'],
     3: ['Tap the sea to flash the lighthouse beam. It slows fog and reveals hidden sprites. Two charges, they come back.', 'beam'],
     4: ['High tide! The fog takes the sea lane. Sand towers get waterlogged and fire slower.', 'tide'],
-    6: ['Snuffers hide in the dark. Flash the beam or ring the Bell to see them.', 'snuffer']
+    6: ['Snuffers hide in the dark. Burst light on them or ring the Bell to see them.', 'snuffer']
   };
   UI.showBubble = function (text, key) {
     var pri = key === 'tide' || key === 'hint' ? 2 : 3;
@@ -409,13 +410,13 @@
     showBubbleNow(text, key);
   };
   function showBubbleNow(text, key) {
-    var b = $('bubble'); $('bubble-t').textContent = text; b.classList.add('show'); tut.key = key;
+    var b = $('bubble'); $('bubble-t').textContent = text; b.classList.add('show'); tut.key = key; document.body.classList.add('bub');
     b.classList.toggle('low', key === 'build' || key === 'play' || key === 'upgrade'); // keep the top rows free while building
     App.ui.hint = key === 'upgrade' ? 'tower' : key === 'beam' ? 'beam' : null;
     if (App.G) App.G.countdownHold = true;
   }
   UI.hideBubble = function () {
-    $('bubble').classList.remove('show');
+    $('bubble').classList.remove('show'); document.body.classList.remove('bub');
     if (App.G) App.G.countdownHold = false;
     App.ui.hint = null;
     if (tut.key !== 'play' && tut.key !== 'build') tut.key = null;
@@ -447,7 +448,6 @@
     if (d.newFeature === 'lens' && !seen.bellHint) {
       seen.bellHint = true; LCS.save();
       var bt = 'New: Storm Bell. Tap the bell to stun and reveal every fog on the board, and to relight doused towers. It recharges slowly.';
-      if (document.getElementById('bubble') && document.getElementById('bubble').classList.contains('show')) bt = document.getElementById('bubble-t').textContent + ' ' + bt;
       UI.showBubble(bt, 'hint');
     }
   }
@@ -932,16 +932,18 @@
       var tw = p.c >= 0 && p.r >= 0 && p.c < LC.COLS && p.r < LC.ROWS ? G.grid[p.r][p.c] : null;
       down = { id: ev.pointerId, x: p.x, y: p.y, t: performance.now(), c: p.c, r: p.r, tower: tw, beaming: false };
       if (ui.placing) { ui.hover = { c: p.c, r: p.r }; return; }
+      if (!tw) ui.aim = { tx: p.tx, ty: p.ty };
     });
     cv.addEventListener('pointermove', function (ev) {
       var G = App.G, ui = App.ui, p = ptr(ev);
       if (ui.placing) ui.hover = { c: p.c, r: p.r };
       if (!down || down.id !== ev.pointerId) return;
+      if (ui.aim) ui.aim = { tx: p.tx, ty: p.ty };
       if (ui.placing) return;
     });
     function up(ev, cancel) {
       if (!down || down.id !== ev.pointerId) return;
-      var G = App.G, ui = App.ui, p = ptr(ev), d = down; down = null;
+      var G = App.G, ui = App.ui, p = ptr(ev), d = down; down = null; ui.aim = null;
       if (cancel) return;
       if (ui.placing) { UI.tryPlace(p.c, p.r); return; }
       // a tap on a doused tower mid-wave is a Flash over it (that is how it relights), not a tower panel

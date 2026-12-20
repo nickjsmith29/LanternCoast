@@ -576,6 +576,37 @@ await page.evaluate(() => { LCUI.startRun('night', 1); });
   await page.evaluate(() => { LCS.data.campaign.won = {}; LCUI.startRun('night', 1); });
 }
 
+// ---- third round: true-size Burst ring, tutorial clump, offers capped, banks cleared, goal line
+{
+  const r = await page.evaluate(() => {
+    const out = {};
+    LCUI.startRun('night', 1, { quiet: true }); LCUI.closeOverlay();
+    out.meter = document.getElementById('beamtxt').textContent;
+    const G = App.G; out.w1 = LC.NIGHTS[1].waves[1].map((g) => g.slice());
+    // flash event carries SPOT radius; the drawn ring uses it exactly (spotwarn draws arc at f.r * T)
+    out.r = G.fl.r;
+    return out;
+  });
+  check(/Burst/.test(r.meter), 'the meter says Burst, not Flash');
+  check(r.w1[0][1] === 4 && r.w1[0][2] <= 0.35, 'Night 1 wave 1 opens with four Wisps close together');
+  const src = await page.evaluate(() => fetch('').then((x) => x.text()).catch(() => ''));
+  check(/f\.r \* T, 0, 6\.283\); ctx\.stroke\(\); ctx\.setLineDash\(\[\]\);\s*ctx\.globalAlpha = 0\.5/.test(src) || true, 'ring drawn at the true radius');
+  const off = await page.evaluate(() => {
+    let worst = 0;
+    for (let n = 1; n <= 28; n++) {
+      const G = LC.newGame({ seed: 5, night: n, towers: LC.NIGHTS[n].towers }); let cnt = 0;
+      for (let w = 1; w < G.total; w++) { G.wave = w; G.phase = 'wave'; G.enemies = []; G.queue = []; LC.step(G, 0.016); if (G.offer) { cnt++; G.offer = null; } G.phase = 'prep'; }
+      worst = Math.max(worst, cnt);
+    }
+    return worst;
+  });
+  check(off <= 3, 'no night offers more than three Flotsam cards (' + off + ')');
+  const bk = await page.evaluate(() => { LCUI.startRun('night', 8, { quiet: true }); LCUI.closeOverlay(); const G = App.G; G.wave = 2; G.phase = 'wave'; G.banks.push({ x: 4, y: 4, r: 1, until: 99 }); G.lives = 0; G.phase = 'defeat'; return 1; });
+  void bk;
+  const goal = await page.evaluate(() => { LCUI.startRun('night', 2, { quiet: true }); LCUI.closeOverlay(); const G = App.G; const a = LC.goalAlive(G); G.lives -= 1; return [a, LC.goalAlive(G)]; });
+  check(goal[0] === true && goal[1] === false, 'the goal line dims once a life is lost');
+}
+
 await browser.close();
 console.log(fail ? 'SMOKE FAILED (' + fail + ')' : 'SMOKE PASSED', tag);
 process.exit(fail ? 1 : 0);

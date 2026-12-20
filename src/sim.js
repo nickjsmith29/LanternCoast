@@ -286,7 +286,7 @@
       newTower: 'harpoon', newEnemy: 'wisp',
       reward: { kind: 'tower', id: 'net' },
       waves: [null,
-        [['wisp', 6, 1.3]],
+        [['wisp', 4, 0.3], ['wisp', 2, 1.3]],
         [['wisp', 8, 1.2]],
         [['wisp', 10, 1.1]],
         [['wisp', 12, 1.0]],
@@ -429,6 +429,16 @@
       case 'noBell': return base + ', without ringing the Storm Bell';
     }
     return base;
+  }
+  // false once tonight's three-star goal can no longer be met (a life lost, Second Tide used, or the side condition broken)
+  function goalAlive(G) {
+    if (!G.nightDef || !G.st) return true;
+    if (G.st.lives0 - G.lives !== 0 || G.rewound) return false;
+    var c = G.nightDef.challenge; if (!c) return true;
+    if (c.kind === 'maxTowers') return G.st.built <= c.n;
+    if (c.kind === 'noTower') return !G.st.types[c.type];
+    if (c.kind === 'noBell') return !G.st.bells;
+    return true;
   }
   function challengeMet(G) {
     if (!G.nightDef || !G.st) return false;
@@ -794,7 +804,10 @@
   };
   var FLOTSAM_ORDER = ['salvage', 'driftwood', 'whetstone', 'lampoil', 'slack', 'tar', 'fuse', 'lamps', 'bellmetal', 'thick', 'swift', 'wrecker'];
   function flotsamOK(G, id) {
-    if (G.fSeen[id]) return false;
+    if (G.fSeen[id] || (G.fDeclined && G.fDeclined[id])) return false;
+    var ch = G.nightDef && G.nightDef.challenge, ban = ch && ch.kind === 'noTower' ? ch.type : null;
+    if (ban && ((id === 'tar' && ban === 'net') || (id === 'fuse' && ban === 'mortar') || (id === 'lamps' && ban === 'lamppost'))) return false; // not a card for a tower tonight's goal forbids
+    if (ch && ch.kind === 'noBell' && id === 'bellmetal') return false;
     if (id === 'whetstone') return G.towers.some(function (q) { return q.level < 2; });
     if (id === 'tar') return hasTower(G, 'net');
     if (id === 'fuse') return hasTower(G, 'mortar');
@@ -815,7 +828,7 @@
       var i = Math.floor(rng() * pool.length), id = pool[i];
       if (FLOTSAM[id].kind === 'bargain' && bargain) { pool.splice(i, 1); continue; }
       if (FLOTSAM[id].kind === 'bargain') bargain = true;
-      var gift = id === 'driftwood' ? G.towerSet.filter(function (q) { return TOWER_DEFS[q].cost <= 100 && q !== 'kelp'; }) : null;
+      var gift = id === 'driftwood' ? G.towerSet.filter(function (q) { return TOWER_DEFS[q].cost <= 100 && q !== 'kelp' && !(G.nightDef && G.nightDef.challenge && G.nightDef.challenge.kind === 'noTower' && G.nightDef.challenge.type === q); }) : null;
       cards.push({ id: id, type: gift && gift.length ? gift[Math.floor(rng() * gift.length)] : null });
       pool.splice(i, 1);
     }
@@ -826,6 +839,7 @@
     var o = G.offer; if (!o || !o.cards[idx]) return false;
     var c = o.cards[idx], id = c.id;
     G.fSeen[id] = true; G.offer = null; G.st.flot = (G.st.flot || 0) + 1;
+    o.cards.forEach(function (q, qi) { if (qi !== idx) (G.fDeclined = G.fDeclined || {})[q.id] = true; }); // a card turned down is not offered again tonight
     if (id !== 'salvage') (G.held = G.held || []).push({ id: id, type: c.type || null });
     switch (id) {
       case 'salvage': G.shells += 90; break;
@@ -900,8 +914,11 @@
   function hpScale(G) {
     return (G.thickUntil >= G.wave && G.thickUntil ? 1.3 : 1) * (G.night && HPM[G.night] || 1) * (1 + G.hpGrow * (G.wave - 1) + G.hpGrow2 * (G.wave - 1) * (G.wave - 1)) * G.hpMul * (G.storm ? STORM.base + STORM.perWave * Math.max(0, G.wave - (G.night === 12 ? STORM.from : Math.max(3, G.total - STORM.lead))) : 1);
   }
+  // Boss nights: the danger was almost all on the last wave. Middle waves get tougher fog and the whale a little less health.
+  var BOSS_SPREAD = { 20: { mid: 1.2, boss: 0.78 }, 28: { mid: 1.2, boss: 0.78 } };
   function mkEnemy(G, type, route, s0) {
-    var d = ENEMY_DEFS[type], sc = hpScale(G), hp;
+    var d = ENEMY_DEFS[type], sc = hpScale(G), hp, bs = G.night && BOSS_SPREAD[G.night];
+    if (bs) sc *= d.boss ? bs.boss : (G.wave >= 3 && G.wave < G.total ? bs.mid : 1);
     if (d.boss && G.hpGrow2) sc = 1 + (sc - 1) * 0.5; // campaign nights: late waves get tough fog, but the giant only half as much
     hp = d.hp * sc;
     var e = {
@@ -919,7 +936,7 @@
     var e = mkEnemy(G, type, G.tide === 'high' ? 'high' : 'low', G.night ? 1.6 : 0); // campaign fog starts 1.6 tiles in: the first shot lands sooner
     if (!G.seen[type]) { G.seen[type] = true; ev(G, { k: 'first', type: type }); }
     // Night 1 tutorial: the first Wisp is sturdy and quick enough to slip past the Harpoons, so the player reaches for the beam in wave 1
-    if (G.tutorial && G.night === 1 && G.wave === 1 && !G.slipper) { G.slipper = true; e.hp = e.maxhp = e.hp * 5; e.speedMul = 1.25; e.slipper = true; }
+    if (G.tutorial && G.night === 1 && G.wave === 1 && !G.slipper) { G.slipper = true; e.hp = e.maxhp = e.hp * 5; e.slipper = true; }
     if (d.boss) { G.shake = Math.max(G.shake, 0.6); ev(G, { k: 'boss' }); }
     return e;
   }
@@ -1390,6 +1407,12 @@
     }
     ev(G, { k: 'clear', w: w, bonus: bonus, early: !!early });
   }
+  // At most three Flotsam offers a night, on the first, middle and last tide turns (only campaign nights have a fixed number of turns)
+  function offerTurn(G) {
+    var td = G.nightDef && (G.nightDef.tides || 'LLLHHHLLLHHHLLL'); if (!td || G.daily || G.endless) return true;
+    var n = 0, i; for (i = 1; i < td.length; i++) if (td.charAt(i) !== td.charAt(i - 1)) n++;
+    return G.tideTurns === 1 || G.tideTurns === Math.ceil(n / 2) || G.tideTurns >= n;
+  }
   function endWave(G) {
     var w = G.wave;
     payClear(G, w, false);
@@ -1398,7 +1421,7 @@
     var nt = tideFor(G, w + 1);
     if (nt !== G.tide) {
       G.tide = nt; G.tideTurns++; G.haul = G.meta.netloftB ? 2 : 1; G.turnHold = true; ev(G, { k: 'tide', tide: nt });
-      if ((G.night >= 4 || G.daily || G.endless) && !G.noOffers) { var cards = makeOffer(G); if (cards.length) { G.offer = { cards: cards }; ev(G, { k: 'offer' }); } }
+      if ((G.night >= 4 || G.daily || G.endless) && !G.noOffers && offerTurn(G)) { var cards = makeOffer(G); if (cards.length) { G.offer = { cards: cards }; ev(G, { k: 'offer' }); } }
     }
     var manual = (w + 1) === 1 || (G.tutorial && w + 1 <= 3);
     G.countdownOn = !manual; G.countdown = COUNTDOWN;
@@ -1428,6 +1451,7 @@
     G.phase = 'prep'; G.countdownOn = false; G.countdown = 0;
     G.beam.heat = 0; G.beam.over = false; G.beam.want = false; G.beam.on = false; G.beam.auto = false; G.beam.autoOn = true;
     for (var k = 0; k < G.lampLit.length; k++) G.lampLit[k] = true;
+    G.banks.length = 0; // a fog bank from the lost wave does not carry over
     ev(G, { k: 'rewind' });
     return true;
   }
@@ -1459,7 +1483,7 @@
     LAMPS: LAMPS, LAMP_POS: LAMP_POS, ROUTES: ROUTES, ROUTE: ROUTE, TOWER_DEFS: TOWER_DEFS, TOWER_ORDER: TOWER_ORDER,
     ENEMY_DEFS: ENEMY_DEFS, UPGRADES: UPGRADES, KEEPER_TREE: KEEPER_TREE, DAILY_RULES: DAILY_RULES, WAVES: WAVES,
     mulberry: mulberry, hashStr: hashStr, pointAt: pointAt, isRouteCell: isRouteCell, terrain: terrain,
-    newGame: newGame, step: step, place: place, upgrade: upgrade, sell: sell, startWave: startWave, pickFlotsam: pickFlotsam, heldCards: heldCards, makeOffer: makeOffer, FLOTSAM: FLOTSAM, FLOTSAM_ORDER: FLOTSAM_ORDER, haul: haul, haulReady: haulReady, castFlash: castFlash, castSpot: castSpot, SPOT: SPOT, castBell: castBell, bellReady: bellReady, canCallEarly: canCallEarly, FLASH: FLASH, BELL: BELL, EARLY: EARLY,
+    newGame: newGame, step: step, place: place, upgrade: upgrade, sell: sell, startWave: startWave, pickFlotsam: pickFlotsam, goalAlive: goalAlive, heldCards: heldCards, goalAlive: goalAlive, makeOffer: makeOffer, FLOTSAM: FLOTSAM, FLOTSAM_ORDER: FLOTSAM_ORDER, haul: haul, haulReady: haulReady, castFlash: castFlash, castSpot: castSpot, SPOT: SPOT, castBell: castBell, bellReady: bellReady, canCallEarly: canCallEarly, FLASH: FLASH, BELL: BELL, EARLY: EARLY,
     setBeam: setBeam, canPlace: canPlace, cellAllows: cellAllows, towerCost: towerCost, upgradeCost: upgradeCost,
     sellValue: sellValue, towerRange: towerRange, tideFor: tideFor, tideTurnsIn: tideTurnsIn, lvl: lvl,
     canRewind: canRewind, rewindTarget: rewindTarget, rewind: rewind, result: result, shareText: shareText, challengeText: challengeText, challengeMet: challengeMet,

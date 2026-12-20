@@ -152,9 +152,9 @@
         break;
       case 'hit': for (i = 0; i < 4; i++) R.addPart(e.x, e.y, rnd(-1.5, 1.5), rnd(-1.5, 1.5), 0.25, 0.05, '#FFF4DC', false); break;
       case 'burst': R.addFx('burst', e.x, e.y, e.r, 0.45); break;
-      case 'flash': R.addFx('ring', e.x, e.y, e.r || 1.3, 0.3); break;
+      case 'flash': R.addFx('spotwarn', e.x, e.y, e.r || 1.3, 0.3); break;
       case 'lburst':
-        R.addFx('ring', e.x, e.y, e.r, 0.6); R.addFx('burst', e.x, e.y, e.r * 0.9, 0.5);
+        R.addFx('spotland', e.x, e.y, e.r, 0.55);
         for (i = 0; i < 10; i++) R.addPart(e.x, e.y, rnd(-2.2, 2.2), rnd(-2.2, 2.2), 0.5, 0.07, '#FFF0B8', true);
         if (e.n >= 4) R.addText(e.x, e.y - 0.8, 'x' + e.n, '#FFE9A0', 24);
         break;
@@ -586,6 +586,19 @@
       } else if (f.kind === 'snare') {
         ctx.globalAlpha = 1 - k; ctx.strokeStyle = '#46C77E'; ctx.lineWidth = Math.max(2, T * 0.07);
         ctx.beginPath(); ctx.arc(x, y + T * 0.2, T * (0.7 - 0.35 * k), 0, 6.283); ctx.stroke();
+      } else if (f.kind === 'spotwarn') {
+        // the delay before the burst lands: the real circle, drawn at its true radius, with a shrinking inner pulse
+        ctx.globalAlpha = 0.9; ctx.strokeStyle = '#FFE9A0'; ctx.lineWidth = Math.max(2, T * 0.06); ctx.setLineDash([T * 0.18, T * 0.12]);
+        ctx.beginPath(); ctx.arc(x, y, f.r * T, 0, 6.283); ctx.stroke(); ctx.setLineDash([]);
+        ctx.globalAlpha = 0.5; ctx.lineWidth = Math.max(2, T * 0.04);
+        ctx.beginPath(); ctx.arc(x, y, f.r * T * (1 - k), 0, 6.283); ctx.stroke();
+      } else if (f.kind === 'spotland') {
+        // the landing: a light-filled disc exactly as wide as the burst, fading out
+        var gr = ctx.createRadialGradient(x, y, 0, x, y, f.r * T);
+        gr.addColorStop(0, 'rgba(255,250,215,' + (0.85 * (1 - k)).toFixed(3) + ')'); gr.addColorStop(0.7, 'rgba(255,225,140,' + (0.5 * (1 - k)).toFixed(3) + ')'); gr.addColorStop(1, 'rgba(255,200,100,' + (0.3 * (1 - k)).toFixed(3) + ')');
+        ctx.globalAlpha = 1; ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x, y, f.r * T, 0, 6.283); ctx.fill();
+        ctx.globalAlpha = 1 - k; ctx.strokeStyle = '#FFF0B8'; ctx.lineWidth = Math.max(2, T * 0.07);
+        ctx.beginPath(); ctx.arc(x, y, f.r * T, 0, 6.283); ctx.stroke();
       } else if (f.kind === 'ring') {
         var rs = f.r * 2.0 * T * (0.25 + 0.75 * k);
         ctx.globalAlpha = (1 - k) * 0.85; ctx.drawImage(Art.spr['fx-bell-ring'], x - rs / 2, y - rs / 2, rs, rs);
@@ -667,8 +680,19 @@
         ctx.strokeStyle = 'rgba(255,225,120,' + (0.5 + 0.5 * pulse).toFixed(2) + ')'; ctx.lineWidth = 3;
         ctx.beginPath(); ctx.arc(t.x * T, (t.y - 0.05) * T, T * (0.55 + 0.08 * pulse), 0, 6.283); ctx.stroke();
       }
-    } else if (ui.hint === 'beam') {
-      var cx = 5.6 * T, cy = 5 * T, k = (now * 0.8) % 1;
+    }
+    if (ui.aim && G.phase === 'wave' && G.ab.charges >= 1) { // a finger held on the sea: the circle the burst will cover
+      ctx.strokeStyle = 'rgba(255,240,180,0.85)'; ctx.lineWidth = 2.5; ctx.setLineDash([T * 0.18, T * 0.12]);
+      ctx.beginPath(); ctx.arc(ui.aim.tx * T, ui.aim.ty * T, (G.fl ? G.fl.r : 1.3) * T, 0, 6.283); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(255,240,180,0.12)'; ctx.fill();
+    }
+    if (ui.hint === 'beam') {
+      // the marker sits on the clump of fog the tutorial sends (the lead six), at the burst's true size
+      var lead = G.enemies.slice().sort(function (a, b) { return b.s - a.s; }).slice(0, 6), mx = 5.6, my = 5;
+      if (lead.length >= 3) { mx = 0; my = 0; lead.forEach(function (q) { mx += q.x / lead.length; my += q.y / lead.length; }); }
+      var cx = mx * T, cy = my * T, k = (now * 0.8) % 1;
+      ctx.strokeStyle = 'rgba(255,240,180,0.55)'; ctx.lineWidth = 2; ctx.setLineDash([T * 0.18, T * 0.12]);
+      ctx.beginPath(); ctx.arc(cx, cy, (G.fl ? G.fl.r : 1.3) * T, 0, 6.283); ctx.stroke(); ctx.setLineDash([]);
       ctx.strokeStyle = 'rgba(255,240,180,' + (1 - k).toFixed(2) + ')'; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(cx, cy, T * (0.3 + k * 0.7), 0, 6.283); ctx.stroke();
       ctx.fillStyle = 'rgba(255,240,180,0.9)'; ctx.beginPath(); ctx.arc(cx, cy, T * 0.16, 0, 6.283); ctx.fill();
