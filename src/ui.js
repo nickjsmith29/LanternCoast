@@ -153,6 +153,8 @@
       $('up-l').textContent = uc === null ? 'Max' : 'Upgrade';
       $('b-up').querySelector('.co').style.display = uc === null ? 'none' : 'flex';
     }
+    var hr = LC.haulReady(G);
+    setCls($('b-haul'), 'hide', !hr, 'haulh');
     var uc2 = LC.upgradeCost(G, t);
     var dis = uc2 === null || G.shells < uc2;
     if (cache.upDis !== dis) { cache.upDis = dis; $('b-up').disabled = dis; }
@@ -325,6 +327,13 @@
   UI.tryPlace = function (c, r) {
     var G = App.G, ui = App.ui;
     if (!ui.placing) return;
+    if (ui.hauling) {
+      var ht = ui.hauling;
+      if (LC.haul(G, ht, c, r)) { ui.hauling = null; ui.placing = null; ui.selected = ht; LCA.play('place'); LCA.haptic('build'); }
+      else if (c >= 0 && r >= 0 && c < LC.COLS && r < LC.ROWS && G.grid[r][c] === ht) { ui.hauling = null; ui.placing = null; ui.selected = ht; }
+      else { UI.toast('Cannot haul there', 'warn', 1200); }
+      return;
+    }
     var type = ui.placing, res = LC.canPlace(G, type, c, r);
     if (res.ok) {
       LC.place(G, type, c, r);
@@ -339,6 +348,7 @@
     }
   };
   function chooseCard(type) {
+    App.ui.hauling = null;
     var G = App.G, ui = App.ui;
     ui.selected = null; ui.lensOpen = false;
     ui.placing = ui.placing === type ? null : type;
@@ -797,7 +807,7 @@
     document.body.classList.remove('dawn', 'dusk'); ui.slowUntil = 0;
     G.lit = d.upgrades;
     App.G = G;
-    ui.placing = null; ui.selected = null; ui.hover = null; ui.hint = null; ui.paused = false; ui.lensOpen = false; down = null;
+    ui.hauling = null; ui.placing = null; ui.selected = null; ui.hover = null; ui.hint = null; ui.paused = false; ui.lensOpen = false; down = null;
     LCR.clearFx();
     LCR.beamRGB = Camp.won(10) ? '190,224,255' : null; // Night 10 reward: moonlight lamp
     UI.closeOverlay(); UI.messagesReset(); UI.hideBubble(); $('tops').querySelectorAll('.pill').forEach(function (n) { n.remove(); });
@@ -899,6 +909,11 @@
     $('b-up').addEventListener('click', function () {
       var G = App.G, t = App.ui.selected;
       if (t && LC.upgrade(G, t)) { cache.tkey = null; }
+    });
+    $('b-haul').addEventListener('click', function () {
+      var t = App.ui.selected; if (!t || !LC.haulReady(App.G)) return;
+      App.ui.hauling = t; App.ui.placing = t.type; App.ui.selected = null; App.ui.hover = null;
+      UI.toast('Haul: tap where to move it (free, once per tide)', 'tide', 2400);
     });
     $('b-sell').addEventListener('click', function () {
       var G = App.G, t = App.ui.selected;

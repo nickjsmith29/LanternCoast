@@ -4,7 +4,7 @@
 
   var COLS = 8, ROWS = 13, TOTAL_WAVES = 15, COUNTDOWN = 8;
   var MAP = [
-    'DDDDDDDD', 'WWWWWWWW', 'SSSRSWWK', 'SSSSSWWW', 'SSSSSWWK', 'SRSSSKWW', 'SSSSSWWW',
+    'DDDDDDDD', 'WWWWWWWW', 'SSSRSWWK', 'SSSSSWWK', 'SSSSSWWK', 'SRSSSKWR', 'SSSSSWWW',
     'GGGGGGGG', 'GGGGGGGG', 'GHGGGGGG', 'GGGGGGLL', 'HGGGHGLL', 'GHGGGHGG'
   ];
   var HOUSES = [[1, 9], [0, 11], [4, 11], [1, 12], [5, 12]]; // [col,row]
@@ -424,7 +424,7 @@
   var FOG_SPEED = 1.1; // all fog moves 10% faster than the ENEMY_DEFS speeds (shorter waves, less dead time)
   var DOUSE = 5, BANK_T = 5, HIDDEN_REVEAL = 3, FOGBANK = 1.5; // the last wave of a night is a fog bank: 1.5x the fog
   // Keeper's abilities: Beam Flash (tap) and Storm Bell (button)
-  var FLASH = { dur: 2.5, half: 13, dps: 24, charges: 2, recharge: 7, reveal: 3 };
+  var FLASH = { dur: 2.5, half: 13, dps: 20, charges: 2, recharge: 7, reveal: 3 };
   var BELL = { stun: 2.5, reveal: 5, cooldown: 50 };
   var EARLY = { perSec: 3, maxPrep: 30, waveBase: 15, waveMax: 40, cdCut: 5 };
 
@@ -518,7 +518,7 @@
       nextId: 1, countdown: 0, countdownOn: false, countdownHold: false,
       beam: { want: false, on: false, auto: false, autoOn: true, angle: -Math.PI / 2, heat: 0, over: false },
       ab: { charges: FLASH.charges, rech: 0, end: 0, power: 1, bell: 0, bellOK: nightDef ? nightDef.n >= 4 : true, keeper: !!opts.keeper },
-      banks: [], rtScale: 1, dmgT: 0, dmgAb: 0, waveN: 0, waveK0: 0,
+      haul: 1, banks: [], rtScale: 1, dmgT: 0, dmgAb: 0, waveN: 0, waveK0: 0,
       waves: buildWaves(daily, nightDef && nightDef.classic ? null : nightDef), snaps: [], rewound: false, wavesCleared: 0,
       leaks: 0, kills: 0, lampLit: LAMPS.map(function () { return true; }),
       clearedFlags: [], noEvents: !!opts.noEvents, waveT: 0,
@@ -608,6 +608,19 @@
     ev(G, { k: 'upgrade', t: t });
     return true;
   }
+  // Haul: once per tide turn (and once at the start), move one tower to any legal cell for free, in the build phase
+  function haulReady(G) { return G.haul > 0 && G.phase === 'prep'; }
+  function haul(G, t, c, r) {
+    if (!haulReady(G) || G.towers.indexOf(t) < 0 || (c === t.c && r === t.r)) return false;
+    var oc = t.c, orr = t.r, sh = G.shells;
+    G.grid[orr][oc] = null; G.shells = 1e9;
+    var res = canPlace(G, t.type, c, r);
+    G.shells = sh;
+    if (!res.ok) { G.grid[orr][oc] = t; return false; }
+    G.grid[r][c] = t; t.c = c; t.r = r; t.x = c + 0.5; t.y = r + 0.5; t.flash = 1; t.doused = 0; G.haul = 0;
+    ev(G, { k: 'haul', t: t });
+    return true;
+  }
   function sell(G, t) {
     var v = sellValue(t);
     G.shells += v;
@@ -655,7 +668,7 @@
   }
 
   // per-night fog HP multiplier on top of hpGrow (core-fun retune: abilities made the old numbers too soft)
-  var HPM = { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1.15, 6: 1.15, 7: 0.9, 8: 1.1, 9: 1.15, 10: 1.15, 11: 1.05, 12: 1.1 };
+  var HPM = { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1.0, 6: 1.05, 7: 0.85, 8: 0.95, 9: 1.05, 10: 1.05, 11: 0.95, 12: 1.0 };
   if (typeof process !== 'undefined' && process.env && process.env.LC_HPM) { try { Object.assign(HPM, JSON.parse(process.env.LC_HPM)); } catch (e) { /* tuning only */ } }
   function hpScale(G) {
     return (G.night && HPM[G.night] || 1) * (1 + G.hpGrow * (G.wave - 1) + G.hpGrow2 * (G.wave - 1) * (G.wave - 1)) * G.hpMul * (G.storm ? STORM.base + STORM.perWave * Math.max(0, G.wave - STORM.from) : 1);
@@ -799,7 +812,7 @@
     // Clockwork Keeper (optional): with both charges full, one weak Flash at the lead fog
     if (a.keeper && live && a.charges >= FLASH.charges && G.t >= a.end) {
       var tg = autoTarget(G);
-      if (tg) castFlash(G, Math.atan2(tg.y - LAMP_POS.y, tg.x - LAMP_POS.x), 0.6);
+      if (tg && tg.s / tg.R.len > 0.4) castFlash(G, Math.atan2(tg.y - LAMP_POS.y, tg.x - LAMP_POS.x), 0.4);
     }
     b.on = live && G.t < a.end; b.heat = 0; b.over = false;
     for (i = 0; i < G.enemies.length; i++) G.enemies[i].beamSlow = false;
@@ -1136,7 +1149,7 @@
     if (w >= G.total) { G.phase = 'victory'; ev(G, { k: 'victory' }); return; }
     G.phase = 'prep';
     var nt = tideFor(G, w + 1);
-    if (nt !== G.tide) { G.tide = nt; ev(G, { k: 'tide', tide: nt }); }
+    if (nt !== G.tide) { G.tide = nt; G.haul = 1; ev(G, { k: 'tide', tide: nt }); }
     var manual = (w + 1) === 1 || (G.tutorial && w + 1 <= 3);
     G.countdownOn = !manual; G.countdown = COUNTDOWN;
   }
@@ -1192,7 +1205,7 @@
     LAMPS: LAMPS, LAMP_POS: LAMP_POS, ROUTES: ROUTES, ROUTE: ROUTE, TOWER_DEFS: TOWER_DEFS, TOWER_ORDER: TOWER_ORDER,
     ENEMY_DEFS: ENEMY_DEFS, UPGRADES: UPGRADES, DAILY_RULES: DAILY_RULES, WAVES: WAVES,
     mulberry: mulberry, hashStr: hashStr, pointAt: pointAt, isRouteCell: isRouteCell, terrain: terrain,
-    newGame: newGame, step: step, place: place, upgrade: upgrade, sell: sell, startWave: startWave, castFlash: castFlash, castBell: castBell, bellReady: bellReady, canCallEarly: canCallEarly, FLASH: FLASH, BELL: BELL, EARLY: EARLY,
+    newGame: newGame, step: step, place: place, upgrade: upgrade, sell: sell, startWave: startWave, haul: haul, haulReady: haulReady, castFlash: castFlash, castBell: castBell, bellReady: bellReady, canCallEarly: canCallEarly, FLASH: FLASH, BELL: BELL, EARLY: EARLY,
     setBeam: setBeam, canPlace: canPlace, cellAllows: cellAllows, towerCost: towerCost, upgradeCost: upgradeCost,
     sellValue: sellValue, towerRange: towerRange, tideFor: tideFor, tideTurnsIn: tideTurnsIn, lvl: lvl,
     canRewind: canRewind, rewindTarget: rewindTarget, rewind: rewind, result: result, shareText: shareText, challengeText: challengeText, challengeMet: challengeMet,

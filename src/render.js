@@ -613,6 +613,14 @@
         ctx.strokeRect(c * T + 3, r * T + 3, T - 6, T - 6);
       }
     }
+    if (type === 'kelp') { // kelp: gold ring where both tides' routes cross, red dot where sand floods at high tide
+      for (r = 0; r < ROWS; r++) for (c = 0; c < COLS; c++) {
+        if (!LC.cellAllows(G, 'kelp', c, r)) continue;
+        var both = LC.ROUTE.low.cells[r * COLS + c] && LC.ROUTE.high.cells[r * COLS + c];
+        if (both) { ctx.strokeStyle = 'rgba(255,214,90,0.95)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(c * T + T / 2, r * T + T / 2, T * 0.3, 0, 6.283); ctx.stroke(); }
+        else if (LC.terrain(c, r) === 'S') { ctx.fillStyle = 'rgba(255,90,90,0.9)'; ctx.beginPath(); ctx.arc(c * T + T * 0.8, r * T + T * 0.2, T * 0.09, 0, 6.283); ctx.fill(); }
+      }
+    }
     var h = ui.hover;
     if (h && h.c >= 0 && h.c < COLS && h.r >= 0 && h.r < ROWS) {
       var res = LC.canPlace(G, type, h.c, h.r), ok2 = res.ok;

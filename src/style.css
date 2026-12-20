@@ -359,3 +359,5 @@ img.sil{filter:brightness(0) opacity(.55)}
 .dcal .dots i{width:11px;height:11px;border-radius:50%;background:#27345a;border:1.5px solid #0A1226}
 .dcal .dots i.on{background:#ffd25a;box-shadow:0 0 6px rgba(255,210,90,.7)}
 .dcal .dots i.today{outline:2px solid #ffe9b0;outline-offset:1px}
+
+#b-haul.hide{display:none}

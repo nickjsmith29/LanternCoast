@@ -324,6 +324,16 @@ const dz = await page.evaluate(() => {
 });
 check(dz.before && !dz.after && dz.hid && dz.cleared, 'Storm Bell relights doused towers and clears fog banks; fog inside a bank cannot be targeted');
 
+// ---- core fun: Haul
+const hz = await page.evaluate(() => {
+  LCUI.startRun('night', 5, { quiet: true }); LCUI.closeOverlay(); const G = App.G; G.shells = 900;
+  const t = LC.place(G, 'harpoon', 4, 9); const ready0 = LC.haulReady(G);
+  const bad = LC.haul(G, t, 3, 8); // route cell: not legal
+  const ok = LC.haul(G, t, 6, 9); const again = LC.haul(G, t, 4, 9);
+  return { ready0, bad, ok, again, at: [t.c, t.r], left: G.haul };
+});
+check(hz.ready0 && !hz.bad && hz.ok && !hz.again && hz.at[0] === 6 && hz.left === 0, 'Haul moves one tower for free to a legal cell, once, and refuses illegal cells');
+
 check(errors.length === 0, 'no console/page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 await browser.close();
 console.log(fail ? 'SMOKE FAILED (' + fail + ')' : 'SMOKE PASSED', tag);
