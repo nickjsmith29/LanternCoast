@@ -106,7 +106,8 @@
     return '';
   }
   function nextDesc(t) {
-    if (t.level >= 2) return 'Max level';
+    if (t.level >= 2) return LC.lvl(t).name ? LC.lvl(t).name + ': ' + LC.lvl(t).bd : 'Max level';
+    if (t.level === 1 && LC.TOWER_DEFS[t.type].alt) return 'Final form, pick one: ' + LC.TOWER_DEFS[t.type].levels[2].name + ' or ' + LC.TOWER_DEFS[t.type].alt.name;
     var n = LC.TOWER_DEFS[t.type].levels[t.level + 1], p = LC.TOWER_DEFS[t.type].levels[t.level], bits = [];
     if (n.dmg !== p.dmg) bits.push('dmg ' + n.dmg);
     if (n.rate !== p.rate) bits.push(n.rate + '/s');
@@ -150,7 +151,7 @@
       $('sell-c').textContent = '+' + LC.sellValue(t);
       var uc = LC.upgradeCost(G, t);
       $('up-c').textContent = uc === null ? '' : uc;
-      $('up-l').textContent = uc === null ? 'Max' : 'Upgrade';
+      $('up-l').textContent = uc === null ? 'Max' : t.level === 1 && def.alt ? 'Choose' : 'Upgrade';
       $('b-up').querySelector('.co').style.display = uc === null ? 'none' : 'flex';
     }
     var hr = LC.haulReady(G);
@@ -319,6 +320,7 @@
       case 'route': return 'The fog walks here';
       case 'needwater': return 'Buoys go on shallow water';
       case 'locked': return 'Not unlocked yet';
+      case 'cap': return 'Two Tide Mills per night';
       case 'needpath': return 'Kelp grows on the fog\'s route';
       case 'needsand': return 'Mills need dry sand';
       case 'decor': return 'A lamp post is here';
@@ -885,6 +887,30 @@
     cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   }
   // called every frame: long-press -> beam on tower tiles
+  // final upgrade: pick one of two capstones (the sim's upgrade(G, t, branch))
+  UI.showBranch = function (t) {
+    var G = App.G, def = LC.TOWER_DEFS[t.type], cost = LC.upgradeCost(G, t), opts = [def.levels[2], def.alt], html = '<div class="modal br"><h2>Choose a final form</h2><p class="sub">' + def.name + ' \u00B7 ' + cost + ' shells. Both cost the same.</p><div class="brs">';
+    opts.forEach(function (o, i) {
+      var bits = [];
+      if (o.dmg) bits.push('dmg ' + o.dmg);
+      if (o.rate) bits.push(o.rate + '/s');
+      if (o.pulse) bits.push('every ' + o.pulse + 's');
+      if (o.period) bits.push('every ' + o.period + 's');
+      if (o.splash) bits.push('splash ' + o.splash);
+      if (o.slow) bits.push('slow ' + Math.round(o.slow * 100) + '%');
+      if (o.buff) bits.push('+' + Math.round(o.buff * 100) + '% neighbors');
+      if (o.income) bits.push('+' + o.income + ' shells');
+      if (o.snare) bits.push('snare ' + o.snare + 's');
+      if (o.push) bits.push('push ' + o.push);
+      html += '<button class="brb" data-i="' + i + '"' + (G.shells < cost ? ' disabled' : '') + '>' + ic('tower-' + t.type, 'ti') + '<b>' + o.name + '</b><span>' + o.bd + '</span><small>' + bits.join(' \u00B7 ') + '</small></button>';
+    });
+    html += '</div><button class="btn dim" id="br-x">Not now</button></div>';
+    overlay(html);
+    Array.prototype.forEach.call($('overlay').querySelectorAll('button[data-i]'), function (b) {
+      b.addEventListener('click', function (ev) { ev.stopPropagation(); if (LC.upgrade(G, t, +b.getAttribute('data-i'))) { cache.tkey = null; } UI.closeOverlay(); LCA.play('upgrade'); });
+    });
+    on('#br-x', function () { UI.closeOverlay(); });
+  };
   UI.tick = function () {
     // Night 1: show the signature verb in wave 1, as soon as the sturdy Wisp is on the board
     var G0 = App.G;
@@ -908,6 +934,7 @@
     $('b-next').addEventListener('click', function () { LCA.unlock(); UI.callWave(); });
     $('b-up').addEventListener('click', function () {
       var G = App.G, t = App.ui.selected;
+      if (t && t.level === 1 && LC.TOWER_DEFS[t.type].alt) { UI.showBranch(t); return; } // the last upgrade is a choice of two
       if (t && LC.upgrade(G, t)) { cache.tkey = null; }
     });
     $('b-haul').addEventListener('click', function () {

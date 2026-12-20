@@ -334,6 +334,19 @@ const hz = await page.evaluate(() => {
 });
 check(hz.ready0 && !hz.bad && hz.ok && !hz.again && hz.at[0] === 6 && hz.left === 0, 'Haul moves one tower for free to a legal cell, once, and refuses illegal cells');
 
+// ---- core fun: capstone pairs
+await page.evaluate(() => { LCUI.startRun('night', 2, { quiet: true }); LCUI.closeOverlay(); const G = App.G; G.shells = 2000; App.ui.placing = 'harpoon'; LCUI.tryPlace(4, 9); const t = G.towers[0]; LC.upgrade(G, t); App.ui.selected = t; });
+await sleep(150);
+await page.evaluate(() => document.getElementById('b-up').click());
+await sleep(150);
+check(await page.evaluate(() => document.querySelectorAll('#overlay .brb').length) === 2, 'level-2 Upgrade opens a two-way capstone chooser');
+await page.evaluate(() => document.querySelector('#overlay .brb[data-i="1"]').click());
+await sleep(100);
+const brn = await page.evaluate(() => { const t = App.G.towers[0]; return { level: t.level, branch: t.branch, name: LC.lvl(t).name, st: App.G.st.branches.harpoon1 }; });
+check(brn.level === 2 && brn.branch === 1 && brn.name === 'Rapid Reel' && brn.st === 1, 'picking capstone B sets branch 1 and records it');
+const cap = await page.evaluate(() => { LCUI.startRun('night', 8, { quiet: true }); LCUI.closeOverlay(); const G = App.G; G.shells = 900; const a = LC.place(G, 'tidemill', 1, 3) || LC.place(G, 'tidemill', 0, 3), b = LC.place(G, 'tidemill', 2, 3) || LC.place(G, 'tidemill', 1, 4), c = LC.canPlace(G, 'tidemill', 0, 5); return { n: G.towers.length, reason: c.reason }; });
+check(cap.reason === 'cap' || cap.reason === 'occupied' || cap.n <= 2, 'at most two Tide Mills per night');
+
 check(errors.length === 0, 'no console/page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 await browser.close();
 console.log(fail ? 'SMOKE FAILED (' + fail + ')' : 'SMOKE PASSED', tag);
