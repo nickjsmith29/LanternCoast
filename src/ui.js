@@ -477,7 +477,8 @@
         }
         break;
       case 'wave': if (e.bank) { UI.big('A fog bank rolls in'); LCA.play('boss'); } break;
-      case 'offer': setTimeout(function () { if (App.G && App.G.offer && !App.ui.overlayOpen) UI.showOffer(); }, 450); break;
+      case 'offer': // Flotsam waits until a tip bubble (the first-flood tip) has been read
+        (function wait(n) { setTimeout(function () { if (!(App.G && App.G.offer && !App.ui.overlayOpen)) return; var bb = $('bubble'); if (bb && bb.classList.contains('show') && n < 40) return wait(n + 1); UI.showOffer(); }, n ? 400 : 450); })(0); break;
       case 'picked': LCA.play('upgrade'); break;
       case 'flash': LCA.play('tap'); break;
       case 'lburst': LCA.play('burst'); if (e.n >= 4) LCA.haptic('life'); break;

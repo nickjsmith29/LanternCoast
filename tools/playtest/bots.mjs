@@ -97,7 +97,7 @@ export function beamTick(G, st, rng, mode) {
     const bm = st.bm || (st.bm = { next: 0 });
     if (!flashing && ab.charges >= 1 && G.t >= bm.next && nowLead) {
       const tgt = boss || nowLead;
-      LC.castFlash(G, aimAt(tgt, G, 1.0) + (rng() - 0.5) * 0.25);
+      LC.castSpot(G, tgt.x + gauss(rng) * 0.5, tgt.y + gauss(rng) * 0.5); // a tap near the lead fog, about half a tile off
       bm.next = G.t + 4 + rng() * 4;
     }
     if (G.ab.bellOK && ab.bell <= 0 && prog(lead) > 0.8 && rng() < 0.5 * 0.5) LC.castBell(G);
@@ -118,7 +118,7 @@ export function beamTick(G, st, rng, mode) {
     bm.prev = seen ? { x: seen.x, y: seen.y } : null;
     if (!seen) return;
     if (!flashing && ab.charges >= 1 && G.t >= bm.next && (prog(seen) > 0.5 || panic || seen.d.boss)) {
-      LC.castFlash(G, lampAngle(aimPt.x, aimPt.y) + gauss(rng) * 0.25);
+      LC.castSpot(G, aimPt.x + gauss(rng) * 0.9, aimPt.y + gauss(rng) * 0.9); // taps where the lead was a moment ago, nearly a tile off
       bm.next = G.t + 3 + rng() * 3;
     }
     if (G.ab.bellOK && ab.bell <= 0 && (panic || (boss && prog(boss) > 0.5)) && rng() < 0.5) LC.castBell(G);

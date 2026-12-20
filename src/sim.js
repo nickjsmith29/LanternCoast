@@ -484,7 +484,7 @@
   ];
   var BEAM_BASE = { dps: 8, half: 13 };
   // Storm Tide: fog HP multiplier starts at base and climbs per wave after STORM.from; fog moves a little faster
-  var STORM = { base: 1.0, from: 11, perWave: 0.24, speed: 1.04, lives: 15 };
+  var STORM = { base: 1.0, from: 11, perWave: 0.17, lead: 6, speed: 1.04, lives: 15 };
   // every won night has a Storm variant: 15 lives, the late fog ramp (last 5 waves) and one restriction. The Long Night itself has none.
   var STORM_RULES = ['lean', 'swift', 'bounty'];
   function stormRule(n) { return n && n !== 12 ? STORM_RULES[n % STORM_RULES.length] : null; }
@@ -895,10 +895,10 @@
   }
 
   // per-night fog HP multiplier on top of hpGrow (core-fun retune: abilities made the old numbers too soft)
-  var HPM = { 1: 1, 2: 1.75, 3: 1.5, 4: 1.15, 5: 0.9, 6: 0.85, 7: 0.72, 8: 0.72, 9: 0.8, 10: 0.9, 11: 0.72, 12: 0.58, 13: 1.3, 14: 0.9, 15: 0.9, 16: 0.9, 17: 0.9, 18: 0.9, 19: 0.9, 20: 0.38, 21: 1.6, 22: 0.9, 23: 0.9, 24: 0.9, 25: 0.9, 26: 0.8, 27: 0.9, 28: 0.62 };
+  var HPM = { 1: 1, 2: 1.75, 3: 1.3, 4: 1.15, 5: 0.85, 6: 0.85, 7: 0.72, 8: 0.62, 9: 0.8, 10: 0.8, 11: 0.5, 12: 0.52, 13: 1.3, 14: 0.9, 15: 0.9, 16: 0.9, 17: 0.9, 18: 0.9, 19: 0.82, 20: 0.34, 21: 1.6, 22: 0.9, 23: 0.9, 24: 0.9, 25: 0.9, 26: 0.68, 27: 0.9, 28: 0.55 };
   if (typeof process !== 'undefined' && process.env && process.env.LC_HPM) { try { Object.assign(HPM, JSON.parse(process.env.LC_HPM)); } catch (e) { /* tuning only */ } }
   function hpScale(G) {
-    return (G.thickUntil >= G.wave && G.thickUntil ? 1.3 : 1) * (G.night && HPM[G.night] || 1) * (1 + G.hpGrow * (G.wave - 1) + G.hpGrow2 * (G.wave - 1) * (G.wave - 1)) * G.hpMul * (G.storm ? STORM.base + STORM.perWave * Math.max(0, G.wave - (G.night === 12 ? STORM.from : Math.max(3, G.total - 4))) : 1);
+    return (G.thickUntil >= G.wave && G.thickUntil ? 1.3 : 1) * (G.night && HPM[G.night] || 1) * (1 + G.hpGrow * (G.wave - 1) + G.hpGrow2 * (G.wave - 1) * (G.wave - 1)) * G.hpMul * (G.storm ? STORM.base + STORM.perWave * Math.max(0, G.wave - (G.night === 12 ? STORM.from : Math.max(3, G.total - STORM.lead))) : 1);
   }
   function mkEnemy(G, type, route, s0) {
     var d = ENEMY_DEFS[type], sc = hpScale(G), hp;
@@ -1422,7 +1422,7 @@
       G.towers.push(t); G.grid[o.r][o.c] = t;
     });
     // Second Tide adds 50 shells (100 with the Sea Wall B perk) so the retry can change something
-    G.shells = s.shells + (G.meta.seawallB ? 100 : 50); G.lens = s.lens || 0;
+    G.shells = s.shells + (G.meta.seawallB || G.storm ? 100 : 50); G.lens = s.lens || 0;
     G.lives = Math.max(s.lives, 8); G.wave = w - 1; G.wavesCleared = s.wavesCleared;
     G.tide = s.tide; G.tideAnim = s.tide === 'high' ? 1 : 0;
     G.phase = 'prep'; G.countdownOn = false; G.countdown = 0;

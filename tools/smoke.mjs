@@ -360,7 +360,9 @@ check(cap.reason === 'cap' || cap.reason === 'occupied' || cap.n <= 2, 'at most 
 
 // ---- core fun: Flotsam
 await page.evaluate(() => { LCUI.startRun('night', 10, { quiet: true }); LCUI.closeOverlay(); const G = App.G; G.shells = 500; App.ui.placing = 'harpoon'; LCUI.tryPlace(4, 9); G.wave = 2; G.phase = 'wave'; G.queue = []; G.enemies = []; });
-await sleep(900);
+await sleep(700);
+check(await page.evaluate(() => document.getElementById('bubble').classList.contains('show') ? document.querySelectorAll('#overlay .brb').length === 0 : true), 'the Flotsam card waits while a tip bubble is open');
+await page.evaluate(() => LCUI.hideBubble()); await sleep(1000);
 check(await page.evaluate(() => !!App.G.offer && document.querySelectorAll('#overlay .brb').length === 3), 'a tide turn washes up three Flotsam cards');
 const f0 = await page.evaluate(() => ({ s: App.G.shells, cd: App.G.countdown, n: App.G.wave }));
 await page.evaluate(() => document.querySelector('#overlay .brb[data-i="0"]').click());

@@ -417,3 +417,5 @@ body:has(#tops .pill) #pv{opacity:0}
 #shop .card .nm{font-size:11px;white-space:normal;line-height:1}
 #shop .card .tx{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
 #shop .card.sel{transform:none}
+#b-haul{background:linear-gradient(#b9e4ff,#5fa9e0);color:#0b2a44;box-shadow:0 3px 0 #0A1226}
+#b-haul[disabled]{background:#34456f;color:#8fa2cf;filter:saturate(.5)}
