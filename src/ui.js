@@ -232,7 +232,8 @@
     var nb = $('b-next'), can = G.phase === 'prep' || LC.canCallEarly(G), t1, t2 = '';
     if (G.phase === 'prep') {
       t1 = G.wave === 0 ? 'Start wave 1' : 'Call wave ' + (G.wave + 1);
-      if (G.countdownOn) t2 = 'in ' + Math.max(0, Math.ceil(G.countdown)) + 's \u00B7 +' + Math.min(LC.EARLY.maxPrep, Math.floor(G.countdown * LC.EARLY.perSec)) + ' shells';
+      if (G.countdownOn && G.turnHold) t2 = 'tap when ready \u00B7 +' + Math.min(LC.EARLY.maxPrep, Math.floor(G.countdown * LC.EARLY.perSec)) + ' shells';
+      else if (G.countdownOn) t2 = 'in ' + Math.max(0, Math.ceil(G.countdown)) + 's \u00B7 +' + Math.min(LC.EARLY.maxPrep, Math.floor(G.countdown * LC.EARLY.perSec)) + ' shells';
       else t2 = 'tap when ready';
     } else if (G.phase === 'wave') {
       if (LC.canCallEarly(G)) { t1 = 'Call wave ' + (G.wave + 1); t2 = '+' + Math.min(LC.EARLY.waveMax, LC.EARLY.waveBase + G.enemies.length) + ' shells, now'; }

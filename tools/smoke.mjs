@@ -418,6 +418,20 @@ check(errors.length === 0, 'no console/page errors' + (errors.length ? ': ' + er
   const bar = await page.evaluate(() => { const G = App.G; let bargains = 0; for (let k = 0; k < 40; k++) { G.attempt = k; G.offers = 0; const cs = LC.makeOffer ? LC.makeOffer(G) : []; bargains += cs.filter((c) => LC.FLOTSAM[c.id].kind === 'bargain').length; } return bargains; });
   check(bar === 0, 'no bargain Flotsam card is ever offered before Night 6 (' + bar + ')');
 }
+// ---- a build phase after a tide turn waits for the player
+{
+  const r = await page.evaluate(() => {
+    const G = LC.newGame({ seed: 5, night: 5, noEvents: true }); G.noOffers = true;
+    G.wave = 3; G.phase = 'wave'; G.queue = []; G.enemies = [];
+    for (let i = 0; i < 60 && G.phase !== 'prep'; i++) LC.step(G, 0.1);
+    const turned = G.tide === 'high' && G.phase === 'prep';
+    for (let i = 0; i < 400; i++) LC.step(G, 0.1); // 40 s with no tap
+    const held = G.phase === 'prep' && G.wave === 3;
+    LC.startWave(G); const started = G.phase === 'wave';
+    return { turned, held, started };
+  });
+  check(r.turned && r.held && r.started, 'a build phase after a tide turn never starts by itself (' + JSON.stringify(r) + ')');
+}
 // ---- Storm on every night: a medal chip on won nights, 15 lives and one restriction
 {
   await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3, 3: 3, 4: 1 }; LCS.data.stormWon = {}; LCUI.showNights(); });

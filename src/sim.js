@@ -868,7 +868,7 @@
       G.shells += Math.min(EARLY.waveMax, EARLY.waveBase + liveCount(G)); G.st.early++;
       G.ab.rech = Math.max(0, G.ab.rech - EARLY.cdCut); G.ab.bell = Math.max(0, G.ab.bell - EARLY.cdCut);
     } else if (G.countdownOn && G.countdown > 0) { G.shells += Math.min(EARLY.maxPrep, Math.floor(G.countdown * EARLY.perSec)); G.st.early++; G.ab.rech = Math.max(0, G.ab.rech - EARLY.cdCut); G.ab.bell = Math.max(0, G.ab.bell - EARLY.cdCut); }
-    G.countdownOn = false; G.countdown = 0;
+    G.countdownOn = false; G.countdown = 0; G.turnHold = false;
     G.snaps[w] = snapshot(G, w);
     G.wave = w; G.phase = 'wave'; G.waveT = 0;
     // build spawn queue
@@ -1344,7 +1344,7 @@
     // reap dead
     for (var i = G.enemies.length - 1; i >= 0; i--) if (G.enemies[i].dead) G.enemies.splice(i, 1);
     if (G.phase === 'wave' && !G.queue.length && !G.enemies.length) endWave(G);
-    else if (G.phase === 'prep' && G.countdownOn && !G.countdownHold && !G.offer) {
+    else if (G.phase === 'prep' && G.countdownOn && !G.countdownHold && !G.turnHold && !G.offer) {
       G.countdown -= dt * (G.rtScale || 1);
       if (G.countdown <= 0) startWave(G);
     }
@@ -1374,11 +1374,12 @@
     G.phase = 'prep';
     var nt = tideFor(G, w + 1);
     if (nt !== G.tide) {
-      G.tide = nt; G.tideTurns++; G.haul = G.meta.netloftB ? 2 : 1; ev(G, { k: 'tide', tide: nt });
+      G.tide = nt; G.tideTurns++; G.haul = G.meta.netloftB ? 2 : 1; G.turnHold = true; ev(G, { k: 'tide', tide: nt });
       if ((G.night >= 4 || G.daily || G.endless) && !G.noOffers) { var cards = makeOffer(G); if (cards.length) { G.offer = { cards: cards }; ev(G, { k: 'offer' }); } }
     }
     var manual = (w + 1) === 1 || (G.tutorial && w + 1 <= 3);
     G.countdownOn = !manual; G.countdown = COUNTDOWN;
+    if (manual) G.turnHold = false;
   }
 
   function setBeam(G, want, angle) { if (want && angle !== undefined) steerFlash(G, angle); }
