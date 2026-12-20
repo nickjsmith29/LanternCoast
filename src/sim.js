@@ -201,7 +201,7 @@
     fogwhale: { name: 'Fog Whale', hp: 1500, speed: 0.45, reward: 80, lives: 10, armor: 2, r: 0.8, size: 128, boss: true,
       desc: 'A giant. Costs 10 lives if it reaches the village.', tip: 'Hold the beam on it. Foghorns and Kelp only slow it; Nets help.' }
     ,
-    oldfog: { name: 'The Old Fog', hp: 3600, speed: 0.4, reward: 150, lives: 20, armor: 3, r: 0.95, size: 150, boss: true,
+    oldfog: { name: 'The Old Fog', hp: 3000, speed: 0.4, reward: 150, lives: 20, armor: 3, r: 0.95, size: 150, boss: true,
       desc: 'The fog that started it all. Three phases, and the tide turns mid-fight.', tip: 'Flash the beam to clear its fog banks. At half health the tide turns: move your towers with Haul.' }
   };
   var ENEMY_ORDER = ['wisp', 'puff', 'crawler', 'snuffer', 'drifter', 'shellback', 'fogwhale'];
@@ -663,7 +663,7 @@
     var q = [], tm = 0, groups = G.waves[w], bank = G.night > 0 && !G.daily && w === G.total && w > 1;
     groups.forEach(function (g) {
       var cnt = bank && !ENEMY_DEFS[g[0]].boss ? Math.ceil(g[1] * FOGBANK) : g[1];
-      for (var i = 0; i < cnt; i++) { q.push({ t: tm, type: g[0] }); if (i < cnt - 1) tm += g[2]; }
+      for (var i = 0; i < cnt; i++) { q.push({ t: tm, type: g[0] }); if (i < cnt - 1) tm += g[2] * (G.night === 12 && !G.storm ? 0.6 : 1); }
       tm += (g[0] === 'fogwhale' ? 3 : 1.5);
     });
     G.queue = q; G.waveN = q.length + liveCount(G); G.waveK0 = G.kills;
@@ -672,7 +672,7 @@
   }
 
   // per-night fog HP multiplier on top of hpGrow (core-fun retune: abilities made the old numbers too soft)
-  var HPM = { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1.0, 6: 1.05, 7: 0.85, 8: 0.95, 9: 1.05, 10: 1.05, 11: 0.95, 12: 0.85 };
+  var HPM = { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1.0, 6: 0.95, 7: 0.8, 8: 0.95, 9: 0.9, 10: 1.05, 11: 0.85, 12: 0.7 };
   if (typeof process !== 'undefined' && process.env && process.env.LC_HPM) { try { Object.assign(HPM, JSON.parse(process.env.LC_HPM)); } catch (e) { /* tuning only */ } }
   function hpScale(G) {
     return (G.night && HPM[G.night] || 1) * (1 + G.hpGrow * (G.wave - 1) + G.hpGrow2 * (G.wave - 1) * (G.wave - 1)) * G.hpMul * (G.storm ? STORM.base + STORM.perWave * Math.max(0, G.wave - STORM.from) : 1);

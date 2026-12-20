@@ -113,8 +113,30 @@ const highSoon = G => { // high tide now or on the next wave, and some high tide
   return G.tide === 'high' || LC.tideFor(G, Math.min(G.total, G.wave + 1)) === 'high';
 };
 
+// Haul: once per tide turn, move the tower that sees the least of the coming wave's lane to the cell that sees the most.
+function covCount(cx, cy, range, route) {
+  let n = 0;
+  for (const k in route.cells) { const c = k % LC.COLS, r = (k / LC.COLS) | 0; if ((c + 0.5 - cx) ** 2 + (r + 0.5 - cy) ** 2 <= range * range) n++; }
+  return n;
+}
+function haulStep(G) {
+  if (!LC.haulReady(G) || G.wave < 1) return;
+  const lane = LC.ROUTE[LC.tideFor(G, Math.min(G.total, G.wave + 1)) === 'high' ? 'high' : 'low'];
+  let worst = null, ws = 1e9;
+  for (const t of G.towers) {
+    if (t.type === 'lamppost' || t.type === 'tidemill' || t.type === 'kelp' || t.type === 'crabpot') continue;
+    const s = covCount(t.x, t.y, LC.towerRange(G, t), lane);
+    if (s < ws) { ws = s; worst = t; }
+  }
+  if (!worst) return;
+  const rng2 = LC.towerRange(G, worst), cand = [];
+  for (let r = 0; r < LC.ROWS; r++) for (let c = 0; c < LC.COLS; c++) cand.push({ c, r, s: covCount(c + 0.5, r + 0.5, rng2, lane) });
+  cand.sort((x, y) => y.s - x.s);
+  for (const k of cand) { if (k.s < ws + 3) break; if (LC.haul(G, worst, k.c, k.r)) return; }
+}
 export function build(G, st, act, rng, cfg) {
   if (cfg.hold) return;
+  if (cfg.upgrade !== 'newcomer' && G.phase === 'prep') haulStep(G);
   const inPrep = G.phase === 'prep';
   const allowed = cfg.allowed.filter(t => LC.hasTower(G, t));
   const camp = !!G.nightDef;

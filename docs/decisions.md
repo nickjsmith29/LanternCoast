@@ -213,3 +213,20 @@ Final lab, 12 runs (win % / lives lost / ability share), nights 4-12:
 
 Measured (8-run probe, `fun.mjs`): first shot after a wave starts is 1.4 to 3.2 s on Nights 1-7 and 2.9 to 4.4 s on Night 8 and later (target 3 s). Session length at 1x including the 8 s countdowns, skilled: Night 1 2.4 min, Night 2 4.0, Night 3 4.8, Night 4 4.6, Nights 5-11 3.7 to 5.9, Night 12 about 11 (targets 2, 3, 3.5, 4, 4.5-6.5, 9-10). Night 12 waves still run up to 143 s because its classic waves were not reshaped. Frame rate: headless Chromium (software rendering) held 16.6 ms frames, p95 16.8 ms, with 45 fog on screen; not tried on a phone.
 Still open: the two lanes still share their last five tiles (the map has no free lane to split onto), manual vs Keeper-only is 3.4 lives apart on average (at 1.3x HP, nights 7-12; 1.8 to 4.4 per night), always-calling skilled loses 0 to 3 lives and its shells and finish time were not measured, newcomer is 58% on Night 8 and 8% on Night 12, Night 12 pacing, Haul and the new abilities have no bot support for Haul.
+
+### Lane split, Haul bot and retune (same branch)
+The high-tide lane now runs down column 5 and exits at (5,13); the low-tide lane keeps column 3. The two lanes share no tile (was five). Two lamps and a house moved off the new lane. Column 4 between them is a tile both lanes can reach. The bots haul (skilled and casual; newcomer never): once per tide turn the tower that sees the fewest cells of the coming lane moves to the cell that sees the most. Haul lifted casual from 60-80% to 92-100% on nights 5-12 and skilled to 100%. Night 12: spawn gaps are 0.6x, fog HP multiplier 0.7, Old Fog 3,000 HP; skilled finishes in about 8 minutes. HP multipliers for nights 5-12 are now 1.0, 0.95, 0.8, 0.95, 0.9, 1.05, 0.85, 0.7.
+
+Lab, 12 runs, nights 4-12 (win % / lives lost / ability share / first shot in s), before the Night 6 tweak (newcomer 58% there):
+| Night | Newcomer | Casual | Skilled |
+|---|---|---|---|
+| 4 | 100 / 1.7 / 28% / 2.2 | 100 / 0 / 33% / 1.4 | 100 / 0 / 38% / 1.6 |
+| 5 | 83 / 10.2 / 18% / 1.7 | 100 / 1.5 / 21% / 1.0 | 100 / 0 / 24% / 1.3 |
+| 6 | 58 / 16.6 / 23% / 2.4 | 92 / 10.5 / 18% / 1.7 | 100 / 2.6 / 19% / 2.2 |
+| 7 | 67 / 13.4 / 21% / 2.2 | 100 / 9.7 / 18% / 1.3 | 100 / 2.6 / 23% / 1.7 |
+| 8 | 75 / 16.8 / 26% / 2.5 | 100 / 1.7 / 23% / 1.3 | 100 / 0.6 / 24% / 2.2 |
+| 9 | 58 / 12.5 / 27% / 2.5 | 100 / 10.6 / 22% / 2.0 | 100 / 4.3 / 25% / 2.8 |
+| 10 | 50 / 14.7 / 13% / 1.9 | 92 / 4.8 / 11% / 1.7 | 100 / 0 / 11% / 1.2 |
+| 11 | 50 / 15.3 / 19% / 2.6 | 100 / 12.8 / 19% / 1.6 | 100 / 0.8 / 18% / 2.0 |
+| 12 | 50 / 14.7 / 16% / 1.4 | 100 / 5.6 / 22% / 1.3 | 100 / 0 / 23% / 1.4 |
+First shot is now under 3 s on every night. Always-calling skilled bot (8 runs, nights 7-11, vs normal): finishes 20-40% sooner (e.g. 2.4 vs 4.0 min on night 9), ends with similar or somewhat more shells (+14 to +24% on nights 10-11), and loses 0 to 7 lives (0.3, 6.9, 0, 0.3, 0): the 3-8 target is hit on one night of five.
