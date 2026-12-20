@@ -245,3 +245,12 @@ Newcomer wins at 16 runs: Night 6 88%, Night 8 75% (after lowering their fog HP 
 - Weekly Tide: one seed per week with three rules, unlocked with Daily after Night 3. It does not touch the Daily streak.
 - Endless bot probe (4 runs each, 70-wave cap): newcomer 11 to 31 waves, casual 29 to 49, skilled 34 to 49.
 - Not measured: real-device feel, and how long the village tree takes to complete in real play.
+
+## Six-tower loadout, Kelp Cove and Ice Pier (nights 13 to 28)
+
+- Loadout: from Night 8 (when more than six towers are open), and for Storm and Daily, the player picks six towers before the night. The night's new tower is locked in. The last pick is remembered. Night 7 already has six towers so it skips the pick. Endless keeps every tower.
+- Loadout probe, Night 11, skilled bot, 6 runs each: every pick won 6/6, and five picks kept 15 or more lives (control 17.8, no lamp post 19.2, crabby 17.5, no mortar 17.5, with foghorn 15.2). Worst pick was 12.0 lives, so no pick is a trap. The casual bot swung from 4.5 to 12.3 lives depending on the pick, so picking matters for newer players.
+- Lab with the bot default pick (8 runs, nights 8 to 12): newcomer 88/75/50/63/88%, casual 100/100/100/75/100%, skilled 100% everywhere.
+- Maps ported from the parked PR 5 and rebuilt for split lanes: both new coasts have two lanes that share no tile. The difficulty toggle was not brought over.
+- Nights 13 to 28, 6 runs each, after tuning per-night fog health (13 x1.3, 20 x0.55, 21 x1.6, 26 x0.85, 28 x0.75): skilled wins every night except 28 (5/6) and 20 (6/6 with 8 lives left). Newcomer wins 33 to 100% on 13 to 27 and 4/6 on night 28. Casual wins 5/6 or better apart from night 28 (4/6).
+- Not measured: real devices, whether the Ice Pier thaw reads clearly on a phone, a long human playthrough of 16 new nights.
