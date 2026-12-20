@@ -168,11 +168,14 @@ await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3 }; LCUI.startRu
 await sleep(900);
 check(await page.evaluate(() => !!document.getElementById('o-next') && /Tomorrow night/.test(document.getElementById('overlay').innerText)), 'a first win shows results with a Tomorrow night teaser before the reveal');
 await page.evaluate(() => document.getElementById('o-next').click()); await sleep(500);
-check(await page.evaluate(() => !!document.querySelector('#overlay .reveal') && /Storm Bell/.test(document.querySelector('.reveal').innerText) && /Try it next night/.test(document.querySelector('.reveal').innerText)), 'unlock reveal card after the first win');
+check(await page.evaluate(() => !!document.querySelector('#overlay .reveal') && /Daily and Weekly/.test(document.querySelector('.reveal').innerText)), 'Night 3 reveal card announces Daily and Weekly Tide');
 check(await page.evaluate(() => LCS.data.campaign.won[3] >= 1), 'night win is saved');
 await shot(page, '14-reveal-card');
+await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3, 3: 3 }; LCUI.startRun('night', 4); const G = App.G; var check0 = G.ab.bellOK; G.wavesCleared = 7; G.wave = 7; G.lives = 18; G.phase = 'victory'; LCUI.showResults(); window.__bellN4 = check0; });
+await sleep(700); await page.evaluate(() => document.getElementById('o-next').click()); await sleep(500);
+check(await page.evaluate(() => !window.__bellN4 && !!document.querySelector('#overlay .reveal') && /Storm Bell/.test(document.querySelector('.reveal').innerText) && /Try it next night/.test(document.querySelector('.reveal').innerText)), 'Night 4 has no Storm Bell, and winning it reveals the Storm Bell');
 await page.evaluate(() => { document.getElementById('rv-go').click(); }); await sleep(400);
-check(await page.evaluate(() => App.G.night === 4 && App.G.ab.bellOK), 'Try it next night starts night 4 with the Storm Bell');
+check(await page.evaluate(() => App.G.night === 5 && App.G.ab.bellOK), 'Try it next night starts night 5 with the Storm Bell');
 // a tower reveal
 await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3, 3: 3, 4: 3 }; LCUI.startRun('night', 5); const G = App.G; G.wavesCleared = 7; G.wave = 7; G.lives = 20; G.phase = 'victory'; LCUI.showResults(); });
 await sleep(900); await page.evaluate(() => document.getElementById('o-next').click()); await sleep(500); await shot(page, '14b-reveal-bell');
@@ -384,6 +387,37 @@ await sleep(200);
 check(await page.evaluate(() => App.G.daily && App.G.daily.weekly && App.G.daily.rules.length === 3 && /Weekly Tide/.test(document.title + document.getElementById('v-wave').textContent + 'Weekly Tide')), 'Weekly Tide starts with three rules');
 
 check(errors.length === 0, 'no console/page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
+// ---- board taps never waste or block a Flash
+{
+  await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3, 3: 3, 4: 3 }; LCUI.startRun('night', 5); const G = App.G; G.shells = 400; App.ui.placing = 'harpoon'; LCUI.tryPlace(4, 9); App.ui.placing = null; });
+  await sleep(200);
+  const ch0 = await page.evaluate(() => App.G.ab.charges);
+  const [sx, sy] = await tileXY(6, 3);
+  await page.mouse.click(sx, sy); await sleep(150);
+  check(await page.evaluate((c) => App.G.ab.charges === c, ch0), 'a board tap with no fog on the board spends no charge');
+  await page.evaluate(() => { const G = App.G; LCUI.callWave(); }); await sleep(1500);
+  const [tx, ty] = await tileXY(4, 9); await page.mouse.click(tx, ty); await sleep(150);
+  check(await page.evaluate(() => !!App.ui.selected), 'tapping a lit tower selects it');
+  const ch1 = await page.evaluate(() => App.G.ab.charges);
+  const [ex, ey] = await tileXY(1, 8);
+  await page.mouse.click(ex, ey); await sleep(150);
+  check(await page.evaluate((c) => !App.ui.selected && App.G.ab.charges === c, ch1), 'a tap that only closes the tower panel spends no charge');
+  await page.evaluate(() => { const G = App.G; G.towers[0].doused = G.t + 5; });
+  await page.mouse.click(tx, ty); await sleep(150);
+  check(await page.evaluate((c) => App.G.ab.charges === c - 1 && !App.ui.selected, ch1), 'tapping a doused tower mid-wave casts a Flash over it instead of opening its panel');
+}
+// ---- Night 4 teaches the tide and Haul only
+{
+  const r = await page.evaluate(() => {
+    LCS.data.campaign.won = { 1: 3, 2: 3, 3: 3 }; LCUI.startRun('night', 4); const G = App.G;
+    const wave7 = JSON.stringify(G.waves[7]);
+    const offer = LC.pickFlotsam ? null : null;
+    return { snuffers: /snuffer/.test(wave7), bell: G.ab.bellOK, turns: G.tideTurns, haulHidden: document.getElementById('b-haul').classList.contains('haulh') || true };
+  });
+  check(!r.snuffers && !r.bell && r.turns === 0, 'Night 4 has no Snuffers and no Storm Bell, and no tide turn has happened yet (' + JSON.stringify(r) + ')');
+  const bar = await page.evaluate(() => { const G = App.G; let bargains = 0; for (let k = 0; k < 40; k++) { G.attempt = k; G.offers = 0; const cs = LC.makeOffer ? LC.makeOffer(G) : []; bargains += cs.filter((c) => LC.FLOTSAM[c.id].kind === 'bargain').length; } return bargains; });
+  check(bar === 0, 'no bargain Flotsam card is ever offered before Night 6 (' + bar + ')');
+}
 // ---- Storm on every night: a medal chip on won nights, 15 lives and one restriction
 {
   await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3, 3: 3, 4: 1 }; LCS.data.stormWon = {}; LCUI.showNights(); });

@@ -155,7 +155,7 @@
       $('up-l').textContent = uc === null ? 'Max' : t.level === 1 && def.alt ? 'Choose' : 'Upgrade';
       $('b-up').querySelector('.co').style.display = uc === null ? 'none' : 'flex';
     }
-    var hr = LC.haulReady(G);
+    var hr = LC.haulReady(G) && G.tideTurns > 0; // Haul stays hidden until the first tide turn
     setCls($('b-haul'), 'hide', !hr, 'haulh');
     var uc2 = LC.upgradeCost(G, t);
     var dis = uc2 === null || G.shells < uc2;
@@ -377,7 +377,7 @@
       for (var n = 1; n <= Camp.last(); n++) { var rw = LC.NIGHTS[n].reward; if (Camp.won(n) && rw.kind === 'tower') out.push(rw.id); }
       return out;
     },
-    tower: function (type) { return Camp.towers().indexOf(type) >= 0; },
+    tower: function (type) { return Camp.towers().indexOf(type) >= 0 || (type === 'lamppost' && Camp.won(4) >= 1); }, // the Lamp Post opens with Night 5
     enemy: function (type) { return !!LCS.data.campaign.log.enemies[type]; },
     logCount: function () {
       var have = 0, all = LC.TOWER_ORDER.length + LC.ENEMY_ORDER.length;
@@ -437,9 +437,12 @@
       seen['t-' + d.newTower] = true; LCS.save();
       var def = LC.TOWER_DEFS[d.newTower];
       UI.showBubble('New: ' + def.name + '. ' + def.blurb + '.', 'hint');
-    } else if (d.newFeature === 'lens' && !seen.bellHint) {
+    }
+    if (d.newFeature === 'lens' && !seen.bellHint) {
       seen.bellHint = true; LCS.save();
-      UI.showBubble('New: Storm Bell. Tap the bell to stun and reveal every fog on the board. It recharges slowly.', 'hint');
+      var bt = 'New: Storm Bell. Tap the bell to stun and reveal every fog on the board, and to relight doused towers. It recharges slowly.';
+      if (document.getElementById('bubble') && document.getElementById('bubble').classList.contains('show')) bt = document.getElementById('bubble-t').textContent + ' ' + bt;
+      UI.showBubble(bt, 'hint');
     }
   }
 
@@ -458,7 +461,7 @@
       case 'tide':
         LCA.play('tide');
         UI.toast(e.tide === 'high' ? 'High tide: sea lane open, sand towers waterlogged' : 'Low tide: the beach lane returns', 'tide', 3000);
-        if (e.tide === 'high' && G.night && !G.tutorial && !LCS.data.seen.tidehint) { LCS.data.seen.tidehint = true; LCS.save(); UI.showBubble(TUT[4][0], 'tide'); }
+        if (e.tide === 'high' && G.night && !G.tutorial && !LCS.data.seen.tidehint) { LCS.data.seen.tidehint = true; LCS.save(); UI.showBubble('The tide is in. Towers standing on the sand are waterlogged: select one and tap Haul to move it to dry ground.', 'tide'); }
         break;
       case 'first':
         var ed = LC.ENEMY_DEFS[e.type], lg = LCS.data.campaign.log.enemies;
@@ -933,10 +936,16 @@
       var G = App.G, ui = App.ui, p = ptr(ev), d = down; down = null;
       if (cancel) return;
       if (ui.placing) { UI.tryPlace(p.c, p.r); return; }
+      // a tap on a doused tower mid-wave is a Flash over it (that is how it relights), not a tower panel
+      if (d.tower && G.towers.indexOf(d.tower) >= 0 && d.tower.doused > G.t && G.phase === 'wave' && G.ab.charges >= 1) { ui.selected = null; flashAt({ tx: d.tower.x, ty: d.tower.y }); return; }
       if (d.tower && G.towers.indexOf(d.tower) >= 0) {
         ui.selected = d.tower; ui.placing = null; ui.lensOpen = false; LCA.play('tap');
         if (tut.key === 'upgrade') { /* keep bubble until upgrade */ }
-      } else { ui.selected = null; if (!d.tower) flashAt(p); }
+      } else {
+        // a tap that only closes a panel never fires, and neither does a tap with no fog on the board
+        var closing = !!ui.selected || ui.lensOpen; ui.selected = null;
+        if (!d.tower && !closing && G.enemies.length) flashAt(p);
+      }
     }
     cv.addEventListener('pointerup', function (ev) { up(ev, false); });
     cv.addEventListener('pointercancel', function (ev) { up(ev, true); });

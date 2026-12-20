@@ -303,7 +303,7 @@
         [['wisp', 12, 0.8], ['puff', 6, 1.6]]] },
     { n: 3, name: 'Armored Crawlers', sub: 'Shells that shrug off hits', towers: ['harpoon', 'net', 'mortar'], lens: false, tides: 'LLLLLL', shells: 130, hpGrow: 0.13, bonus: 1.0, cmul: 1.6,
       newTower: 'mortar', newEnemy: 'crawler',
-      reward: { kind: 'lens' },
+      reward: { kind: 'mode', id: 'daily' },
       waves: [null,
         [['wisp', 8, 1.0], ['crawler', 2, 1.6]],
         [['wisp', 8, 1.0], ['crawler', 3, 1.5], ['puff', 2, 2]],
@@ -312,8 +312,8 @@
         [['wisp', 12, 0.8], ['crawler', 6, 1.3], ['puff', 4, 1.8]],
         [['crawler', 8, 1.2], ['puff', 4, 1.8], ['wisp', 8, 0.7]]] },
     { n: 4, name: 'First Tide', sub: 'The sea lane opens', towers: ['harpoon', 'net', 'mortar'], lens: true, tides: 'LLLHHHH', shells: 130, hpGrow: 0.14, bonus: 1.0, cmul: 1.3,
-      newTower: null, newEnemy: null, newFeature: 'lens',
-      reward: { kind: 'tower', id: 'lamppost' },
+      newTower: null, newEnemy: null,
+      reward: { kind: 'lens' },
       waves: [null,
         [['wisp', 10, 1.0], ['crawler', 2, 1.6]],
         [['wisp', 10, 0.9], ['puff', 3, 2]],
@@ -321,9 +321,9 @@
         [['wisp', 12, 0.8], ['crawler', 4, 1.4]],
         [['puff', 6, 1.6], ['wisp', 10, 0.7]],
         [['crawler', 8, 1.2], ['puff', 4, 1.8]],
-        [['wisp', 14, 0.6], ['puff', 5, 1.7], ['snuffer', 2, 1.6]]] },
+        [['wisp', 14, 0.6], ['puff', 5, 1.7], ['crawler', 3, 1.4]]] },
     { n: 5, name: 'Snuffers in the Dark', sub: 'Fog you cannot see', towers: ['harpoon', 'net', 'mortar', 'lamppost'], lens: true, tides: 'LLLHHLL', shells: 140, hpGrow: 0, hpGrow2: 0.0936, bonus: 1.0, cmul: 2.0, wm: [1, 1, 0.81, 0.5, 0.45, 1, 1],
-      newTower: 'lamppost', newEnemy: 'snuffer',
+      newTower: 'lamppost', newEnemy: 'snuffer', newFeature: 'lens',
       reward: { kind: 'tower', id: 'bell' },
       waves: [null,
         [['wisp', 8, 1.0], ['snuffer', 1, 2]],
@@ -641,7 +641,7 @@
     var mapDef = useMap(nightDef && nightDef.map || opts.map || 'harbor');
     var towerSet = opts.towers || (nightDef && nightDef.towers ? nightDef.towers : nightDef && nightDef.endless ? ALL_TOWERS : CLASSIC_TOWERS.concat(daily ? ['bell'] : []));
     var G = {
-      seed: opts.seed || 1, map: mapDef.id, t: 0, rules: rules, daily: daily, meta: meta,
+      seed: opts.seed || 1, map: mapDef.id, tideTurns: 0, t: 0, rules: rules, daily: daily, meta: meta,
       night: nightDef ? nightDef.n : 0, nightDef: nightDef, endless: !!(nightDef && nightDef.endless), total: nightDef ? nightDef.total : TOTAL_WAVES,
       towerSet: towerSet.slice(), lensOK: false, hpGrow: nightDef ? nightDef.hpGrow : 0.21, hpGrow2: nightDef && nightDef.hpGrow2 || 0,
       spawnQ: [], millIncome: 0,
@@ -656,7 +656,7 @@
       towers: [], grid: [], enemies: [], projs: [], queue: [], ev: [],
       nextId: 1, countdown: 0, countdownOn: false, countdownHold: false,
       beam: { want: false, on: false, auto: false, autoOn: true, angle: -Math.PI / 2, heat: 0, over: false },
-      ab: { max: FLASH.charges + (meta.k_flash3 ? 1 : 0), bellCd: BELL.cooldown - (meta.k_bell ? 15 : 0) - (meta.chapelB ? 8 : 0), charges: FLASH.charges + (meta.k_flash3 ? 1 : 0), rech: 0, end: 0, power: 1, bell: 0, bellOK: nightDef && !nightDef.endless ? nightDef.n >= 4 : true, keeper: !!opts.keeper },
+      ab: { max: FLASH.charges + (meta.k_flash3 ? 1 : 0), bellCd: BELL.cooldown - (meta.k_bell ? 15 : 0) - (meta.chapelB ? 8 : 0), charges: FLASH.charges + (meta.k_flash3 ? 1 : 0), rech: 0, end: 0, power: 1, bell: 0, bellOK: nightDef && !nightDef.endless ? nightDef.n >= 5 : true, keeper: !!opts.keeper },
       fl: { dur: FLASH.dur + (meta.k_burn ? 1 : 0), half: FLASH.half + (meta.k_cone ? 6 : 0), dps: FLASH.dps * (meta.k_lens ? 1.3 : 1), recharge: FLASH.recharge - (meta.k_recharge ? 3 : 0) - (meta.lampA ? 1 : 0), stun: BELL.stun + (meta.k_stun ? 1 : 0) }, leakBy: {}, shifts: null, offer: null, fSeen: {}, offers: 0, freeTower: null, whet: 0, boost: {}, thickUntil: 0, attempt: opts.attempt || 0, haul: meta.netloftB ? 2 : 1, banks: [], rtScale: 1, dmgT: 0, dmgAb: 0, waveN: 0, waveK0: 0,
       waves: buildWaves(daily, nightDef && nightDef.classic ? null : nightDef), snaps: [], rewound: false, wavesCleared: 0,
       leaks: 0, kills: 0, lampLit: LAMPS.map(function () { return true; }),
@@ -779,9 +779,9 @@
 
   // ---- Flotsam: at every tide turn from Night 4 the sea washes up three cards and the player keeps one ----
   var FLOTSAM = {
-    salvage: { name: 'Salvage', kind: 'gift', desc: '+70 shells' },
+    salvage: { name: 'Salvage', kind: 'gift', desc: '+90 shells' },
     driftwood: { name: 'Driftwood', kind: 'gift', desc: 'A free level 1 tower (your next build of that type)' },
-    whetstone: { name: 'Whetstone', kind: 'gift', desc: 'Your next upgrade is free' },
+    whetstone: { name: 'Whetstone', kind: 'gift', desc: 'Your next upgrade is free, final forms too' },
     lampoil: { name: 'Lamp oil', kind: 'gift', desc: '+1 Beam Flash charge for the night' },
     slack: { name: 'Slack water', kind: 'gift', desc: 'The next tide turn comes 2 waves later' },
     tar: { name: 'Tarred nets', kind: 'boost', desc: 'Nets slow 15% more all night' },
@@ -809,6 +809,8 @@
     var key = G.daily ? 'd' + G.daily.date : 'n' + G.night + 'a' + G.attempt;
     var rng = mulberry(hashStr(key + ':' + G.offers));
     var pool = FLOTSAM_ORDER.filter(function (id) { return flotsamOK(G, id); }), cards = [], bargain = false, guard = 0;
+    // newcomers and anyone short on lives only see gifts: a bargain is a trap before Night 6 or at 12 lives or fewer
+    if ((G.night && G.night < 6) || G.lives <= 12) pool = pool.filter(function (id) { return FLOTSAM[id].kind !== 'bargain'; });
     while (cards.length < 3 && pool.length && guard++ < 50) {
       var i = Math.floor(rng() * pool.length), id = pool[i];
       if (FLOTSAM[id].kind === 'bargain' && bargain) { pool.splice(i, 1); continue; }
@@ -825,7 +827,7 @@
     var c = o.cards[idx], id = c.id;
     G.fSeen[id] = true; G.offer = null; G.st.flot = (G.st.flot || 0) + 1;
     switch (id) {
-      case 'salvage': G.shells += 70; break;
+      case 'salvage': G.shells += 90; break;
       case 'driftwood': G.freeTower = c.type; break;
       case 'whetstone': G.whet = 1; break;
       case 'lampoil': G.ab.max = 3; G.ab.charges = Math.min(3, G.ab.charges + 1); break;
@@ -882,7 +884,7 @@
   }
 
   // per-night fog HP multiplier on top of hpGrow (core-fun retune: abilities made the old numbers too soft)
-  var HPM = { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1.0, 6: 0.85, 7: 0.8, 8: 0.85, 9: 0.9, 10: 1.05, 11: 0.85, 12: 0.7, 13: 1.3, 20: 0.55, 21: 1.6, 26: 0.85, 28: 0.75 };
+  var HPM = { 1: 1, 2: 2.05, 3: 1.9, 4: 1, 5: 1.0, 6: 0.85, 7: 0.8, 8: 0.85, 9: 0.9, 10: 1.05, 11: 0.85, 12: 0.7, 13: 1.3, 20: 0.55, 21: 1.6, 26: 0.85, 28: 0.75 };
   if (typeof process !== 'undefined' && process.env && process.env.LC_HPM) { try { Object.assign(HPM, JSON.parse(process.env.LC_HPM)); } catch (e) { /* tuning only */ } }
   function hpScale(G) {
     return (G.thickUntil >= G.wave && G.thickUntil ? 1.3 : 1) * (G.night && HPM[G.night] || 1) * (1 + G.hpGrow * (G.wave - 1) + G.hpGrow2 * (G.wave - 1) * (G.wave - 1)) * G.hpMul * (G.storm ? STORM.base + STORM.perWave * Math.max(0, G.wave - (G.night === 12 ? STORM.from : Math.max(3, G.total - 4))) : 1);
@@ -1273,7 +1275,7 @@
     }
     if (f < 0.2) e.speedMul = 1.3;
     if (e.type === 'oldfog' && f <= 0.5 && !e.turned) { // the tide turns mid-fight
-      e.turned = true; G.tide = G.tide === 'high' ? 'low' : 'high'; G.haul = 1; ev(G, { k: 'tide', tide: G.tide });
+      e.turned = true; G.tideTurns++; G.tide = G.tide === 'high' ? 'low' : 'high'; G.haul = 1; ev(G, { k: 'tide', tide: G.tide });
     }
   }
   function inBank(G, e) {
@@ -1372,7 +1374,7 @@
     G.phase = 'prep';
     var nt = tideFor(G, w + 1);
     if (nt !== G.tide) {
-      G.tide = nt; G.haul = G.meta.netloftB ? 2 : 1; ev(G, { k: 'tide', tide: nt });
+      G.tide = nt; G.tideTurns++; G.haul = G.meta.netloftB ? 2 : 1; ev(G, { k: 'tide', tide: nt });
       if ((G.night >= 4 || G.daily || G.endless) && !G.noOffers) { var cards = makeOffer(G); if (cards.length) { G.offer = { cards: cards }; ev(G, { k: 'offer' }); } }
     }
     var manual = (w + 1) === 1 || (G.tutorial && w + 1 <= 3);
@@ -1433,7 +1435,7 @@
     LAMPS: LAMPS, LAMP_POS: LAMP_POS, ROUTES: ROUTES, ROUTE: ROUTE, TOWER_DEFS: TOWER_DEFS, TOWER_ORDER: TOWER_ORDER,
     ENEMY_DEFS: ENEMY_DEFS, UPGRADES: UPGRADES, KEEPER_TREE: KEEPER_TREE, DAILY_RULES: DAILY_RULES, WAVES: WAVES,
     mulberry: mulberry, hashStr: hashStr, pointAt: pointAt, isRouteCell: isRouteCell, terrain: terrain,
-    newGame: newGame, step: step, place: place, upgrade: upgrade, sell: sell, startWave: startWave, pickFlotsam: pickFlotsam, FLOTSAM: FLOTSAM, FLOTSAM_ORDER: FLOTSAM_ORDER, haul: haul, haulReady: haulReady, castFlash: castFlash, castBell: castBell, bellReady: bellReady, canCallEarly: canCallEarly, FLASH: FLASH, BELL: BELL, EARLY: EARLY,
+    newGame: newGame, step: step, place: place, upgrade: upgrade, sell: sell, startWave: startWave, pickFlotsam: pickFlotsam, makeOffer: makeOffer, FLOTSAM: FLOTSAM, FLOTSAM_ORDER: FLOTSAM_ORDER, haul: haul, haulReady: haulReady, castFlash: castFlash, castBell: castBell, bellReady: bellReady, canCallEarly: canCallEarly, FLASH: FLASH, BELL: BELL, EARLY: EARLY,
     setBeam: setBeam, canPlace: canPlace, cellAllows: cellAllows, towerCost: towerCost, upgradeCost: upgradeCost,
     sellValue: sellValue, towerRange: towerRange, tideFor: tideFor, tideTurnsIn: tideTurnsIn, lvl: lvl,
     canRewind: canRewind, rewindTarget: rewindTarget, rewind: rewind, result: result, shareText: shareText, challengeText: challengeText, challengeMet: challengeMet,

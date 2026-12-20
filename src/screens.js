@@ -14,7 +14,7 @@
       case 'lens':
         return { art: 'ui-stormbell', name: 'Storm Bell', line: 'A button on the lighthouse: every fog on the board is stunned and revealed. It recharges slowly.', tag: 'New ability', short: 'Storm Bell' };
       case 'mode':
-        return { art: 'ui-daily', name: 'Daily Tide', line: 'A fresh seeded challenge every day with two rule twists, and a result you can share.', tag: 'New mode', short: 'Daily Tide' };
+        return { art: 'ui-daily', name: 'Daily and Weekly Tide', line: 'A fresh seeded challenge every day with two rule twists, and a bigger one every week with three. Both have results you can share.', tag: 'New modes', short: 'Daily + Weekly' };
       case 'pearls':
         return { art: null, name: '+' + rw.n + ' pearls', line: 'A haul of pearls washed ashore. Rebuild the village for permanent perks.', tag: 'Reward', short: '+' + rw.n + ' pearls' };
       case 'lamp':
