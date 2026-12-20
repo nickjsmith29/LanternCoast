@@ -384,6 +384,29 @@ await sleep(200);
 check(await page.evaluate(() => App.G.daily && App.G.daily.weekly && App.G.daily.rules.length === 3 && /Weekly Tide/.test(document.title + document.getElementById('v-wave').textContent + 'Weekly Tide')), 'Weekly Tide starts with three rules');
 
 check(errors.length === 0, 'no console/page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
+// ---- Storm on every night: a medal chip on won nights, 15 lives and one restriction
+{
+  await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3, 3: 3, 4: 1 }; LCS.data.stormWon = {}; LCUI.showNights(); });
+  await sleep(300);
+  const chips = await page.evaluate(() => document.querySelectorAll('#overlay .stm').length);
+  check(chips === 4, 'every won night shows a Storm chip (' + chips + ')');
+  await page.evaluate(() => { document.querySelector('#overlay .stm[data-n="2"]').click(); });
+  await sleep(300);
+  const sg = await page.evaluate(() => ({ storm: App.G.storm, night: App.G.night, lives: App.G.lives, rule: Object.keys(App.G.rules).join(',') }));
+  check(sg.storm && sg.night === 2 && sg.lives === 15 && sg.rule === 'bounty', 'Storm Night 2 starts with 15 lives and its one restriction (' + JSON.stringify(sg) + ')');
+  await page.evaluate(() => { const G = App.G; G.wavesCleared = G.total; G.wave = G.total; G.lives = 12; G.phase = 'victory'; LCUI.showResults(); });
+  check(await page.evaluate(() => !!LCS.data.stormWon && LCS.data.stormWon[2] === 1), 'winning a Storm night lights its medal');
+}
+// ---- Night 11 pays a free Keeper node that survives respec
+{
+  const r = await page.evaluate(() => {
+    LCS.data.campaign.won = { 1: 3, 2: 3, 3: 3, 4: 3, 5: 3, 6: 3, 7: 3, 8: 3, 9: 3, 10: 3 }; LCS.data.tree = {}; LCS.data.treeFree = {}; LCS.data.pearls = 0; LCS.data.loadout = null;
+    LCUI.startRun('night', 11); const G = App.G; G.wavesCleared = 10; G.wave = 10; G.lives = 20; G.phase = 'victory'; LCUI.showResults();
+    const got = !!LCS.data.tree.k_bell, before = LCS.data.pearls; LCUI.showVillage(); document.getElementById('o-respec').click();
+    return { got, kept: !!LCS.data.tree.k_bell, pearls: LCS.data.pearls - before };
+  });
+  check(r.got && r.kept && r.pearls === 0, 'Night 11 gives a free Keeper node that respec keeps and never refunds (' + JSON.stringify(r) + ')');
+}
 // ---- Second Tide: a defeat rewinds a wave, restores lives and adds shells
 {
   const r = await page.evaluate(() => {

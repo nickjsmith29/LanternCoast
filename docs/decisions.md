@@ -254,3 +254,10 @@ Newcomer wins at 16 runs: Night 6 88%, Night 8 75% (after lowering their fog HP 
 - Maps ported from the parked PR 5 and rebuilt for split lanes: both new coasts have two lanes that share no tile. The difficulty toggle was not brought over.
 - Nights 13 to 28, 6 runs each, after tuning per-night fog health (13 x1.3, 20 x0.55, 21 x1.6, 26 x0.85, 28 x0.75): skilled wins every night except 28 (5/6) and 20 (6/6 with 8 lives left). Newcomer wins 33 to 100% on 13 to 27 and 4/6 on night 28. Casual wins 5/6 or better apart from night 28 (4/6).
 - Not measured: real devices, whether the Ice Pier thaw reads clearly on a phone, a long human playthrough of 16 new nights.
+
+## Storm on every night, Night 11 toy
+
+- Every won night has a Storm variant (chip on the night card): 15 lives, fog that toughens over the last five waves, and one restriction picked by night (Lean Harvest, Swift Fog or Bountiful Sea). The Long Night keeps its own Storm with no extra restriction. Winning lights the medal.
+- Bot check (6 runs, storm on): skilled wins Night 3 6/6, Night 6 4/6, Night 9 4/6, Night 11 3/6. Casual wins 6/6, 2/6, 3/6, 0/6. That is meant to be a real fight, but Storm Night 3 is gentle because it only has six waves.
+- Night 11 now pays a free Keeper node (Bell recharges sooner) instead of pearls. Free nodes stay after a respec and are never refunded.
+- Per-building icons were already drawn in the art pass.

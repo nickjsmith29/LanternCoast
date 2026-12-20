@@ -397,7 +397,7 @@
         [['puff', 8, 1.3], ['drifter', 8, 1.0], ['shellback', 6, 1.2], ['snuffer', 4, 1.0]]] },
     { n: 11, name: 'Everything at Once', sub: 'Every kind of fog, one night', towers: ['harpoon', 'net', 'mortar', 'lamppost', 'bell', 'foghorn', 'tidemill', 'kelp', 'crabpot'], lens: true, tides: 'LLHHHLLLHH', shells: 180, hpGrow: 0.08, hpGrow2: 0.0307, bonus: 1.0, cmul: 0.55, wm: [1, 1, 0.45, 0.82, 0.74, 1, 1, 1, 1, 1],
       newTower: null, newEnemy: null,
-      reward: { kind: 'pearls', n: 40 },
+      reward: { kind: 'node', id: 'k_bell' },
       waves: [null,
         [['wisp', 14, 0.7], ['crawler', 4, 1.3], ['drifter', 3, 1.5]],
         [['puff', 5, 1.7], ['snuffer', 5, 1.2], ['shellback', 2, 1.8]],
@@ -487,6 +487,9 @@
   var BEAM_BASE = { dps: 8, half: 13 };
   // Storm Tide: fog HP multiplier starts at base and climbs per wave after STORM.from; fog moves a little faster
   var STORM = { base: 1.0, from: 11, perWave: 0.24, speed: 1.04, lives: 15 };
+  // every won night has a Storm variant: 15 lives, the late fog ramp (last 5 waves) and one restriction. The Long Night itself has none.
+  var STORM_RULES = ['lean', 'swift', 'bounty'];
+  function stormRule(n) { return n && n !== 12 ? STORM_RULES[n % STORM_RULES.length] : null; }
   var EARLY_BONUS = 10; // extra wave-clear shells on waves 1-5 so a first build can keep up
   var FLUFFY_HARPOON = 0.65, NIMBLE_SPLASH = 0.5; // non-piercing harpoon vs puffs; mortar shell splash vs wisps
   var SPLASH_FALLOFF = 0.4; // mortar blasts hit the edge of the circle at 60% damage
@@ -633,6 +636,7 @@
     var daily = opts.daily || null;
     var rules = {};
     if (daily) daily.rules.forEach(function (r) { rules[r] = true; });
+    if (opts.storm && !daily && stormRule(opts.night)) rules[stormRule(opts.night)] = true;
     var nightDef = opts.endless ? ENDLESS : opts.night ? NIGHTS[opts.night] : null;
     var mapDef = useMap(nightDef && nightDef.map || opts.map || 'harbor');
     var towerSet = opts.towers || (nightDef && nightDef.towers ? nightDef.towers : nightDef && nightDef.endless ? ALL_TOWERS : CLASSIC_TOWERS.concat(daily ? ['bell'] : []));
@@ -881,7 +885,7 @@
   var HPM = { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1.0, 6: 0.85, 7: 0.8, 8: 0.85, 9: 0.9, 10: 1.05, 11: 0.85, 12: 0.7, 13: 1.3, 20: 0.55, 21: 1.6, 26: 0.85, 28: 0.75 };
   if (typeof process !== 'undefined' && process.env && process.env.LC_HPM) { try { Object.assign(HPM, JSON.parse(process.env.LC_HPM)); } catch (e) { /* tuning only */ } }
   function hpScale(G) {
-    return (G.thickUntil >= G.wave && G.thickUntil ? 1.3 : 1) * (G.night && HPM[G.night] || 1) * (1 + G.hpGrow * (G.wave - 1) + G.hpGrow2 * (G.wave - 1) * (G.wave - 1)) * G.hpMul * (G.storm ? STORM.base + STORM.perWave * Math.max(0, G.wave - STORM.from) : 1);
+    return (G.thickUntil >= G.wave && G.thickUntil ? 1.3 : 1) * (G.night && HPM[G.night] || 1) * (1 + G.hpGrow * (G.wave - 1) + G.hpGrow2 * (G.wave - 1) * (G.wave - 1)) * G.hpMul * (G.storm ? STORM.base + STORM.perWave * Math.max(0, G.wave - (G.night === 12 ? STORM.from : Math.max(3, G.total - 4))) : 1);
   }
   function mkEnemy(G, type, route, s0) {
     var d = ENEMY_DEFS[type], sc = hpScale(G), hp;
@@ -1435,7 +1439,7 @@
     canRewind: canRewind, rewindTarget: rewindTarget, rewind: rewind, result: result, shareText: shareText, challengeText: challengeText, challengeMet: challengeMet,
     dailyInfo: dailyInfo, weekStart: weekStart, weeklyInfo: weeklyInfo, ENDLESS: ENDLESS, ruleName: ruleName, isTargetable: isTargetable, isWaterlogged: isWaterlogged,
     LENS: LENS, lensCost: lensCost, buyLens: buyLens, beamStats: beamStats,
-    curMap: function () { return CUR_MAP; }, MAPS: MAPS, useMap: useMap, NIGHTS: NIGHTS, ENEMY_ORDER: ENEMY_ORDER, CLASSIC_TOWERS: CLASSIC_TOWERS, ALL_TOWERS: ALL_TOWERS, hasTower: hasTower
+    curMap: function () { return CUR_MAP; }, MAPS: MAPS, useMap: useMap, stormRule: stormRule, NIGHTS: NIGHTS, ENEMY_ORDER: ENEMY_ORDER, CLASSIC_TOWERS: CLASSIC_TOWERS, ALL_TOWERS: ALL_TOWERS, hasTower: hasTower
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = LC;
   else root.LC = LC;

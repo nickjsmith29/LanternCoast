@@ -19,6 +19,8 @@
         return { art: null, name: '+' + rw.n + ' pearls', line: 'A haul of pearls washed ashore. Rebuild the village for permanent perks.', tag: 'Reward', short: '+' + rw.n + ' pearls' };
       case 'lamp':
         return { art: 'ui-moonlamp', name: 'Moonlight Lamp', line: 'Your lighthouse now shines a cool silver-blue beam. Purely for looks, and yours to keep.', tag: 'Lamp colour', short: 'Moonlight lamp' };
+      case 'node':
+        return { art: 'lens-' + (rw.id === 'k_bell' ? 'bell' : 'lens'), name: 'Keeper upgrade: ' + LC.KEEPER_TREE.filter(function (k) { return k.id === rw.id; })[0].name, line: 'A free node in the Keeper\'s lens tree: ' + LC.KEEPER_TREE.filter(function (k) { return k.id === rw.id; })[0].desc + '. It stays even if you respec.', tag: 'Keeper upgrade', short: 'Keeper upgrade' };
       case 'storm':
         return { art: 'ui-storm', name: 'Storm Tide', line: 'The Long Night again, with faster fog and a late surge. For keepers who want a real fight.', tag: 'New mode', short: 'Storm Tide' };
     }
@@ -64,7 +66,7 @@
       html += '<button class="nc' + (won ? ' won' : '') + (isNext ? ' next' : '') + (!open ? ' lock' : '') + (n === 12 ? ' long' : '') + '" data-n="' + n + '">' +
         '<span class="node"><b>' + n + '</b>' + (open ? '' : LOCK) + '</span>' +
         '<span class="nb"><span class="nn">' + N.name + '</span><span class="nsb">' + N.sub + '</span>' +
-        (open && won < 3 ? '<span class="chl">\u2605 ' + LC.challengeText(n) + '</span>' : '') + '<span class="nmeta"><i>' + N.total + ' waves</i>' + (tideNote(N) ? '<i class="tdn">' + tideNote(N) + '</i>' : '') + (won ? miniStars(won) : '') + '</span></span>' +
+        (open && won < 3 ? '<span class="chl">\u2605 ' + LC.challengeText(n) + '</span>' : '') + '<span class="nmeta"><i>' + N.total + ' waves</i>' + (tideNote(N) ? '<i class="tdn">' + tideNote(N) + '</i>' : '') + (won ? miniStars(won) : '') + (won ? '<i class="stm' + ((LCS.data.stormWon || {})[n] || (n === 12 && LCS.data.stormWins) ? ' on' : '') + '" data-n="' + n + '">Storm</i>' : '') + '</span></span>' +
         '<span class="rw' + (won ? ' got' : '') + '">' + (won ? '<span class="rwa">' + artHtml(rw) + '</span><em>' + rw.short + '</em>' : '<span class="rwa q"><b>?</b></span><em>Win to reveal</em>') + '</span>' +
         (isNext ? '<span class="go">Play</span>' : '') + '</button>';
     }
@@ -78,6 +80,9 @@
       '</div><div class="row2"><button class="btn alt sm" id="ns-vil">' + ic('decor-house') + 'Village</button><button class="btn alt sm" id="ns-log">' + ic('ui-book', 'bk') + 'Keeper\'s Log<small>' + lg.have + '/' + lg.all + '</small></button></div></div></div>';
     UI.overlay(html, 'full');
     var list = $('ns-list');
+    Array.prototype.forEach.call(list.querySelectorAll('.stm'), function (chip) {
+      chip.addEventListener('click', function (ev) { ev.stopPropagation(); ev.preventDefault(); UI.startRun('storm', +chip.getAttribute('data-n')); });
+    });
     var cards = list.querySelectorAll('.nc'), firstC = cards[0], lastC = cards[cards.length - 1], curC = list.querySelector('.nc[data-n="' + next + '"]');
     $('tr').style.top = (firstC.offsetTop + 44) + 'px'; $('tr').style.height = (lastC.offsetTop - firstC.offsetTop) + 'px';
     $('trl').style.top = (firstC.offsetTop + 44) + 'px'; $('trl').style.height = Math.max(0, (curC ? curC.offsetTop : lastC.offsetTop) - firstC.offsetTop) + 'px';

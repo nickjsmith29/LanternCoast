@@ -658,7 +658,7 @@
       if (r.score > (d.dailyOverall || 0)) d.dailyOverall = r.score;
       if (!G.daily.weekly) UI.bumpStreak();
     } else if (G.endless) { if (r.waves > (d.endlessBest || 0)) d.endlessBest = r.waves; G.newBest = r.waves >= (d.endlessBest || 0);
-    } else if (G.storm) { if (r.stars > (d.stormStars || 0)) d.stormStars = r.stars; if (r.won) d.stormWins = (d.stormWins || 0) + 1; }
+    } else if (G.storm) { if (r.stars > (d.stormStars || 0)) d.stormStars = r.stars; if (r.won) { d.stormWins = (d.stormWins || 0) + 1; d.stormWon = d.stormWon || {}; d.stormWon[G.night || 12] = 1; } }
     else {
       var n = G.night || 12, prev = c.won[n] || 0;
       if (r.won) {
@@ -667,6 +667,7 @@
         if (n === 12) { if (r.stars > (d.stars || 0)) d.stars = r.stars; d.normalWins = (d.normalWins || 0) + 1; }
         var rw = LC.NIGHTS[n].reward;
         if (G.firstWin && rw.kind === 'pearls') { d.pearls += rw.n; G.bonusPearls = rw.n; }
+        if (G.firstWin && rw.kind === 'node') { d.tree = d.tree || {}; d.treeFree = d.treeFree || {}; if (!d.tree[rw.id]) { d.tree[rw.id] = 1; d.treeFree[rw.id] = 1; } }
       }
     }
     LCS.save();
@@ -795,8 +796,9 @@
       });
     });
     on('#o-respec', function () {
-      LC.KEEPER_TREE.forEach(function (n) { if (d.tree[n.id]) { d.pearls += n.cost; } });
-      d.tree = {}; LCS.save(); showVillage(back);
+      d.treeFree = d.treeFree || {};
+      LC.KEEPER_TREE.forEach(function (n) { if (d.tree[n.id] && !d.treeFree[n.id]) { d.pearls += n.cost; } });
+      d.tree = {}; for (var fk in d.treeFree) d.tree[fk] = 1; LCS.save(); showVillage(back);
     });
     on('#o-back', function () { if (back) back(); else UI.closeOverlay(); });
   }
@@ -845,7 +847,7 @@
     trackQuit(App.G, 'left');
     var d = LCS.data, ui = App.ui;
     if (mode === 'normal') { mode = 'night'; night = 12; }
-    if (mode === 'storm') night = 12;
+    if (mode === 'storm') night = night >= 1 && night <= Camp.last() ? night : 12;
     if (!opts.quiet && !opts.loadout && mode !== 'endless') {
       var pool = null, lock = null, nd = LC.NIGHTS[night];
       if (mode === 'daily' || mode === 'weekly') pool = LC.TOWER_ORDER.filter(function (t) { return Camp.tower(t) || t === 'bell'; });
@@ -873,7 +875,7 @@
     if (endless) UI.toast('Endless Long Night: the waves never stop. How far can you go?', 'tide', 3600);
     if (daily) track('daily_start', { date: daily.date }); else track('night_start', { mode: mode, night: night, tutorial: !!tutorial });
     if (daily) UI.toast('Daily Tide: ' + daily.rules.map(function (x) { var d = LC.DAILY_RULES.filter(function (q) { return q.id === x; })[0]; return LC.ruleName(x) + ' (' + (d ? d.desc.toLowerCase() : '') + ')'; }).join(' \u00B7 '), 'tide', 6500);
-    else if (storm) UI.toast('Storm Tide: faster fog that toughens late, 15 lives', 'warn', 4200);
+    else if (storm) { var sr = LC.stormRule(night), sd = sr && LC.DAILY_RULES.filter(function (q) { return q.id === sr; })[0]; UI.toast('Storm Tide: faster fog that toughens late, 15 lives' + (sd ? ' \u00B7 ' + sd.name + ' (' + sd.desc.toLowerCase() + ')' : ''), 'warn', 4800); }
     else startHints(G);
     if (tutorial) tutorialFor(1);
   };
