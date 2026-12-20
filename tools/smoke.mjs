@@ -359,6 +359,18 @@ await sleep(200);
 check(await page.evaluate(() => !App.G.offer && App.G.st.flot === 1 && !document.querySelector('#overlay .brb')), 'keeping one card closes the offer and applies it');
 
 check(errors.length === 0, 'no console/page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
+// ---- Second Tide: a defeat rewinds a wave, restores lives and returns to prep
+{
+  const r = await page.evaluate(() => {
+    LCS.data.campaign.won = { 1: 3 }; LCUI.startRun('night', 2);
+    const G = App.G; G.shells = 500; App.ui.placing = 'harpoon'; LCUI.tryPlace(4, 9);
+    for (let i = 0; i < 3; i++) { LCUI.callWave(); let g = 0; while ((G.phase === 'wave' || G.queue.length) && g++ < 40000) LC.step(G, 1 / 30); if (G.phase === 'defeat') break; }
+    const wave = G.wave; G.lives = 0; G.phase = 'defeat';
+    const ok = LC.canRewind(G) && LC.rewind(G);
+    return { wave, ok, lives: G.lives, w2: G.wave, phase: G.phase };
+  });
+  check(r.ok && r.lives >= 8 && r.w2 === Math.max(1, r.wave - 1) - 1 && r.phase === 'prep', 'Second Tide restores lives, rewinds one wave and returns to prep (' + JSON.stringify(r) + ')');
+}
 await browser.close();
 console.log(fail ? 'SMOKE FAILED (' + fail + ')' : 'SMOKE PASSED', tag);
 process.exit(fail ? 1 : 0);
