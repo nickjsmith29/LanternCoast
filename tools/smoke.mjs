@@ -607,6 +607,29 @@ await page.evaluate(() => { LCUI.startRun('night', 1); });
   check(goal[0] === true && goal[1] === false, 'the goal line dims once a life is lost');
 }
 
+// ---- Slack water never adds a tide turn and never raises the offer count (Nights 4 to 28, every wave it could be picked)
+{
+  const r = await page.evaluate(() => {
+    const bad = [];
+    for (let n = 4; n <= 28; n++) {
+      const probe = LC.newGame({ seed: 3, night: n, towers: LC.NIGHTS[n].towers });
+      const turns = (G, from) => { let c = 0; for (let w = from + 1; w <= G.total; w++) if (LC.tideFor(G, w) !== LC.tideFor(G, w - 1)) c++; return c; };
+      for (let w = 1; w < probe.total; w++) {
+        const G = LC.newGame({ seed: 3, night: n, towers: LC.NIGHTS[n].towers });
+        G.wave = w; G.phase = 'prep'; const was = LC.tideFor(G, w);
+        if (LC.tideFor(G, w + 1) === was) continue; // an offer only comes right after a turn
+        G.tide = LC.tideFor(G, w + 1);
+        const before = turns(G, w + 1); if (!before) continue; // the card is not offered with no turn left
+        G.offer = { cards: [{ id: 'slack', type: null }] }; G.fSeen = {}; LC.pickFlotsam(G, 0);
+        const after = turns(G, w + 1);
+        if (after > before || G.tide !== LC.tideFor(G, w + 1)) bad.push(n + '@' + w + ':' + before + '>' + after);
+      }
+    }
+    return bad.slice(0, 5);
+  });
+  check(r.length === 0, 'Slack water never adds a tide turn and holds the current tide ' + r.join(' '));
+}
+
 await browser.close();
 console.log(fail ? 'SMOKE FAILED (' + fail + ')' : 'SMOKE PASSED', tag);
 process.exit(fail ? 1 : 0);

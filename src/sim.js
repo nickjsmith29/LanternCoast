@@ -469,14 +469,14 @@
   var UPGRADES = {
     chapel: { name: 'Chapel', cost: 25, a: 'Bell Buoys cost 20% less', b: 'Storm Bell recharges 8 s sooner' },
     netloft: { name: 'Net Loft', cost: 15, a: '+30 starting shells', b: 'Haul twice per tide turn' },
-    lamp: { name: 'Lamplighters', cost: 20, a: 'Beam Flash recharges 1 s sooner', b: 'Lamp Posts buff 10% more' },
+    lamp: { name: 'Lamplighters', cost: 20, a: 'Lantern Burst recharges 1 s sooner', b: 'Lamp Posts buff 10% more' },
     seawall: { name: 'Sea Wall', cost: 20, a: '+5 starting lives', b: 'Second Tide adds 100 shells, not 50' },
     shipwright: { name: 'Shipwright', cost: 30, a: 'Dock and rock towers +15% range', b: 'Towers sell for 80%' }
   };
   // Keeper tree: permanent lighthouse upgrades bought with pearls, free respec
   var KEEPER_TREE = [
-    { id: 'k_flash3', name: 'Third charge', cost: 60, desc: 'Beam Flash holds 3 charges' },
-    { id: 'k_recharge', name: 'Quick lamp', cost: 50, desc: 'Flash charges come back 3 s sooner' },
+    { id: 'k_flash3', name: 'Third charge', cost: 60, desc: 'Lantern Burst holds 3 charges' },
+    { id: 'k_recharge', name: 'Quick lamp', cost: 50, desc: 'Burst charges come back 3 s sooner' },
     { id: 'k_cone', name: 'Wide lens', cost: 40, desc: 'Burst radius 1.6 tiles' },
     { id: 'k_burn', name: 'Long glow', cost: 50, desc: 'Lit fog stays lit for 6 s' },
     { id: 'k_lens', name: 'Hot lens', cost: 50, desc: 'Burst hits 30% harder' },
@@ -621,7 +621,7 @@
 
   function tideFor(G, w) {
     if (G.endless) return ENDLESS.cycle.charAt((w - 1) % ENDLESS.cycle.length) === 'H' ? 'high' : 'low';
-    if (G.shifts) for (var si = 0; si < G.shifts.length; si++) if (w > G.shifts[si].from) w = Math.max(1, w - G.shifts[si].by); // Slack Water
+    if (G.shifts) for (var si = 0; si < G.shifts.length; si++) if (w > G.shifts[si].from) w = Math.max(G.shifts[si].from, w - G.shifts[si].by); // Slack Water
     if (G.nightDef && G.nightDef.tides) return G.nightDef.tides.charAt(Math.min(w, G.nightDef.tides.length) - 1) === 'H' ? 'high' : 'low';
     if (G.rules.spring) return (Math.floor((w - 1) / 2) % 2) ? 'high' : 'low';
     if (w <= 3) return 'low';
@@ -792,7 +792,7 @@
     salvage: { name: 'Salvage', kind: 'gift', desc: '+90 shells' },
     driftwood: { name: 'Driftwood', kind: 'gift', desc: 'A free level 1 tower (your next build of that type)' },
     whetstone: { name: 'Whetstone', kind: 'gift', desc: 'Your next upgrade is free, final forms too' },
-    lampoil: { name: 'Lamp oil', kind: 'gift', desc: '+1 Beam Flash charge for the night' },
+    lampoil: { name: 'Lamp oil', kind: 'gift', desc: '+1 Lantern Burst charge for the night' },
     slack: { name: 'Slack water', kind: 'gift', desc: 'The next tide turn comes 2 waves later' },
     tar: { name: 'Tarred nets', kind: 'boost', desc: 'Nets slow 15% more all night' },
     fuse: { name: 'Long fuses', kind: 'boost', desc: 'Mortar blasts 0.4 tiles wider all night' },
@@ -846,7 +846,7 @@
       case 'driftwood': G.freeTower = c.type; break;
       case 'whetstone': G.whet = 1; break;
       case 'lampoil': G.ab.max = 3; G.ab.charges = Math.min(3, G.ab.charges + 1); break;
-      case 'slack': (G.shifts = G.shifts || []).push({ from: G.wave + 1, by: 2 }); break;
+      case 'slack': if (tideTurnsIn(G) !== null) (G.shifts = G.shifts || []).push({ from: G.wave + tideTurnsIn(G), by: 2 }); break; // hold the current tide for two more waves: the shift starts at the last wave of this tide run
       case 'tar': G.boost.tar = 0.15; break;
       case 'fuse': G.boost.fuse = 0.4; break;
       case 'lamps': G.boost.lamp = 1; break;
@@ -909,16 +909,16 @@
   }
 
   // per-night fog HP multiplier on top of hpGrow (core-fun retune: abilities made the old numbers too soft)
-  var HPM = { 1: 1, 2: 1.75, 3: 1.38, 4: 1.15, 5: 0.85, 6: 0.85, 7: 0.72, 8: 0.62, 9: 0.8, 10: 0.8, 11: 0.5, 12: 0.52, 13: 1.3, 14: 0.9, 15: 0.9, 16: 0.9, 17: 0.9, 18: 0.9, 19: 0.82, 20: 0.34, 21: 1.6, 22: 0.9, 23: 0.9, 24: 0.9, 25: 0.9, 26: 0.68, 27: 0.9, 28: 0.55 };
+  var HPM = { 1: 1, 2: 1.75, 3: 1.38, 4: 1.15, 5: 0.85, 6: 0.85, 7: 0.72, 8: 0.62, 9: 0.8, 10: 0.8, 11: 0.5, 12: 0.52, 13: 1.3, 14: 0.9, 15: 0.9, 16: 0.9, 17: 0.9, 18: 0.9, 19: 0.82, 20: 0.34, 21: 1.6, 22: 0.9, 23: 0.9, 24: 0.9, 25: 0.9, 26: 0.5, 27: 0.9, 28: 0.55 };
   if (typeof process !== 'undefined' && process.env && process.env.LC_HPM) { try { Object.assign(HPM, JSON.parse(process.env.LC_HPM)); } catch (e) { /* tuning only */ } }
   function hpScale(G) {
     return (G.thickUntil >= G.wave && G.thickUntil ? 1.3 : 1) * (G.night && HPM[G.night] || 1) * (1 + G.hpGrow * (G.wave - 1) + G.hpGrow2 * (G.wave - 1) * (G.wave - 1)) * G.hpMul * (G.storm ? STORM.base + STORM.perWave * Math.max(0, G.wave - (G.night === 12 ? STORM.from : Math.max(3, G.total - STORM.lead))) : 1);
   }
   // Boss nights: the danger was almost all on the last wave. Middle waves get tougher fog and the whale a little less health.
-  var BOSS_SPREAD = { 20: { mid: 1.2, boss: 0.78 }, 28: { mid: 1.2, boss: 0.78 } };
+  var BOSS_SPREAD = { 20: { mid: 1.2, boss: 0.78 }, 26: { last: 0.6 }, 28: { mid: 1.2, boss: 0.78 } };
   function mkEnemy(G, type, route, s0) {
     var d = ENEMY_DEFS[type], sc = hpScale(G), hp, bs = G.night && BOSS_SPREAD[G.night];
-    if (bs) sc *= d.boss ? bs.boss : (G.wave >= 3 && G.wave < G.total ? bs.mid : 1);
+    if (bs) sc *= d.boss ? (bs.boss || 1) : (G.wave === G.total && bs.last ? bs.last : (bs.mid && G.wave >= 3 && G.wave < G.total ? bs.mid : 1));
     if (d.boss && G.hpGrow2) sc = 1 + (sc - 1) * 0.5; // campaign nights: late waves get tough fog, but the giant only half as much
     hp = d.hp * sc;
     var e = {

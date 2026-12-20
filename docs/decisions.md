@@ -315,3 +315,9 @@ Decision (coordinator, easy to change): Night 3 fog health is x1.38, not x1.42. 
 6. **Display.** Goal line hidden while a tip bubble is up and dimmed with a strike once a life is lost or the side condition is broken; held chips are icon-only in a small wrapping row; Lamp Post and Storm Bell tips show one after the other.
 
 Lab after these changes (12 runs; newcomer / casual / skilled win rate): Night 4 92/100/100, Night 8 75/100/100, Night 12 25/83/100, Night 16 75/100/100, Night 19 42/83/92, Night 20 42/75/100, Night 26 50/50/100, Night 28 17/83/100. Stakes on Nights 1 to 3 are unchanged (casual three-star rate 100/50/63; Night 3 is over the 60% spec by the coordinator's call).
+
+## Fourth round
+
+- **Slack water** held the tide for the wrong waves: it replayed the two previous waves from the wave after the pick, which crossed the turn that had just happened. Now the shift starts at the last wave of the current tide run and cannot go below it, so the current tide is held two more waves and no turn is added. The card is also a no-op when no turn is left. Smoke picks it at every possible offer on Nights 4 to 28: never more turns, current tide kept.
+- **Sound.** Lantern Burst has its own bright sound (throttled 80 ms) instead of the Mortar's; the haptic for a four-plus catch is the upgrade pulse, not the life-lost one; a Snuffer dousing a tower has its own low sound. Lamp oil and a few Keeper texts say Lantern Burst instead of Beam Flash.
+- **Night 26.** Last wave fog health x0.6 and Night 26 fog health 0.68 to 0.5. Lab (32 runs): newcomer 72%, casual 84% (was 50%), skilled 100% with 15.8 lives left. Neighbours: Night 25 casual 100%, Night 27 casual 94%.

@@ -481,7 +481,7 @@
         (function wait(n) { setTimeout(function () { if (!(App.G && App.G.offer && !App.ui.overlayOpen)) return; var bb = $('bubble'); if (bb && bb.classList.contains('show') && n < 40) return wait(n + 1); UI.showOffer(); }, n ? 400 : 450); })(0); break;
       case 'picked': LCA.play('upgrade'); break;
       case 'flash': LCA.play('tap'); break;
-      case 'lburst': LCA.play('burst'); if (e.n >= 4) LCA.haptic('life'); break;
+      case 'lburst': LCA.play('lburst'); if (e.n >= 4) LCA.haptic('upgrade'); break;
       case 'stormbell': LCA.play('boss'); LCA.haptic('life'); break;
       case 'charge': LCA.play('tap'); break;
       case 'boss': LCA.play('boss'); UI.toast('A Fog Whale approaches!', 'warn', 3000); break;
@@ -489,7 +489,7 @@
       case 'victory': LCA.play('win'); LCA.haptic('win'); document.body.classList.add('dawn'); queueEnd(1900); break;
       case 'kill': onKill(e, G); break;
       case 'leak': var lf = $('leakfx'); lf.classList.add('on'); setTimeout(function () { lf.classList.remove('on'); }, 120); LCA.play('leak'); LCA.haptic('life'); break;
-      case 'douse': UI.toast('A Snuffer put out a lamp! Burst the light over it, or ring the Bell', 'warn', 2600); LCA.play('leak'); break;
+      case 'douse': UI.toast('A Snuffer put out a lamp! Burst the light over it, or ring the Bell', 'warn', 2600); LCA.play('douse'); break;
       case 'sound': LCA.play('boss'); UI.toast('The Fog Whale breathes a fog bank! Burst the light on it to clear it', 'warn', 3200); break;
       case 'charge': LCA.play('ready'); break;
       case 'bellready': LCA.play('ready'); break;
