@@ -450,6 +450,17 @@ check(errors.length === 0, 'no console/page errors' + (errors.length ? ': ' + er
   }
   check(!bad.length, 'every tower panel button and the NEW shop card sit inside the screen on nights 5 to 10 (' + bad.join('; ') + ')');
 }
+// ---- held Flotsam cards show as chips and disappear once spent
+{
+  await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3, 3: 3, 4: 3, 5: 3 }; LCUI.startRun('night', 6); const G = App.G; G.offer = { cards: [{ id: 'whetstone' }, { id: 'tar' }, { id: 'salvage' }] }; LC.pickFlotsam(G, 0); G.offer = { cards: [{ id: 'tar' }, { id: 'salvage' }, { id: 'lamps' }] }; LC.pickFlotsam(G, 0); LCUI.closeOverlay(); });
+  await sleep(500);
+  const a = await page.evaluate(() => document.querySelectorAll('#held i').length);
+  await page.evaluate(() => { const G = App.G; G.shells = 800; App.ui.placing = 'harpoon'; LCUI.tryPlace(4, 9); App.ui.placing = null; LC.upgrade(G, G.towers[0]); });
+  await sleep(500);
+  const b = await page.evaluate(() => document.querySelectorAll('#held i').length);
+  await shot(page, '32-held-cards');
+  check(a === 2 && b === 1, 'held Flotsam cards show as chips and the Whetstone chip goes once it is used (' + a + ' then ' + b + ')');
+}
 // ---- Storm on every night: a medal chip on won nights, 15 lives and one restriction
 {
   await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3, 3: 3, 4: 3 }; LCS.data.stormWon = {}; LCUI.showNights(); });

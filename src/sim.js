@@ -254,7 +254,7 @@
     fogwhale: { name: 'Fog Whale', hp: 1500, speed: 0.45, reward: 80, lives: 10, armor: 2, r: 0.8, size: 128, boss: true,
       desc: 'A giant. Costs 10 lives if it reaches the village.', tip: 'Flash it again and again. Foghorns and Kelp only slow it; Nets help.' }
     ,
-    oldfog: { name: 'The Old Fog', hp: 3900, speed: 0.4, reward: 150, lives: 20, armor: 3, r: 0.95, size: 150, boss: true,
+    oldfog: { name: 'The Old Fog', hp: 4100, speed: 0.4, reward: 150, lives: 20, armor: 3, r: 0.95, size: 150, boss: true,
       desc: 'The fog that started it all. Three phases, and the tide turns mid-fight.', tip: 'Flash the beam to clear its fog banks. At half health the tide turns: move your towers with Haul.' }
   };
   var ENEMY_ORDER = ['wisp', 'puff', 'crawler', 'snuffer', 'drifter', 'shellback', 'fogwhale'];
@@ -824,6 +824,7 @@
     var o = G.offer; if (!o || !o.cards[idx]) return false;
     var c = o.cards[idx], id = c.id;
     G.fSeen[id] = true; G.offer = null; G.st.flot = (G.st.flot || 0) + 1;
+    if (id !== 'salvage') (G.held = G.held || []).push({ id: id, type: c.type || null });
     switch (id) {
       case 'salvage': G.shells += 90; break;
       case 'driftwood': G.freeTower = c.type; break;
@@ -841,6 +842,16 @@
     G.tide = tideFor(G, G.wave + 1); // slack water may have moved the turn
     ev(G, { k: 'picked', id: id });
     return true;
+  }
+
+  // cards picked this night whose effect is still going, for the chips on screen
+  function heldCards(G) {
+    return (G.held || []).filter(function (h) {
+      if (h.id === 'driftwood') return G.freeTower === h.type;
+      if (h.id === 'whetstone') return G.whet > 0;
+      if (h.id === 'thick') return G.thickUntil >= G.wave + 1;
+      return true;
+    });
   }
 
   // ---- waves ----
@@ -954,6 +965,7 @@
   function killEnemy(G, e) {
     if (e.dead) return;
     e.dead = true;
+    if (e.type === 'oldfog' && G.bossLog) G.bossLog.life = G.t - G.bossLog.t0;
     var rw = Math.round(e.d.reward * G.rewardMul * (G.wave >= 8 ? 0.45 : 1));
     G.shells += rw; G.kills++;
     if (e.d.splits) G.spawnQ.push({ type: 'wisp', n: e.d.splits, route: e.route, s: e.s, x: e.x, y: e.y });
@@ -1299,6 +1311,7 @@
       else {
         var sp = e.d.speed * G.speedMul * currentSpeedFactor(e);
         e.s += sp * dt;
+        if (e.type === 'oldfog') { var bl = G.bossLog || (G.bossLog = { t0: G.t, reach: 0, life: null }); bl.reach = Math.max(bl.reach, e.s / e.R.len); }
       }
       if (e.s >= e.R.len) {
         G.lives -= e.d.lives; G.leaks += e.d.lives; G.leakBy[e.type] = (G.leakBy[e.type] || 0) + e.d.lives; G.shake = Math.max(G.shake, 0.3);
@@ -1434,7 +1447,7 @@
     LAMPS: LAMPS, LAMP_POS: LAMP_POS, ROUTES: ROUTES, ROUTE: ROUTE, TOWER_DEFS: TOWER_DEFS, TOWER_ORDER: TOWER_ORDER,
     ENEMY_DEFS: ENEMY_DEFS, UPGRADES: UPGRADES, KEEPER_TREE: KEEPER_TREE, DAILY_RULES: DAILY_RULES, WAVES: WAVES,
     mulberry: mulberry, hashStr: hashStr, pointAt: pointAt, isRouteCell: isRouteCell, terrain: terrain,
-    newGame: newGame, step: step, place: place, upgrade: upgrade, sell: sell, startWave: startWave, pickFlotsam: pickFlotsam, makeOffer: makeOffer, FLOTSAM: FLOTSAM, FLOTSAM_ORDER: FLOTSAM_ORDER, haul: haul, haulReady: haulReady, castFlash: castFlash, castBell: castBell, bellReady: bellReady, canCallEarly: canCallEarly, FLASH: FLASH, BELL: BELL, EARLY: EARLY,
+    newGame: newGame, step: step, place: place, upgrade: upgrade, sell: sell, startWave: startWave, pickFlotsam: pickFlotsam, heldCards: heldCards, makeOffer: makeOffer, FLOTSAM: FLOTSAM, FLOTSAM_ORDER: FLOTSAM_ORDER, haul: haul, haulReady: haulReady, castFlash: castFlash, castBell: castBell, bellReady: bellReady, canCallEarly: canCallEarly, FLASH: FLASH, BELL: BELL, EARLY: EARLY,
     setBeam: setBeam, canPlace: canPlace, cellAllows: cellAllows, towerCost: towerCost, upgradeCost: upgradeCost,
     sellValue: sellValue, towerRange: towerRange, tideFor: tideFor, tideTurnsIn: tideTurnsIn, lvl: lvl,
     canRewind: canRewind, rewindTarget: rewindTarget, rewind: rewind, result: result, shareText: shareText, challengeText: challengeText, challengeMet: challengeMet,

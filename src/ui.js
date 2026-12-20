@@ -232,7 +232,7 @@
     setCls($('b-bell'), 'hide', !ab.bellOK, 'bellh');
     setCls($('b-bell'), 'rdy', bellRdy, 'bellr');
     setText($('bellt'), bellRdy ? 'Bell' : Math.ceil(ab.bell) + 's', 'bellt');
-    updatePreview(G); updateProgress(G);
+    updatePreview(G); updateProgress(G); updateHeld(G);
     // next wave button
     var nb = $('b-next'), can = G.phase === 'prep' || LC.canCallEarly(G), t1, t2 = '';
     if (G.phase === 'prep') {
@@ -274,6 +274,12 @@
     if (boss) $('bbf').style.width = Math.max(0, Math.round(100 * boss.hp / boss.maxhp)) + '%';
     if (G.phase === 'wave' && !G.queue.length && alive === 1 && !G._last && G.wave < G.total + 1 && G.waveN > 3) { G._last = G.wave; UI.big('Last one'); }
     if (G._last && G._last !== G.wave) G._last = 0;
+  }
+  // small chips for the Flotsam cards still working this night
+  function updateHeld(G) {
+    var h = LC.heldCards(G), key = h.map(function (x) { return x.id; }).join(',');
+    if (cache.heldKey === key) return; cache.heldKey = key;
+    $('held').innerHTML = h.map(function (x) { var d = LC.FLOTSAM[x.id]; return '<i title="' + d.name + ': ' + d.desc + '">' + ic('flot-' + x.id) + '<b>' + d.name + '</b></i>'; }).join('');
   }
   function updatePreview(G) {
     var box = $('pv'), nx = G.wave + (G.phase === 'prep' ? 1 : 1), over = G.phase === 'victory' || G.phase === 'defeat' || nx > G.total || (G.tutorial && G.night === 1 && G.wave === 0);
