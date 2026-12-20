@@ -9,7 +9,14 @@
     'tower-lamppost', 'tower-foghorn', 'tower-tidemill', 'tower-kelp', 'tower-crabpot',
     'enemy-wisp', 'enemy-puff', 'enemy-crawler', 'enemy-snuffer', 'enemy-fogwhale', 'enemy-oldfog', 'enemy-drifter', 'enemy-shellback',
     'fx-harpoon', 'fx-net', 'fx-burst', 'fx-bell-ring', 'fx-flare', 'fx-beam',
-    'ui-beam', 'ui-daily', 'ui-fast', 'ui-lives', 'ui-pause', 'ui-play', 'ui-rewind', 'ui-sell', 'ui-shell', 'ui-tide-high', 'ui-tide-low', 'ui-upgrade', 'ui-wave'];
+    'ui-beam', 'ui-daily', 'ui-fast', 'ui-lives', 'ui-pause', 'ui-play', 'ui-rewind', 'ui-sell', 'ui-shell', 'ui-tide-high', 'ui-tide-low', 'ui-upgrade', 'ui-wave',
+    'ui-pearl', 'ui-stormbell', 'ui-haul', 'ui-storm', 'ui-weekly', 'ui-endless', 'ui-book', 'ui-moonlamp',
+    'flot-salvage', 'flot-driftwood', 'flot-whetstone', 'flot-lampoil', 'flot-slack', 'flot-tar', 'flot-fuse', 'flot-lamps',
+    'flot-bellmetal', 'flot-thick', 'flot-swift', 'flot-wrecker', 'bld-chapel', 'bld-netloft', 'bld-lamp', 'bld-seawall',
+    'bld-shipwright', 'lens-flash3', 'lens-recharge', 'lens-cone', 'lens-burn', 'lens-lens', 'lens-bell', 'lens-stun',
+    'lens-keeper', 'cap-harpoon-0', 'cap-harpoon-1', 'cap-net-0', 'cap-net-1', 'cap-mortar-0', 'cap-mortar-1', 'cap-bell-0',
+    'cap-bell-1', 'cap-lamppost-0', 'cap-lamppost-1', 'cap-foghorn-0', 'cap-foghorn-1', 'cap-tidemill-0', 'cap-tidemill-1', 'cap-kelp-0',
+    'cap-kelp-1', 'cap-crabpot-0', 'cap-crabpot-1'];
 
   var Art = { img: {}, spr: {}, T: 0, dpr: 1, missing: {} };
   // Art that has not been drawn yet falls back to a simple colored circle with the first letter, so nothing ever breaks.

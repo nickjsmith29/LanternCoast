@@ -145,6 +145,7 @@
       cache.tkey = key;
       var def = LC.TOWER_DEFS[t.type];
       $('tp-ic').src = LCArt.src('tower-' + t.type);
+      var capEl = $('tp-cap'); capEl.hidden = t.level < 2; if (t.level >= 2) capEl.src = LCArt.src('cap-' + t.type + '-' + (t.branch === 1 ? 1 : 0));
       $('tp-n').innerHTML = def.name + '<em>Lv ' + (t.level + 1) + '</em>';
       $('tp-s').textContent = t.wet && t.type !== 'tidemill' ? 'Waterlogged at high tide: fires 40% slower' : tstats(G, t) + (t.buff ? ' \u00B7 Lamp +' + Math.round(t.buff * 100) + '%' : '');
       $('tp-u').textContent = nextDesc(t);
@@ -753,14 +754,14 @@
   };
   function showVillage(back) {
     var d = LCS.data; d.perks = d.perks || {}; d.tree = d.tree || {};
-    var html = '<div class="modal"><h2>Lantern Village</h2><div class="pearls"><span class="pearl"></span><span id="pc">' + d.pearls + '</span> pearls</div>';
+    var html = '<div class="modal"><h2>Lantern Village</h2><div class="pearls">' + ic('ui-pearl', 'pearl') + '<span id="pc">' + d.pearls + '</span> pearls</div>';
     var order = ['chapel', 'netloft', 'lamp', 'seawall', 'shipwright'], next = null, pick = ['seawall', 'netloft', 'shipwright', 'lamp', 'chapel'];
     pick.forEach(function (id) { if (!d.upgrades[id] && !next) next = id; });
     order.forEach(function (id) {
       var u = LC.UPGRADES[id], own = !!d.upgrades[id], can = d.pearls >= u.cost, pk = d.perks[id] === 'b' ? 'b' : 'a';
-      html += '<div class="bld ' + (own ? 'own' : 'off') + '"><div class="hi">' + ic('decor-house') + '</div><div class="tx"><div class="tn">' + u.name + '</div>';
+      html += '<div class="bld ' + (own ? 'own' : 'off') + '"><div class="hi">' + ic('bld-' + id) + '</div><div class="tx"><div class="tn">' + u.name + '</div>';
       if (own) html += '<div class="perks"><button data-p="' + id + ':a" class="' + (pk === 'a' ? 'on' : '') + '">' + u.a + '</button><button data-p="' + id + ':b" class="' + (pk === 'b' ? 'on' : '') + '">' + u.b + '</button></div></div><div class="owned">Rebuilt</div>';
-      else html += '<div class="td">' + u.a + ' or ' + u.b.toLowerCase() + '</div></div><button data-b="' + id + '"' + (can ? '' : ' disabled') + '><span class="pearl"></span>' + u.cost + '</button>';
+      else html += '<div class="td">' + u.a + ' or ' + u.b.toLowerCase() + '</div></div><button data-b="' + id + '"' + (can ? '' : ' disabled') + '>' + ic('ui-pearl', 'pearl') + u.cost + '</button>';
       html += '</div>';
     });
     if (next) {
@@ -770,7 +771,7 @@
     html += '<h3 class="kt">Keeper\'s lens</h3><div class="ktree">';
     LC.KEEPER_TREE.forEach(function (n) {
       var own = !!d.tree[n.id];
-      html += '<button class="kn ' + (own ? 'own' : '') + '" data-k="' + n.id + '"' + (!own && d.pearls < n.cost ? ' disabled' : '') + '><b>' + n.name + '</b><span>' + n.desc + '</span><i>' + (own ? 'Fitted' : '<span class="pearl"></span>' + n.cost) + '</i></button>';
+      html += '<button class="kn ' + (own ? 'own' : '') + '" data-k="' + n.id + '"' + (!own && d.pearls < n.cost ? ' disabled' : '') + '>' + ic('lens-' + n.id.replace(/^k_/, ''), 'kni') + '<b>' + n.name + '</b><span>' + n.desc + '</span><i>' + (own ? 'Fitted' : ic('ui-pearl', 'pearl') + n.cost) + '</i></button>';
     });
     html += '</div><button class="btn dim" id="o-respec">Respec the lens (free refund)</button>';
     html += '<div class="dly">Perks and lens upgrades apply from your next night.</div>';
@@ -987,7 +988,7 @@
       if (o.income) bits.push('+' + o.income + ' shells');
       if (o.snare) bits.push('snare ' + o.snare + 's');
       if (o.push) bits.push('push ' + o.push);
-      html += '<button class="brb" data-i="' + i + '"' + (G.shells < cost ? ' disabled' : '') + '>' + ic('tower-' + t.type, 'ti') + '<b>' + o.name + '</b><span>' + o.bd + '</span><small>' + bits.join(' \u00B7 ') + '</small></button>';
+      html += '<button class="brb" data-i="' + i + '"' + (G.shells < cost ? ' disabled' : '') + '>' + '<span class="tw">' + ic('tower-' + t.type, 'ti') + ic('cap-' + t.type + '-' + i, 'cap') + '</span><b>' + o.name + '</b><span>' + o.bd + '</span><small>' + bits.join(' \u00B7 ') + '</small></button>';
     });
     html += '</div><button class="btn dim" id="br-x">Not now</button></div>';
     overlay(html);
@@ -1002,7 +1003,7 @@
     var html = '<div class="modal br"><h2>The tide washes up\u2026</h2><p class="sub">Keep one. The tide turns now.</p><div class="brs">';
     o.cards.forEach(function (c, i) {
       var d = LC.FLOTSAM[c.id], desc = c.id === 'driftwood' && c.type ? 'A free ' + LC.TOWER_DEFS[c.type].name + ' (your next one)' : d.desc;
-      html += '<button class="brb ' + d.kind + '" data-i="' + i + '">' + ic(c.type ? 'tower-' + c.type : 'ui-shell', 'ti') + '<b>' + d.name + '</b><span>' + desc + '</span><small>' + (d.kind === 'gift' ? 'Gift' : d.kind === 'boost' ? 'Lasts the night' : 'Bargain') + '</small></button>';
+      html += '<button class="brb ' + d.kind + '" data-i="' + i + '">' + ic(c.type ? 'tower-' + c.type : 'flot-' + c.id, 'ti') + '<b>' + d.name + '</b><span>' + desc + '</span><small>' + (d.kind === 'gift' ? 'Gift' : d.kind === 'boost' ? 'Lasts the night' : 'Bargain') + '</small></button>';
     });
     html += '</div></div>';
     overlay(html);
