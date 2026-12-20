@@ -64,25 +64,19 @@
 
   // ---------- shop ----------
   function buildShop() {
-    var G = App.G, html = '', nt = G.nightDef && G.nightDef.newTower;
+    var G = App.G, html = '', nt = G.nightDef && G.nightDef.newTower, firstTime = G.night && !Camp.won(G.night), cnt = 0; // NEW only until the night has been won once
     LC.TOWER_ORDER.forEach(function (type) {
       if (!LC.hasTower(G, type)) return;
-      var def = LC.TOWER_DEFS[type];
-      html += '<button class="card' + (nt === type && type !== 'harpoon' ? ' fresh' : '') + '" data-type="' + type + '">' + ic('tower-' + type, 'ti') +
-        '<span class="nm">' + def.name + '</span>';
-      html += '<span class="co">' + ic('ui-shell') + LC.towerCost(G, type) + '</span>';
-      if (nt === type && type !== 'harpoon') html += '<i class="nw">NEW</i>';
+      var def = LC.TOWER_DEFS[type], isNew = firstTime && nt === type && type !== 'harpoon'; cnt++;
+      html += '<button class="card' + (isNew ? ' fresh' : '') + '" data-type="' + type + '">' + ic('tower-' + type, 'ti') +
+        '<span class="tx"><span class="nm">' + def.name + '</span>';
+      html += '<span class="co">' + ic('ui-shell') + LC.towerCost(G, type) + '</span></span>';
+      if (isNew) html += '<i class="nw">NEW</i>';
       html += '</button>';
     });
-    $('shop').innerHTML = html;
-    $('shop').scrollLeft = 0;
-    var fr = $('shop').querySelector('.fresh'); // the night's new tower is always in view when the night starts
-    if (fr) $('shop').scrollLeft = Math.max(0, fr.offsetLeft + fr.offsetWidth - $('shop').clientWidth + 12);
-    shopFade();
+    $('shop').innerHTML = html; $('shop').setAttribute('data-n', cnt <= 4 ? 4 : 3);
     cache.shopKey = null;
   }
-  // a soft fade on the shop's right edge while there are more cards off screen
-  function shopFade() { var sh = $('shop'); sh.classList.toggle('more', sh.scrollWidth - sh.clientWidth - sh.scrollLeft > 6); }
 
   function updateShop(G) {
     var cards = $('shop').children, ui = App.ui;
@@ -138,7 +132,7 @@
     var mode = showT ? 't' : showL ? 'l' : 's';
     if (cache.panelMode !== mode) {
       cache.panelMode = mode;
-      $('shop').style.display = mode === 's' ? 'flex' : 'none';
+      $('shop').style.display = mode === 's' ? 'grid' : 'none';
       $('tp').style.display = mode === 't' ? 'flex' : 'none';
       $('lp').style.display = mode === 'l' ? 'flex' : 'none';
       cache.lkey = null;
@@ -1076,7 +1070,6 @@ html += '<div class="brs" id="lo">';
       if (t && t.level === 1 && LC.TOWER_DEFS[t.type].alt) { UI.showBranch(t); return; } // the last upgrade is a choice of two
       if (t && LC.upgrade(G, t)) { cache.tkey = null; }
     });
-    $('shop').addEventListener('scroll', shopFade);
     $('b-haul').addEventListener('click', function () {
       var t = App.ui.selected; if (!t || !LC.haulReady(App.G)) return;
       App.ui.hauling = t; App.ui.placing = t.type; App.ui.selected = null; App.ui.hover = null;

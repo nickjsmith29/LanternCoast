@@ -388,7 +388,6 @@ body:has(#tops .pill) #pv{opacity:0}
   #tp{gap:4px}
 }
 @media (max-width:370px){.act{width:54px}#b-sell{width:50px}#tinfo{padding-right:4px}}
-#shop.more{-webkit-mask-image:linear-gradient(90deg,#000 90%,transparent);mask-image:linear-gradient(90deg,#000 90%,transparent)}
 
 #held{position:absolute;right:6px;top:34px;z-index:5;display:flex;flex-direction:column;align-items:flex-end;gap:3px;pointer-events:none}
 #held i{display:flex;align-items:center;gap:4px;padding:2px 7px 2px 3px;border-radius:12px;background:rgba(10,18,38,.82);border:1px solid #3a4c80;font-style:normal}
@@ -409,3 +408,12 @@ body:has(#tops .pill) #pv{opacity:0}
 .lofog{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:0 0 6px}
 .lofog .pvi em{font-style:normal;font-size:10px;margin-left:2px}
 .lofog small{margin-left:auto;font:800 11px Nunito,sans-serif;color:#c7d3f2}
+/* shop: no scrolling. Up to three cards in a row, a second row when the loadout has more (six towers = two rows of three) */
+#shop{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;overflow:visible;scroll-snap-type:none;touch-action:manipulation;padding:0 1px 3px}
+#shop .card{flex:none;max-width:none;width:100%;min-height:0;flex-direction:row;gap:5px;padding:3px 6px;scroll-snap-align:none;justify-content:flex-start}
+#shop .card:first-child,#shop .card:last-child{margin:0}
+#shop[data-n="4"]{grid-template-columns:repeat(4,1fr)}
+#shop .card .ti{width:30px;height:30px;margin:0}
+#shop .card .nm{font-size:11px;white-space:normal;line-height:1}
+#shop .card .tx{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
+#shop .card.sel{transform:none}
