@@ -555,6 +555,23 @@ await page.evaluate(() => { LCUI.startRun('night', 1); });
   check(await page.evaluate(() => !document.getElementById('lo-go') && App.G.towerSet.length === 6), 'Night 7 has six towers so it skips the pick');
 }
 
+// ---- loadout screen: fog chips on every night 8-28, Start inside the viewport at 360x640 and 390x844
+{
+  const orig = page.viewportSize();
+  for (const [w, h] of [[360, 640], [390, 844]]) {
+    await page.setViewportSize({ width: w, height: h }); await sleep(150);
+    let bad = [];
+    for (let n = 8; n <= 28; n++) {
+      const r = await page.evaluate((n) => { LCS.data.campaign.won = {}; for (let i = 1; i < n; i++) LCS.data.campaign.won[i] = 3; LCS.data.loadout = null; window.__sr.call(LCUI, 'night', n); const g = document.getElementById('lo-go'); if (!g) return { none: 1 }; const r = g.getBoundingClientRect(); return { chips: document.querySelectorAll('.lofog .pvi').length, bottom: r.bottom, top: r.top, h: innerHeight, tide: /Tide turns/.test(document.querySelector('.lofog') ? document.querySelector('.lofog').textContent : '') }; }, n);
+      if (r.none || !r.chips || !r.tide || r.bottom > r.h + 0.5 || r.top < 0) bad.push(n + ':' + JSON.stringify(r));
+      await page.evaluate(() => { const o = document.getElementById('overlay'); LCUI.closeOverlay && LCUI.closeOverlay(); });
+    }
+    check(bad.length === 0, 'Loadout at ' + w + 'x' + h + ': Start in view, fog chips and tide turns on nights 8-28 ' + bad.slice(0, 3).join(' '));
+  }
+  await page.setViewportSize(orig || { width: 390, height: 844 }); await sleep(150);
+  await page.evaluate(() => { LCS.data.campaign.won = {}; LCUI.startRun('night', 1); });
+}
+
 await browser.close();
 console.log(fail ? 'SMOKE FAILED (' + fail + ')' : 'SMOKE PASSED', tag);
 process.exit(fail ? 1 : 0);

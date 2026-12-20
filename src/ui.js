@@ -868,7 +868,7 @@
       var pool = null, lock = null, nd = LC.NIGHTS[night];
       if (mode === 'daily' || mode === 'weekly') pool = LC.TOWER_ORDER.filter(function (t) { return Camp.tower(t) || t === 'bell'; });
       else if (nd && night >= 7) { pool = nd.towers.slice(); lock = night < 12 ? nd.newTower : null; }
-      if (pool && pool.length > LOADOUT) { UI.showLoadout(pool, lock, nd && mode === 'night' ? nd.tides : null, function (pick) { var o2 = {}; for (var k in opts) o2[k] = opts[k]; o2.loadout = pick; UI.startRun(mode, night, o2); }); return; }
+      if (pool && pool.length > LOADOUT) { UI.showLoadout(pool, lock, nd && mode === 'night' ? nd.tides : null, function (pick) { var o2 = {}; for (var k in opts) o2[k] = opts[k]; o2.loadout = pick; UI.startRun(mode, night, o2); }, nd && mode === 'night' ? night : 0); return; }
     }
     var daily = mode === 'daily' ? LC.dailyInfo(todayStr()) : mode === 'weekly' ? LC.weeklyInfo(LC.weekStart(Date.now())) : null, endless = mode === 'endless';
     night = daily || endless ? 0 : Math.max(1, Math.min(Camp.last(), night || 1));
@@ -969,15 +969,25 @@
   // final upgrade: pick one of two capstones (the sim's upgrade(G, t, branch))
   var LOADOUT = 6;
   // Loadout: from Night 7 pick six towers before the night, with the tide forecast in view. The night's new tower is locked in.
-  UI.showLoadout = function (pool, lock, tides, go) {
+  var FOG_COUNTER = { puff: ['net', 'mortar'], crawler: ['mortar', 'net'], snuffer: ['bell', 'lamppost'], drifter: ['net', 'bell'], shellback: ['mortar', 'crabpot', 'kelp'], fogwhale: ['net', 'foghorn'], oldfog: ['net', 'foghorn'] };
+  UI.showLoadout = function (pool, lock, tides, go, nightN) {
     var d = LCS.data, saved = (d.loadout || []).filter(function (t) { return pool.indexOf(t) >= 0 && t !== lock; });
     var pick = lock ? [lock] : [];
     saved.forEach(function (t) { if (pick.length < LOADOUT) pick.push(t); });
     pool.forEach(function (t) { if (pick.length < LOADOUT && pick.indexOf(t) < 0) pick.push(t); });
-    var html = '<div class="modal br"><h2>Pick six towers</h2><p class="sub">' + (lock ? LC.TOWER_DEFS[lock].name + ' is new tonight and stays in. ' : '') + 'Change your mind any time before the night.</p>';
-    if (tides) { html += '<div class="fc">'; for (var i = 0; i < tides.length; i++) html += '<i class="' + (tides.charAt(i) === 'H' ? 'h' : '') + '"></i>'; html += '<small>' + tides.replace(/L/g, 'low ').replace(/H/g, 'high ').trim().split(' ').length + ' waves, high tides dark</small></div>'; }
-    html += '<div class="brs" id="lo">';
-    pool.forEach(function (t) { var D = LC.TOWER_DEFS[t]; html += '<button class="brb" data-t="' + t + '">' + ic('tower-' + t, 'ti') + '<b>' + D.name + '</b><span>' + (D.bd || D.desc || '') + '</span></button>'; });
+    var html = '<div class="modal br lo"><h2>Pick six towers</h2><p class="sub">' + (lock ? LC.TOWER_DEFS[lock].name + ' is new tonight and stays in. ' : '') + 'Change your mind any time before the night.</p>';
+    var fresh = {}, ndn = nightN && LC.NIGHTS[nightN], wv = function (o) { return o && (o.waves || (o.n >= 8 ? LC.WAVES : null)); };
+    if (ndn && wv(ndn)) {
+      var seenBefore = {}, tonight = [];
+      for (var q = 1; q < nightN; q++) { var o = LC.NIGHTS[q]; if (wv(o)) wv(o).forEach(function (gs) { (gs || []).forEach(function (g) { seenBefore[g[0]] = 1; }); }); }
+      wv(ndn).forEach(function (gs) { (gs || []).forEach(function (g) { if (tonight.indexOf(g[0]) < 0) tonight.push(g[0]); }); });
+      html += '<div class="lofog">';
+      tonight.forEach(function (t) { var isNew = !seenBefore[t]; if (isNew) (FOG_COUNTER[t] || []).forEach(function (x) { fresh[x] = t; }); html += '<span class="pvi' + (isNew ? ' nw' : '') + '" title="' + LC.ENEMY_DEFS[t].name + '">' + ic('enemy-' + t) + '<em>' + LC.ENEMY_DEFS[t].name + '</em></span>'; });
+      var td = ndn.tides || 'LLLHHHLLLHHHLLL', turns = 0; for (var i2 = 1; i2 < td.length; i2++) if (td.charAt(i2) !== td.charAt(i2 - 1)) turns++;
+      html += '<small>Tide turns ' + turns + 'x</small></div>';
+    }
+html += '<div class="brs" id="lo">';
+    pool.forEach(function (t) { var D = LC.TOWER_DEFS[t]; html += '<button class="brb" data-t="' + t + '">' + ic('tower-' + t, 'ti') + '<b>' + D.name + '</b><span>' + (D.bd || D.desc || '') + '</span>' + (fresh[t] ? '<small class="cnt">Good vs ' + LC.ENEMY_DEFS[fresh[t]].name + '</small>' : '') + '</button>'; });
     html += '</div><button class="btn" id="lo-go">Start</button></div>';
     overlay(html);
     function paint() {
