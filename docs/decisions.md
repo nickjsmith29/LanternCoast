@@ -261,3 +261,18 @@ Newcomer wins at 16 runs: Night 6 88%, Night 8 75% (after lowering their fog HP 
 - Bot check (6 runs, storm on): skilled wins Night 3 6/6, Night 6 4/6, Night 9 4/6, Night 11 3/6. Casual wins 6/6, 2/6, 3/6, 0/6. That is meant to be a real fight, but Storm Night 3 is gentle because it only has six waves.
 - Night 11 now pays a free Keeper node (Bell recharges sooner) instead of pearls. Free nodes stay after a respec and are never refunded.
 - Per-building icons were already drawn in the art pass.
+
+## Second fun pass (ten ranked fixes)
+
+Before and after, lab bots, 8 runs per cell unless noted. Anything under about 2 lives is noise.
+
+1. Second Tide: fixed earlier (a comment swallowed the lives and wave reset). Smoke tests it.
+2. Beam Flash is heavier and slower: 12 s per charge (was 7), 34 hp/s (was 20), Quick lamp now takes 3 s off. Casts per minute fell from 8.5 to 9 down to 5 to 5.6. Mindless caster (fires blind at the lead the moment a charge is ready, never steers) versus skilled, Nights 7 to 11: gap was 0.1 lives, now about 1.4 to 2.1. The spec asked for 4 or more. I also tried 16 s and 42 hp/s: the game got much harder for every bot and the gap shrank, so I kept 12 s. Ability share of damage stays 15 to 25% on Nights 7 to 9. Fog health on Nights 7 to 12 was lowered about 10 to 20% to pay for the weaker Flash.
+3. Board taps: a tap that only closes the tower panel does not fire, a tap with no fog on the board does not fire, and a tap on a doused tower mid-wave flashes over it. Smoke tests cover all three.
+4. Nights 2 and 3 now have stakes: fog health x2.05 and x1.9. Newcomer loses about 5 lives and wins 15 of 16; casual loses 0.3 to 0.8; skilled still loses none and ends under 150 shells. Casual three-star rate is 81 to 88%, not the under 60% asked for: tightening it further made the newcomer lose.
+5. Night 4 teaches the tide and Haul only: no Snuffers on its last wave, the Storm Bell opens on Night 5 (reward of Night 4), Haul is hidden until the first tide turn, the first flood has a tip that points at Haul, Flotsam never offers a bargain before Night 6 or at 12 lives or fewer. Night 3's reward card now announces Daily and Weekly Tide.
+6. Phone layout: tower panel buttons compacted and checked at 360 and 390 px wide, the night's new shop card scrolls into view, a soft fade shows more cards to the right. Smoke checks every panel button and the NEW card on Nights 5 to 10 at both widths. Toasts: preview chips step aside while a toast shows.
+7. A build phase after a tide turn waits for the player (full early-call bonus). Other builds keep the 8 s countdown.
+8. Three stars now mean flawless plus a side condition (no mortar, tower count, no Storm Bell and so on, from Night 4; Nights 1 to 3 and 10 stay flawless only). Storm chips appear on nights you have three-starred. Old Fog health 3000 to 3900. Skilled bot averaged 1.8 to 2.4 stars on Nights 5 to 11. Not met: Old Fog 70 s or more against the skilled bot (not measured), and Night 12 skilled stars were 2.0.
+9. Flotsam: Salvage pays 90, Whetstone says it works on final forms, no early bargains (see 5). Held cards as chips on screen: not built.
+10. Stale text: Weekly Tide toast, Fog Whale tip, README controls, Night 3 reward, Lance description. Not fixed: browser-play.mjs stall at the first tide turn, fun.mjs early-call column.
