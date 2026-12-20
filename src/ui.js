@@ -683,7 +683,6 @@
   function showResults() {
     var G = App.G, r = LC.result(G), d = LCS.data;
     if (!G.paid) pay(G, r);
-    if (G.night && !G.daily && !G.storm && r.won && G.firstWin && UI.showReveal) { UI.showReveal(G, r); return; }
     var html = '<div class="modal"><h2 class="' + (r.won ? '' : 'bad') + '">' + (r.won ? 'Victory!' : 'The fog won this time') + '</h2>';
     html += '<div class="ntag">' + title(G) + '</div>';
     if (G.storm) html += '<div><span class="rule storm">Storm Tide</span></div>';
@@ -694,7 +693,12 @@
     else html += G.storm ? '<span>Best Storm stars</span><b>' + (d.stormStars || 0) + ' / 3</b>' : '<span>Best stars</span><b>' + Camp.won(G.night || 12) + ' / 3</b>';
     html += '<span class="pe">Pearls earned</span><b style="color:#bfeaff">+' + r.pearls + '</b></div>';
     if (!G.daily && r.won && r.challenge) html += '<div class="dly star-list"><span class="ok">\u2605 Won</span><span class="' + (r.lost <= 5 ? 'ok' : '') + '">\u2605 Lost ' + r.lost + ' ' + (r.lost === 1 ? 'life' : 'lives') + ' (5 or fewer)</span><span class="' + (r.challengeMet ? 'ok' : '') + '">\u2605 ' + LC.challengeText(G.night) + '</span></div>';
-    else if (!G.daily && r.won) html += '<div class="dly">Stars: win \u00B7 15+ lives left \u00B7 no Second Tide</div>';
+    else if (!G.daily && r.won) html += '<div class="dly">Stars: win \u00B7 lose 5 lives or fewer \u00B7 lose none and skip Second Tide</div>';
+    if (!r.won && !G.daily) {
+      var worst = null, lk = G.leakBy || {};
+      Object.keys(lk).forEach(function (k) { if (!worst || lk[k] > lk[worst]) worst = k; });
+      if (worst) html += '<div class="dly">Most fog through: <b>' + LC.ENEMY_DEFS[worst].name + '</b> (' + lk[worst] + ' lives). ' + LC.ENEMY_DEFS[worst].tip + '</div>';
+    }
     html += '<div class="goal">' + resultGoal(G, r) + '</div>';
     if (G.daily) {
       html += '<div>' + G.daily.rules.map(function (x) { return '<span class="rule">' + LC.ruleName(x) + '</span>'; }).join('') + '</div>';
@@ -702,6 +706,10 @@
     }
     if (r.won && !G.daily) html += UI.homeTipHtml();
     var nxt = (G.night && !G.daily && !G.storm && r.won && G.night < 12) ? G.night + 1 : 0;
+    if (nxt) {
+      var nn = LC.NIGHTS[nxt], ne = nn.newEnemy && LC.ENEMY_DEFS[nn.newEnemy];
+      html += '<div class="dly tmrw">Tomorrow night: ' + (ne ? '<span class="sil">' + ic('enemy-' + nn.newEnemy) + '</span> something new in the fog. ' + ne.desc.split('.')[0] + '.' : nn.sub + '.') + '</div>';
+    }
     if (nxt) html += '<button class="btn" id="o-next">Next night<small>Night ' + nxt + ' \u00B7 ' + LC.NIGHTS[nxt].name + '</small></button><button class="btn alt" id="o-again">Replay this night</button>';
     else html += '<button class="btn" id="o-again">' + (r.won ? 'Play again' : 'Try again') + '</button>';
     if (G.night === 12 && !G.daily && !G.storm && r.won) html += stormBtn();
@@ -710,7 +718,7 @@
     overlay(html);
     on('#o-sharecard', function () { UI.share(G, r, $('o-sharecard')); });
     on('#o-again', function () { UI.startRun(G.daily ? 'daily' : G.storm ? 'storm' : 'night', G.night || 12); });
-    on('#o-next', function () { UI.startRun('night', nxt); });
+    on('#o-next', function () { if (G.firstWin && !G.revealShown && UI.showReveal) { G.revealShown = true; UI.showReveal(G, r); return; } UI.startRun('night', nxt); });
     on('#o-storm', function () { if (stormUnlocked()) UI.startRun('storm', 12); });
     on('#o-nights', function () { UI.showNights(); });
     on('#o-vil', function () { showVillage(showResults); });

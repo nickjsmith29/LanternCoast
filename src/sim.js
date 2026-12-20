@@ -531,7 +531,7 @@
       nextId: 1, countdown: 0, countdownOn: false, countdownHold: false,
       beam: { want: false, on: false, auto: false, autoOn: true, angle: -Math.PI / 2, heat: 0, over: false },
       ab: { max: FLASH.charges, bellCd: BELL.cooldown, charges: FLASH.charges, rech: 0, end: 0, power: 1, bell: 0, bellOK: nightDef ? nightDef.n >= 4 : true, keeper: !!opts.keeper },
-      shifts: null, offer: null, fSeen: {}, offers: 0, freeTower: null, whet: 0, boost: {}, thickUntil: 0, attempt: opts.attempt || 0, haul: 1, banks: [], rtScale: 1, dmgT: 0, dmgAb: 0, waveN: 0, waveK0: 0,
+      leakBy: {}, shifts: null, offer: null, fSeen: {}, offers: 0, freeTower: null, whet: 0, boost: {}, thickUntil: 0, attempt: opts.attempt || 0, haul: 1, banks: [], rtScale: 1, dmgT: 0, dmgAb: 0, waveN: 0, waveK0: 0,
       waves: buildWaves(daily, nightDef && nightDef.classic ? null : nightDef), snaps: [], rewound: false, wavesCleared: 0,
       leaks: 0, kills: 0, lampLit: LAMPS.map(function () { return true; }),
       clearedFlags: [], noEvents: !!opts.noEvents, waveT: 0,
@@ -746,7 +746,7 @@
     var q = [], tm = 0, groups = G.waves[w], bank = G.night > 0 && !G.daily && w === G.total && w > 1;
     groups.forEach(function (g) {
       var cnt = bank && !ENEMY_DEFS[g[0]].boss ? Math.ceil(g[1] * FOGBANK) : g[1];
-      for (var i = 0; i < cnt; i++) { q.push({ t: tm, type: g[0] }); if (i < cnt - 1) tm += g[2] * (G.night === 12 && !G.storm ? 0.6 : 1); }
+      for (var i = 0; i < cnt; i++) { q.push({ t: tm, type: g[0] }); if (i < cnt - 1) tm += g[2] * (G.night === 12 && !G.storm ? 0.4 : 1); }
       tm += (g[0] === 'fogwhale' ? 3 : 1.5);
     });
     G.queue = q; G.waveN = q.length + liveCount(G); G.waveK0 = G.kills;
@@ -755,7 +755,7 @@
   }
 
   // per-night fog HP multiplier on top of hpGrow (core-fun retune: abilities made the old numbers too soft)
-  var HPM = { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1.0, 6: 0.95, 7: 0.8, 8: 0.95, 9: 0.9, 10: 1.05, 11: 0.85, 12: 0.7 };
+  var HPM = { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1.0, 6: 0.85, 7: 0.8, 8: 0.85, 9: 0.9, 10: 1.05, 11: 0.85, 12: 0.7 };
   if (typeof process !== 'undefined' && process.env && process.env.LC_HPM) { try { Object.assign(HPM, JSON.parse(process.env.LC_HPM)); } catch (e) { /* tuning only */ } }
   function hpScale(G) {
     return (G.thickUntil >= G.wave && G.thickUntil ? 1.3 : 1) * (G.night && HPM[G.night] || 1) * (1 + G.hpGrow * (G.wave - 1) + G.hpGrow2 * (G.wave - 1) * (G.wave - 1)) * G.hpMul * (G.storm ? STORM.base + STORM.perWave * Math.max(0, G.wave - STORM.from) : 1);
@@ -1174,7 +1174,7 @@
         e.s += sp * dt;
       }
       if (e.s >= e.R.len) {
-        G.lives -= e.d.lives; G.leaks += e.d.lives; G.shake = Math.max(G.shake, 0.3);
+        G.lives -= e.d.lives; G.leaks += e.d.lives; G.leakBy[e.type] = (G.leakBy[e.type] || 0) + e.d.lives; G.shake = Math.max(G.shake, 0.3);
         ev(G, { k: 'leak', x: e.x, y: e.y, n: e.d.lives });
         e.dead = true; G.enemies.splice(i, 1);
         if (G.lives <= 0) { G.lives = 0; G.phase = 'defeat'; ev(G, { k: 'defeat' }); }
@@ -1268,7 +1268,7 @@
       var t = { id: G.nextId++, type: o.type, c: o.c, r: o.r, x: o.c + 0.5, y: o.r + 0.5, level: o.level, branch: o.branch || 0, spent: o.spent, cd: 0.3, angle: -Math.PI / 2, flash: 0, born: G.t };
       G.towers.push(t); G.grid[o.r][o.c] = t;
     });
-    G.shells = s.shells; G.lens = s.lens || 0; G.lives = Math.max(s.lives, 8); G.wave = w - 1; G.wavesCleared = s.wavesCleared;
+    G.shells = s.shells + 50; G.lens = s.lens || 0; // Second Tide adds 50 shells so the retry can change something; G.lives = Math.max(s.lives, 8); G.wave = w - 1; G.wavesCleared = s.wavesCleared;
     G.tide = s.tide; G.tideAnim = s.tide === 'high' ? 1 : 0;
     G.phase = 'prep'; G.countdownOn = false; G.countdown = 0;
     G.beam.heat = 0; G.beam.over = false; G.beam.want = false; G.beam.on = false; G.beam.auto = false; G.beam.autoOn = true;

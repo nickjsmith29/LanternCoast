@@ -163,6 +163,8 @@ await shot(page, '13b-keepers-log-entry');
 // unlock reveal card: win Night 3 for the first time
 await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3 }; LCUI.startRun('night', 3); const G = App.G; G.wavesCleared = 6; G.wave = 6; G.lives = 18; G.phase = 'victory'; LCUI.showResults(); });
 await sleep(900);
+check(await page.evaluate(() => !!document.getElementById('o-next') && /Tomorrow night/.test(document.getElementById('overlay').innerText)), 'a first win shows results with a Tomorrow night teaser before the reveal');
+await page.evaluate(() => document.getElementById('o-next').click()); await sleep(500);
 check(await page.evaluate(() => !!document.querySelector('#overlay .reveal') && /Storm Bell/.test(document.querySelector('.reveal').innerText) && /Try it next night/.test(document.querySelector('.reveal').innerText)), 'unlock reveal card after the first win');
 check(await page.evaluate(() => LCS.data.campaign.won[3] >= 1), 'night win is saved');
 await shot(page, '14-reveal-card');
@@ -170,7 +172,7 @@ await page.evaluate(() => { document.getElementById('rv-go').click(); }); await 
 check(await page.evaluate(() => App.G.night === 4 && App.G.ab.bellOK), 'Try it next night starts night 4 with the Storm Bell');
 // a tower reveal
 await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3, 3: 3, 4: 3 }; LCUI.startRun('night', 5); const G = App.G; G.wavesCleared = 7; G.wave = 7; G.lives = 20; G.phase = 'victory'; LCUI.showResults(); });
-await sleep(900); await shot(page, '14b-reveal-bell');
+await sleep(900); await page.evaluate(() => document.getElementById('o-next').click()); await sleep(500); await shot(page, '14b-reveal-bell');
 await page.evaluate(() => { LCUI.startRun('night', 2); });
 
 await page.evaluate(() => { LCUI.closeOverlay(); App.ui.paused = false; const G = App.G; G.lives = 0; G.phase = 'defeat'; G.enemies.length = 0; LCUI.onEvent({ k: 'defeat' }); });
@@ -199,7 +201,7 @@ const seen = await page.evaluate(() => [...new Set(LCAn.recent.map((e) => e.e))]
 check(['app_open', 'night_start'].every((n) => seen.includes(n)), 'analytics events fire after the reload (' + seen.join(',') + ')');
 await page.evaluate(() => { LCS.data.seen = {}; LCUI.startRun('night', 2); App.G.wave = 3; LCUI.startRun('night', 3); });
 check(await page.evaluate(() => LCAn.recent.some((e) => e.e === 'quit_mid_night' && e.p.night === 2 && e.p.wave === 3)), 'leaving a run mid-night fires quit_mid_night');
-await page.evaluate(() => { LCS.data.campaign.won = {}; LCUI.startRun('night', 2); const G = App.G; App.ui.placing = 'harpoon'; LCUI.tryPlace(4, 9); G.shells += 50; LCUI.callWave(); G.wavesCleared = 15; G.wave = 15; G.lives = 18; G.phase = 'victory'; LCUI.showResults(); });
+await page.evaluate(() => { LCS.data.campaign.won = {}; LCUI.startRun('night', 2); const G = App.G; App.ui.placing = 'harpoon'; LCUI.tryPlace(4, 9); G.shells += 50; LCUI.callWave(); G.wavesCleared = 15; G.wave = 15; G.lives = 18; G.phase = 'victory'; LCUI.showResults(); }); await page.evaluate(() => { const b = document.getElementById('o-next'); if (b) b.click(); }); await sleep(500);
 const seen2 = await page.evaluate(() => LCAn.recent.map((e) => e.e));
 check(['first_tower', 'wave_start', 'night_end', 'unlock_seen'].every((n) => seen2.includes(n)), 'first_tower, wave_start, night_end and unlock_seen fire (' + [...new Set(seen2)].join(',') + ')');
 const ne = await page.evaluate(() => LCAn.recent.filter((e) => e.e === 'night_end').pop().p);
@@ -274,7 +276,7 @@ await page.evaluate(() => { LCUI.closeOverlay(); });
 await shot(page, '23-menu');
 
 // ---- Phase 1: share card
-await page.evaluate(() => { LCS.data.campaign.won = { 1: 1 }; LCUI.startRun('night', 2); const G = App.G; G.wavesCleared = 6; G.wave = 6; G.lives = 19; G.phase = 'victory'; LCUI.showResults(); });
+await page.evaluate(() => { LCS.data.campaign.won = { 1: 1 }; LCUI.startRun('night', 2); const G = App.G; G.wavesCleared = 6; G.wave = 6; G.lives = 19; G.phase = 'victory'; LCUI.showResults(); }); await page.evaluate(() => { const b = document.getElementById('o-next'); if (b) b.click(); }); await sleep(500);
 await sleep(700);
 check(await page.evaluate(() => !!document.getElementById('rv-share')), 'the unlock reveal card has a Share button too');
 await page.evaluate(() => { LCS.data.campaign.won = { 1: 1, 2: 1 }; LCUI.startRun('night', 2); const G = App.G; G.wavesCleared = 6; G.wave = 6; G.lives = 19; G.phase = 'victory'; LCUI.showResults(); });
