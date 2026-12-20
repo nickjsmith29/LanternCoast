@@ -73,6 +73,8 @@
     html += '<div class="ns-foot"><div id="ns-msg"></div>' + dailyCal() + '<div class="modes">' +
       modeBtn('m-storm', 'ui-tide-high', 'Storm Tide', Camp.storm() ? 'best ' + (d.stormStars || 0) + '/3' : 'Win night 12', Camp.storm()) +
       modeBtn('m-daily', 'ui-daily', 'Daily Tide', Camp.daily() ? (UI.dailyDone(0) ? 'played today' : 'new today') : 'Win night 3', Camp.daily()) +
+      modeBtn('m-weekly', 'ui-daily', 'Weekly Tide', Camp.daily() ? (d.dailyBest['w' + LC.weekStart(Date.now())] ? 'best ' + d.dailyBest['w' + LC.weekStart(Date.now())] : 'new this week') : 'Win night 3', Camp.daily()) +
+      modeBtn('m-endless', 'ui-wave', 'Endless', Camp.won(8) ? 'best ' + (d.endlessBest || 0) + ' waves' : 'Win night 8', Camp.won(8) >= 1) +
       '</div><div class="row2"><button class="btn alt sm" id="ns-vil">' + ic('decor-house') + 'Village</button><button class="btn alt sm" id="ns-log">' + BOOK + 'Keeper\'s Log<small>' + lg.have + '/' + lg.all + '</small></button></div></div></div>';
     UI.overlay(html, 'full');
     var list = $('ns-list');
@@ -90,6 +92,8 @@
     });
     UI.on('#m-storm', function () { if (Camp.storm()) UI.startRun('storm', 12); else msg('Win The Long Night to unlock Storm Tide'); });
     UI.on('#m-daily', function () { if (Camp.daily()) UI.startRun('daily'); else msg('Win Night 3 to unlock the Daily Tide'); });
+    UI.on('#m-weekly', function () { if (Camp.daily()) UI.startRun('weekly'); else msg('Win Night 3 to unlock the Weekly Tide'); });
+    UI.on('#m-endless', function () { if (Camp.won(8) >= 1) UI.startRun('endless'); else msg('Win Night 8 to unlock Endless'); });
     UI.on('#ns-vil', function () { UI.showVillage(function () { UI.showNights(back); }); });
     UI.on('#ns-log', function () { UI.showLog(function () { UI.showNights(back); }); });
     UI.on('#ns-back', function () { if (back) back(); });

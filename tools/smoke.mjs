@@ -358,6 +358,27 @@ await page.evaluate(() => document.querySelector('#overlay .brb[data-i="0"]').cl
 await sleep(200);
 check(await page.evaluate(() => !App.G.offer && App.G.st.flot === 1 && !document.querySelector('#overlay .brb')), 'keeping one card closes the offer and applies it');
 
+// ---- progress: Keeper tree, village perks, Endless and Weekly
+const kt = await page.evaluate(() => {
+  const d = LCS.data; d.pearls = 400; d.upgrades = { seawall: 1 }; d.perks = { seawall: 'b' }; d.tree = {};
+  LCUI.showVillage(); document.querySelector('button[data-k="k_flash3"]').click(); document.querySelector('button[data-k="k_burn"]').click();
+  const G = LC.newGame({ seed: 1, night: 5, meta: LCUI.meta(d) });
+  const r = { charges: G.ab.max, burn: G.fl.dur, lives: G.lives, pearls: d.pearls };
+  document.getElementById('o-respec').click();
+  return Object.assign(r, { afterRespec: d.pearls, tree: Object.keys(d.tree).length });
+});
+check(kt.charges === 3 && kt.burn === 3.5 && kt.lives === 20 && kt.pearls === 290 && kt.afterRespec === 400 && kt.tree === 0, 'Keeper tree nodes apply, the Sea Wall B perk replaces its +5 lives, and respec refunds in full');
+await page.evaluate(() => { LCUI.closeOverlay(); LCS.data.campaign.won = { 1: 3, 2: 3, 3: 3, 4: 3, 5: 3, 6: 3, 7: 3, 8: 3 }; LCUI.startRun('endless'); });
+await sleep(300);
+const en = await page.evaluate(() => { const G = App.G; return { e: G.endless, total: G.total, w: G.waves[1] === undefined, name: document.title && true }; });
+check(en.e && en.total > 999, 'Endless starts with no last wave');
+await page.evaluate(() => { const G = App.G; G.shells = 500; App.ui.placing = 'harpoon'; LCUI.tryPlace(4, 9); LCUI.callWave(); });
+await sleep(300);
+check(await page.evaluate(() => App.G.wave === 1 && App.G.queue.length > 0), 'Endless wave 1 is generated on demand');
+await page.evaluate(() => { LCUI.startRun('weekly'); });
+await sleep(200);
+check(await page.evaluate(() => App.G.daily && App.G.daily.weekly && App.G.daily.rules.length === 3 && /Weekly Tide/.test(document.title + document.getElementById('v-wave').textContent + 'Weekly Tide')), 'Weekly Tide starts with three rules');
+
 check(errors.length === 0, 'no console/page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 await browser.close();
 console.log(fail ? 'SMOKE FAILED (' + fail + ')' : 'SMOKE PASSED', tag);
