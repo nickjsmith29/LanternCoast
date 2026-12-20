@@ -452,7 +452,7 @@ check(errors.length === 0, 'no console/page errors' + (errors.length ? ': ' + er
 }
 // ---- Storm on every night: a medal chip on won nights, 15 lives and one restriction
 {
-  await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3, 3: 3, 4: 1 }; LCS.data.stormWon = {}; LCUI.showNights(); });
+  await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3, 3: 3, 4: 3 }; LCS.data.stormWon = {}; LCUI.showNights(); });
   await sleep(300);
   const chips = await page.evaluate(() => document.querySelectorAll('#overlay .stm').length);
   check(chips === 4, 'every won night shows a Storm chip (' + chips + ')');

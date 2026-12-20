@@ -13,9 +13,10 @@ Plain JS + canvas, no dependencies. Portrait phone first, works on desktop too.
 ## Controls
 
 - Tap a tower card, then a glowing tile to build. Tap a placed tower to upgrade or sell it.
-- Press and drag on the board (away from towers) to aim the lighthouse beam. It slows fog, reveals Snuffers (they stay revealed for 3 s) and burns. Don't overheat it.
-- Tap the beam meter to open the Lighthouse Lens panel: Lens I 90 shells (stronger, cools faster), Lens II 160 "Clockwork Keeper" (wider cone, and the beam aims itself at 60% power when you let go), Lens III 300 (stronger beam, auto at 80%).
-- Next wave button starts the wave (calling early pays +1 shell per remaining countdown second). Pause, 1x/2x speed and menu are in the top bar.
+- Tap the sea to fire a Beam Flash from the lighthouse (2 charges, 12 s to recharge each). It burns for 2.5 s; drag to steer it. It slows fog, reveals Snuffers and relights towers they doused. Tapping a dark tower mid-wave flashes over it.
+- Storm Bell (button, from Night 5): stuns and reveals every fog, relights doused towers and clears fog banks. Long cooldown.
+- Keeper's lens tree (village): permanent upgrades for the Flash and the Bell, bought with pearls, free respec.
+- Next wave button starts the wave (calling early pays 3 shells per remaining countdown second; after a tide turn the timer waits for you). Pause, 1x/2x speed and menu are in the top bar.
 - Tide: waves 4-6 and 10-12 are high tide. Sand floods (no building there), sand towers get waterlogged and fire 40% slower, and the fog uses the sea lane.
 - Second Tide: when the fog reaches the village you may rewind once per run.
 - Night select is the home screen (the first launch drops you straight into Night 1). The shop only lists towers you have unlocked and scrolls sideways when there are more than four. Winning a night for the first time shows an unlock reveal card. The Keeper's Log (menu or night select) is an almanac of every tower and enemy you have met, with tips. Old saves keep working: an earlier normal win opens all 12 nights.

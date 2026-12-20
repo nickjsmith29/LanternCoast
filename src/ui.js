@@ -883,7 +883,7 @@
     if (opts.quiet) return;
     if (endless) UI.toast('Endless Long Night: the waves never stop. How far can you go?', 'tide', 3600);
     if (daily) track('daily_start', { date: daily.date }); else track('night_start', { mode: mode, night: night, tutorial: !!tutorial });
-    if (daily) UI.toast('Daily Tide: ' + daily.rules.map(function (x) { var d = LC.DAILY_RULES.filter(function (q) { return q.id === x; })[0]; return LC.ruleName(x) + ' (' + (d ? d.desc.toLowerCase() : '') + ')'; }).join(' \u00B7 '), 'tide', 6500);
+    if (daily) UI.toast((daily.weekly ? 'Weekly Tide: ' : 'Daily Tide: ') + daily.rules.map(function (x) { var d = LC.DAILY_RULES.filter(function (q) { return q.id === x; })[0]; return LC.ruleName(x) + ' (' + (d ? d.desc.toLowerCase() : '') + ')'; }).join(' \u00B7 '), 'tide', daily.weekly ? 9000 : 6500);
     else if (storm) { var sr = LC.stormRule(night), sd = sr && LC.DAILY_RULES.filter(function (q) { return q.id === sr; })[0]; UI.toast('Storm Tide: faster fog that toughens late, 15 lives' + (sd ? ' \u00B7 ' + sd.name + ' (' + sd.desc.toLowerCase() + ')' : ''), 'warn', 4800); }
     else startHints(G);
     if (tutorial) tutorialFor(1);

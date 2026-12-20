@@ -132,7 +132,7 @@
       levels: [
         { dmg: 14, rate: 1.4, range: 2.6 },
         { dmg: 24, rate: 1.6, range: 2.6, cost: 60 },
-        { dmg: 40, rate: 1.8, range: 3.0, cost: 110, pierce: true, name: 'Lance', bd: 'Heavy bolts that pierce armor' }
+        { dmg: 40, rate: 1.8, range: 3.0, cost: 110, pierce: true, name: 'Lance', bd: 'Heavy bolts that hit tough fog harder' }
       ],
       alt: { dmg: 26, rate: 2.6, range: 3.0, cost: 110, name: 'Rapid Reel', bd: '2.6 shots a second, no pierce: best on light fog' }
     },
@@ -252,9 +252,9 @@
     shellback: { name: 'Shellback', hp: 80, speed: 0.85, reward: 10, lives: 2, armor: 0, r: 0.36, size: 48, shell: 60,
       desc: 'A shell soaks the first 60 damage and shrugs off slows while it holds.', tip: 'Mortars and Crab Pots crack shells at double. A Kelp Snare holds it still.' },
     fogwhale: { name: 'Fog Whale', hp: 1500, speed: 0.45, reward: 80, lives: 10, armor: 2, r: 0.8, size: 128, boss: true,
-      desc: 'A giant. Costs 10 lives if it reaches the village.', tip: 'Hold the beam on it. Foghorns and Kelp only slow it; Nets help.' }
+      desc: 'A giant. Costs 10 lives if it reaches the village.', tip: 'Flash it again and again. Foghorns and Kelp only slow it; Nets help.' }
     ,
-    oldfog: { name: 'The Old Fog', hp: 3000, speed: 0.4, reward: 150, lives: 20, armor: 3, r: 0.95, size: 150, boss: true,
+    oldfog: { name: 'The Old Fog', hp: 3900, speed: 0.4, reward: 150, lives: 20, armor: 3, r: 0.95, size: 150, boss: true,
       desc: 'The fog that started it all. Three phases, and the tide turns mid-fight.', tip: 'Flash the beam to clear its fog banks. At half health the tide turns: move your towers with Haul.' }
   };
   var ENEMY_ORDER = ['wisp', 'puff', 'crawler', 'snuffer', 'drifter', 'shellback', 'fogwhale'];
@@ -415,34 +415,32 @@
   ];
   // Star 3 on each night is a challenge (shown on the night card before play). Star 1 = win, star 2 = lose at most 2 lives.
   // kinds: maxTowers (builds in total), noTower (never build a type), noBeam, noOverheat, flawless (lose no lives)
+  // The third star is a flawless night plus one side condition (nights 1 to 3 and 10 and 12 are flawless only).
   var CHALLENGES = [null,
-    { kind: 'maxTowers', n: 5 }, { kind: 'maxTowers', n: 6 }, { kind: 'maxTowers', n: 7 }, { kind: 'noTower', type: 'mortar' },
-    { kind: 'maxTowers', n: 7 }, { kind: 'noTower', type: 'net' }, { kind: 'maxTowers', n: 8 }, { kind: 'noTower', type: 'mortar' },
-    { kind: 'noOverheat' }, { kind: 'flawless' }, { kind: 'maxTowers', n: 9 }, { kind: 'flawless' }];
+    { kind: 'flawless' }, { kind: 'flawless' }, { kind: 'flawless' }, { kind: 'noTower', type: 'mortar' },
+    { kind: 'maxTowers', n: 7 }, { kind: 'noTower', type: 'net' }, { kind: 'maxTowers', n: 8 }, { kind: 'noTower', type: 'foghorn' },
+    { kind: 'noBell' }, { kind: 'flawless' }, { kind: 'maxTowers', n: 10 }, { kind: 'noBell' }];
   NIGHTS.forEach(function (nt, i) { if (nt) nt.challenge = CHALLENGES[i]; });
   function challengeText(n) {
-    if (NIGHTS[n]) return 'Win without losing a life or using Second Tide';
-    var c = NIGHTS[n] && NIGHTS[n].challenge; if (!c) return '';
+    var c = NIGHTS[n] && NIGHTS[n].challenge, base = 'Win without losing a life or using Second Tide'; if (!c) return base;
     switch (c.kind) {
-      case 'maxTowers': return 'Win with ' + c.n + ' towers built or fewer';
-      case 'noTower': return 'Win without building a ' + TOWER_DEFS[c.type].name;
-      case 'noBeam': return 'Win without using the beam';
-      case 'noOverheat': return 'Win without overheating the beam';
-      case 'flawless': return 'Win without losing a life';
+      case 'maxTowers': return base + ', with ' + c.n + ' towers built or fewer';
+      case 'noTower': return base + ', without building a ' + TOWER_DEFS[c.type].name;
+      case 'noBell': return base + ', without ringing the Storm Bell';
     }
-    return '';
+    return base;
   }
   function challengeMet(G) {
-    if (G.nightDef) return G.st.lives0 - G.lives === 0 && !G.rewound; // core fun: three stars are for a flawless night
-    var c = G.nightDef && G.nightDef.challenge, st = G.st; if (!c || !st) return false;
+    if (!G.nightDef || !G.st) return false;
+    if (G.st.lives0 - G.lives !== 0 || G.rewound) return false; // flawless first
+    var c = G.nightDef.challenge, st = G.st;
+    if (!c) return true;
     switch (c.kind) {
       case 'maxTowers': return st.built <= c.n;
       case 'noTower': return !st.types[c.type];
-      case 'noBeam': return !st.beam;
-      case 'noOverheat': return st.over === 0;
-      case 'flawless': return G.lives >= st.lives0;
+      case 'noBell': return !st.bells;
     }
-    return false;
+    return true;
   }
   NIGHTS.forEach(function (nt) { if (nt) nt.total = nt.total || (nt.waves.length - 1); });
 
@@ -884,7 +882,7 @@
   }
 
   // per-night fog HP multiplier on top of hpGrow (core-fun retune: abilities made the old numbers too soft)
-  var HPM = { 1: 1, 2: 2.05, 3: 1.9, 4: 1, 5: 1.0, 6: 0.85, 7: 0.8, 8: 0.85, 9: 0.9, 10: 1.05, 11: 0.85, 12: 0.7, 13: 1.3, 20: 0.55, 21: 1.6, 26: 0.85, 28: 0.75 };
+  var HPM = { 1: 1, 2: 2.05, 3: 1.9, 4: 1, 5: 0.9, 6: 0.85, 7: 0.72, 8: 0.72, 9: 0.8, 10: 0.9, 11: 0.72, 12: 0.58, 13: 1.3, 20: 0.55, 21: 1.6, 26: 0.85, 28: 0.75 };
   if (typeof process !== 'undefined' && process.env && process.env.LC_HPM) { try { Object.assign(HPM, JSON.parse(process.env.LC_HPM)); } catch (e) { /* tuning only */ } }
   function hpScale(G) {
     return (G.thickUntil >= G.wave && G.thickUntil ? 1.3 : 1) * (G.night && HPM[G.night] || 1) * (1 + G.hpGrow * (G.wave - 1) + G.hpGrow2 * (G.wave - 1) * (G.wave - 1)) * G.hpMul * (G.storm ? STORM.base + STORM.perWave * Math.max(0, G.wave - (G.night === 12 ? STORM.from : Math.max(3, G.total - 4))) : 1);
@@ -1413,7 +1411,7 @@
     if (G.endless) return { won: false, stars: 0, pearls: Math.floor(G.wavesCleared / 2), score: G.wavesCleared, waves: G.wavesCleared, lives: G.lives, rewound: G.rewound, challenge: false, challengeMet: false, lost: G.st.lives0 - G.lives };
     var won = G.phase === 'victory';
     var stars = 0;
-    var chal = !!(G.night && !G.daily && !G.storm && G.nightDef && G.nightDef.challenge);
+    var chal = !!(G.night && !G.daily && !G.storm && G.nightDef); // every campaign night has star rules
     if (won) {
       stars = 1;
       if (chal) { if (G.st.lives0 - G.lives <= 5) stars++; if (challengeMet(G)) stars++; } // nights: lose 5 lives or fewer, then no lives lost without Second Tide
