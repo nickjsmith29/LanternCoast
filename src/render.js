@@ -4,7 +4,7 @@
   var LC = root.LC;
   var COLS = LC.COLS, ROWS = LC.ROWS;
 
-  var ASSETS = ['tile-ice', 'tile-deep-water', 'tile-shallow-water', 'tile-sand', 'tile-sand-flooded', 'tile-path', 'tile-grass', 'tile-rock', 'tile-dock',
+  var ASSETS = ['tile-kelp-deep', 'tile-kelp-water', 'tile-kelp-bed', 'tile-kelp-shore', 'tile-ice', 'tile-deep-water', 'tile-shallow-water', 'tile-sand', 'tile-sand-flooded', 'tile-path', 'tile-grass', 'tile-rock', 'tile-dock',
     'decor-house', 'decor-lamp', 'tower-harpoon', 'tower-net', 'tower-mortar', 'tower-bell', 'tower-lighthouse',
     'tower-lamppost', 'tower-foghorn', 'tower-tidemill', 'tower-kelp', 'tower-crabpot',
     'enemy-wisp', 'enemy-puff', 'enemy-crawler', 'enemy-snuffer', 'enemy-fogwhale', 'enemy-oldfog', 'enemy-drifter', 'enemy-shellback',
@@ -82,7 +82,7 @@
 
   function buildSprites(T, dpr) {
     var P = T * dpr, s = Art.spr = {};
-    ['tile-ice', 'tile-deep-water', 'tile-shallow-water', 'tile-sand', 'tile-sand-flooded', 'tile-path', 'tile-grass', 'tile-rock', 'tile-dock'].forEach(function (n) {
+    ['tile-kelp-deep', 'tile-kelp-water', 'tile-kelp-bed', 'tile-kelp-shore', 'tile-ice', 'tile-deep-water', 'tile-shallow-water', 'tile-sand', 'tile-sand-flooded', 'tile-path', 'tile-grass', 'tile-rock', 'tile-dock'].forEach(function (n) {
       s[n] = raster(n, P, P);
     });
     ['tower-harpoon', 'tower-net', 'tower-mortar', 'tower-bell', 'tower-lamppost', 'tower-foghorn', 'tower-tidemill', 'tower-kelp', 'tower-crabpot'].forEach(function (n) { s[n] = raster(n, P, P); s[n + '-wet'] = wetted(s[n]); });
@@ -189,13 +189,15 @@
   var tileShade = [];
   function drawTerrain(G, now) {
     var T = L.T, anim = G.tideAnim, r, c, ch, x, y, rc;
-    var lowCells = LC.ROUTE.low.cells, highCells = LC.ROUTE.high.cells;
+    var lowCells = LC.ROUTE.low.cells, highCells = LC.ROUTE.high.cells, kelpMap = LC.curMap() === 'kelp';
     for (r = 0; r < ROWS; r++) {
       for (c = 0; c < COLS; c++) {
         ch = LC.MAP[r].charAt(c); x = c * T; y = r * T; rc = r * COLS + c;
         switch (ch) {
-          case 'D': spr('tile-deep-water', x, y, T, T); break;
-          case 'W': spr('tile-shallow-water', x, y, T, T); break;
+          case 'D': spr(kelpMap ? 'tile-kelp-deep' : 'tile-deep-water', x, y, T, T); break;
+          case 'W':
+            // Kelp Cove: tinted water, with kelp beds on the shallows the lanes do not cross
+            spr(kelpMap ? ((lowCells[rc] || highCells[rc] || ((c * 7 + r * 13) % 3)) ? 'tile-kelp-water' : 'tile-kelp-bed') : 'tile-shallow-water', x, y, T, T); break;
           case 'S':
             spr('tile-sand', x, y, T, T);
             if (lowCells[rc] && anim < 1) { ctx.globalAlpha = 1 - anim; spr('tile-path', x, y, T, T); ctx.globalAlpha = 1; }
@@ -209,7 +211,7 @@
           case 'R': spr('tile-rock', x, y, T, T); break;
           case 'K': spr('tile-dock', x, y, T, T); break;
           default:
-            spr('tile-grass', x, y, T, T);
+            spr(kelpMap ? 'tile-kelp-shore' : 'tile-grass', x, y, T, T);
             if (lowCells[rc] || highCells[rc]) spr('tile-path', x, y, T, T);
         }
         if (ch === 'D' || ch === 'W' || ((ch === 'S' || ch === 'I') && anim > 0)) {
