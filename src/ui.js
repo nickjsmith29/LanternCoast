@@ -223,7 +223,7 @@
     setCls($('b-bell'), 'hide', !ab.bellOK, 'bellh');
     setCls($('b-bell'), 'rdy', bellRdy, 'bellr');
     setText($('bellt'), bellRdy ? 'Bell' : Math.ceil(ab.bell) + 's', 'bellt');
-    updatePreview(G);
+    updatePreview(G); updateProgress(G);
     // next wave button
     var nb = $('b-next'), can = G.phase === 'prep' || LC.canCallEarly(G), t1, t2 = '';
     if (G.phase === 'prep') {
@@ -243,6 +243,28 @@
   };
 
   // wave preview: next wave's fog as icons with counts, plus a dot per wave coloured by tide
+  var killT = [];
+  function onKill(e, G) {
+    var now = performance.now(), n;
+    killT.push(now); while (killT.length && now - killT[0] > 600) killT.shift();
+    n = killT.length;
+    LCA.streak = (now - (LCA.lastKill || 0) > 1500) ? 1 : (LCA.streak | 0) + 1; LCA.lastKill = now;
+    LCA.play('kill');
+    var sc = $('c-shells'); sc.classList.remove('bump'); void sc.offsetWidth; sc.classList.add('bump');
+    if (n === 3 || n === 6 || n === 10) { LCR.addText(e.x, e.y - 0.7, n >= 6 ? 'x' + n + ' pop!' : 'x' + n, '#FFE9A8', 20); LCA.play('combo'); LCA.haptic('upgrade'); if (n >= 6) { G.shake = Math.max(G.shake, 0.35); } }
+    // the last fog of the final wave: a beat of slow motion
+    if (G.wave === G.total && !G.queue.length && G.enemies.filter(function (q) { return !q.dead; }).length <= 1) App.ui.slowUntil = now + 1500;
+  }
+  function updateProgress(G) {
+    var f = G.waveN ? Math.min(1, (G.kills - G.waveK0) / G.waveN) : 0;
+    $('wpf').style.width = (G.phase === 'wave' ? Math.round(f * 100) : 0) + '%';
+    var boss = null, i, alive = 0;
+    for (i = 0; i < G.enemies.length; i++) { var q = G.enemies[i]; if (q.dead) continue; alive++; if (q.d.boss) boss = q; }
+    $('bossbar').classList.toggle('on', !!boss);
+    if (boss) $('bbf').style.width = Math.max(0, Math.round(100 * boss.hp / boss.maxhp)) + '%';
+    if (G.phase === 'wave' && !G.queue.length && alive === 1 && !G._last && G.wave < G.total + 1 && G.waveN > 3) { G._last = G.wave; UI.big('Last one'); }
+    if (G._last && G._last !== G.wave) G._last = 0;
+  }
   function updatePreview(G) {
     var box = $('pv'), nx = G.wave + (G.phase === 'prep' ? 1 : 1), over = G.phase === 'victory' || G.phase === 'defeat' || nx > G.total || (G.tutorial && G.night === 1 && G.wave === 0);
     var key = G.seed + 'n' + G.night + ':' + nx + ':' + G.phase + ':' + (over ? 1 : 0) + ':' + G.tide;
@@ -436,10 +458,12 @@
       case 'stormbell': LCA.play('boss'); LCA.haptic('life'); break;
       case 'charge': LCA.play('tap'); break;
       case 'boss': LCA.play('boss'); UI.toast('A Fog Whale approaches!', 'warn', 3000); break;
-      case 'leak': LCA.play('leak'); LCA.haptic('life'); break;
-      case 'defeat': LCA.play('lose'); queueEnd(1000); break;
-      case 'victory': LCA.play('win'); LCA.haptic('win'); queueEnd(1400); break;
-      case 'kill': LCA.play('kill'); break;
+      case 'defeat': LCA.play('lose'); document.body.classList.add('dusk'); queueEnd(1000); break;
+      case 'victory': LCA.play('win'); LCA.haptic('win'); document.body.classList.add('dawn'); queueEnd(1900); break;
+      case 'kill': onKill(e, G); break;
+      case 'leak': var lf = $('leakfx'); lf.classList.add('on'); setTimeout(function () { lf.classList.remove('on'); }, 120); LCA.play('leak'); LCA.haptic('life'); break;
+      case 'charge': LCA.play('ready'); break;
+      case 'bellready': LCA.play('ready'); break;
       case 'shoot': LCA.play(e.type); break;
       case 'burst': LCA.play('burst'); break;
       case 'bell': LCA.play('bell'); break;
@@ -726,6 +750,7 @@
       '<div class="row2"><button class="btn alt" id="o-vil">Village</button><button class="btn alt" id="o-log">Keeper\'s Log</button></div>' +
       '<div class="row2"><button class="btn dim" id="o-snd">Sound: ' + (LCA.muted ? 'off' : 'on') + '</button><button class="btn dim" id="o-mus">Music: ' + (LCS.data.musicOff ? 'off' : 'on') + '</button></div>' +
       '<div class="row2"><button class="btn dim" id="o-hap">Haptics: ' + (LCA.hapticsOn ? 'on' : 'off') + '</button><button class="btn dim" id="o-an">Analytics: ' + (LCS.data.analyticsOff ? 'off' : 'on') + '</button></div>' +
+      (Camp.won(5) >= 1 ? '<div class="row2"><button class="btn dim" id="o-keep">Clockwork Keeper: ' + (LCS.data.keeper ? 'on' : 'off') + '</button></div>' : '') +
       '<button class="btn dim" id="o-save">Save code<small>Back up or move your progress</small></button></div>';
     overlay(html);
     var armed = false;
@@ -740,6 +765,7 @@
     on('#o-an', function () { LCS.data.analyticsOff = !LCS.data.analyticsOff; LCS.save(); $('o-an').textContent = 'Analytics: ' + (LCS.data.analyticsOff ? 'off' : 'on'); });
     on('#o-save', function () { UI.showSaveCode(showMenu); });
     on('#o-mus', function () { LCS.data.musicOff = !LCS.data.musicOff; LCA.setMusic(!LCS.data.musicOff); LCS.save(); $('o-mus').textContent = 'Music: ' + (LCS.data.musicOff ? 'off' : 'on'); });
+    on('#o-keep', function () { LCS.data.keeper = !LCS.data.keeper; LCS.save(); $('o-keep').textContent = 'Clockwork Keeper: ' + (LCS.data.keeper ? 'on' : 'off'); });
     on('#o-hap', function () { LCA.hapticsOn = !LCA.hapticsOn; LCS.data.haptics = LCA.hapticsOn; LCS.save(); $('o-hap').textContent = 'Haptics: ' + (LCA.hapticsOn ? 'on' : 'off'); LCA.haptic('build'); });
     on('#o-snd', function () { LCA.setMuted(!LCA.muted); LCS.data.muted = LCA.muted; LCS.save(); $('o-snd').textContent = 'Sound: ' + (LCA.muted ? 'off' : 'on'); });
   }
@@ -765,7 +791,8 @@
     var tutorial = !daily && night === 1 && !d.tutorialDone && !opts.quiet;
     var storm = mode === 'storm' && !daily;
     var towers = daily ? LC.TOWER_ORDER.filter(function (t) { return Camp.tower(t) || t === 'bell'; }) : null;
-    var G = LC.newGame({ seed: seed, meta: daily ? {} : d.upgrades, daily: daily, tutorial: tutorial, storm: storm, night: night, towers: towers || undefined });
+    var G = LC.newGame({ seed: seed, meta: daily ? {} : d.upgrades, daily: daily, tutorial: tutorial, storm: storm, night: night, towers: towers || undefined, keeper: !!d.keeper && Camp.won(5) >= 1 });
+    document.body.classList.remove('dawn', 'dusk'); ui.slowUntil = 0;
     G.lit = d.upgrades;
     App.G = G;
     ui.placing = null; ui.selected = null; ui.hover = null; ui.hint = null; ui.paused = false; ui.lensOpen = false; down = null;

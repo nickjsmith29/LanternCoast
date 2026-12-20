@@ -21,7 +21,7 @@
     var G = App.G, ui = App.ui;
     UI.tick();
     if (!ui.paused && !ui.overlayOpen) {
-      acc += dt * ui.speed; G.rtScale = 1 / ui.speed;
+      acc += dt * ui.speed * (performance.now() < (ui.slowUntil || 0) ? 0.3 : 1); G.rtScale = 1 / ui.speed;
       var n = 0;
       while (acc >= STEP && n < 8) {
         LC.step(G, STEP); acc -= STEP; n++;

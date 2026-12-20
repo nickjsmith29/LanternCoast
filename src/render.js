@@ -410,7 +410,7 @@
 
   function enemyAlpha(G, e) {
     if (!e.hidden) return 1;
-    return e.revealUntil > G.t ? 1 : 0.35;
+    return e.revealUntil > G.t ? 1 : 0.5;
   }
 
   function drawEnemies(G, now) {
