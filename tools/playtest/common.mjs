@@ -37,7 +37,7 @@ export function fmt(x, d = 1) { return x === null || x === undefined || Number.i
 // Route coverage for a cell/range, split by tide, memoised because it is called a lot.
 const covCache = new Map();
 export function coverageBoth(c, r, range) {
-  const key = c + ',' + r + ',' + range;
+  const key = LC.curMap() + c + ',' + r + ',' + range;
   let v = covCache.get(key);
   if (v) return v;
   v = { low: 0, high: 0 };
@@ -56,7 +56,7 @@ export function coverageBoth(c, r, range) {
 // Late-route coverage (second half of the route) for foghorns; water-lane coverage for crab pots.
 const lateCache = new Map();
 function lateCoverage(c, r, range) {
-  const key = 'L' + c + ',' + r + ',' + range;
+  const key = 'L' + LC.curMap() + c + ',' + r + ',' + range;
   let v = lateCache.get(key);
   if (v) return v;
   v = { low: 0, high: 0 };
@@ -73,7 +73,7 @@ function lateCoverage(c, r, range) {
 }
 const waterCache = new Map();
 function waterCoverage(c, r, range) {
-  const key = 'W' + c + ',' + r + ',' + range;
+  const key = 'W' + LC.curMap() + c + ',' + r + ',' + range;
   let v = waterCache.get(key);
   if (v !== undefined) return v;
   v = 0;

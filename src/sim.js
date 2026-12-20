@@ -3,18 +3,61 @@
   'use strict';
 
   var COLS = 8, ROWS = 13, TOTAL_WAVES = 15, COUNTDOWN = 8;
-  var MAP = [
-    'DDDDDDDD', 'WWWWWWWW', 'SSSRSWWK', 'SSSSSWWK', 'SSSSSWWK', 'SRSSSKWR', 'SSSSSWWW',
-    'GGGGGGGG', 'GGGGGGGG', 'GHGGGGGG', 'GGGGGGLL', 'HGGGHGLL', 'GHGGGHGG'
-  ];
-  var HOUSES = [[1, 9], [0, 11], [4, 11], [1, 12], [7, 12]]; // [col,row]
-  var HOUSE_BUILDINGS = ['chapel', 'netloft', 'lamp', 'seawall', 'shipwright'];
-  var LAMPS = [[2, 9], [4, 10], [2, 12], [7, 9]];
-  var LAMP_POS = { x: 7.0, y: 10.4 };
-  var ROUTES = {
-    low: [[1, -1], [1, 3], [4, 3], [4, 5], [2, 5], [2, 8], [3, 8], [3, 13]],
-    high: [[6, -1], [6, 7], [5, 7], [5, 13]] // split lanes: the two routes never share a tile
+  // ---- maps ----
+  // Every map is 8x13. Letters: D deep water, W shallow water, S sand (floods at high tide), I ice (plays like sand, thaws at high tide),
+  // R rock, K dock, G grass, H house, L lighthouse base. Houses and the lighthouse are stamped onto the grid by useMap.
+  // `lamps` are decor lamp posts, `lamp` is where the beam starts, `routes.low` and `routes.high` are the fog's waypoints [col,row].
+  // The two routes of a map never share a tile. The active map is switched in place by useMap(), so MAP, HOUSES, LAMPS, LAMP_POS,
+  // ROUTES and ROUTE keep their identity for the renderer and the tools.
+  var MAPS = {
+    harbor: {
+      id: 'harbor', name: 'Harbor Village',
+      rows: ['DDDDDDDD', 'WWWWWWWW', 'SSSRSWWK', 'SSSSSWWK', 'SSSSSWWK', 'SRSSSKWR', 'SSSSSWWW',
+        'GGGGGGGG', 'GGGGGGGG', 'GGGGGGGG', 'GGGGGGGG', 'GGGGGGGG', 'GGGGGGGG'],
+      houses: [[1, 9], [0, 11], [4, 11], [1, 12], [7, 12]],
+      lamps: [[2, 9], [4, 10], [2, 12], [7, 9]],
+      lamp: { x: 7.0, y: 10.4 }, lighthouse: [6, 10],
+      routes: { low: [[1, -1], [1, 3], [4, 3], [4, 5], [2, 5], [2, 8], [3, 8], [3, 13]], high: [[6, -1], [6, 7], [5, 7], [5, 13]] }
+    },
+    // Kelp Cove: the lighthouse sits on the west bluff and the shallows are wide. The lanes run far apart.
+    kelp: {
+      id: 'kelp', name: 'Kelp Cove',
+      rows: ['DDDDDDDD', 'WWWWWWWW', 'SSSWWWWK', 'SSSWWWWK', 'SSSWWWWK', 'SRSWWWWR', 'SSSSWWWW',
+        'GGGGGGGG', 'GGGGGGGG', 'GGGGGGGG', 'GGGGGGGG', 'GGGGGGGG', 'GGGGGGGG'],
+      houses: [[1, 8], [6, 9], [7, 11], [4, 12], [2, 12]],
+      lamps: [[2, 9], [4, 9], [6, 11], [1, 12]],
+      lamp: { x: 1.0, y: 10.4 }, lighthouse: [0, 10],
+      routes: { low: [[1, -1], [1, 4], [2, 4], [2, 8], [3, 8], [3, 13]], high: [[6, -1], [6, 7], [5, 7], [5, 13]] }
+    },
+    // Ice Pier: a frozen pier that builds like sand and thaws at high tide.
+    ice: {
+      id: 'ice', name: 'Ice Pier',
+      rows: ['DDDDDDDD', 'WWWWWWWW', 'IIIIWWWK', 'IIIIWWWK', 'IRIIWWWK', 'IIIIIWWR', 'IIIIIWWW',
+        'GGGGGGGG', 'GGGGGGGG', 'GGGGGGGG', 'GGGGGGGG', 'GGGGGGGG', 'GGGGGGGG'],
+      houses: [[0, 9], [7, 9], [1, 11], [7, 11], [4, 12]],
+      lamps: [[1, 10], [5, 10], [0, 12], [5, 12]],
+      lamp: { x: 4.0, y: 10.4 }, lighthouse: [3, 10],
+      routes: { low: [[0, -1], [0, 5], [3, 5], [3, 8], [2, 8], [2, 13]], high: [[5, -1], [5, 7], [6, 7], [6, 13]] }
+    }
   };
+  var HOUSE_BUILDINGS = ['chapel', 'netloft', 'lamp', 'seawall', 'shipwright'];
+  var MAP = [], HOUSES = [], LAMPS = [], LAMP_POS = { x: 0, y: 0 }, ROUTES = { low: [], high: [] }, ROUTE = { low: null, high: null };
+  var CUR_MAP = null;
+  function useMap(id) {
+    var m = MAPS[id] || MAPS.harbor;
+    if (CUR_MAP === m.id) return m;
+    CUR_MAP = m.id;
+    var rows = m.rows.map(function (r) { return r.split(''); });
+    m.houses.forEach(function (h) { rows[h[1]][h[0]] = 'H'; });
+    for (var a = 0; a < 2; a++) for (var b = 0; b < 2; b++) rows[m.lighthouse[1] + a][m.lighthouse[0] + b] = 'L';
+    MAP.length = 0; rows.forEach(function (r) { MAP.push(r.join('')); });
+    HOUSES.length = 0; m.houses.forEach(function (h) { HOUSES.push(h); });
+    LAMPS.length = 0; m.lamps.forEach(function (l) { LAMPS.push(l); });
+    LAMP_POS.x = m.lamp.x; LAMP_POS.y = m.lamp.y;
+    ROUTES.low = m.routes.low; ROUTES.high = m.routes.high;
+    ROUTE.low = buildRoute(m.routes.low); ROUTE.high = buildRoute(m.routes.high);
+    return m;
+  }
 
   // ---- RNG ----
   function mulberry(a) {
@@ -51,7 +94,7 @@
     }
     return { pts: pts, cum: cum, len: cum[cum.length - 1], cells: cells };
   }
-  var ROUTE = { low: buildRoute(ROUTES.low), high: buildRoute(ROUTES.high) };
+  useMap('harbor');
 
   function pointAt(route, s, out) {
     out = out || {};
@@ -72,7 +115,8 @@
     var k = r * COLS + c;
     return !!(ROUTE.low.cells[k] || ROUTE.high.cells[k]);
   }
-  function terrain(c, r) { return MAP[r].charAt(c); }
+  // game logic sees ice as sand (it thaws at high tide); only the renderer tells them apart
+  function terrain(c, r) { var ch = MAP[r].charAt(c); return ch === 'I' ? 'S' : ch; }
   function isLampCell(c, r) {
     for (var i = 0; i < LAMPS.length; i++) if (LAMPS[i][0] === c && LAMPS[i][1] === r) return true;
     return false;
@@ -468,6 +512,47 @@
     if (w % 10 === 0) groups.unshift(['fogwhale', 1 + Math.floor(w / 25), 1]);
     return groups;
   }
+  // ---- Nights 13-28: Kelp Cove (13-20) and Ice Pier (21-28). Every tower is open (pick six), every night is a short mix of a few kinds of fog. ----
+  var NB = { wisp: [12, 0.6], puff: [5, 1.6], crawler: [8, 1.1], snuffer: [6, 1.1], drifter: [6, 1.2], shellback: [4, 1.5] };
+  function genWaves(mix, total, boss) {
+    var out = [null], i, g, groups, t, b, cnt;
+    for (i = 1; i <= total; i++) {
+      groups = [];
+      for (g = 0; g < (i <= 2 ? 2 : 3); g++) {
+        t = mix[(i + g * 2 + (i > 4 ? 1 : 0)) % mix.length]; b = NB[t];
+        cnt = Math.max(2, Math.round(b[0] * (0.45 + 0.085 * i) * (g === 0 ? 1 : 0.8)));
+        groups.push([t, cnt, Math.max(0.35, +(b[1] * (1.15 - 0.03 * i)).toFixed(2))]);
+      }
+      if (boss && i === total) groups.unshift(['fogwhale', 1, 1]);
+      out.push(groups);
+    }
+    return out;
+  }
+  var NEW_NIGHTS = [
+    // [n, map, name, sub, tides, mix, boss, cmul, hpGrow, hpGrow2, shells, pearls]
+    [13, 'kelp', 'Low Tide Landing', 'Kelp Cove: a new coast, a new lighthouse', 'LLLLLLL', ['wisp', 'puff', 'crawler'], false, 0.95, 0.10, 0.02, 160, 30],
+    [14, 'kelp', 'Two Doors', 'The lanes swap sides every two waves', 'LLHHLLHH', ['wisp', 'crawler', 'puff', 'drifter'], false, 0.8, 0.10, 0.025, 160, 30],
+    [15, 'kelp', 'Deep Shallows', 'Long high tides: use the water', 'LLHHHHHH', ['puff', 'drifter', 'wisp', 'shellback'], false, 0.8, 0.10, 0.025, 165, 30],
+    [16, 'kelp', 'Lights Out', 'Snuffers everywhere', 'LHLHLHLH', ['snuffer', 'wisp', 'crawler', 'drifter'], false, 1.0, 0.10, 0.025, 165, 30],
+    [17, 'kelp', 'Shell Garden', 'Shellbacks in the kelp', 'LLHHLLHH', ['shellback', 'puff', 'snuffer', 'crawler'], false, 0.95, 0.10, 0.03, 170, 30],
+    [18, 'kelp', 'Drift and Pop', 'Everything splits', 'LLLHHHLLHH', ['drifter', 'wisp', 'shellback', 'puff'], false, 0.75, 0.10, 0.03, 170, 30],
+    [19, 'kelp', 'Fog Bank', 'A little of everything, a lot of it', 'LHHLLHHLLH', ['crawler', 'snuffer', 'shellback', 'drifter', 'puff'], false, 0.7, 0.10, 0.03, 175, 30],
+    [20, 'kelp', 'The Cove Whale', 'The giant comes up the cove', 'LLHHLLHHLL', ['shellback', 'drifter', 'snuffer', 'puff'], true, 0.65, 0.10, 0.03, 180, 40],
+    [21, 'ice', 'First Frost', 'Ice Pier: ice you can build on, until it thaws', 'LLLLLLL', ['wisp', 'puff', 'crawler'], false, 0.8, 0.10, 0.02, 160, 30],
+    [22, 'ice', 'The Thaw', 'High tide melts the pier', 'LLLHHHLL', ['wisp', 'crawler', 'puff', 'drifter'], false, 0.8, 0.10, 0.025, 160, 30],
+    [23, 'ice', 'Cracking Pier', 'Waves of shells on thin ice', 'LHLHLHLH', ['shellback', 'wisp', 'puff', 'crawler'], false, 0.8, 0.10, 0.025, 165, 30],
+    [24, 'ice', 'White Out', 'Snuffers in a blizzard', 'LLHHLLHH', ['snuffer', 'drifter', 'wisp', 'crawler'], false, 0.65, 0.10, 0.025, 165, 30],
+    [25, 'ice', 'Floes', 'Fog slides in bunches', 'LLHHHLLHH', ['puff', 'drifter', 'shellback', 'wisp'], false, 0.75, 0.10, 0.03, 170, 30],
+    [26, 'ice', 'Deep Freeze', 'Long lows, sudden floods', 'LLLLHHHHH', ['crawler', 'shellback', 'snuffer', 'puff'], false, 0.95, 0.10, 0.03, 170, 30],
+    [27, 'ice', 'Midnight Pier', 'Every kind of fog on the ice', 'LHHLLHHLLH', ['drifter', 'snuffer', 'shellback', 'crawler', 'wisp'], false, 0.55, 0.10, 0.03, 175, 30],
+    [28, 'ice', 'The Frozen Whale', 'The last giant of the coast', 'LLHHLLHHLLHH', ['shellback', 'snuffer', 'drifter', 'crawler', 'puff'], true, 0.65, 0.10, 0.03, 180, 60]
+  ];
+  NEW_NIGHTS.forEach(function (d) {
+    NIGHTS[d[0]] = {
+      n: d[0], name: d[2], sub: d[3], map: d[1], towers: ALL_TOWERS.slice(), lens: true, tides: d[4], shells: d[10], hpGrow: d[8], hpGrow2: d[9], bonus: 1.0, cmul: d[7],
+      newTower: null, newEnemy: null, total: d[4].length, reward: { kind: 'pearls', n: d[11] }, waves: genWaves(d[5], d[4].length, d[6])
+    };
+  });
   function weekStart(ms) { var d = new Date(ms), day = (d.getUTCDay() + 6) % 7; d = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - day)); return d.toISOString().slice(0, 10); }
   // Weekly Tide: a Daily-style run with three rules, the same for everyone all week
   function weeklyInfo(ws) {
@@ -549,9 +634,10 @@
     var rules = {};
     if (daily) daily.rules.forEach(function (r) { rules[r] = true; });
     var nightDef = opts.endless ? ENDLESS : opts.night ? NIGHTS[opts.night] : null;
+    var mapDef = useMap(nightDef && nightDef.map || opts.map || 'harbor');
     var towerSet = opts.towers || (nightDef && nightDef.towers ? nightDef.towers : nightDef && nightDef.endless ? ALL_TOWERS : CLASSIC_TOWERS.concat(daily ? ['bell'] : []));
     var G = {
-      seed: opts.seed || 1, t: 0, rules: rules, daily: daily, meta: meta,
+      seed: opts.seed || 1, map: mapDef.id, t: 0, rules: rules, daily: daily, meta: meta,
       night: nightDef ? nightDef.n : 0, nightDef: nightDef, endless: !!(nightDef && nightDef.endless), total: nightDef ? nightDef.total : TOTAL_WAVES,
       towerSet: towerSet.slice(), lensOK: false, hpGrow: nightDef ? nightDef.hpGrow : 0.21, hpGrow2: nightDef && nightDef.hpGrow2 || 0,
       spawnQ: [], millIncome: 0,
@@ -1347,7 +1433,7 @@
     canRewind: canRewind, rewindTarget: rewindTarget, rewind: rewind, result: result, shareText: shareText, challengeText: challengeText, challengeMet: challengeMet,
     dailyInfo: dailyInfo, weekStart: weekStart, weeklyInfo: weeklyInfo, ENDLESS: ENDLESS, ruleName: ruleName, isTargetable: isTargetable, isWaterlogged: isWaterlogged,
     LENS: LENS, lensCost: lensCost, buyLens: buyLens, beamStats: beamStats,
-    NIGHTS: NIGHTS, ENEMY_ORDER: ENEMY_ORDER, CLASSIC_TOWERS: CLASSIC_TOWERS, ALL_TOWERS: ALL_TOWERS, hasTower: hasTower
+    curMap: function () { return CUR_MAP; }, MAPS: MAPS, useMap: useMap, NIGHTS: NIGHTS, ENEMY_ORDER: ENEMY_ORDER, CLASSIC_TOWERS: CLASSIC_TOWERS, ALL_TOWERS: ALL_TOWERS, hasTower: hasTower
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = LC;
   else root.LC = LC;

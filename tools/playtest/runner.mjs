@@ -12,7 +12,7 @@ export function runGame(persona, runIdx, opts = {}) {
   // six-tower loadout from Night 7: the night's new tower stays, then the bot keeps what it values most (or opts.loadout)
   if (opts.night >= 7 && towers.length > 6 && !opts.noLoadout) {
     const lock = opts.night < 12 ? LC.NIGHTS[opts.night].newTower : null;
-    const keep = opts.loadout || ['harpoon', 'net', 'mortar', 'lamppost', 'bell', 'tidemill', 'kelp', 'crabpot', 'foghorn'];
+    const keep = opts.loadout || ['harpoon', 'net', 'mortar', 'bell', 'kelp', 'crabpot', 'tidemill', 'lamppost', 'foghorn'];
     const pick = []; if (lock && towers.includes(lock)) pick.push(lock);
     for (const t of keep) if (pick.length < 6 && towers.includes(t) && !pick.includes(t)) pick.push(t);
     towers = pick;

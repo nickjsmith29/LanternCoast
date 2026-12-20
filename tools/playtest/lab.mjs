@@ -19,7 +19,7 @@ const t0 = Date.now();
 if (argv.includes('--campaign')) {
   const { runCampaign, renderCampaign, CORE } = await import('./campaign.mjs');
   const nightsArg = arg('nights', '');
-  const nights = nightsArg ? nightsArg.split(',').map(Number).filter(n => n >= 1 && n <= 12) : Array.from({ length: 12 }, (_, i) => i + 1);
+  const nights = nightsArg ? nightsArg.split(',').map(Number).filter(n => n >= 1 && n <= 28) : Array.from({ length: 28 }, (_, i) => i + 1);
   const pArg = arg('personas', CORE.join(',')).split(',');
   const res = runCampaign({ runs: opts.runs, dt: opts.dt, nights, personas: pArg, ablate: !argv.includes('--no-ablate'), stress: +arg('stress', 1.3) || 1.3 });
   fs.mkdirSync(opts.out, { recursive: true });
