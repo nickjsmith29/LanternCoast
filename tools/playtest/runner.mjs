@@ -129,7 +129,9 @@ export function runGame(persona, runIdx, opts = {}) {
   run.finalShells = G.shells; run.lens = G.lens;
   run.mix = G.towers.reduce((m, t) => (m[t.type] = (m[t.type] || 0) + 1, m), {});
   run.byType = Object.assign({}, act.byType); run.millIncome = G.millIncome; run.night = opts.night || 0; run.total = G.total;
-  run.abShare = G.dmgT ? G.dmgAb / G.dmgT : 0; run.casts = G.st.casts; run.bells = G.st.bells; run.earlyCalls = G.st.early; run.lost = G.st.lives0 - G.lives;
+  run.abShare = G.dmgT ? G.dmgAb / G.dmgT : 0; run.casts = G.st.casts; run.bells = G.st.bells; run.earlyCalls = (run.waves || []).filter(w => w.early && !w.replay).length;
+  // waves the bot called early (its build time uses up the countdown, so it banks no bonus)
+  run.lost = G.st.lives0 - G.lives;
   run.leaks = G.leaks; run.kills = G.kills; run.rewound = !!run.rewind;
   if (st.optLog) run.optPlans = st.optLog;
   if (opts.keep) run.G = G; // diagnostics: the final game state

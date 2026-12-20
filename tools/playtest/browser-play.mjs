@@ -227,7 +227,15 @@ async function spend(maxActions) {
   let acted = 0;
   while (acted < maxActions && Date.now() < GLOBAL_DEADLINE) {
     const s = await readState();
-    if (s.overlayOpen) break;
+    if (s.overlayOpen) {
+      // a Flotsam offer or a capstone chooser blocks the board: answer it (a gift card first), then carry on
+      const done = await page.evaluate(() => {
+        const o = document.getElementById('overlay'); if (!o || !o.classList.contains('show')) return false;
+        const b = o.querySelector('.brb.gift:not([disabled])') || o.querySelector('.brb:not([disabled])'); if (!b) return false; b.click(); return true;
+      });
+      if (!done) break;
+      await sleep(400); continue;
+    }
     const towers = await readTowers();
     // sand towers are waterlogged (slower) at high tide: nobody needs to sell them any more
     if (!shotWet && s.tide === 'high' && towers.some((t) => t.wet)) { shotWet = true; await sleep(300); await shot('waterlogged-towers', 'High tide: sand towers waterlogged (blue tint and ripples)'); }
@@ -468,6 +476,8 @@ async function main() {
     await sleep(300);
     if (ok) await page.click('.nc[data-n="' + NIGHT + '"]').catch((e) => failInput('tap night card', e.message));
     await sleep(800);
+    await clickSel('#lo-go', 1500).catch(() => {}); // the six-tower pick from Night 8 (the default pick is fine)
+    await sleep(400);
     await page.waitForFunction((n) => window.App && window.App.G && (!window.App.G.nightDef || true), NIGHT, { timeout: 5000 }).catch(() => {});
   }
   const tot = await page.evaluate(() => window.App.G.total).catch(() => 15);

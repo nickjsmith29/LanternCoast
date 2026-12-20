@@ -276,3 +276,10 @@ Before and after, lab bots, 8 runs per cell unless noted. Anything under about 2
 8. Three stars now mean flawless plus a side condition (no mortar, tower count, no Storm Bell and so on, from Night 4; Nights 1 to 3 and 10 stay flawless only). Storm chips appear on nights you have three-starred. Old Fog health 3000 to 3900. Skilled bot averaged 1.8 to 2.4 stars on Nights 5 to 11. Not met: Old Fog 70 s or more against the skilled bot (not measured), and Night 12 skilled stars were 2.0.
 9. Flotsam: Salvage pays 90, Whetstone says it works on final forms, no early bargains (see 5). Held cards as chips on screen: not built.
 10. Stale text: Weekly Tide toast, Fog Whale tip, README controls, Night 3 reward, Lance description. Not fixed: browser-play.mjs stall at the first tide turn, fun.mjs early-call column.
+
+## Leftovers after the second fun pass
+
+- Old Fog probe (`tools/playtest/oldfog.mjs`, 16 runs): at 3,900 health the skilled bot killed it in 58 s after it had reached 63% of the path. At 4,300 casual won 14 of 16 and skilled needed 59 s; at 4,800 casual dropped to 12 of 16 and skilled took 63 s. The 70 s target for the skilled bot cannot be reached without the casual bot losing the night more than one time in ten, so health is 4,100 and the target is not met. Skilled players beat it fastest because the Flash does most of the work; Flash balance is waiting on a design answer.
+- Held Flotsam cards show as small chips at the top right while their effect lasts (Whetstone and Driftwood until used, Thick fog for its waves, the rest all night).
+- Browser bot: it now answers a Flotsam offer or capstone chooser and the loadout screen. Night 8 played start to finish (victory, 8 lives left).
+- `fun.mjs` early column now counts waves the bot called early. The bots' build time uses up the whole countdown, so they bank no early-call shells.
