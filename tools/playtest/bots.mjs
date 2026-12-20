@@ -34,11 +34,36 @@ export function beamTick(G, st, rng, mode) {
   const lead = live.reduce((m, e) => (!m || e.s > m.s ? e : m), null);
   const nowLead = anyLead(G);
 
-  // mindless: fires blind the moment a charge is ready at whatever is furthest along, rings the Bell the moment it is ready
+  // mindless: taps the lead fog the moment a charge is ready, rings the Bell the moment it is ready
   if (mode === 'mindless') {
-    if (flashing) return;
-    if (ab.charges >= 1) LC.castFlash(G, aimAt(lead, G, 0));
+    if (ab.charges >= 1 && !G.spot) LC.castSpot(G, lead.x, lead.y);
     if (G.ab.bellOK && ab.bell <= 0) LC.castBell(G);
+    return;
+  }
+  // skilled and perfect: wait for the thickest clump (or a fog bank, a boss, a doused tower, a leak risk) and fire where it will be
+  if (mode === 'skilled' || mode === 'perfect') {
+    if (G.spot) return;
+    const S = LC.SPOT, NMIN = +(process.env.SPOT_N || 4);
+    if (ab.charges >= 1) {
+      if (G.banks.length) { LC.castSpot(G, G.banks[0].x, G.banks[0].y); return; }
+      const pts = live.map(e => { const sp = e.d.speed * G.speedMul * 1.1 * S.delay * (e.stun > 0 ? 0 : 1); return { e, x: e.x + (e.dx || 0) * sp, y: e.y + (e.dy || 0) * sp }; });
+      let best = null, bs = 0, bn = 0;
+      for (const c of pts) {
+        let sc = 0, n = 0; const ins = [];
+        for (const p of pts) { const rr = G.fl.r + p.e.d.r - 0.15; if ((p.x - c.x) ** 2 + (p.y - c.y) ** 2 > rr * rr) continue; n++; ins.push(p); }
+        const ch = Math.min(S.maxm, S.c0 + S.c1 * n);
+        for (const p of ins) { const hidden = p.e.hidden && p.e.revealUntil <= G.t; sc += Math.min(p.e.hp + (p.e.shell || 0), G.fl.dmg * ch) / G.fl.dmg * (0.6 + prog(p.e)) + (hidden ? 0.8 : 0) + (p.e.d.boss ? 2 : 0); }
+        if (sc > bs) { bs = sc; best = c; bn = n; }
+      }
+      const danger = prog(lead) > 0.7, full = ab.charges >= ab.max;
+      if (best && (bn >= NMIN + (full ? 0 : 1) || (danger && (full || bn >= 2)) || (boss && full))) { LC.castSpot(G, best.x, best.y); return; }
+      const dark = G.towers.find(t => t.doused > G.t);
+      if (dark && full) { LC.castSpot(G, dark.x, dark.y); return; }
+    }
+    if (G.ab.bellOK && ab.bell <= 0) {
+      const crowd = live.filter(e => prog(e) > 0.55).length;
+      if ((boss && prog(boss) > 0.4) || crowd >= 3 || (hiddenSn && prog(lead) > 0.4) || prog(lead) > 0.88) LC.castBell(G);
+    }
     return;
   }
   // everyone who plays reacts to a whale's fog bank (and skilled players relight doused towers) with a flash

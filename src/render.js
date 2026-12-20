@@ -152,6 +152,12 @@
         break;
       case 'hit': for (i = 0; i < 4; i++) R.addPart(e.x, e.y, rnd(-1.5, 1.5), rnd(-1.5, 1.5), 0.25, 0.05, '#FFF4DC', false); break;
       case 'burst': R.addFx('burst', e.x, e.y, e.r, 0.45); break;
+      case 'flash': R.addFx('ring', e.x, e.y, e.r || 1.3, 0.3); break;
+      case 'lburst':
+        R.addFx('ring', e.x, e.y, e.r, 0.6); R.addFx('burst', e.x, e.y, e.r * 0.9, 0.5);
+        for (i = 0; i < 10; i++) R.addPart(e.x, e.y, rnd(-2.2, 2.2), rnd(-2.2, 2.2), 0.5, 0.07, '#FFF0B8', true);
+        if (e.n >= 4) R.addText(e.x, e.y - 0.8, 'x' + e.n, '#FFE9A0', 24);
+        break;
       case 'net': R.addFx('net', e.x, e.y, e.r, 0.5); break;
       case 'bell': R.addFx('ring', e.t.x, e.t.y, e.range, 0.7); break;
       case 'stormbell': R.addFx('ring', LC.LAMP_POS.x, LC.LAMP_POS.y, 9, 1.0); R.addFx('ring', LC.LAMP_POS.x, LC.LAMP_POS.y, 6, 0.7); break;
@@ -358,6 +364,7 @@
 
   function drawBeamShape(c2, G, fill, reach) {
     var T = L.T, b = G.beam, ox = LC.LAMP_POS.x * T, oy = LC.LAMP_POS.y * T, half = LC.beamStats(G).half * Math.PI / 180;
+    if (b.len) reach = Math.min(reach, b.len + 0.5);
     c2.beginPath(); c2.moveTo(ox, oy); c2.arc(ox, oy, reach * T, b.angle - half, b.angle + half); c2.closePath();
     c2.fillStyle = fill; c2.fill();
   }

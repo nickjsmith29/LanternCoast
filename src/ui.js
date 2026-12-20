@@ -486,6 +486,7 @@
       case 'offer': setTimeout(function () { if (App.G && App.G.offer && !App.ui.overlayOpen) UI.showOffer(); }, 450); break;
       case 'picked': LCA.play('upgrade'); break;
       case 'flash': LCA.play('tap'); break;
+      case 'lburst': LCA.play('burst'); if (e.n >= 4) LCA.haptic('life'); break;
       case 'stormbell': LCA.play('boss'); LCA.haptic('life'); break;
       case 'charge': LCA.play('tap'); break;
       case 'boss': LCA.play('boss'); UI.toast('A Fog Whale approaches!', 'warn', 3000); break;
@@ -493,8 +494,8 @@
       case 'victory': LCA.play('win'); LCA.haptic('win'); document.body.classList.add('dawn'); queueEnd(1900); break;
       case 'kill': onKill(e, G); break;
       case 'leak': var lf = $('leakfx'); lf.classList.add('on'); setTimeout(function () { lf.classList.remove('on'); }, 120); LCA.play('leak'); LCA.haptic('life'); break;
-      case 'douse': UI.toast('A Snuffer put out a lamp! Flash the beam over it, or ring the Bell', 'warn', 2600); LCA.play('leak'); break;
-      case 'sound': LCA.play('boss'); UI.toast('The Fog Whale breathes a fog bank! Flash the beam to clear it', 'warn', 3200); break;
+      case 'douse': UI.toast('A Snuffer put out a lamp! Burst the light over it, or ring the Bell', 'warn', 2600); LCA.play('leak'); break;
+      case 'sound': LCA.play('boss'); UI.toast('The Fog Whale breathes a fog bank! Burst the light on it to clear it', 'warn', 3200); break;
       case 'charge': LCA.play('ready'); break;
       case 'bellready': LCA.play('ready'); break;
       case 'shoot': LCA.play(e.type); break;
@@ -922,7 +923,7 @@
     return Math.atan2(dy, dx);
   }
   function flashAt(p) {
-    if (LC.castFlash(App.G, beamAngle(p)) && tut.key === 'beam') UI.hideBubble();
+    if (LC.castSpot(App.G, p.tx, p.ty) && tut.key === 'beam') UI.hideBubble();
   }
   function bindInput() {
     cv = $('cv');
@@ -941,7 +942,6 @@
       if (ui.placing) ui.hover = { c: p.c, r: p.r };
       if (!down || down.id !== ev.pointerId) return;
       if (ui.placing) return;
-      if (!down.tower && G.t < G.ab.end) LC.setBeam(G, true, beamAngle(p)); // dragging steers a burning flash
     });
     function up(ev, cancel) {
       if (!down || down.id !== ev.pointerId) return;
@@ -1044,7 +1044,7 @@
     var G0 = App.G;
     if (G0 && G0.tutorial && G0.night === 1 && G0.wave === 1 && G0.phase === 'wave' && G0.waveT > 2 && !LCS.data.seen.beam1 && !App.ui.overlayOpen) {
       LCS.data.seen.beam1 = true; LCS.save();
-      UI.showBubble('Tap the fog to flash the beam', 'beam');
+      UI.showBubble('Tap where fog bunches up: a burst of light hits everything there, harder the more it catches', 'beam');
     }
     if (msgQ.length) pump();
   };

@@ -13,7 +13,7 @@ Plain JS + canvas, no dependencies. Portrait phone first, works on desktop too.
 ## Controls
 
 - Tap a tower card, then a glowing tile to build. Tap a placed tower to upgrade or sell it.
-- Tap the sea to fire a Beam Flash from the lighthouse (2 charges, 12 s to recharge each). It burns for 2.5 s; drag to steer it. It slows fog, reveals Snuffers and relights towers they doused. Tapping a dark tower mid-wave flashes over it.
+- Tap a spot to fire a Lantern Burst: 0.3 s later a pool of light lands there and every fog inside takes damage that grows with how many it catches (one fog 24, three 60 each, eight 150 each). Lit fog is revealed and takes 30% more from towers for 4 s. It clears fog banks and relights doused towers. 2 charges, 12 s to recharge each. Tapping a dark tower mid-wave bursts over it.
 - Storm Bell (button, from Night 5): stuns and reveals every fog, relights doused towers and clears fog banks. Long cooldown.
 - Keeper's lens tree (village): permanent upgrades for the Flash and the Bell, bought with pearls, free respec.
 - Next wave button starts the wave (calling early pays 3 shells per remaining countdown second; after a tide turn the timer waits for you). Pause, 1x/2x speed and menu are in the top bar.

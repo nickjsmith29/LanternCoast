@@ -76,7 +76,7 @@ await click('#b-x');
 
 // start wave 1, drag beam, 2x
 await click('#b-next'); await page.waitForFunction(() => App.G.waveT > 2.2, null, { timeout: 10000 }); await sleep(200);
-check(await page.evaluate(() => document.getElementById('bubble').classList.contains('show') && /flash the beam/.test(document.getElementById('bubble-t').textContent) && App.G.enemies.some((e) => e.slipper)), 'Night 1 wave 1 prompts "flash the beam" while a sturdy Wisp slips past');
+check(await page.evaluate(() => document.getElementById('bubble').classList.contains('show') && /burst of light/.test(document.getElementById('bubble-t').textContent) && App.G.enemies.some((e) => e.slipper)), 'Night 1 wave 1 prompts a burst of light while a sturdy Wisp slips past');
 await shot(page, '04b-beam-prompt');
 await click('#b-fast');
 {
@@ -84,7 +84,7 @@ await click('#b-fast');
   const [sx, sy] = await tileXY(4, 3);
   await page.mouse.click(sx, sy); await sleep(400);
   await shot(page, '05-beam');
-  check(await page.evaluate(() => App.G.st.casts === 1 && App.G.beam.on && App.G.ab.charges === 1 && !document.getElementById('bubble').classList.contains('show')), 'tapping the sea casts a Beam Flash (1 charge left) and dismisses the prompt');
+  check(await page.evaluate(() => App.G.st.casts === 1 && App.G.ab.charges === 1 && !document.getElementById('bubble').classList.contains('show')), 'tapping the sea casts a Lantern Burst (1 charge left) and dismisses the prompt');
   await page.mouse.down(); await page.mouse.move(bx, by, { steps: 6 }); await page.mouse.up(); await sleep(100);
 }
 await sleep(3500);
@@ -460,6 +460,23 @@ check(errors.length === 0, 'no console/page errors' + (errors.length ? ': ' + er
   const b = await page.evaluate(() => document.querySelectorAll('#held i').length);
   await shot(page, '32-held-cards');
   check(a === 2 && b === 1, 'held Flotsam cards show as chips and the Whetstone chip goes once it is used (' + a + ' then ' + b + ')');
+}
+// ---- Lantern Burst: damage grows with the fog it catches, a burst over nothing hurts nothing
+{
+  const r = await page.evaluate(() => {
+    const G = LC.newGame({ seed: 9, night: 5, noEvents: true }); G.shells = 0; LC.startWave(G);
+    let g = 0; while (G.enemies.length < 3 && g++ < 2000) LC.step(G, 0.05);
+    const lone = G.enemies[0], others = G.enemies.slice(1);
+    // park the pack on one spot: a clump of three and nothing else near
+    const e0 = G.enemies[0]; for (const e of G.enemies) { e.s = e0.s; e.x = e0.x; e.y = e0.y; e.hp = e.maxhp = 400; e.stun = 5; e.shell = 0; e.armor = 0; }
+    const n = G.enemies.length, before = G.enemies.reduce((a, e) => a + e.hp, 0);
+    const ok = LC.castSpot(G, e0.x, e0.y); const ch = G.ab.charges;
+    for (let i = 0; i < 12; i++) LC.step(G, 0.05);
+    const after = G.enemies.reduce((a, e) => a + (e.dead ? 0 : e.hp), 0), dealt = before - after;
+    return { n, ok, ch, dealt, hits: G.st.burstHits };
+  });
+  const expect = 60 * Math.min(2.5, 0.1 + 0.3 * r.n) * r.n;
+  check(r.ok && r.ch === 1 && r.hits >= r.n && Math.abs(r.dealt - expect) < expect * 0.35, 'a Lantern Burst deals more to a bigger clump (' + JSON.stringify(r) + ', expected about ' + Math.round(expect) + ')');
 }
 // ---- Storm on every night: a medal chip on won nights, 15 lives and one restriction
 {

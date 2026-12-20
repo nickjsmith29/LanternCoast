@@ -467,9 +467,9 @@
   var KEEPER_TREE = [
     { id: 'k_flash3', name: 'Third charge', cost: 60, desc: 'Beam Flash holds 3 charges' },
     { id: 'k_recharge', name: 'Quick lamp', cost: 50, desc: 'Flash charges come back 3 s sooner' },
-    { id: 'k_cone', name: 'Wide lens', cost: 40, desc: 'Flash cone 19 degrees' },
-    { id: 'k_burn', name: 'Long burn', cost: 50, desc: 'Flash burns 3.5 s' },
-    { id: 'k_lens', name: 'Hot lens', cost: 50, desc: 'Flash does 30% more damage' },
+    { id: 'k_cone', name: 'Wide lens', cost: 40, desc: 'Burst radius 1.6 tiles' },
+    { id: 'k_burn', name: 'Long glow', cost: 50, desc: 'Lit fog stays lit for 6 s' },
+    { id: 'k_lens', name: 'Hot lens', cost: 50, desc: 'Burst hits 30% harder' },
     { id: 'k_bell', name: 'Light clapper', cost: 60, desc: 'Storm Bell recharges in 35 s' },
     { id: 'k_stun', name: 'Heavy bell', cost: 40, desc: 'Storm Bell stuns 3.5 s' },
     { id: 'k_keeper', name: 'Steady hand', cost: 40, desc: 'Clockwork Keeper casts at 60% power' }
@@ -494,6 +494,8 @@
   var FOG_SPEED = 1.1; // all fog moves 10% faster than the ENEMY_DEFS speeds (shorter waves, less dead time)
   var DOUSE = 5, BANK_T = 5, HIDDEN_REVEAL = 3, FOGBANK = 1.5; // the last wave of a night is a fog bank: 1.5x the fog
   // Keeper's abilities: Beam Flash (tap) and Storm Bell (button)
+  // Lantern Burst: tap a spot, 0.3 s later a pool of light lands there. Damage grows with the fog it catches, so clumps are the target.
+  var SPOT = { c0: 0.1, c1: 0.3, maxm: 2.5, r: 1.3, dmg: 60, lit: 4, mul: 0.3, delay: 0.3 };
   var FLASH = { dur: 2.5, half: 13, dps: 34, charges: 2, recharge: 12, reveal: 3 };
   var BELL = { stun: 2.5, reveal: 5, cooldown: 50 };
   var EARLY = { perSec: 3, maxPrep: 30, waveBase: 15, waveMax: 40, cdCut: 5 };
@@ -639,7 +641,7 @@
     var mapDef = useMap(nightDef && nightDef.map || opts.map || 'harbor');
     var towerSet = opts.towers || (nightDef && nightDef.towers ? nightDef.towers : nightDef && nightDef.endless ? ALL_TOWERS : CLASSIC_TOWERS.concat(daily ? ['bell'] : []));
     var G = {
-      seed: opts.seed || 1, map: mapDef.id, tideTurns: 0, t: 0, rules: rules, daily: daily, meta: meta,
+      seed: opts.seed || 1, map: mapDef.id, tideTurns: 0, spot: null, t: 0, rules: rules, daily: daily, meta: meta,
       night: nightDef ? nightDef.n : 0, nightDef: nightDef, endless: !!(nightDef && nightDef.endless), total: nightDef ? nightDef.total : TOTAL_WAVES,
       towerSet: towerSet.slice(), lensOK: false, hpGrow: nightDef ? nightDef.hpGrow : 0.21, hpGrow2: nightDef && nightDef.hpGrow2 || 0,
       spawnQ: [], millIncome: 0,
@@ -655,7 +657,7 @@
       nextId: 1, countdown: 0, countdownOn: false, countdownHold: false,
       beam: { want: false, on: false, auto: false, autoOn: true, angle: -Math.PI / 2, heat: 0, over: false },
       ab: { max: FLASH.charges + (meta.k_flash3 ? 1 : 0), bellCd: BELL.cooldown - (meta.k_bell ? 15 : 0) - (meta.chapelB ? 8 : 0), charges: FLASH.charges + (meta.k_flash3 ? 1 : 0), rech: 0, end: 0, power: 1, bell: 0, bellOK: nightDef && !nightDef.endless ? nightDef.n >= 5 : true, keeper: !!opts.keeper },
-      fl: { dur: FLASH.dur + (meta.k_burn ? 1 : 0), half: FLASH.half + (meta.k_cone ? 6 : 0), dps: FLASH.dps * (meta.k_lens ? 1.3 : 1), recharge: FLASH.recharge - (meta.k_recharge ? 3 : 0) - (meta.lampA ? 1 : 0), stun: BELL.stun + (meta.k_stun ? 1 : 0) }, leakBy: {}, shifts: null, offer: null, fSeen: {}, offers: 0, freeTower: null, whet: 0, boost: {}, thickUntil: 0, attempt: opts.attempt || 0, haul: meta.netloftB ? 2 : 1, banks: [], rtScale: 1, dmgT: 0, dmgAb: 0, waveN: 0, waveK0: 0,
+      fl: { dur: FLASH.dur + (meta.k_burn ? 1 : 0), half: 4, dps: FLASH.dps * (meta.k_lens ? 1.3 : 1), r: SPOT.r + (meta.k_cone ? 0.3 : 0), lit: SPOT.lit + (meta.k_burn ? 2 : 0), dmg: SPOT.dmg * (meta.k_lens ? 1.3 : 1), recharge: FLASH.recharge - (meta.k_recharge ? 3 : 0) - (meta.lampA ? 1 : 0), stun: BELL.stun + (meta.k_stun ? 1 : 0) }, leakBy: {}, shifts: null, offer: null, fSeen: {}, offers: 0, freeTower: null, whet: 0, boost: {}, thickUntil: 0, attempt: opts.attempt || 0, haul: meta.netloftB ? 2 : 1, banks: [], rtScale: 1, dmgT: 0, dmgAb: 0, waveN: 0, waveK0: 0,
       waves: buildWaves(daily, nightDef && nightDef.classic ? null : nightDef), snaps: [], rewound: false, wavesCleared: 0,
       leaks: 0, kills: 0, lampLit: LAMPS.map(function () { return true; }),
       clearedFlags: [], noEvents: !!opts.noEvents, waveT: 0,
@@ -1005,18 +1007,44 @@
     return best;
   }
 
-  // Beam Flash: tap a bearing, burns FLASH.dur seconds; 2 charges that recharge one at a time
-  function castFlash(G, angle, power) {
+  // Beam Flash is now the Lantern Burst: castSpot(G, x, y). castFlash(G, angle) fires at the fog nearest that bearing (kept for old callers).
+  function castSpot(G, x, y, power) {
     var a = G.ab;
-    if (G.phase === 'victory' || G.phase === 'defeat' || a.charges < 1) return false;
+    if (G.phase === 'victory' || G.phase === 'defeat' || a.charges < 1 || G.spot) return false;
     a.charges--; if (a.charges === a.max - 1) a.rech = G.fl.recharge;
-    a.end = G.t + G.fl.dur; a.power = power || 1; G.beam.angle = angle;
+    a.end = G.t + SPOT.delay + 0.15; a.power = power || 1;
+    G.spot = { x: x, y: y, at: G.t + SPOT.delay, power: a.power };
+    G.beam.angle = Math.atan2(y - LAMP_POS.y, x - LAMP_POS.x); G.beam.len = Math.sqrt((x - LAMP_POS.x) * (x - LAMP_POS.x) + (y - LAMP_POS.y) * (y - LAMP_POS.y));
     if (!(power && power < 1)) G.st.casts++;
     G.st.beam = true;
-    ev(G, { k: 'flash', a: angle });
+    ev(G, { k: 'flash', a: G.beam.angle, x: x, y: y, r: G.fl.r });
     return true;
   }
-  function steerFlash(G, angle) { if (G.t < G.ab.end) G.beam.angle = angle; }
+  function castFlash(G, angle, power) {
+    var best = null, bd = 99, i, e;
+    for (i = 0; i < G.enemies.length; i++) {
+      e = G.enemies[i]; if (e.dead) continue;
+      var d = Math.abs(Math.atan2(e.y - LAMP_POS.y, e.x - LAMP_POS.x) - angle); if (d > Math.PI) d = 2 * Math.PI - d;
+      if (d < bd) { bd = d; best = e; }
+    }
+    return best ? castSpot(G, best.x, best.y, power) : false;
+  }
+  function spotLand(G) {
+    var p = G.spot, i, e, k, q, o, hit = [], pw = p.power || 1; G.spot = null;
+    for (i = 0; i < G.enemies.length; i++) { e = G.enemies[i]; if (e.dead) continue; var dx0 = e.x - p.x, dy0 = e.y - p.y, rr0 = G.fl.r + e.d.r; if (dx0 * dx0 + dy0 * dy0 <= rr0 * rr0) hit.push(e); }
+    var chain = Math.min(SPOT.maxm, SPOT.c0 + SPOT.c1 * hit.length);
+    for (i = 0; i < hit.length; i++) {
+      e = hit[i]; if (e.dead) continue;
+      e.revealUntil = Math.max(e.revealUntil, G.t + G.fl.lit);
+      e.litUntil = Math.max(e.litUntil || 0, G.t + G.fl.lit); e.litMul = Math.max(e.litMul || 0, SPOT.mul);
+      rawDamage(G, e, G.fl.dmg * pw * (e.d.boss ? Math.max(1, chain) : chain));
+    }
+    for (k = G.banks.length - 1; k >= 0; k--) { q = G.banks[k]; if (Math.pow(q.x - p.x, 2) + Math.pow(q.y - p.y, 2) <= Math.pow(G.fl.r + q.r, 2)) G.banks.splice(k, 1); }
+    for (k = 0; k < G.towers.length; k++) { o = G.towers[k]; if (o.doused > G.t && Math.pow(o.x - p.x, 2) + Math.pow(o.y - p.y, 2) <= Math.pow(G.fl.r + 0.5, 2)) relight(G, o); }
+    G.st.burstHits = (G.st.burstHits || 0) + hit.length;
+    ev(G, { k: 'lburst', x: p.x, y: p.y, n: hit.length, r: G.fl.r });
+  }
+  function steerFlash(G, angle) { /* the burst does not steer */ }
   function bellReady(G) { return G.ab.bellOK && G.ab.bell <= 0 && G.phase !== 'victory' && G.phase !== 'defeat'; }
   function castBell(G) {
     if (!bellReady(G)) return false;
@@ -1039,27 +1067,11 @@
     // Clockwork Keeper (optional): with both charges full, one weak Flash at the lead fog
     if (a.keeper && live && a.charges >= a.max && G.t >= a.end) {
       var tg = autoTarget(G);
-      if (tg && tg.s / tg.R.len > 0.4) castFlash(G, Math.atan2(tg.y - LAMP_POS.y, tg.x - LAMP_POS.x), G.meta.k_keeper ? 0.6 : 0.4);
+      if (tg && tg.s / tg.R.len > 0.4) castSpot(G, tg.x, tg.y, G.meta.k_keeper ? 0.6 : 0.4);
     }
+    if (G.spot && G.t >= G.spot.at) spotLand(G);
     b.on = live && G.t < a.end; b.heat = 0; b.over = false;
     for (i = 0; i < G.enemies.length; i++) G.enemies[i].beamSlow = false;
-    if (!b.on) return;
-    var ca = Math.cos(b.angle), sa = Math.sin(b.angle), half = G.fl.half * Math.PI / 180;
-    for (i = 0; i < G.enemies.length; i++) {
-      e = G.enemies[i];
-      if (e.dead) continue;
-      var dx = e.x - LAMP_POS.x, dy = e.y - LAMP_POS.y, d = Math.sqrt(dx * dx + dy * dy);
-      if (d > 14 || d < 0.01) continue;
-      var ang = Math.acos(Math.min(1, (dx * ca + dy * sa) / d));
-      if (ang <= half + Math.atan2(e.d.r, d)) {
-        e.beamSlow = true; e.revealUntil = Math.max(e.revealUntil, G.t + FLASH.reveal);
-        rawDamage(G, e, G.fl.dps * a.power * dt);
-      }
-    }
-    // the beam clears fog banks and relights doused towers it sweeps across
-    var k, o, q;
-    for (k = G.banks.length - 1; k >= 0; k--) { q = G.banks[k]; if (inCone(q.x, q.y, ca, sa, half, q.r)) G.banks.splice(k, 1); }
-    for (k = 0; k < G.towers.length; k++) { o = G.towers[k]; if (o.doused > G.t && inCone(o.x, o.y, ca, sa, half, 0.5)) relight(G, o); }
   }
   function inCone(x, y, ca, sa, half, r) {
     var dx = x - LAMP_POS.x, dy = y - LAMP_POS.y, d = Math.sqrt(dx * dx + dy * dy);
@@ -1404,7 +1416,7 @@
     if (!s) return false;
     G.rewound = true;
     for (var r = 0; r < ROWS; r++) G.grid[r].fill(null);
-    G.towers = []; G.enemies = []; G.projs = []; G.queue = [];
+    G.towers = []; G.enemies = []; G.projs = []; G.queue = []; G.spot = null;
     s.towers.forEach(function (o) {
       var t = { id: G.nextId++, type: o.type, c: o.c, r: o.r, x: o.c + 0.5, y: o.r + 0.5, level: o.level, branch: o.branch || 0, spent: o.spent, cd: 0.3, angle: -Math.PI / 2, flash: 0, born: G.t };
       G.towers.push(t); G.grid[o.r][o.c] = t;
@@ -1447,7 +1459,7 @@
     LAMPS: LAMPS, LAMP_POS: LAMP_POS, ROUTES: ROUTES, ROUTE: ROUTE, TOWER_DEFS: TOWER_DEFS, TOWER_ORDER: TOWER_ORDER,
     ENEMY_DEFS: ENEMY_DEFS, UPGRADES: UPGRADES, KEEPER_TREE: KEEPER_TREE, DAILY_RULES: DAILY_RULES, WAVES: WAVES,
     mulberry: mulberry, hashStr: hashStr, pointAt: pointAt, isRouteCell: isRouteCell, terrain: terrain,
-    newGame: newGame, step: step, place: place, upgrade: upgrade, sell: sell, startWave: startWave, pickFlotsam: pickFlotsam, heldCards: heldCards, makeOffer: makeOffer, FLOTSAM: FLOTSAM, FLOTSAM_ORDER: FLOTSAM_ORDER, haul: haul, haulReady: haulReady, castFlash: castFlash, castBell: castBell, bellReady: bellReady, canCallEarly: canCallEarly, FLASH: FLASH, BELL: BELL, EARLY: EARLY,
+    newGame: newGame, step: step, place: place, upgrade: upgrade, sell: sell, startWave: startWave, pickFlotsam: pickFlotsam, heldCards: heldCards, makeOffer: makeOffer, FLOTSAM: FLOTSAM, FLOTSAM_ORDER: FLOTSAM_ORDER, haul: haul, haulReady: haulReady, castFlash: castFlash, castSpot: castSpot, SPOT: SPOT, castBell: castBell, bellReady: bellReady, canCallEarly: canCallEarly, FLASH: FLASH, BELL: BELL, EARLY: EARLY,
     setBeam: setBeam, canPlace: canPlace, cellAllows: cellAllows, towerCost: towerCost, upgradeCost: upgradeCost,
     sellValue: sellValue, towerRange: towerRange, tideFor: tideFor, tideTurnsIn: tideTurnsIn, lvl: lvl,
     canRewind: canRewind, rewindTarget: rewindTarget, rewind: rewind, result: result, shareText: shareText, challengeText: challengeText, challengeMet: challengeMet,
