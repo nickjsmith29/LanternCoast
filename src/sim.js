@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
 
-  var COLS = 8, ROWS = 13, TOTAL_WAVES = 15, COUNTDOWN = 10;
+  var COLS = 8, ROWS = 13, TOTAL_WAVES = 15, COUNTDOWN = 8;
   var MAP = [
     'DDDDDDDD', 'WWWWWWWW', 'SSSRSWWK', 'SSSSSWWW', 'SSSSSWWK', 'SRSSSKWW', 'SSSSSWWW',
     'GGGGGGGG', 'GGGGGGGG', 'GHGGGGGG', 'GGGGGGLL', 'HGGGHGLL', 'GHGGGHGG'
@@ -420,7 +420,11 @@
   var FLUFFY_HARPOON = 0.65, NIMBLE_SPLASH = 0.5; // non-piercing harpoon vs puffs; mortar shell splash vs wisps
   var SPLASH_FALLOFF = 0.4; // mortar blasts hit the edge of the circle at 60% damage
   var FOG_SPEED = 1.1; // all fog moves 10% faster than the ENEMY_DEFS speeds (shorter waves, less dead time)
-  var AUTO_STOP = 0.9, AUTO_RESUME = 0.3, HIDDEN_REVEAL = 3;
+  var HIDDEN_REVEAL = 3;
+  // Keeper's abilities: Beam Flash (tap) and Storm Bell (button)
+  var FLASH = { dur: 2.5, half: 13, dps: 30, charges: 2, recharge: 7, reveal: 3 };
+  var BELL = { stun: 2.5, reveal: 5, cooldown: 50 };
+  var EARLY = { perSec: 3, maxPrep: 30, waveBase: 15, waveMax: 40, cdCut: 5 };
 
   function dailyInfo(dateStr) {
     var rng = mulberry(hashStr('lantern-' + dateStr));
@@ -498,7 +502,7 @@
     var G = {
       seed: opts.seed || 1, t: 0, rules: rules, daily: daily, meta: meta,
       night: nightDef ? nightDef.n : 0, nightDef: nightDef, total: nightDef ? nightDef.total : TOTAL_WAVES,
-      towerSet: towerSet.slice(), lensOK: nightDef ? !!nightDef.lens : true, hpGrow: nightDef ? nightDef.hpGrow : 0.21, hpGrow2: nightDef && nightDef.hpGrow2 || 0,
+      towerSet: towerSet.slice(), lensOK: false, hpGrow: nightDef ? nightDef.hpGrow : 0.21, hpGrow2: nightDef && nightDef.hpGrow2 || 0,
       spawnQ: [], millIncome: 0,
       tutorial: !!opts.tutorial,
       phase: 'prep', // prep | wave | victory | defeat
@@ -511,12 +515,14 @@
       towers: [], grid: [], enemies: [], projs: [], queue: [], ev: [],
       nextId: 1, countdown: 0, countdownOn: false, countdownHold: false,
       beam: { want: false, on: false, auto: false, autoOn: true, angle: -Math.PI / 2, heat: 0, over: false },
+      ab: { charges: FLASH.charges, rech: 0, end: 0, power: 1, bell: 0, bellOK: nightDef ? nightDef.n >= 4 : true, keeper: !!opts.keeper },
+      rtScale: 1, dmgT: 0, dmgAb: 0,
       waves: buildWaves(daily, nightDef && nightDef.classic ? null : nightDef), snaps: [], rewound: false, wavesCleared: 0,
       leaks: 0, kills: 0, lampLit: LAMPS.map(function () { return true; }),
       clearedFlags: [], noEvents: !!opts.noEvents, waveT: 0,
       shake: 0, seen: {}
     };
-    G.st = { lives0: G.lives, built: 0, types: {}, upgrades: 0, beam: false, over: 0 }; // per-run counters for stars and challenges
+    G.st = { lives0: G.lives, built: 0, types: {}, upgrades: 0, beam: false, over: 0, casts: 0, bells: 0, early: 0 }; // per-run counters for stars and challenges
     for (var r = 0; r < ROWS; r++) { G.grid.push(new Array(COLS).fill(null)); }
     G.tide = tideFor(G, 1);
     G.tideAnim = G.tide === 'high' ? 1 : 0;
@@ -550,12 +556,7 @@
     return true;
   }
   // current beam numbers: dps (hp/s), half cone (degrees), cooling multiplier, auto flag
-  function beamStats(G) {
-    var n = G.lens | 0;
-    if (!n) return { dps: BEAM_BASE.dps, half: BEAM_BASE.half, cool: 1, auto: false, autoPower: 0 };
-    var L = LENS[n - 1];
-    return { dps: L.dps, half: L.half, cool: L.cool, auto: !!L.auto, autoPower: L.autoPower || 0.6 };
-  }
+  function beamStats(G) { return { dps: FLASH.dps, half: FLASH.half, cool: 1, auto: false, autoPower: 0 }; }
 
   function canPlace(G, type, c, r) {
     if (c < 0 || r < 0 || c >= COLS || r >= ROWS) return { ok: false, reason: 'off' };
@@ -621,11 +622,21 @@
       towers: G.towers.map(function (t) { return { type: t.type, c: t.c, r: t.r, level: t.level, spent: t.spent }; })
     };
   }
+  function liveCount(G) { var n = 0; for (var i = 0; i < G.enemies.length; i++) if (!G.enemies[i].dead) n++; return n; }
+  // the Call button works on top of a wave once it has finished spawning, unless the tide turns before the next one
+  function canCallEarly(G) {
+    return G.phase === 'wave' && !G.queue.length && !G.spawnQ.length && G.wave < G.total && tideFor(G, G.wave + 1) === G.tide;
+  }
   function startWave(G) {
-    if (G.phase !== 'prep') return false;
+    var live = G.phase === 'wave';
+    if (G.phase !== 'prep' && !(live && canCallEarly(G))) return false;
     var w = G.wave + 1;
     if (w > G.total) return false;
-    if (G.countdownOn && G.countdown > 0) G.shells += Math.floor(G.countdown);
+    if (live) {
+      payClear(G, G.wave, true);
+      G.shells += Math.min(EARLY.waveMax, EARLY.waveBase + liveCount(G)); G.st.early++;
+      G.ab.rech = Math.max(0, G.ab.rech - EARLY.cdCut); G.ab.bell = Math.max(0, G.ab.bell - EARLY.cdCut);
+    } else if (G.countdownOn && G.countdown > 0) { G.shells += Math.min(EARLY.maxPrep, Math.floor(G.countdown * EARLY.perSec)); G.st.early++; G.ab.rech = Math.max(0, G.ab.rech - EARLY.cdCut); G.ab.bell = Math.max(0, G.ab.bell - EARLY.cdCut); }
     G.countdownOn = false; G.countdown = 0;
     G.snaps[w] = snapshot(G, w);
     G.wave = w; G.phase = 'wave'; G.waveT = 0;
@@ -693,7 +704,7 @@
       dmg = (ab - e.shell) / m; e.shell = 0;
       ev(G, { k: 'crack', x: e.x, y: e.y });
     }
-    e.hp -= dmg; e.flash = 1;
+    e.hp -= dmg; e.flash = 1; G.dmgT += dmg;
     if (e.hp <= 0) killEnemy(G, e);
   }
   // exact damage over time (the beam): no armor, no minimum hit, independent of the step size
@@ -703,7 +714,7 @@
       if (amt <= e.shell) { e.shell -= amt; return; }
       amt -= e.shell; e.shell = 0; ev(G, { k: 'crack', x: e.x, y: e.y });
     }
-    e.hp -= amt;
+    e.hp -= amt; G.dmgT += amt; G.dmgAb += amt;
     if (e.hp <= 0) killEnemy(G, e);
   }
   function killEnemy(G, e) {
@@ -748,50 +759,53 @@
     return best;
   }
 
-  function beamUpdate(G, dt) {
-    var b = G.beam, bs = beamStats(G);
-    var cool = 0.4 * (G.meta.lamp ? 1.35 : 1) * (G.rules.bright ? 2 : 1) * bs.cool;
+  // Beam Flash: tap a bearing, burns FLASH.dur seconds; 2 charges that recharge one at a time
+  function castFlash(G, angle, power) {
+    var a = G.ab;
+    if (G.phase === 'victory' || G.phase === 'defeat' || a.charges < 1) return false;
+    a.charges--; if (a.charges === FLASH.charges - 1) a.rech = FLASH.recharge;
+    a.end = G.t + FLASH.dur; a.power = power || 1; G.beam.angle = angle;
+    if (!(power && power < 1)) G.st.casts++;
+    G.st.beam = true;
+    ev(G, { k: 'flash', a: angle });
+    return true;
+  }
+  function steerFlash(G, angle) { if (G.t < G.ab.end) G.beam.angle = angle; }
+  function bellReady(G) { return G.ab.bellOK && G.ab.bell <= 0 && G.phase !== 'victory' && G.phase !== 'defeat'; }
+  function castBell(G) {
+    if (!bellReady(G)) return false;
+    G.ab.bell = BELL.cooldown; G.st.bells++;
+    for (var i = 0; i < G.enemies.length; i++) {
+      var e = G.enemies[i]; if (e.dead) continue;
+      e.stun = Math.max(e.stun || 0, BELL.stun);
+      e.revealUntil = Math.max(e.revealUntil, G.t + BELL.reveal);
+    }
+    ev(G, { k: 'stormbell' });
+    return true;
+  }
+  function abilityUpdate(G, dt) {
+    var a = G.ab, b = G.beam, i, e;
+    if (a.charges < FLASH.charges) { a.rech -= dt; if (a.rech <= 0) { a.charges++; ev(G, { k: 'charge' }); a.rech = a.charges < FLASH.charges ? FLASH.recharge : 0; } }
+    if (a.bell > 0) { a.bell = Math.max(0, a.bell - dt); if (a.bell === 0 && a.bellOK) ev(G, { k: 'bellready' }); }
     var live = G.phase !== 'victory' && G.phase !== 'defeat';
-    var manual = b.want && !b.over && live, auto = false, power = 1;
-    if (!manual && bs.auto && live && !b.over) {
-      // never hard-overheats: stop at 0.9 heat, resume at 0.3
-      if (b.heat >= AUTO_STOP) b.autoOn = false; else if (b.heat <= AUTO_RESUME) b.autoOn = true;
-      var tg = b.want ? null : autoTarget(G);
-      if (tg && !b.want) {
-        var want = Math.atan2(tg.y - LAMP_POS.y, tg.x - LAMP_POS.x), diff = want - b.angle;
-        while (diff > Math.PI) diff -= 2 * Math.PI;
-        while (diff < -Math.PI) diff += 2 * Math.PI;
-        var mx = 5 * dt;
-        b.angle += Math.abs(diff) <= mx ? diff : (diff > 0 ? mx : -mx);
-        auto = b.autoOn; power = bs.autoPower;
-      }
+    // Clockwork Keeper (optional): with both charges full, one weak Flash at the lead fog
+    if (a.keeper && live && a.charges >= FLASH.charges && G.t >= a.end) {
+      var tg = autoTarget(G);
+      if (tg) castFlash(G, Math.atan2(tg.y - LAMP_POS.y, tg.x - LAMP_POS.x), 0.6);
     }
-    var active = manual || auto;
-    if (manual) G.st.beam = true;
-    if (active) {
-      b.heat += 0.25 * dt;
-      if (b.heat >= 1) { b.heat = 1; b.over = true; active = false; auto = false; G.st.over++; ev(G, { k: 'overheat' }); }
-    } else {
-      b.heat = Math.max(0, b.heat - cool * dt);
-      if (b.over && b.heat <= 0) { b.over = false; }
-    }
-    b.on = active; b.auto = active && auto;
-    var i, e;
+    b.on = live && G.t < a.end; b.heat = 0; b.over = false;
     for (i = 0; i < G.enemies.length; i++) G.enemies[i].beamSlow = false;
-    if (!active) return;
-    var ca = Math.cos(b.angle), sa = Math.sin(b.angle), half = bs.half * Math.PI / 180;
+    if (!b.on) return;
+    var ca = Math.cos(b.angle), sa = Math.sin(b.angle), half = FLASH.half * Math.PI / 180;
     for (i = 0; i < G.enemies.length; i++) {
       e = G.enemies[i];
       if (e.dead) continue;
       var dx = e.x - LAMP_POS.x, dy = e.y - LAMP_POS.y, d = Math.sqrt(dx * dx + dy * dy);
       if (d > 14 || d < 0.01) continue;
-      var cosA = (dx * ca + dy * sa) / d;
-      // widen slightly by enemy radius
-      var ang = Math.acos(Math.min(1, cosA));
-      var halfW = half + Math.atan2(e.d.r, d);
-      if (ang <= halfW) {
-        e.beamSlow = true; e.revealUntil = Math.max(e.revealUntil, G.t + HIDDEN_REVEAL);
-        rawDamage(G, e, bs.dps * power * dt);
+      var ang = Math.acos(Math.min(1, (dx * ca + dy * sa) / d));
+      if (ang <= half + Math.atan2(e.d.r, d)) {
+        e.beamSlow = true; e.revealUntil = Math.max(e.revealUntil, G.t + FLASH.reveal);
+        rawDamage(G, e, FLASH.dps * a.power * dt);
       }
     }
   }
@@ -1025,7 +1039,7 @@
       var dd = dt / 1.5;
       G.tideAnim = target > G.tideAnim ? Math.min(target, G.tideAnim + dd) : Math.max(target, G.tideAnim - dd);
     }
-    beamUpdate(G, dt);
+    abilityUpdate(G, dt);
     if (G.phase === 'wave') {
       G.waveT += dt;
       while (G.queue.length && G.queue[0].t <= G.waveT) spawn(G, G.queue.shift().type);
@@ -1039,13 +1053,12 @@
     for (var i = G.enemies.length - 1; i >= 0; i--) if (G.enemies[i].dead) G.enemies.splice(i, 1);
     if (G.phase === 'wave' && !G.queue.length && !G.enemies.length) endWave(G);
     else if (G.phase === 'prep' && G.countdownOn && !G.countdownHold) {
-      G.countdown -= dt;
+      G.countdown -= dt * (G.rtScale || 1);
       if (G.countdown <= 0) startWave(G);
     }
   }
 
-  function endWave(G) {
-    var w = G.wave;
+  function payClear(G, w, early) {
     G.wavesCleared = Math.max(G.wavesCleared, w);
     var bonus = Math.round((20 + w + (w <= 5 ? EARLY_BONUS : w <= 10 ? 6 : 0)) * (G.rules.calm ? 1.5 : 1));
     G.shells += Math.round(bonus * (G.nightDef ? G.nightDef.bonus : 1));
@@ -1056,9 +1069,15 @@
       G.shells += inc; G.millIncome += inc;
       ev(G, { k: 'mill', t: mt, v: inc });
     }
-    G.projs.length = 0;
-    for (var k = 0; k < G.lampLit.length; k++) G.lampLit[k] = true;
-    ev(G, { k: 'clear', w: w, bonus: bonus });
+    if (!early) {
+      G.projs.length = 0;
+      for (var k = 0; k < G.lampLit.length; k++) G.lampLit[k] = true;
+    }
+    ev(G, { k: 'clear', w: w, bonus: bonus, early: !!early });
+  }
+  function endWave(G) {
+    var w = G.wave;
+    payClear(G, w, false);
     if (w >= G.total) { G.phase = 'victory'; ev(G, { k: 'victory' }); return; }
     G.phase = 'prep';
     var nt = tideFor(G, w + 1);
@@ -1067,10 +1086,7 @@
     G.countdownOn = !manual; G.countdown = COUNTDOWN;
   }
 
-  function setBeam(G, want, angle) {
-    G.beam.want = !!want;
-    if (angle !== undefined) G.beam.angle = angle;
-  }
+  function setBeam(G, want, angle) { if (want && angle !== undefined) steerFlash(G, angle); }
 
   // Second Tide: restore the snapshot from the start of wave max(1, N-1)
   function canRewind(G) { return G.phase === 'defeat' && !G.rewound && G.wave >= 1; }
@@ -1121,7 +1137,7 @@
     LAMPS: LAMPS, LAMP_POS: LAMP_POS, ROUTES: ROUTES, ROUTE: ROUTE, TOWER_DEFS: TOWER_DEFS, TOWER_ORDER: TOWER_ORDER,
     ENEMY_DEFS: ENEMY_DEFS, UPGRADES: UPGRADES, DAILY_RULES: DAILY_RULES, WAVES: WAVES,
     mulberry: mulberry, hashStr: hashStr, pointAt: pointAt, isRouteCell: isRouteCell, terrain: terrain,
-    newGame: newGame, step: step, place: place, upgrade: upgrade, sell: sell, startWave: startWave,
+    newGame: newGame, step: step, place: place, upgrade: upgrade, sell: sell, startWave: startWave, castFlash: castFlash, castBell: castBell, bellReady: bellReady, canCallEarly: canCallEarly, FLASH: FLASH, BELL: BELL, EARLY: EARLY,
     setBeam: setBeam, canPlace: canPlace, cellAllows: cellAllows, towerCost: towerCost, upgradeCost: upgradeCost,
     sellValue: sellValue, towerRange: towerRange, tideFor: tideFor, tideTurnsIn: tideTurnsIn, lvl: lvl,
     canRewind: canRewind, rewindTarget: rewindTarget, rewind: rewind, result: result, shareText: shareText, challengeText: challengeText, challengeMet: challengeMet,

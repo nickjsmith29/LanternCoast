@@ -12,7 +12,7 @@
         var def = LC.TOWER_DEFS[rw.id];
         return { art: 'tower-' + rw.id, name: def.name, line: def.blurb, tag: 'New tower', short: def.name };
       case 'lens':
-        return { art: 'ui-beam', name: 'Lighthouse Lens', line: 'Upgrade the beam with shells: stronger, wider, and finally it aims itself.', tag: 'New upgrade', short: 'Lens' };
+        return { art: 'tower-bell', name: 'Storm Bell', line: 'A button on the lighthouse: every fog on the board is stunned and revealed. It recharges slowly.', tag: 'New ability', short: 'Storm Bell' };
       case 'mode':
         return { art: 'ui-daily', name: 'Daily Tide', line: 'A fresh seeded challenge every day with two rule twists, and a result you can share.', tag: 'New mode', short: 'Daily Tide' };
       case 'pearls':

@@ -146,6 +146,7 @@
       case 'burst': R.addFx('burst', e.x, e.y, e.r, 0.45); break;
       case 'net': R.addFx('net', e.x, e.y, e.r, 0.5); break;
       case 'bell': R.addFx('ring', e.t.x, e.t.y, e.range, 0.7); break;
+      case 'stormbell': R.addFx('ring', LC.LAMP_POS.x, LC.LAMP_POS.y, 9, 1.0); R.addFx('ring', LC.LAMP_POS.x, LC.LAMP_POS.y, 6, 0.7); break;
       case 'place':
         R.addFx('ring', e.t.x, e.t.y, 0.7, 0.4);
         for (i = 0; i < 8; i++) { a = i / 8 * 6.283; R.addPart(e.t.x, e.t.y + 0.2, Math.cos(a) * 1.2, Math.sin(a) * 0.6, 0.4, 0.06, '#FFE9B0', true); }

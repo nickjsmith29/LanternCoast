@@ -172,6 +172,24 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
 #beamauto.live{background:var(--teal);color:#06303a}
 #lensbtn{flex:0 0 auto;font:700 11px/1 Fredoka,sans-serif;padding:5px 7px;border-radius:9px;background:#243a6b;color:#9fb0dc;white-space:nowrap}
 #lensbtn.hide{display:none}
+#b-bell{flex:0 0 auto;display:flex;align-items:center;gap:4px;height:44px;padding:0 10px;border-radius:12px;background:rgba(5,10,30,.55);border:1.5px solid var(--line);color:#cfe0ff;font:700 12px/1 Fredoka,sans-serif;position:relative;overflow:hidden}
+#b-bell img{width:24px;height:24px}
+#b-bell.hide{display:none}
+#pv{position:absolute;left:6px;top:6px;z-index:5;display:flex;flex-direction:column;gap:3px;pointer-events:none;max-width:70%}
+#pvc{display:flex;gap:4px;flex-wrap:wrap}
+.pvi{pointer-events:auto;display:flex;align-items:center;gap:2px;padding:2px 6px 2px 3px;border-radius:10px;background:rgba(5,10,30,.62);border:1.5px solid var(--line);font:700 12px/1 Fredoka,sans-serif;color:#e8f0ff;position:relative}
+.pvi img{width:20px;height:20px}
+.pvi.nw{border-color:var(--warm2)}
+.pvi.nw::after{content:"new";position:absolute;right:-4px;top:-8px;font:700 9px/1 Fredoka,sans-serif;background:var(--warm2);color:#2a1a00;border-radius:6px;padding:2px 4px}
+.pvi.tl{color:#9fb0dc}
+#pvd{display:flex;gap:2px;padding-left:2px}
+#pvd i{width:7px;height:7px;border-radius:50%;background:#5a7bd0;opacity:.55}
+#pvd i.h{background:#44d0c4}
+#pvd i.b{width:10px;height:10px;margin-top:-1px;background:#c9a8ff;opacity:.9}
+#pvd i.c{opacity:.25}
+#pvd i.n{opacity:1;box-shadow:0 0 0 2px rgba(255,240,180,.9)}
+#b-bell.rdy{border-color:var(--warm2);color:#fff;box-shadow:0 0 12px rgba(255,200,90,.45)}
+#b-bell .cdf{position:absolute;left:0;bottom:0;height:3px;background:#FFB547}
 #lensbtn.can{background:linear-gradient(#ffe3a0,#f1a93e);color:#3a2306;animation:pulsebtn 1.4s infinite}
 .btn small{display:block;margin-top:2px;font:700 11px/1 Nunito,sans-serif;opacity:.8}
 .btn.storm{background:linear-gradient(#5a6fb0,#35417a)}
