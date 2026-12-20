@@ -365,6 +365,7 @@
     { kind: 'noOverheat' }, { kind: 'flawless' }, { kind: 'maxTowers', n: 9 }, { kind: 'flawless' }];
   NIGHTS.forEach(function (nt, i) { if (nt) nt.challenge = CHALLENGES[i]; });
   function challengeText(n) {
+    if (NIGHTS[n]) return 'Win without losing a life or using Second Tide';
     var c = NIGHTS[n] && NIGHTS[n].challenge; if (!c) return '';
     switch (c.kind) {
       case 'maxTowers': return 'Win with ' + c.n + ' towers built or fewer';
@@ -376,6 +377,7 @@
     return '';
   }
   function challengeMet(G) {
+    if (G.nightDef) return G.st.lives0 - G.lives === 0 && !G.rewound; // core fun: three stars are for a flawless night
     var c = G.nightDef && G.nightDef.challenge, st = G.st; if (!c || !st) return false;
     switch (c.kind) {
       case 'maxTowers': return st.built <= c.n;
@@ -420,9 +422,9 @@
   var FLUFFY_HARPOON = 0.65, NIMBLE_SPLASH = 0.5; // non-piercing harpoon vs puffs; mortar shell splash vs wisps
   var SPLASH_FALLOFF = 0.4; // mortar blasts hit the edge of the circle at 60% damage
   var FOG_SPEED = 1.1; // all fog moves 10% faster than the ENEMY_DEFS speeds (shorter waves, less dead time)
-  var HIDDEN_REVEAL = 3;
+  var HIDDEN_REVEAL = 3, FOGBANK = 1.5; // the last wave of a night is a fog bank: 1.5x the fog
   // Keeper's abilities: Beam Flash (tap) and Storm Bell (button)
-  var FLASH = { dur: 2.5, half: 13, dps: 30, charges: 2, recharge: 7, reveal: 3 };
+  var FLASH = { dur: 2.5, half: 13, dps: 24, charges: 2, recharge: 7, reveal: 3 };
   var BELL = { stun: 2.5, reveal: 5, cooldown: 50 };
   var EARLY = { perSec: 3, maxPrep: 30, waveBase: 15, waveMax: 40, cdCut: 5 };
 
@@ -641,18 +643,22 @@
     G.snaps[w] = snapshot(G, w);
     G.wave = w; G.phase = 'wave'; G.waveT = 0;
     // build spawn queue
-    var q = [], tm = 0, groups = G.waves[w];
+    var q = [], tm = 0, groups = G.waves[w], bank = G.night > 0 && !G.daily && w === G.total && w > 1;
     groups.forEach(function (g) {
-      for (var i = 0; i < g[1]; i++) { q.push({ t: tm, type: g[0] }); if (i < g[1] - 1) tm += g[2]; }
+      var cnt = bank && !ENEMY_DEFS[g[0]].boss ? Math.ceil(g[1] * FOGBANK) : g[1];
+      for (var i = 0; i < cnt; i++) { q.push({ t: tm, type: g[0] }); if (i < cnt - 1) tm += g[2]; }
       tm += (g[0] === 'fogwhale' ? 3 : 1.5);
     });
     G.queue = q;
-    ev(G, { k: 'wave', w: w });
+    ev(G, { k: 'wave', w: w, bank: bank });
     return true;
   }
 
+  // per-night fog HP multiplier on top of hpGrow (core-fun retune: abilities made the old numbers too soft)
+  var HPM = { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1.25, 6: 1.2, 7: 1.0, 8: 1.25, 9: 1.15, 10: 1.15, 11: 1.15, 12: 1.2 };
+  if (typeof process !== 'undefined' && process.env && process.env.LC_HPM) { try { Object.assign(HPM, JSON.parse(process.env.LC_HPM)); } catch (e) { /* tuning only */ } }
   function hpScale(G) {
-    return (1 + G.hpGrow * (G.wave - 1) + G.hpGrow2 * (G.wave - 1) * (G.wave - 1)) * G.hpMul * (G.storm ? STORM.base + STORM.perWave * Math.max(0, G.wave - STORM.from) : 1);
+    return (G.night && HPM[G.night] || 1) * (1 + G.hpGrow * (G.wave - 1) + G.hpGrow2 * (G.wave - 1) * (G.wave - 1)) * G.hpMul * (G.storm ? STORM.base + STORM.perWave * Math.max(0, G.wave - STORM.from) : 1);
   }
   function mkEnemy(G, type, route, s0) {
     var d = ENEMY_DEFS[type], sc = hpScale(G), hp;
@@ -1117,7 +1123,7 @@
     var chal = !!(G.night && !G.daily && !G.storm && G.nightDef && G.nightDef.challenge);
     if (won) {
       stars = 1;
-      if (chal) { if (G.st.lives0 - G.lives <= 2) stars++; if (challengeMet(G)) stars++; } // nights: lose <= 2 lives, then the night's challenge
+      if (chal) { if (G.st.lives0 - G.lives <= 5) stars++; if (challengeMet(G)) stars++; } // nights: lose 5 lives or fewer, then no lives lost without Second Tide
       else { if (G.lives >= 15) stars++; if (!G.rewound) stars++; } // Storm Tide keeps the original rule
     }
     var pearls = G.wavesCleared + (won ? (G.night && G.night < 12 ? 5 : 10) : 0) + (G.daily ? 5 : 0);

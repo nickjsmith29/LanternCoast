@@ -431,6 +431,7 @@
           if (!ed.boss) UI.toast(ed.name + ': ' + ed.tip, 'warn', 4600);
         }
         break;
+      case 'wave': if (e.bank) { UI.big('A fog bank rolls in'); LCA.play('boss'); } break;
       case 'flash': LCA.play('tap'); break;
       case 'stormbell': LCA.play('boss'); LCA.haptic('life'); break;
       case 'charge': LCA.play('tap'); break;
@@ -652,7 +653,7 @@
     if (G.daily) html += '<span>Score</span><b>' + r.score + '</b><span>Best today</span><b>' + (d.dailyBest[G.daily.date] || 0) + (G.newBest ? ' new!' : '') + '</b>';
     else html += G.storm ? '<span>Best Storm stars</span><b>' + (d.stormStars || 0) + ' / 3</b>' : '<span>Best stars</span><b>' + Camp.won(G.night || 12) + ' / 3</b>';
     html += '<span class="pe">Pearls earned</span><b style="color:#bfeaff">+' + r.pearls + '</b></div>';
-    if (!G.daily && r.won && r.challenge) html += '<div class="dly star-list"><span class="ok">\u2605 Won</span><span class="' + (r.lost <= 2 ? 'ok' : '') + '">\u2605 Lost ' + r.lost + ' ' + (r.lost === 1 ? 'life' : 'lives') + ' (2 or fewer)</span><span class="' + (r.challengeMet ? 'ok' : '') + '">\u2605 ' + LC.challengeText(G.night) + '</span></div>';
+    if (!G.daily && r.won && r.challenge) html += '<div class="dly star-list"><span class="ok">\u2605 Won</span><span class="' + (r.lost <= 5 ? 'ok' : '') + '">\u2605 Lost ' + r.lost + ' ' + (r.lost === 1 ? 'life' : 'lives') + ' (5 or fewer)</span><span class="' + (r.challengeMet ? 'ok' : '') + '">\u2605 ' + LC.challengeText(G.night) + '</span></div>';
     else if (!G.daily && r.won) html += '<div class="dly">Stars: win \u00B7 15+ lives left \u00B7 no Second Tide</div>';
     html += '<div class="goal">' + resultGoal(G, r) + '</div>';
     if (G.daily) {

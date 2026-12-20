@@ -246,12 +246,14 @@ check(await page.evaluate(() => !LCUI.camp.daily()), 'Daily Tide is locked befor
 await page.evaluate(() => { LCS.data.campaign.won[3] = 1; });
 check(await page.evaluate(() => LCUI.camp.daily()), 'winning Night 3 unlocks the Daily Tide');
 check(await page.evaluate(() => [1,2,3,4,5,6,7,8,9,10,11,12].every((n) => LC.challengeText(n).length > 5)), 'every night has a star challenge text');
-const st = await page.evaluate(() => { LCUI.startRun('night', 1); const G = App.G; G.wavesCleared = 5; G.wave = 5; G.lives = 20; G.phase = 'victory'; G.st.built = 4; return LC.result(G); });
-check(st.stars === 3 && st.challengeMet, 'star 3 = the night challenge (5 towers or fewer on night 1)');
-const st2 = await page.evaluate(() => { const G = App.G; G.st.built = 9; G.lives = 20; return LC.result(G); });
-check(st2.stars === 2, 'star 2 = at most 2 lives lost; challenge missed gives 2 stars');
+const st = await page.evaluate(() => { LCUI.startRun('night', 1); const G = App.G; G.wavesCleared = 5; G.wave = 5; G.lives = 20; G.phase = 'victory'; return LC.result(G); });
+check(st.stars === 3 && st.challengeMet, 'star 3 = lose no lives and no Second Tide');
+const st2 = await page.evaluate(() => { const G = App.G; G.lives = 16; return LC.result(G); });
+check(st2.stars === 2, 'star 2 = lose 5 lives or fewer');
 const st3 = await page.evaluate(() => { const G = App.G; G.lives = 10; return LC.result(G).stars; });
-check(st3 === 1, 'losing more than 2 lives and missing the challenge gives 1 star');
+check(st3 === 1, 'losing more than 5 lives gives 1 star');
+const st4 = await page.evaluate(() => { const G = App.G; G.lives = 20; G.rewound = true; return LC.result(G).stars; });
+check(st4 === 2, 'a night won after Second Tide cannot give 3 stars');
 await page.evaluate(() => { LCUI.startRun('night', 1); const G = App.G; G.wavesCleared = 5; G.phase = 'victory'; LCUI.showResults(); });
 check(await page.evaluate(() => /Next: Night|Star challenge/.test(document.querySelector('#overlay .goal, #overlay .rv-head').innerText + document.getElementById('overlay').innerText)), 'end screen always names the next goal');
 
