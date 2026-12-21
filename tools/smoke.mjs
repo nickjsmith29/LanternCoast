@@ -33,8 +33,8 @@ await wrapLoadout();
 await sleep(600);
 await shot(page, '01-start');
 
-const geom = () => page.evaluate(() => { const r = document.getElementById('cv').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, T: LCR.L.T }; });
-const tileXY = async (c, r) => { const g = await geom(); return [g.x + (c + 0.5) * g.T, g.y + (r + 0.5) * g.T]; };
+const geom = () => page.evaluate(() => { const r = document.getElementById('cv').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, T: LCR.L.T, cy: LCR.L.cy || 0 }; });
+const tileXY = async (c, r) => { const g = await geom(); return [g.x + (c + 0.5) * g.T, g.y - g.cy + (r + 0.5) * g.T]; };
 const click = async (sel) => { const b = await page.locator(sel).boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); };
 
 // layout checks
@@ -81,7 +81,7 @@ await shot(page, '04b-beam-prompt');
 await click('#b-fast');
 {
   const [bx, by] = await tileXY(6, 6);
-  const [sx, sy] = await tileXY(4, 3);
+  const [sx, sy] = await tileXY(6, 5);
   await page.mouse.click(sx, sy); await sleep(400);
   await shot(page, '05-beam');
   check(await page.evaluate(() => App.G.st.casts === 1 && App.G.ab.charges === 1 && !document.getElementById('bubble').classList.contains('show')), 'tapping the sea casts a Lantern Burst (1 charge left) and dismisses the prompt');

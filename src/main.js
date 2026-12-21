@@ -8,7 +8,7 @@
   function layout() {
     var vw = root.innerWidth, vh = root.innerHeight;
     var app = $('app'), appW = Math.min(520, vw);
-    var fit = LCR.fit(appW, vh - 56 - 138);
+    var fit = LCR.fit(appW, vh - 48 - 112);
     var T = fit.T;
     app.style.height = vh + 'px';
     app.style.width = Math.min(vw, Math.max(T * LC.COLS, Math.min(appW, 380))) + 'px';

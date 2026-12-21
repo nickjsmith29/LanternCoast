@@ -74,7 +74,7 @@
       if (isNew) html += '<i class="nw">NEW</i>';
       html += '</button>';
     });
-    $('shop').innerHTML = html; $('shop').setAttribute('data-n', cnt <= 4 ? 4 : 3);
+    $('shop').innerHTML = html; $('shop').setAttribute('data-n', Math.min(6, Math.max(3, cnt)));
     cache.shopKey = null;
   }
 
@@ -910,7 +910,7 @@
   var cv;
   function ptr(ev) {
     var r = cv.getBoundingClientRect(), T = LCR.L.T;
-    var x = ev.clientX - r.left, y = ev.clientY - r.top;
+    var x = ev.clientX - r.left, y = ev.clientY - r.top + (LCR.L.cy || 0); // the canvas is a cropped view: add the cropped-off top rows back
     return { x: x, y: y, c: Math.floor(x / T), r: Math.floor(y / T), tx: x / T, ty: y / T };
   }
   function beamAngle(p) {
