@@ -149,16 +149,13 @@
 
   // The board is drawn in full board coordinates (terrain cache, sim, night layer) but the canvas is a cropped view:
   // the top CROP rows (decorative deep water, fog spawns above it at y=-1) are scrolled off. L.cy is the crop in css px.
-  var CROP = 1.0, TUCK = 0.12; // TUCK: the bottom of the last row slides under the bottom bar (nothing interactive lives there)
+  var CROP = 0, TUCK = 0; // TUCK: the bottom of the last row slides under the bottom bar (nothing interactive lives there)
   R.CROP = CROP; R.TUCK = TUCK;
-  // Choose tile size for given available box. Returns {T, bw, bh}; bh is the visible (cropped) height. Width is preferred.
+  // Choose tile size for the available box: min(width / COLS, height / ROWS). Returns {T, bw, bh}.
   R.fit = function (availW, availH) {
-    var Tw = Math.max(20, Math.floor(availW / COLS)), T = Tw, tuck = 0;
-    for (; T > 20; T--) { tuck = Math.max(0, ROWS - CROP - availH / T); if (tuck <= TUCK) break; }
-    tuck = Math.min(TUCK, Math.max(0, ROWS - CROP - availH / T));
-    var cut = Math.ceil(tuck * T - 1e-6);
-    R.tuck = cut;
-    return { T: T, bw: T * COLS, bh: T * ROWS - Math.round(CROP * T) - cut };
+    var T = Math.max(20, Math.floor(Math.min(availW / COLS, availH / ROWS)));
+    R.tuck = 0;
+    return { T: T, bw: T * COLS, bh: T * ROWS };
   };
   R.resize = function (T, dpr) {
     dpr = Math.min(2, dpr || 1);
@@ -282,8 +279,8 @@
         break;
       case 'crack': for (i = 0; i < cnt(8); i++) { a = Math.random() * 6.283; R.addPart(e.x, e.y, Math.cos(a) * 2, Math.sin(a) * 2, 0.45, 0.07, '#D8E6FF', false); } break;
       case 'split': for (i = 0; i < cnt(8); i++) { a = i / 8 * 6.283; R.addPart(e.x, e.y, Math.cos(a) * 1.6, Math.sin(a) * 1.6, 0.4, 0.06, '#BFF3FF', true); } R.addFx('ring', e.x, e.y, 0.7, 0.4); break;
-      case 'leak': R.addText(L.T ? e.x : 0, Math.min(12.4, e.y) - 0.5, '-' + e.n, '#FF6B6B', 20); break;
-      case 'clear': R.addText(4, 6.5, 'Wave ' + e.w + ' cleared!  +' + e.bonus, '#FFE9B0', 18); break;
+      case 'leak': R.addText(Math.max(0.6, Math.min(COLS - 0.6, e.x)), Math.max(0.8, Math.min(ROWS - 0.6, e.y)) - 0.5, '-' + e.n, '#FF6B6B', 20); break;
+      case 'clear': R.addText(COLS / 2, ROWS * 0.5, 'Wave ' + e.w + ' cleared!  +' + e.bonus, '#FFE9B0', 18); break;
       case 'snuff': break;
     }
   };
@@ -551,7 +548,7 @@
     if (reduced()) return;
     var T = L.T, i, c = cells();
     for (i = 0; i < 4; i++) {
-      var x = ((now * (0.13 + 0.07 * hs(i)) + hs(i + 5) * 14) % (COLS + 6)) - 3, y = 0.3 + i * 0.42 + hs(i * 2.7) * 0.2;
+      var x = ((now * (0.13 + 0.07 * hs(i)) + hs(i + 5) * 14) % (COLS + 6)) - 3, y = 0.3 + i * 0.42 + hs(i * 2.7) * 0.2; // drifts along the sea at the top
       ctx.globalAlpha = 0.11 + 0.04 * Math.sin(now * 0.5 + i * 2);
       ctx.drawImage(soft.fog, x * T - T * 1.7, y * T - T * 0.4, T * 3.4, T * 0.8);
     }

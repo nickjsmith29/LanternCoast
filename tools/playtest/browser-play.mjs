@@ -1,5 +1,5 @@
 // Human-like browser playtest of the real build.
-// node tools/playtest/browser-play.mjs [--w 390 --h 844] [--speed 2] [--out playtest-out/browser]
+// node tools/playtest/browser-play.mjs [--w 844 --h 390] [--speed 2] [--out playtest-out/browser]
 //                                      [--persona newcomer|skilled] [--night 1..12] [--max-waves N]
 // --night N plays campaign night N. Night 1 starts like a brand new player (tutorial). For N > 1 a save with nights 1..N-1 won is
 // seeded into localStorage, the game opens on the night select and the script taps the night card, then plays the night with the towers
@@ -18,7 +18,7 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const argv = process.argv;
 const argStr = (n, d) => { const i = argv.indexOf('--' + n); return i > 0 && argv[i + 1] !== undefined ? argv[i + 1] : d; };
 const argNum = (n, d) => +argStr(n, d);
-const W = argNum('w', 390), H = argNum('h', 844);
+const W = argNum('w', 844), H = argNum('h', 390);
 const SPEED = argNum('speed', 2) === 1 ? 1 : 2;
 const PERSONA = argStr('persona', 'skilled') === 'newcomer' ? 'newcomer' : 'skilled';
 const NIGHT = Math.max(1, Math.min(12, Math.round(argNum('night', 12))));

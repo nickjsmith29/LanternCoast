@@ -132,10 +132,15 @@
     var mode = showT ? 't' : showL ? 'l' : 's';
     if (cache.panelMode !== mode) {
       cache.panelMode = mode;
+      cache.panelRow = null;
       $('shop').style.display = mode === 's' ? 'grid' : 'none';
       $('tp').style.display = mode === 't' ? 'flex' : 'none';
       $('lp').style.display = mode === 'l' ? 'flex' : 'none';
       cache.lkey = null;
+    }
+    if (t && cache.panelRow !== t.r) { // landscape: the tower panel floats over the board, on the half away from the tower
+      cache.panelRow = t.r; var low = t.r >= LC.ROWS / 2;
+      $('tp').classList.toggle('top', low); $('tp').classList.toggle('bot', !low);
     }
     if (showL) { updateLens(G); return; }
     if (!showT) { updateShop(G); return; }
@@ -699,7 +704,7 @@
   function showResults() {
     var G = App.G, r = LC.result(G), d = LCS.data;
     if (!G.paid) pay(G, r);
-    var html = '<div class="modal"><h2 class="' + (r.won ? '' : 'bad') + '">' + (r.won ? 'Victory!' : 'The fog won this time') + '</h2>';
+    var html = '<div class="modal res"><div class="rl"><h2 class="' + (r.won ? '' : 'bad') + '">' + (r.won ? 'Victory!' : 'The fog won this time') + '</h2>';
     html += '<div class="ntag">' + title(G) + '</div>';
     if (G.storm) html += '<div><span class="rule storm">Storm Tide</span></div>';
     html += '<p class="sub">' + (r.won ? (r.lost >= 10 ? 'The lanterns burn, but the harbor took a hit.' : 'The lanterns burn bright. The harbor is safe.') : 'The village survives to try again.') + '</p>';
@@ -727,11 +732,12 @@
       var nn = LC.NIGHTS[nxt], ne = nn.newEnemy && LC.ENEMY_DEFS[nn.newEnemy];
       html += '<div class="dly tmrw">Tomorrow night: ' + (ne ? '<span class="sil">' + ic('enemy-' + nn.newEnemy) + '</span> something new in the fog. ' + ne.desc.split('.')[0] + '.' : nn.sub + '.') + '</div>';
     }
+    html += '</div><div class="rr">';
     if (nxt) html += '<button class="btn" id="o-next">Next night<small>Night ' + nxt + ' \u00B7 ' + LC.NIGHTS[nxt].name + '</small></button><button class="btn alt" id="o-again">Replay this night</button>';
     else html += '<button class="btn" id="o-again">' + (r.won ? 'Play again' : 'Try again') + '</button>';
     if (G.night === 12 && !G.daily && !G.storm && r.won) html += stormBtn();
-    if (r.won || G.daily) html = html.replace(/<div class="goal">/, '<button class="btn alt" id="o-sharecard">Share</button><div class="goal">');
-    html += '<div class="row2"><button class="btn alt" id="o-nights">Nights</button><button class="btn alt" id="o-vil">Village</button></div></div>';
+    if (r.won || G.daily) html = html.replace(/<div class="rr">/, '<div class="rr"><button class="btn alt" id="o-sharecard">Share</button>');
+    html += '<div class="row2"><button class="btn alt" id="o-nights">Nights</button><button class="btn alt" id="o-vil">Village</button></div></div></div>';
     overlay(html);
     on('#o-sharecard', function () { UI.share(G, r, $('o-sharecard')); });
     on('#o-again', function () { UI.startRun(G.endless ? 'endless' : G.daily ? (G.daily.weekly ? 'weekly' : 'daily') : G.storm ? 'storm' : 'night', G.night || 12); });
@@ -766,7 +772,7 @@
   };
   function showVillage(back) {
     var d = LCS.data; d.perks = d.perks || {}; d.tree = d.tree || {};
-    var html = '<div class="modal"><h2>Lantern Village</h2><div class="pearls">' + ic('ui-pearl', 'pearl') + '<span id="pc">' + d.pearls + '</span> pearls</div>';
+    var html = '<div class="modal vil"><h2>Lantern Village</h2><div class="pearls">' + ic('ui-pearl', 'pearl') + '<span id="pc">' + d.pearls + '</span> pearls</div>';
     var order = ['chapel', 'netloft', 'lamp', 'seawall', 'shipwright'], next = null, pick = ['seawall', 'netloft', 'shipwright', 'lamp', 'chapel'];
     pick.forEach(function (id) { if (!d.upgrades[id] && !next) next = id; });
     order.forEach(function (id) {
@@ -817,7 +823,7 @@
 
   function showMenu() {
     var ui = App.ui; ui.paused = true;
-    var G = App.G, html = '<div class="modal"><h2>Lantern Coast</h2>';
+    var G = App.G, html = '<div class="modal mn"><h2>Lantern Coast</h2>';
     if (G.daily) html += '<p class="sub">Daily Tide ' + G.daily.date + '<br>' + G.daily.rules.map(function (x) { return '<span class="rule">' + LC.ruleName(x) + '</span>'; }).join('') + '</p>';
     else html += '<p class="sub">' + title(G) + ' \u00B7 paused</p>';
     html += '<button class="btn" id="o-res">Resume</button><button class="btn alt" id="o-rst">Restart</button>' +

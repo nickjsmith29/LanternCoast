@@ -1,4 +1,4 @@
-// Art review screenshots at phone size: node tools/art/shots.mjs <outdir> [--scale 1]
+// Art review screenshots at landscape phone size: node tools/art/shots.mjs <outdir> [--scale 1] [--w 844 --h 390]
 // Drives the built game (dist/lantern-coast.html) into the screens that show the most art.
 import { createRequire } from 'module';
 import path from 'path';
@@ -9,10 +9,12 @@ const { chromium } = require('playwright');
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const out = path.resolve(process.argv[2] || path.join(root, 'shots', 'art'));
 const si = process.argv.indexOf('--scale'); const scale = si > 0 ? +process.argv[si + 1] : 1;
+const ai = (n, d) => { const i = process.argv.indexOf(n); return i > 0 ? +process.argv[i + 1] : d; };
+const VW = ai('--w', 844), VH = ai('--h', 390);
 fs.mkdirSync(out, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const browser = await chromium.launch();
-const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: scale, hasTouch: true, isMobile: true });
+const ctx = await browser.newContext({ viewport: { width: VW, height: VH }, deviceScaleFactor: scale, hasTouch: true, isMobile: true });
 const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
@@ -30,7 +32,7 @@ await page.evaluate(() => {
 await page.evaluate(() => {
   LCUI.startRun('night', 12, { quiet: true }); LCUI.closeOverlay(); LCUI.messagesReset && LCUI.messagesReset();
   const G = App.G; G.shells = 99999; G.lives = 99;
-  const tries = { harpoon: [[4, 9], [2, 10], [1, 7]], net: [[4, 7]], mortar: [[6, 9]], lamppost: [[2, 8]], foghorn: [[6, 7]], tidemill: [[0, 3]], kelp: [[3, 8], [3, 7], [3, 6]], crabpot: [[7, 4], [8, 5], [6, 4]], bell: [[8, 4], [7, 3], [9, 4], [8, 6]] };
+  const tries = { harpoon: [[11, 5], [10, 4], [12, 4]], net: [[10, 5]], mortar: [[12, 5]], lamppost: [[13, 4]], foghorn: [[11, 6]], tidemill: [[0, 2]], kelp: [[1, 3], [1, 4], [1, 5]], crabpot: [[9, 2], [10, 2], [8, 2]], bell: [[10, 1], [9, 1], [11, 1], [12, 1]] };
   for (const t in tries) for (const [c, r] of tries[t]) { if (LC.canPlace(G, t, c, r).ok !== false && LC.place(G, t, c, r)) break; }
   G.towers.forEach((t, i) => { LC.upgrade(G, t); if (i % 2) LC.upgrade(G, t); });
   G.wave = 14; G.phase = 'prep'; LC.startWave(G);
@@ -47,12 +49,12 @@ await page.evaluate(() => { const G = App.G; const t = G.towers.find((q) => q.ty
 await sleep(200);
 await shot('03-tower-panel');
 // 2. capstone chooser
-await page.evaluate(() => { LCUI.startRun('night', 6, { quiet: true }); LCUI.closeOverlay(); const G = App.G; G.shells = 2000; App.ui.placing = 'mortar'; LCUI.tryPlace(4, 9); const t = G.towers[0]; LC.upgrade(G, t); App.ui.selected = t; });
+await page.evaluate(() => { LCUI.startRun('night', 6, { quiet: true }); LCUI.closeOverlay(); const G = App.G; G.shells = 2000; App.ui.placing = 'mortar'; LCUI.tryPlace(11, 5); const t = G.towers[0]; LC.upgrade(G, t); App.ui.selected = t; });
 await sleep(150);
 await page.evaluate(() => document.getElementById('b-up').click());
 await shot('04-capstone');
 // 3. flotsam
-await page.evaluate(() => { LCUI.closeOverlay(); LCUI.startRun('night', 10, { quiet: true }); LCUI.closeOverlay(); const G = App.G; G.shells = 500; App.ui.placing = 'harpoon'; LCUI.tryPlace(4, 9); App.ui.placing = 'net'; LCUI.tryPlace(4, 7); App.ui.placing = 'mortar'; LCUI.tryPlace(6, 9); G.wave = 2; G.phase = 'wave'; G.queue = []; G.enemies = []; });
+await page.evaluate(() => { LCUI.closeOverlay(); LCUI.startRun('night', 10, { quiet: true }); LCUI.closeOverlay(); const G = App.G; G.shells = 500; App.ui.placing = 'harpoon'; LCUI.tryPlace(11, 5); App.ui.placing = 'net'; LCUI.tryPlace(10, 5); App.ui.placing = 'mortar'; LCUI.tryPlace(12, 5); G.wave = 2; G.phase = 'wave'; G.queue = []; G.enemies = []; });
 await sleep(1000);
 await shot('05-flotsam');
 // 4. village + keeper lens

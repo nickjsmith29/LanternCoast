@@ -1,6 +1,6 @@
 # Lantern Coast: first playable build spec
 
-Browser tower defense, portrait phone first. Cozy harbor village at night; you keep the
+Browser tower defense, landscape phone first (16x8 board; a "turn your phone sideways" overlay covers portrait). Cozy harbor village at night; you keep the
 lighthouse and defend against cute fog sprites rolling in from the sea.
 Targets: single HTML page < 5 MB, loads < 3 s, playable immediately on load (no menu first),
 runs of 15 waves, about 8-12 min at 1x speed.
@@ -25,15 +25,16 @@ tiles 64. Bell Buoy tower is drawn on water and may only be placed on shallow-wa
 tile-sand / tile-sand-flooded are the low/high tide pair. Palette: outline navy #0A1226, warm = player, cool/glowing = enemy.
 Fonts Fredoka (headings/numbers) + Nunito (body).
 
-## Layout (portrait)
-- Top HUD (~56px): lives (ui-lives), shells (ui-shell), wave n/15 (ui-wave), tide icon (ui-tide-low/high) with
-  "turns in N" counter, pause (ui-pause/ui-play), speed 1x/2x (ui-fast), menu.
-- Board: 8 cols x 13 rows, tile size = largest integer that fits width and remaining height. Centered.
-- Bottom bar (~110-130px): either the build shop (tower cards: icon, name, cost; greyed if unaffordable/locked),
-  or, when a placed tower is selected, its panel (name, level, short stats, Upgrade (cost), Sell (refund), close).
-  Also the beam heat meter (ui-beam icon + bar) and the Next Wave button (ui-play) with countdown.
-- Landscape/desktop: same column layout centered, max width ~520px, dark sea background around it.
-- All touch targets >= 44px. Use pointer events; prevent page scroll/zoom on the canvas (touch-action:none).
+## Layout (landscape, superseded the portrait layout)
+- Board: 16 cols x 8 rows, all rows visible, tile size T = floor(min(width / 16, height / 8)) after the rails (main.js layout()).
+  T >= 40 at 750x342 (Safari) and 46 at 844x390 (full screen). Board is vertically centered.
+- Left rail (>= 54px, grows up to 72px): HUD chips stacked (lives, shells, wave, tide), pause, speed, menu.
+- Right rail: Lantern Burst meter, Storm Bell, wave button, tower tray (scrolls vertically).
+- The tower and lens panels float over the board (top or bottom, away from the selected tower).
+- Short screens (max-height 600px): menus, cards and night select go two-column (style.css, last block).
+- Portrait: #rotate overlay, game loop paused. orientation.lock('landscape') is tried after the first tap.
+- Routes enter from the top or right edge and leave left, right or bottom; the two tide routes share an entry trunk.
+- All touch targets >= 40px. Pointer events; touch-action:none on the canvas.
 
 ## Map (terrain, col 0..7 left to right, row 0..12 top to bottom)
 ```

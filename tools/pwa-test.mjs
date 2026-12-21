@@ -38,7 +38,7 @@ const base = 'http://127.0.0.1:' + server.address().port + '/';
 execFileSync('node', [path.join(root, 'tools/build.mjs')], { env: { ...process.env, LC_OUT: out, LC_ANALYTICS_URL: base + 'collect', SITE_URL: base }, stdio: 'inherit' });
 
 const browser = await playwright.chromium.launch();
-const mk = () => browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+const mk = () => browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
 const ctx = await mk();
 const page = await ctx.newPage();
 const errors = [];
@@ -79,7 +79,7 @@ check(errors.length === 0, 'no errors while offline' + (errors.length ? ': ' + e
 const before = batches.length;
 await ctx.setOffline(false);
 await sleep(200);
-await page.evaluate(() => { LCUI.startRun('night', 1); const G = App.G; LCUI.tryPlace; LC.place(G, 'harpoon', 4, 9); G.shells += 100; LCUI.callWave(); });
+await page.evaluate(() => { LCUI.startRun('night', 1); const G = App.G; LCUI.tryPlace; LC.place(G, 'harpoon', 11, 5); G.shells += 100; LCUI.callWave(); });
 await page.evaluate(() => LCAn.flush());
 await sleep(800);
 const evs = batches.flatMap((b) => b.ev.map((e) => e.e));

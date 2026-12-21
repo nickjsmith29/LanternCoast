@@ -2,42 +2,63 @@
 (function (root) {
   'use strict';
 
-  var COLS = 8, ROWS = 13, TOTAL_WAVES = 15, COUNTDOWN = 8;
+  var COLS = 16, ROWS = 8, TOTAL_WAVES = 15, COUNTDOWN = 8;
   // ---- maps ----
-  // Every map is 8x13. Letters: D deep water, W shallow water, S sand (floods at high tide), I ice (plays like sand, thaws at high tide),
+  // Every map is 16x8 (landscape). Letters: D deep water, W shallow water, S sand (floods at high tide), I ice (plays like sand, thaws at high tide),
   // R rock, K dock, G grass, H house, L lighthouse base. Houses and the lighthouse are stamped onto the grid by useMap.
   // `lamps` are decor lamp posts, `lamp` is where the beam starts, `routes.low` and `routes.high` are the fog's waypoints [col,row].
-  // The two routes of a map never share a tile. The active map is switched in place by useMap(), so MAP, HOUSES, LAMPS, LAMP_POS,
+  // Routes enter from the top or the right edge and leave through the left, right or bottom edge. The two tide routes share an entry trunk (the first waypoints) and then split, so a tile can belong to both. The active map is switched in place by useMap(), so MAP, HOUSES, LAMPS, LAMP_POS,
   // ROUTES and ROUTE keep their identity for the renderer and the tools.
   var MAPS = {
     harbor: {
       id: 'harbor', name: 'Harbor Village',
-      rows: ['DDDDDDDD', 'WWWWWWWW', 'SSSRSWWK', 'SSSSSWWK', 'SSSSSWWK', 'SRSSSKWR', 'SSSSSWWW',
-        'GGGGGGGG', 'GGGGGGGG', 'GGGGGGGG', 'GGGGGGGG', 'GGGGGGGG', 'GGGGGGGG'],
-      houses: [[1, 9], [0, 11], [4, 11], [1, 12], [7, 12]],
-      lamps: [[2, 9], [4, 10], [2, 12], [7, 9]],
-      lamp: { x: 7.0, y: 10.4 }, lighthouse: [6, 10],
-      routes: { low: [[1, -1], [1, 3], [4, 3], [4, 5], [2, 5], [2, 8], [3, 8], [3, 13]], high: [[6, -1], [6, 7], [5, 7], [5, 13]] }
+      rows: ['DDDDDDDDDDDDDDDD',
+        'WWWWWWWWWWWWWWWW',
+        'SSSSSSSKWWWRWWWW',
+        'SSRSSSSWKWWWWKGG',
+        'SSSSSSSGGGGGGGGG',
+        'SSSSRSGGGGGGGGGG',
+        'GSSSSSGGGGGGGGGG',
+        'GGSSSGGGGGGGGGGG'],
+      houses: [[14, 3], [8, 7], [6, 7], [12, 6]],
+      lamps: [[11, 4], [15, 4]],
+      lamp: { x: 15.0, y: 6.4 }, lighthouse: [14, 6],
+      routes: { low: [[1, -1], [1, 6], [3, 6], [3, 2], [5, 2], [5, 6], [7, 6], [7, 4], [9, 4], [9, 7], [13, 7], [13, 5], [16, 5]],
+        high: [[1, -1], [1, 6], [3, 6], [3, 2], [5, 2], [6, 2], [6, 1], [10, 1], [10, 3], [12, 3], [12, 1], [15, 1], [15, 2], [16, 2]] }
     },
-    // Kelp Cove: the lighthouse sits on the west bluff and the shallows are wide. The lanes run far apart.
+    // Kelp Cove: the lighthouse sits on the west bluff and the shallows are wide. Fog enters from the north and the east shore.
     kelp: {
       id: 'kelp', name: 'Kelp Cove',
-      rows: ['DDDDDDDD', 'WWWWWWWW', 'SSSWWWWK', 'SSSWWWWK', 'SSSWWWWK', 'SRSWWWWR', 'SSSSWWWW',
-        'GGGGGGGG', 'GGGGGGGG', 'GGGGGGGG', 'GGGGGGGG', 'GGGGGGGG', 'GGGGGGGG'],
-      houses: [[1, 8], [6, 9], [7, 11], [4, 12], [2, 12]],
-      lamps: [[2, 9], [4, 9], [6, 11], [1, 12]],
-      lamp: { x: 1.0, y: 10.4 }, lighthouse: [0, 10],
-      routes: { low: [[1, -1], [1, 4], [2, 4], [2, 8], [3, 8], [3, 13]], high: [[6, -1], [6, 7], [5, 7], [5, 13]] }
+      rows: ['DDDDDDDDDDDDDDDD',
+        'WWWWWWWWWWWWWWDD',
+        'GGGKWWKWKWWWWWWD',
+        'GGGGWWWKWWWWWKWD',
+        'GGSSSSSSSWWSSRWW',
+        'GGSSRSSSSSSSSKWW',
+        'GGGSSSSGSSSSGGGW',
+        'GGGGGGGGGGGGGGGG'],
+      houses: [[0, 3], [1, 4], [4, 6], [9, 7], [14, 7]],
+      lamps: [[1, 3], [11, 5]],
+      lamp: { x: 1.0, y: 6.4 }, lighthouse: [0, 6],
+      routes: { low: [[16, 4], [14, 4], [14, 6], [12, 6], [12, 2], [10, 2], [10, 6], [8, 6], [8, 4], [6, 4], [6, 7], [2, 7], [2, 5], [-1, 5]],
+        high: [[16, 4], [14, 4], [14, 6], [12, 6], [12, 2], [10, 2], [9, 2], [9, 1], [5, 1], [5, 3], [3, 3], [3, 1], [0, 1], [0, 2], [-1, 2]] }
     },
     // Ice Pier: a frozen pier that builds like sand and thaws at high tide.
     ice: {
       id: 'ice', name: 'Ice Pier',
-      rows: ['DDDDDDDD', 'WWWWWWWW', 'IIIIWWWK', 'IIIIWWWK', 'IRIIWWWK', 'IIIIIWWR', 'IIIIIWWW',
-        'GGGGGGGG', 'GGGGGGGG', 'GGGGGGGG', 'GGGGGGGG', 'GGGGGGGG', 'GGGGGGGG'],
-      houses: [[0, 9], [7, 9], [1, 11], [7, 11], [4, 12]],
-      lamps: [[1, 10], [5, 10], [0, 12], [5, 12]],
-      lamp: { x: 4.0, y: 10.4 }, lighthouse: [3, 10],
-      routes: { low: [[0, -1], [0, 5], [3, 5], [3, 8], [2, 8], [2, 13]], high: [[5, -1], [5, 7], [6, 7], [6, 13]] }
+      rows: ['DDDDDDDDDDDDDDDD',
+        'WWWWWWWWWWWWWWWW',
+        'IIIIIIIKWWWWKWWW',
+        'IIRIIIIKWWWKWRWK',
+        'IIIIIIIGGWWWKWWW',
+        'IIIIIIGGGGIIGGIK',
+        'IIIIIGGGGGGIIIIG',
+        'GGGGGGGGGGGGGGGG'],
+      houses: [[3, 2], [4, 7], [10, 7], [13, 5], [0, 5]],
+      lamps: [[6, 5], [10, 5]],
+      lamp: { x: 8.0, y: 6.4 }, lighthouse: [7, 6],
+      routes: { low: [[8, -1], [8, 4], [5, 4], [5, 1], [2, 1], [2, 6], [5, 6], [5, 8]],
+        high: [[8, -1], [8, 4], [11, 4], [11, 1], [14, 1], [14, 6], [11, 6], [11, 8]] }
     }
   };
   var HOUSE_BUILDINGS = ['chapel', 'netloft', 'lamp', 'seawall', 'shipwright'];
@@ -92,15 +113,17 @@
         x += dx; y += dy;
       }
     }
-    return { pts: pts, cum: cum, len: cum[cum.length - 1], cells: cells };
+    function dir(a, b) { var dx = b.x - a.x, dy = b.y - a.y, d = Math.abs(dx) + Math.abs(dy) || 1; return { dx: dx / d, dy: dy / d }; }
+    var n = pts.length; // heading of the first and last leg (fog may enter from the top or the right, and leave left, right or down)
+    return { pts: pts, cum: cum, len: cum[cum.length - 1], cells: cells, d0: dir(pts[0], pts[1]), d1: dir(pts[n - 2], pts[n - 1]) };
   }
   useMap('harbor');
 
   function pointAt(route, s, out) {
     out = out || {};
-    if (s <= 0) { out.x = route.pts[0].x; out.y = route.pts[0].y; out.dx = 0; out.dy = 1; return out; }
     var p = route.pts, c = route.cum;
-    if (s >= route.len) { var l = p[p.length - 1]; out.x = l.x; out.y = l.y; out.dx = 0; out.dy = 1; return out; }
+    if (s <= 0) { out.x = p[0].x; out.y = p[0].y; out.dx = route.d0.dx; out.dy = route.d0.dy; return out; }
+    if (s >= route.len) { var l = p[p.length - 1]; out.x = l.x; out.y = l.y; out.dx = route.d1.dx; out.dy = route.d1.dy; return out; }
     var i = 1;
     while (i < c.length - 1 && c[i] < s) i++;
     var t = (s - c[i - 1]) / (c[i] - c[i - 1]);

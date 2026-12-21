@@ -1,4 +1,5 @@
-// Battle-board screenshots at phone size for art review: node tools/art/board-shots.mjs <outdir> [--scale 2]
+// Battle-board screenshots (landscape 16x8 board) for art review: node tools/art/board-shots.mjs <outdir> [--scale 2] [--w 844 --h 390]
+// With no --w/--h it shoots both iPhone landscape sizes: 844x390 (full screen) and 750x342 (Safari).
 // One mid-wave shot per map (Harbor, Kelp Cove, Ice Pier) plus Harbor at high tide.
 import { createRequire } from 'module';
 import path from 'path';
@@ -10,10 +11,12 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const out = path.resolve(process.argv[2] || path.join(root, 'shots', 'board'));
 const si = process.argv.indexOf('--scale'); const scale = si > 0 ? +process.argv[si + 1] : 2;
 const ai = (n, d) => { const i = process.argv.indexOf(n); return i > 0 ? +process.argv[i + 1] : d; };
-const VW = ai('--w', 390), VH = ai('--h', 844), only = process.argv.indexOf('--only') > 0 ? process.argv[process.argv.indexOf('--only') + 1] : null;
+const SIZES = process.argv.indexOf('--w') > 0 ? [[ai('--w', 844), ai('--h', 390)]] : [[844, 390], [750, 342]];
+const only = process.argv.indexOf('--only') > 0 ? process.argv[process.argv.indexOf('--only') + 1] : null;
 fs.mkdirSync(out, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const browser = await chromium.launch();
+for (const [VW, VH] of SIZES) {
 const ctx = await browser.newContext({ viewport: { width: VW, height: VH }, deviceScaleFactor: scale, hasTouch: true, isMobile: true });
 const page = await ctx.newPage();
 const errors = [];
@@ -47,7 +50,9 @@ for (const [name, night, tide] of scenes) {
   await page.evaluate(() => { const c = document.querySelectorAll('#shop .card'); for (let i = 6; i < c.length; i++) c[i].remove(); });
   await page.evaluate(() => { const b = document.getElementById('bubble'); if (b) b.style.display = 'none'; });
   await sleep(3600);
-  await page.screenshot({ path: path.join(out, name + '.png') }); console.log(name, await page.evaluate(() => { const r = document.getElementById('cv').getBoundingClientRect(); return JSON.stringify({ T: LCR.L.T, cw: r.width, ch: r.height, vw: innerWidth, vh: innerHeight, bottomH: document.getElementById('bottom').getBoundingClientRect().height }); }));
+  await page.screenshot({ path: path.join(out, name + '-' + VW + 'x' + VH + '.png') }); console.log(name, await page.evaluate(() => { const r = document.getElementById('cv').getBoundingClientRect(); return JSON.stringify({ T: LCR.L.T, cw: r.width, ch: r.height, vw: innerWidth, vh: innerHeight, rail: document.getElementById('bottom').getBoundingClientRect().width }); }));
 }
 console.log(errors.length ? 'ERRORS: ' + errors.join(' | ') : 'no page errors');
+await ctx.close();
+}
 await browser.close();

@@ -427,3 +427,155 @@ body:has(#tops .pill) #pv{opacity:0}
 #held i{padding:2px;border-radius:50%}#held img{width:20px;height:20px}
 body.bub #pvg{visibility:hidden}
 #pvg.fail{opacity:.4;text-decoration:line-through}
+
+/* ===== Landscape layout (16x8 board) =====
+   Left rail: the HUD. Right rail: Burst, Bell, wave button and the tower tray. The board gets the full height.
+   JS sets --rail (rail width), --bw/--bh (board size) and --oy (gap above and below the board) on #app. */
+:root{--rail:54px;--oy:0px}
+html,body{width:100%}
+#app{flex-direction:row;align-items:stretch;max-width:100%}
+#hud,#bottom{flex:0 0 var(--rail);width:var(--rail);min-width:0;height:100%;overflow-x:hidden;overflow-y:auto;scrollbar-width:none;touch-action:pan-y}
+#hud::-webkit-scrollbar,#bottom::-webkit-scrollbar,#shop::-webkit-scrollbar{display:none}
+#hud{flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;padding:4px 3px;border-bottom:0;border-right:2px solid #060c1f;
+  background:linear-gradient(90deg,#16264e,#0f1b3b);box-shadow:2px 0 8px rgba(0,0,0,.4)}
+#hud .chip{flex-direction:column;justify-content:center;gap:1px;width:100%;height:auto;min-height:36px;padding:3px 1px;border-radius:11px}
+#hud .chip img{width:16px;height:16px}
+#hud .chip b{font-size:14px}
+#hud .chip.tide{padding:3px 1px;gap:0}
+#hud .chip.tide img{width:20px;height:20px}
+#hud .chip.tide span{align-items:center;text-align:center}
+#hud .chip.tide b{font-size:12px}
+#hud .chip.tide small{font-size:9.5px}
+#hud .hsp{flex:1 1 0;min-height:2px}
+#hud .ib{flex:0 0 40px;width:100%;max-width:48px;height:40px}
+#stage{align-self:center;flex:0 0 auto;margin:0}
+#bottom{flex-direction:column;align-items:stretch;gap:3px;padding:4px 3px;border-top:0;border-left:2px solid #060c1f;position:static;z-index:auto;
+  background:linear-gradient(270deg,#162850,#0c1736)}
+#strip{flex:0 0 auto;flex-direction:column;align-items:stretch;gap:3px}
+#beamwrap{flex:0 0 auto;flex-direction:column;justify-content:center;gap:2px;height:48px;padding:3px 2px;position:relative}
+#beamwrap img{width:22px;height:22px}
+#beambar{flex:0 0 auto;width:100%;height:14px}
+#beamtxt{font-size:8.5px;letter-spacing:0}
+#beamauto{position:absolute;top:1px;right:1px;padding:1px 3px;font-size:7.5px}
+#lensbtn{display:none}
+#b-bell{flex:0 0 auto;flex-direction:column;justify-content:center;gap:0;height:44px;padding:0;width:100%}
+#b-bell img{width:22px;height:22px}
+#b-next{flex:0 0 auto;width:100%;height:54px;flex-direction:column;justify-content:center;gap:1px;padding:2px 1px;text-align:center;border-radius:12px}
+#b-next img{width:20px;height:20px}
+#b-next span{align-items:center}
+#b-next b{font-size:11px;line-height:1.05}
+#b-next small{display:none}
+#panel{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+#shop{display:flex!important;flex-direction:column;gap:4px;flex:1 1 auto;min-height:0;overflow-x:hidden;overflow-y:auto;touch-action:pan-y;scroll-snap-type:none;padding:0 0 4px}
+#shop[hidden],#shop.hidden{display:none!important}
+#shop .card{flex:0 0 auto;width:100%;min-height:48px;padding:2px 0 3px;border-radius:12px}
+#shop .card .ti{width:28px;height:28px}
+#shop .card .nm{font-size:9px}
+#shop .card .co{font-size:12px}
+#shop .card.sel{transform:none}
+/* the tower and lens panels float over the board, away from the selected tower (ui.js sets .top / .bot) */
+#tp,#lp{position:absolute;z-index:9;left:calc(var(--rail) + 8px);right:calc(var(--rail) + 8px);height:58px;padding:4px;gap:5px;border-radius:18px;
+  background:rgba(10,18,38,.94);border:2px solid #243a6b;box-shadow:0 6px 18px rgba(0,0,0,.55)}
+#tp.bot,#lp.bot,#tp,#lp{bottom:calc(var(--oy) + 6px);top:auto}
+#tp.top,#lp.top{top:calc(var(--oy) + 6px);bottom:auto}
+#tinfo,#linfo{flex:1 1 0}
+.act{width:76px}#b-sell{width:62px}.xb{flex:0 0 40px}
+#tops{top:4px}
+#pv{max-width:55%}
+#overlay{padding:10px}
+#rotate{position:fixed;inset:0;z-index:100;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center;
+  background:radial-gradient(ellipse at 50% 30%,#10224a 0%,#060c1f 75%)}
+#rotate.show{display:flex}
+#rotate h2{margin:6px 0 0;font:700 28px/1.1 Fredoka,sans-serif;color:var(--warm);text-shadow:0 3px 0 #0A1226}
+#rotate p{margin:0;max-width:300px;font:700 15px/1.35 Nunito,sans-serif;color:#c7d3f2}
+.rot-ic{filter:drop-shadow(0 0 14px rgba(255,200,100,.5));animation:rot 2.4s ease-in-out infinite}
+@keyframes rot{0%,20%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+@media (prefers-reduced-motion:reduce){.rot-ic{animation:none}}
+
+/* ===== Short screens (landscape phones, about 340-420 px tall): menus, cards and panels in two columns, nothing cut off ===== */
+@media (max-height:600px){
+  #overlay{padding:8px}
+  .modal{max-width:620px;padding:10px 14px 10px;border-radius:18px}
+  .modal h2{font-size:22px;margin:0 0 2px}
+  .modal .sub{margin:0 0 6px;font-size:13px}
+  .btn{min-height:42px;margin-top:6px;padding:5px 12px;font-size:16px;border-radius:13px;box-shadow:0 3px 0 #0A1226}
+  .btn img{width:20px;height:20px}
+  .row2{gap:6px}
+  .stars{margin:0 0 4px}.stars svg{width:38px;height:38px}.stars svg:nth-child(2){margin-top:-5px}
+  .stats{margin:2px 4px;font-size:14px;gap:3px 10px}
+  .pearls{margin:0 0 4px;padding:3px 12px;font-size:15px}
+  .hint{margin:6px 2px 0;padding:6px 8px;font-size:12px}
+  .dly{margin-top:4px}
+  .goal{margin:5px 0 0;font-size:12.5px}
+  /* pause menu: two columns of buttons */
+  .modal.mn{display:grid;grid-template-columns:1fr 1fr;column-gap:10px;align-content:start}
+  .modal.mn>h2,.modal.mn>.sub{grid-column:1/-1}
+  .modal.mn>.btn,.modal.mn>.row2{grid-column:auto;margin-top:0}
+  .modal.mn>*{margin-bottom:6px}.modal.mn>h2{margin-bottom:2px}
+  .modal.mn>.btn{margin-top:0}
+  .modal.mn .btn{margin-top:0}
+  /* results: story on the left, buttons on the right */
+  .modal.res{display:grid;grid-template-columns:1.1fr .9fr;column-gap:14px;max-width:680px}
+  .modal.res .rr{display:flex;flex-direction:column;justify-content:center}
+  .modal.res .ntag{margin:0 0 2px}
+  .modal.res .stars svg{width:30px;height:30px}
+  .modal.res .rr>.btn#o-sharecard{margin-top:6px}
+  .modal.res .rl .btn{margin-top:4px}
+  /* village: perks side by side */
+  .modal.vil{display:grid;grid-template-columns:1fr 1fr;column-gap:10px;align-content:start;max-width:700px}
+  .modal.vil>*{grid-column:1/-1}
+  .modal.vil>.bld{grid-column:auto;margin-top:6px;padding:6px}
+  .bld .hi,.bld .hi img{width:38px;height:38px;flex-basis:38px}
+  .bld button,.bld .owned{flex-basis:60px}
+  /* flotsam cards and the final-form chooser: cards side by side */
+  .modal.br{max-width:640px}
+  .modal.br .brs{flex-direction:row;gap:8px;margin:2px 0 6px;align-items:stretch}
+  .modal.br .brs>.brb{flex:1 1 0;min-width:0;grid-template-columns:44px 1fr;padding:6px 8px;column-gap:8px}
+  .modal.br .brs>.brb>.ti,.modal.br .tw{width:44px;height:44px}
+  .modal.lo .brs{flex-direction:initial;gap:6px}
+  .modal.lo .brs>.brb{flex:initial;grid-template-columns:34px 1fr}
+  .modal.lo .brs>.brb>.ti{width:34px;height:34px}
+  .modal.lo{max-width:680px;padding:8px 12px}
+  .modal.lo .brs{grid-template-columns:repeat(3,1fr)}
+  /* unlock reveal: art on the left */
+  .reveal{display:grid;grid-template-columns:210px 1fr;column-gap:12px;max-width:640px;text-align:left;padding:10px 14px;align-content:center}
+  .reveal>.rv-art{grid-column:1;grid-row:1/8;height:auto;align-self:center}
+  .reveal>:not(.rv-art){grid-column:2}
+  .reveal .rv-head{align-items:flex-start}
+  .reveal .rv-tag{justify-self:start;margin:4px 0 0}
+  .reveal h2{font-size:24px;margin:2px 0}
+  .reveal .what{margin:0 0 4px;font-size:13px}
+  .rv-art .rays{width:200px;height:200px}.rv-art .halo{width:150px;height:150px}.rv-art .art{width:110px;height:110px}
+  .rv-art .sparks i{display:none}
+  .reveal .btn{margin-top:5px}
+  .reveal .btn{min-height:38px}
+  /* night select: header and modes on the left, the night list full height on the right */
+  .ns{display:grid;grid-template-columns:minmax(270px,40%) 1fr;grid-template-rows:auto 1fr;column-gap:0}
+  .ns-top{grid-column:1;grid-row:1;padding:8px 10px 4px;flex-wrap:wrap}
+  .ns-top h1{font-size:21px}
+  .ns-list{grid-column:2;grid-row:1/3;padding:8px 10px 10px 6px}
+  .ns-foot{grid-column:1;grid-row:2;overflow-y:auto;padding:4px 10px 8px;min-height:0;background:none}
+  #ns-msg{top:-18px}
+  .modes{gap:6px;margin-bottom:6px}
+  .mode{display:grid;grid-template-columns:28px 1fr;column-gap:6px;align-items:center;justify-items:start;height:46px;padding:0 8px;border-radius:13px;text-align:left}
+  .mode img{grid-row:1/3;width:26px;height:26px}
+  .mode b{font-size:12.5px;align-self:end}.mode small{font-size:9.5px;align-self:start}
+  .ns-foot .btn.sm{min-height:40px;padding:4px 6px;font-size:14px}
+  .dcal{margin:0 2px 4px}
+  .nc{height:80px;margin-bottom:8px}
+  /* Keeper's Log: grid on the left, detail on the right */
+  .log{display:grid;grid-template-columns:1fr minmax(250px,38%);grid-template-rows:auto 1fr}
+  .log-top{grid-column:1/-1;padding:8px 12px 4px}
+  .log-top h1{font-size:21px}
+  .log-body{grid-column:1;grid-row:2;padding:0 10px 8px}
+  .log-detail{grid-column:2;grid-row:2;align-self:stretch;margin:0 12px 10px 0;flex-direction:column;gap:6px;min-height:0;overflow-y:auto;padding:10px}
+  .ld-art,.ld-art img,.ld-art .la{width:54px;height:54px;flex-basis:54px}
+  .grid{grid-template-columns:repeat(4,1fr);gap:6px}
+  .la{width:56px;height:56px}.la img{width:46px;height:46px}
+  /* tower panel floats over the board */
+  #tp,#lp{height:62px;width:min(580px,calc(100% - 2 * var(--rail) - 16px));left:var(--rail);right:var(--rail);margin:0 auto}
+  .act{width:72px;gap:1px;font-size:11.5px}.act img{width:18px;height:18px}.act .co img{width:12px;height:12px}
+  #b-sell{width:60px}
+  #tinfo .ti,#tinfo .tw{width:40px;height:40px}
+  #tinfo .tn{font-size:14px}#tinfo .ts{font-size:10.5px}#tinfo .tu{font-size:10px}
+}
