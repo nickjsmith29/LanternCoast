@@ -48,9 +48,9 @@
       id: 'ice', name: 'Ice Pier',
       rows: ['DDDDDDDDDDDDDDDD',
         'WWWWWWWWWWWWWWWW',
-        'IIIIIIIKWWWWKWWW',
-        'IIRIIIIKWWWKWRWK',
-        'IIIIIIIGGWWWKWWW',
+        'IIIIIIGKWWWWKWWW',
+        'IIRIIIGKWWWKWRWK',
+        'IIIIIIGGGWWWKWWW',
         'IIIIIIGGGGIIGGIK',
         'IIIIIGGGGGGIIIIG',
         'GGGGGGGGGGGGGGGG'],
@@ -933,7 +933,7 @@
   }
 
   // per-night fog HP multiplier on top of hpGrow (core-fun retune: abilities made the old numbers too soft)
-  var HPM = { 1: 1.0, 2: 1.5, 3: 1.42, 4: 1.22, 5: 0.7, 6: 0.9, 7: 0.61, 8: 0.68, 9: 0.69, 10: 0.67, 11: 0.49, 12: 0.55, 13: 1.22, 14: 1.0, 15: 0.85, 16: 1.25, 17: 1.0, 18: 1.07, 19: 1.2, 20: 0.65, 21: 1.39, 22: 1.2, 23: 0.96, 24: 1.1, 25: 0.8, 26: 0.52, 27: 0.95, 28: 0.75 };
+  var HPM = { 1: 1.0, 2: 1.5, 3: 1.42, 4: 1.22, 5: 0.7, 6: 0.9, 7: 0.61, 8: 0.68, 9: 0.69, 10: 0.67, 11: 0.49, 12: 0.55, 13: 1.22, 14: 0.9, 15: 0.85, 16: 1.25, 17: 0.9, 18: 1.07, 19: 1.2, 20: 0.65, 21: 1.39, 22: 1.2, 23: 0.96, 24: 0.94, 25: 0.68, 26: 0.416, 27: 0.95, 28: 0.75 };
   if (typeof process !== 'undefined' && process.env && process.env.LC_HPM) { try { Object.assign(HPM, JSON.parse(process.env.LC_HPM)); } catch (e) { /* tuning only */ } }
   function hpScale(G) {
     return (G.thickUntil >= G.wave && G.thickUntil ? 1.3 : 1) * (G.night && HPM[G.night] || 1) * (1 + G.hpGrow * (G.wave - 1) + G.hpGrow2 * (G.wave - 1) * (G.wave - 1)) * G.hpMul * (G.storm ? STORM.base + STORM.perWave * Math.max(0, G.wave - (G.night === 12 ? STORM.from : Math.max(3, G.total - STORM.lead))) : 1);
