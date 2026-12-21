@@ -345,7 +345,7 @@
         [['puff', 6, 1.6], ['wisp', 10, 0.7]],
         [['crawler', 8, 1.2], ['puff', 4, 1.8]],
         [['wisp', 14, 0.6], ['puff', 5, 1.7], ['crawler', 3, 1.4]]] },
-    { n: 5, name: 'Snuffers in the Dark', sub: 'Fog you cannot see', towers: ['harpoon', 'net', 'mortar', 'lamppost'], lens: true, tides: 'LLLHHLL', shells: 140, hpGrow: 0, hpGrow2: 0.0936, bonus: 1.0, cmul: 2.0, wm: [1, 1, 0.81, 0.5, 0.45, 1, 1],
+    { n: 5, name: 'Snuffers in the Dark', sub: 'Fog you cannot see', towers: ['harpoon', 'net', 'mortar', 'lamppost'], lens: true, tides: 'LLLHHLL', shells: 140, hpGrow: 0, hpGrow2: 0.0936, bonus: 1.0, cmul: 0.8, wm: [1, 1, 0.81, 0.5, 0.45, 1, 1],
       newTower: 'lamppost', newEnemy: 'snuffer', newFeature: 'lens',
       reward: { kind: 'tower', id: 'bell' },
       waves: [null,
@@ -433,7 +433,7 @@
         [['crawler', 12, 0.8], ['snuffer', 8, 0.9], ['drifter', 8, 1.0], ['shellback', 4, 1.3]],
         [['fogwhale', 1, 1], ['shellback', 4, 1.4], ['drifter', 8, 1.0], ['snuffer', 6, 1.0], ['puff', 6, 1.4]]] },
     { n: 12, name: 'The Long Night', sub: 'Fifteen waves. The whole harbor', towers: ALL_TOWERS.slice(), lens: true, tides: null, shells: 130, hpGrow: 0.21, bonus: 1.0,
-      newTower: null, newEnemy: null, total: 15, classic: true,
+      newTower: null, newEnemy: null, total: 15, classic: true, gapMul: 0.7,
       reward: { kind: 'storm' } }
   ];
   // Star 3 on each night is a challenge (shown on the night card before play). Star 1 = win, star 2 = lose at most 2 lives.
@@ -524,6 +524,7 @@
   var EARLY_BONUS = 10; // extra wave-clear shells on waves 1-5 so a first build can keep up
   var FLUFFY_HARPOON = 0.65, NIMBLE_SPLASH = 0.5; // non-piercing harpoon vs puffs; mortar shell splash vs wisps
   var SPLASH_FALLOFF = 0.4; // mortar blasts hit the edge of the circle at 60% damage
+  var MAP_SPEED = { harbor: 1.25, kelp: 1.25, ice: 1 }; // the landscape lanes are about twice as long as the old portrait ones, so fog on Harbor and Kelp walks a bit faster to keep waves about as long
   var FOG_SPEED = 1.1; // all fog moves 10% faster than the ENEMY_DEFS speeds (shorter waves, less dead time)
   var DOUSE = 5, BANK_T = 5, HIDDEN_REVEAL = 3, FOGBANK = 1.5; // the last wave of a night is a fog bank: 1.5x the fog
   // Keeper's abilities: Beam Flash (tap) and Storm Bell (button)
@@ -621,7 +622,7 @@
     var swaps = { wisp: 'crawler', crawler: 'puff', puff: 'wisp' };
     for (i = 1; i <= TOTAL_WAVES; i++) {
       var groups = WAVES[i].map(function (g) { return g.slice(); });
-      var gapScale = Math.max(0.45, 1 - 0.05 * (i - 1));
+      var gapScale = Math.max(0.45, 1 - 0.05 * (i - 1)) * (night && night.gapMul || 1);
       for (j = 0; j < groups.length; j++) {
         if (groups[j][0] !== 'fogwhale') groups[j][2] = groups[j][2] * gapScale;
         if (groups[j][0] !== 'fogwhale' && i >= 5) groups[j][1] = Math.round(groups[j][1] * (1 + 0.11 * (groups[j][0] === 'snuffer' ? 0.5 : 1) * (i - 4)));
@@ -685,13 +686,13 @@
       lives: (opts.storm && !daily ? STORM.lives : 20) + (meta.seawall ? 5 : 0),
       shells: Math.round(((nightDef ? nightDef.shells : 130) + (meta.netloft ? 30 : 0)) * (rules.lean ? 0.75 : 1)),
       costMul: rules.bounty ? 1.2 : 1, rewardMul: rules.bounty ? 1.3 : 1,
-      hpMul: (rules.heavy ? 1.25 : 1) * (daily ? 1.15 : 1), speedMul: FOG_SPEED * (rules.swift ? 1.2 : 1) * (opts.storm && !daily ? STORM.speed : 1),
+      hpMul: (rules.heavy ? 1.25 : 1) * (daily ? 1.15 : 1), speedMul: FOG_SPEED * (MAP_SPEED[mapDef.id] || 1) * (rules.swift ? 1.2 : 1) * (opts.storm && !daily ? STORM.speed : 1),
       towers: [], grid: [], enemies: [], projs: [], queue: [], ev: [],
       nextId: 1, countdown: 0, countdownOn: false, countdownHold: false,
       beam: { want: false, on: false, auto: false, autoOn: true, angle: -Math.PI / 2, heat: 0, over: false },
       ab: { max: FLASH.charges + (meta.k_flash3 ? 1 : 0), bellCd: BELL.cooldown - (meta.k_bell ? 15 : 0) - (meta.chapelB ? 8 : 0), charges: FLASH.charges + (meta.k_flash3 ? 1 : 0), rech: 0, end: 0, power: 1, bell: 0, bellOK: nightDef && !nightDef.endless ? nightDef.n >= 5 : true, keeper: !!opts.keeper },
       fl: { dur: FLASH.dur + (meta.k_burn ? 1 : 0), half: 4, dps: FLASH.dps * (meta.k_lens ? 1.3 : 1), r: SPOT.r + (meta.k_cone ? 0.3 : 0), lit: SPOT.lit + (meta.k_burn ? 2 : 0), dmg: SPOT.dmg * (meta.k_lens ? 1.3 : 1), recharge: FLASH.recharge - (meta.k_recharge ? 3 : 0) - (meta.lampA ? 1 : 0), stun: BELL.stun + (meta.k_stun ? 1 : 0) }, leakBy: {}, shifts: null, offer: null, fSeen: {}, offers: 0, freeTower: null, whet: 0, boost: {}, thickUntil: 0, attempt: opts.attempt || 0, haul: meta.netloftB ? 2 : 1, banks: [], rtScale: 1, dmgT: 0, dmgAb: 0, waveN: 0, waveK0: 0,
-      waves: buildWaves(daily, nightDef && nightDef.classic ? null : nightDef), snaps: [], rewound: false, wavesCleared: 0,
+      waves: buildWaves(daily, nightDef), snaps: [], rewound: false, wavesCleared: 0,
       leaks: 0, kills: 0, lampLit: LAMPS.map(function () { return true; }),
       clearedFlags: [], noEvents: !!opts.noEvents, waveT: 0,
       shake: 0, seen: {}
@@ -932,7 +933,7 @@
   }
 
   // per-night fog HP multiplier on top of hpGrow (core-fun retune: abilities made the old numbers too soft)
-  var HPM = { 1: 1, 2: 1.75, 3: 1.38, 4: 1.15, 5: 0.85, 6: 0.85, 7: 0.72, 8: 0.62, 9: 0.8, 10: 0.8, 11: 0.5, 12: 0.52, 13: 1.3, 14: 0.9, 15: 0.9, 16: 0.9, 17: 0.9, 18: 0.9, 19: 0.82, 20: 0.34, 21: 1.6, 22: 0.9, 23: 0.9, 24: 0.9, 25: 0.9, 26: 0.5, 27: 0.9, 28: 0.55 };
+  var HPM = { 1: 1.0, 2: 1.5, 3: 1.42, 4: 1.22, 5: 0.7, 6: 0.9, 7: 0.61, 8: 0.68, 9: 0.69, 10: 0.67, 11: 0.49, 12: 0.55, 13: 1.22, 14: 1.0, 15: 0.85, 16: 1.25, 17: 1.0, 18: 1.07, 19: 1.2, 20: 0.65, 21: 1.39, 22: 1.2, 23: 0.96, 24: 1.1, 25: 0.8, 26: 0.52, 27: 0.95, 28: 0.75 };
   if (typeof process !== 'undefined' && process.env && process.env.LC_HPM) { try { Object.assign(HPM, JSON.parse(process.env.LC_HPM)); } catch (e) { /* tuning only */ } }
   function hpScale(G) {
     return (G.thickUntil >= G.wave && G.thickUntil ? 1.3 : 1) * (G.night && HPM[G.night] || 1) * (1 + G.hpGrow * (G.wave - 1) + G.hpGrow2 * (G.wave - 1) * (G.wave - 1)) * G.hpMul * (G.storm ? STORM.base + STORM.perWave * Math.max(0, G.wave - (G.night === 12 ? STORM.from : Math.max(3, G.total - STORM.lead))) : 1);
