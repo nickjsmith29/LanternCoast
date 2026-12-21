@@ -898,6 +898,33 @@
     }
   }
 
+  // the build ring is open: dim the board, show the grid and mark the chosen tile; the tower under the finger of a ring button shows its range
+  function drawRing(G, ui, now) {
+    var T = L.T, rg = ui.ring, W = COLS * T, H = ROWS * T;
+    ctx.fillStyle = 'rgba(5,10,30,0.28)'; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 1; ctx.beginPath();
+    for (var c = 0; c <= COLS; c++) { ctx.moveTo(c * T + 0.5, 0); ctx.lineTo(c * T + 0.5, H); }
+    for (var r = 0; r <= ROWS; r++) { ctx.moveTo(0, r * T + 0.5); ctx.lineTo(W, r * T + 0.5); }
+    ctx.stroke();
+    var x = rg.c * T + 1, y = rg.r * T + 1, w = T - 2, rad = T * 0.13, pulse = 0.5 + 0.5 * Math.sin(now * 4);
+    ctx.save();
+    ctx.shadowColor = 'rgba(255,181,71,0.6)'; ctx.shadowBlur = 14;
+    ctx.beginPath(); ctx.moveTo(x + rad, y); ctx.arcTo(x + w, y, x + w, y + w, rad); ctx.arcTo(x + w, y + w, x, y + w, rad);
+    ctx.arcTo(x, y + w, x, y, rad); ctx.arcTo(x, y, x + w, y, rad); ctx.closePath();
+    ctx.fillStyle = 'rgba(255,217,138,' + (0.2 + 0.06 * pulse).toFixed(3) + ')'; ctx.fill();
+    ctx.shadowBlur = 0; ctx.lineWidth = 2; ctx.strokeStyle = '#FFE7A3'; ctx.setLineDash([T * 0.16, T * 0.1]); ctx.stroke(); ctx.setLineDash([]);
+    ctx.restore();
+    if (rg.pv) {
+      var def = LC.TOWER_DEFS[rg.pv];
+      if (def && LC.cellAllows(G, rg.pv, rg.c, rg.r)) {
+        ctx.globalAlpha = 0.7; spr('tower-' + rg.pv, rg.c * T, rg.r * T, T, T); ctx.globalAlpha = 1;
+        var rr = def.levels[0].range;
+        if (G.meta.shipwright) { var ch = LC.terrain(rg.c, rg.r); if (ch === 'K' || ch === 'R') rr *= 1.15; }
+        if (rr > 0.8) rangeCircle(rg.c + 0.5, rg.r + 0.5, rr);
+      }
+    }
+  }
+
   function drawHints(G, ui, now) {
     var T = L.T, pulse = 0.5 + 0.5 * Math.sin(now * 5);
     if (ui.hint === 'tower') {
@@ -949,6 +976,8 @@
     drawGlowAdds(G, now); if (PF) PF('drawGlowAdds');
     drawFireflies(G, ui, now); if (PF) PF('drawFireflies');
     if (ui.placing) drawPlacing(G, ui, now);
+    else if (ui.ring) drawRing(G, ui, now);
+    else if (ui.hint === 'build') drawPlacing(G, { placing: 'harpoon', hover: null }, now); // Night 1: show where the first tower can go
     drawBeam(G, now); if (PF) PF('drawBeam');
     drawEnemies(G, now); if (PF) PF('drawEnemies');
     drawBanks(G, now); if (PF) PF('drawBanks');

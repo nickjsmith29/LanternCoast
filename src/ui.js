@@ -62,32 +62,102 @@
     var b = $('big'); b.textContent = text; b.classList.remove('go'); void b.offsetWidth; b.classList.add('go');
   };
 
-  // ---------- shop ----------
-  function buildShop() {
-    var G = App.G, html = '', nt = G.nightDef && G.nightDef.newTower, firstTime = G.night && !Camp.won(G.night), cnt = 0; // NEW only until the night has been won once
-    LC.TOWER_ORDER.forEach(function (type) {
-      if (!LC.hasTower(G, type)) return;
-      var def = LC.TOWER_DEFS[type], isNew = firstTime && nt === type && type !== 'harpoon'; cnt++;
-      html += '<button class="card' + (isNew ? ' fresh' : '') + '" data-type="' + type + '">' + ic('tower-' + type, 'ti') +
-        '<span class="tx"><span class="nm">' + def.name + '</span>';
-      html += '<span class="co">' + ic('ui-shell') + LC.towerCost(G, type) + '</span></span>';
-      if (isNew) html += '<i class="nw">NEW</i>';
-      html += '</button>';
-    });
-    $('shop').innerHTML = html; $('shop').setAttribute('data-n', Math.min(6, Math.max(3, cnt)));
-    cache.shopKey = null;
+  // ---------- build ring ----------
+  // Tapping an empty tile that can take a tower opens a ring of round buttons around it: one per tower in tonight's loadout.
+  function ringTypes(G) {
+    var out = [];
+    LC.TOWER_ORDER.forEach(function (type) { if (LC.hasTower(G, type)) out.push(type); });
+    return out;
   }
-
-  function updateShop(G) {
-    var cards = $('shop').children, ui = App.ui;
-    for (var i = 0; i < cards.length; i++) {
-      var type = cards[i].getAttribute('data-type');
-      var can = G.shells >= LC.towerCost(G, type);
-      setCls(cards[i], 'no', !can, 'no' + i);
-      setCls(cards[i], 'sel', ui.placing === type, 'sel' + i);
-      setCls(cards[i], 'pulse', tut.on && tut.key === 'build' && !ui.placing && !G.towers.length && type === 'harpoon', 'pu' + i);
+  // centres of the ring buttons: a full circle around (cx, cy) when it fits on the board, otherwise a fan turned toward the open side
+  function ringLayout(n, cx, cy, W, H, T) {
+    var mL = 28, mR = 28, mT = 28, mB = 36;
+    var R = Math.max(1.5 * T, n > 1 ? 27 / Math.sin(Math.PI / n) : 0);
+    function pts(a0, step) {
+      var out = [];
+      for (var i = 0; i < n; i++) { var a = a0 + i * step; out.push({ x: cx + R * Math.cos(a), y: cy + R * Math.sin(a) }); }
+      return out;
+    }
+    function over(ps) {
+      var o = 0;
+      ps.forEach(function (p) { o += Math.max(0, mL - p.x) + Math.max(0, p.x - (W - mR)) + Math.max(0, mT - p.y) + Math.max(0, p.y - (H - mB)); });
+      return o;
+    }
+    var full = pts(-Math.PI / 2, 2 * Math.PI / n);
+    if (over(full) === 0) return { R: R, pts: full };
+    var minStep = 2 * Math.asin(Math.min(1, 27 / R)), step = Math.min(2 * Math.PI / n, Math.max(minStep, 1.05)), best = full, bo = over(full);
+    for (var k = 0; k < 24; k++) {
+      var phi = -Math.PI / 2 + k * Math.PI / 12, ps = pts(phi - (n - 1) * step / 2, step), o = over(ps);
+      if (o < bo - 0.5) { bo = o; best = ps; }
+    }
+    // a corner or edge leaves no room for a fan: clamp, then push the buttons apart (and off the tile) until they all fit
+    var Rt = T * 0.5 + 28;
+    best.forEach(function (p) { p.x = Math.max(mL, Math.min(W - mR, p.x)); p.y = Math.max(mT, Math.min(H - mB, p.y)); });
+    for (var it = 0; it < 160; it++) {
+      for (var i = 0; i < n; i++) {
+        for (var j = i + 1; j < n; j++) {
+          var dx = best[j].x - best[i].x, dy = best[j].y - best[i].y, d = Math.sqrt(dx * dx + dy * dy) || 0.01;
+          if (d < 54) { var m = (54 - d) / 2 / d; best[i].x -= dx * m; best[i].y -= dy * m; best[j].x += dx * m; best[j].y += dy * m; }
+        }
+        var tx = best[i].x - cx, ty = best[i].y - cy, td = Math.sqrt(tx * tx + ty * ty) || 0.01;
+        if (td < Rt) { best[i].x = cx + tx / td * Rt; best[i].y = cy + ty / td * Rt; }
+      }
+      best.forEach(function (p) { p.x = Math.max(mL, Math.min(W - mR, p.x)); p.y = Math.max(mT, Math.min(H - mB, p.y)); });
+    }
+    return { R: R, pts: best };
+  }
+  function ringBuildable(G, c, r) {
+    if (c < 0 || r < 0 || c >= LC.COLS || r >= LC.ROWS || G.grid[r][c]) return false;
+    return ringTypes(G).some(function (t) { return LC.cellAllows(G, t, c, r); });
+  }
+  function fogNear(G, x, y, rad) {
+    for (var i = 0; i < G.enemies.length; i++) { var e = G.enemies[i]; if (!e.dead && (e.x - x) * (e.x - x) + (e.y - y) * (e.y - y) <= rad * rad) return true; }
+    return false;
+  }
+  UI.closeRing = function () {
+    var ui = App.ui; if (!ui.ring && !cache.ringOn) return;
+    ui.ring = null; cache.ringOn = false; cache.ringKey = null;
+    var el = $('ring'); el.className = ''; el.innerHTML = '';
+  };
+  UI.openRing = function (c, r) {
+    var G = App.G, ui = App.ui, types = ringTypes(G), T = LCR.L.T, cv = $('cv');
+    if (!types.length) return;
+    ui.selected = null; ui.placing = null; ui.lensOpen = false; ui.hauling = null; ui.burstArmed = false;
+    var nt = G.nightDef && G.nightDef.newTower, firstTime = G.night && !Camp.won(G.night); // NEW only until the night has been won once
+    var W = cv.clientWidth, H = cv.clientHeight, cx = (c + 0.5) * T, cy = (r + 0.5) * T - (LCR.L.cy || 0);
+    var lay = ringLayout(types.length, cx, cy, W, H, T);
+    var html = '<i class="rg" style="left:' + (cx - lay.R) + 'px;top:' + (cy - lay.R) + 'px;width:' + 2 * lay.R + 'px;height:' + 2 * lay.R + 'px"></i>';
+    types.forEach(function (type, i) {
+      var def = LC.TOWER_DEFS[type], isNew = firstTime && nt === type && type !== 'harpoon', p = lay.pts[i];
+      html += '<button class="rb' + (isNew ? ' fresh' : '') + '" data-type="' + type + '" aria-label="Build ' + def.name + '" style="left:' + (p.x - 22) + 'px;top:' + (p.y - 22) + 'px;animation-delay:' + (i * 0.025).toFixed(3) + 's">' +
+        ic('tower-' + type, 'ti') + '<span class="rp">' + ic('ui-shell') + '<b></b></span>' + (isNew ? '<i class="nw">NEW</i>' : '') + '</button>';
+    });
+    var el = $('ring'); el.innerHTML = html; el.className = 'on';
+    ui.ring = { c: c, r: r, pv: null }; cache.ringOn = true; cache.ringKey = null;
+    LCA.play('tap');
+    updateRing(G);
+  };
+  function updateRing(G) {
+    var ui = App.ui, rg = ui.ring;
+    if (!rg) { if (cache.ringOn) UI.closeRing(); return; }
+    if (G.grid[rg.r][rg.c] || G.phase === 'victory' || G.phase === 'defeat' || ui.overlayOpen) { UI.closeRing(); return; }
+    var bs = $('ring').children, key = G.shells + ':' + G.tide + ':' + G.towers.length;
+    if (cache.ringKey === key) return; cache.ringKey = key;
+    for (var i = 0; i < bs.length; i++) {
+      var b = bs[i], type = b.getAttribute('data-type'); if (!type) continue;
+      var res = LC.canPlace(G, type, rg.c, rg.r), cost = LC.towerCost(G, type);
+      b.classList.toggle('no', !res.ok && res.reason === 'shells');
+      b.classList.toggle('nope', !res.ok && res.reason !== 'shells');
+      b.querySelector('b').textContent = cost;
     }
   }
+  function ringPick(type) {
+    var G = App.G, ui = App.ui, rg = ui.ring; if (!rg) return;
+    ui.placing = type; UI.tryPlace(rg.c, rg.r);
+    if (!ui.hauling) ui.placing = null;
+    if (G.grid[rg.r][rg.c]) UI.closeRing();
+  }
+  function ringPreview(type) { if (App.ui.ring) App.ui.ring.pv = type; }
 
   function tstats(G, t) {
     var L = LC.lvl(t), range = LC.towerRange(G, t).toFixed(1);
@@ -128,12 +198,10 @@
     var ui = App.ui, t = ui.selected;
     if (t && G.towers.indexOf(t) < 0) { ui.selected = t = null; }
     var showT = !!t, showL = !showT && !!ui.lensOpen;
-    setCls($('shop'), 'hidden', showT || showL, 'shopHidden');
     var mode = showT ? 't' : showL ? 'l' : 's';
     if (cache.panelMode !== mode) {
       cache.panelMode = mode;
       cache.panelRow = null;
-      $('shop').style.display = mode === 's' ? 'grid' : 'none';
       $('tp').style.display = mode === 't' ? 'flex' : 'none';
       $('lp').style.display = mode === 'l' ? 'flex' : 'none';
       cache.lkey = null;
@@ -143,7 +211,7 @@
       $('tp').classList.toggle('top', low); $('tp').classList.toggle('bot', !low);
     }
     if (showL) { updateLens(G); return; }
-    if (!showT) { updateShop(G); return; }
+    if (!showT) { updateRing(G); return; }
     var key = t.id + ':' + t.level + ':' + (t.wet ? 1 : 0) + ':' + Math.round((t.buff || 0) * 100);
     if (cache.tkey !== key) {
       cache.tkey = key;
@@ -205,14 +273,15 @@
     setCls($('c-lives'), 'bad', lives <= 5, 'livesbad');
     var sh = G.shells;
     if (cache.shells !== undefined && sh > cache.shells + 0 && G.phase !== 'prep') { /* quiet */ }
-    setText($('v-shells'), sh, 'shells'); cache.shells = sh;
+    setText($('v-shells'), sh, 'shells'); cache.shells = sh; setCls($('c-shells'), 'long', sh > 999, 'shlong');
     var nw = G.phase === 'wave' ? G.wave : Math.min(G.total, G.wave + 1);
-    setText($('v-wave'), nw + '/' + G.total, 'wave');
+    setHtml($('v-wave'), nw + '<span>/' + G.total + '</span>', 'wave');
     var high = G.tide === 'high';
     setText($('v-tide'), high ? 'High' : 'Low', 'tide');
     if (cache.tideIc !== high) { cache.tideIc = high; $('i-tide').src = LCArt.src(high ? 'ui-tide-high' : 'ui-tide-low'); }
     var turns = LC.tideTurnsIn(G);
-    setText($('v-turns'), turns === null ? 'steady' : turns === 1 ? 'next' : 'in ' + turns, 'turns');
+    setText($('v-turns'), turns === null ? '\u2013' : String(turns), 'turns');
+    if (cache.tideLbl !== (high ? 'H' : 'L') + turns) { cache.tideLbl = (high ? 'H' : 'L') + turns; $('c-tide').setAttribute('aria-label', 'Tide ' + (high ? 'high' : 'low') + (turns === null ? ', steady' : ', flips in ' + turns + (turns === 1 ? ' wave' : ' waves'))); }
     setCls($('c-tide'), 'soon', turns === 1, 'soon');
     setCls($('b-fast'), 'on', ui.speed === 2, 'fastOn');
     setText($('v-fast'), ui.speed + 'x', 'fast');
@@ -220,33 +289,44 @@
     // beam
     var b = G.beam;
     // abilities: Beam Flash charges (tap the sea) and the Storm Bell button
-    var ab = G.ab, ch = ab.charges, fill = ch >= 2 ? 100 : ch === 1 ? 50 + 50 * (1 - ab.rech / LC.FLASH.recharge) : 50 * (1 - ab.rech / LC.FLASH.recharge);
-    $('beamfill').style.width = Math.round(fill) + '%';
-    setCls($('beambar'), 'hot', b.on, 'bhot');
-    setText($('beamtxt'), b.on ? 'Burst' : ch >= 2 ? 'Burst \u25CF\u25CF' : ch === 1 ? 'Burst \u25CF\u25CB' : 'Burst \u25CB\u25CB', 'btxt');
+    var ab = G.ab, ch = ab.charges, mx = ab.max || 2, rc = (G.fl && G.fl.recharge) || LC.FLASH.recharge;
+    var frac = Math.max(0, Math.min(1, (ch + (ch < mx ? 1 - ab.rech / rc : 0)) / mx));
+    var bd = Math.round(frac * 1508) / 10; // circle r=24: circumference 150.8
+    if (cache.bring !== bd) { cache.bring = bd; $('burstring').setAttribute('stroke-dasharray', bd + ' 151'); }
+    var pips = '';
+    for (var pi = 0; pi < mx; pi++) pips += '<i' + (pi < ch ? ' class="on"' : '') + '></i>';
+    setHtml($('pips'), pips, 'pips');
+    setCls($('beamwrap'), 'hot', b.on, 'bhot');
+    setCls($('beamwrap'), 'armed', !!ui.burstArmed, 'barm');
+    setText($('beamtxt'), b.on ? 'Burst' : 'Burst ' + new Array(ch + 1).join('\u25CF') + new Array(mx - ch + 1).join('\u25CB'), 'btxt');
     setCls($('beamauto'), 'show', !!ab.keeper, 'bauto');
     setCls($('beamauto'), 'live', !!ab.keeper && b.on, 'bautol');
     setCls($('lensbtn'), 'hide', true, 'lbh');
     var bellRdy = LC.bellReady(G);
     setCls($('b-bell'), 'hide', !ab.bellOK, 'bellh');
     setCls($('b-bell'), 'rdy', bellRdy, 'bellr');
+    var bf = bellRdy ? 1 : Math.max(0, Math.min(1, 1 - ab.bell / (ab.bellCd || LC.BELL.cooldown))), bq = Math.round(bf * 1257) / 10; // circle r=20: circumference 125.7
+    if (cache.bellq !== bq) { cache.bellq = bq; $('bellring').setAttribute('stroke-dasharray', bq + ' 126'); }
     setText($('bellt'), bellRdy ? 'Bell' : Math.ceil(ab.bell) + 's', 'bellt');
     updatePreview(G); updateProgress(G); updateHeld(G);
     if (G.night && !G.daily && !G.storm && $('pvg')) setCls($('pvg'), 'fail', !LC.goalAlive(G), 'pvgf');
     // next wave button
-    var nb = $('b-next'), can = G.phase === 'prep' || LC.canCallEarly(G), t1, t2 = '';
+    var nb = $('b-next'), can = G.phase === 'prep' || LC.canCallEarly(G), t1, t2 = '', short, bonus = 0;
     if (G.phase === 'prep') {
-      t1 = G.wave === 0 ? 'Start wave 1' : 'Call wave ' + (G.wave + 1);
-      if (G.countdownOn && G.turnHold) t2 = 'tap when ready \u00B7 +' + Math.min(LC.EARLY.maxPrep, Math.floor(G.countdown * LC.EARLY.perSec)) + ' shells';
-      else if (G.countdownOn) t2 = 'in ' + Math.max(0, Math.ceil(G.countdown)) + 's \u00B7 +' + Math.min(LC.EARLY.maxPrep, Math.floor(G.countdown * LC.EARLY.perSec)) + ' shells';
+      t1 = G.wave === 0 ? 'Start wave 1' : 'Call wave ' + (G.wave + 1); short = G.wave === 0 ? 'START' : 'WAVE ' + (G.wave + 1);
+      if (G.countdownOn) bonus = Math.min(LC.EARLY.maxPrep, Math.floor(G.countdown * LC.EARLY.perSec));
+      if (G.countdownOn && G.turnHold) t2 = 'tap when ready \u00B7 +' + bonus + ' shells';
+      else if (G.countdownOn) t2 = 'in ' + Math.max(0, Math.ceil(G.countdown)) + 's \u00B7 +' + bonus + ' shells';
       else t2 = 'tap when ready';
     } else if (G.phase === 'wave') {
-      if (LC.canCallEarly(G)) { t1 = 'Call wave ' + (G.wave + 1); t2 = '+' + Math.min(LC.EARLY.waveMax, LC.EARLY.waveBase + G.enemies.length) + ' shells, now'; }
-      else if (!G.queue.length && G.wave < G.total && LC.tideFor(G, G.wave + 1) !== G.tide) { t1 = 'Tide turning'; t2 = 'finish this wave'; }
-      else { t1 = 'Wave ' + G.wave; t2 = 'fog rolling in'; }
+      if (LC.canCallEarly(G)) { t1 = 'Call wave ' + (G.wave + 1); short = 'WAVE ' + (G.wave + 1); bonus = Math.min(LC.EARLY.waveMax, LC.EARLY.waveBase + G.enemies.length); t2 = '+' + bonus + ' shells, now'; }
+      else if (!G.queue.length && G.wave < G.total && LC.tideFor(G, G.wave + 1) !== G.tide) { t1 = 'Tide turning'; short = 'TIDE'; t2 = 'finish this wave'; }
+      else { t1 = 'Wave ' + G.wave; short = 'WAVE ' + G.wave; t2 = 'fog rolling in'; }
     }
-    else { t1 = G.phase === 'victory' ? 'Victory' : 'Fog won'; }
-    setText($('t-next'), t1, 't1'); setText($('t-next2'), t2, 't2');
+    else { t1 = G.phase === 'victory' ? 'Victory' : 'Fog won'; short = G.phase === 'victory' ? 'WON' : 'END'; }
+    setText($('t-next'), short, 't1'); setText($('t-next2'), t2, 't2');
+    if (cache.nbl !== t1 + t2) { cache.nbl = t1 + t2; nb.setAttribute('aria-label', t1 + (t2 ? ', ' + t2 : '')); }
+    setText($('v-bonus'), bonus > 0 ? '+' + bonus : '', 'bonus'); setCls($('bonus'), 'none', !(bonus > 0), 'bonusn');
     if (cache.nd !== !can) { cache.nd = !can; nb.disabled = !can; }
     setCls(nb, 'pulse', tut.on && tut.key === 'play' && can, 'nbp');
     updatePanel(G);
@@ -314,7 +394,7 @@
   UI.callWave = function () {
     var G = App.G;
     if (!G || (G.phase !== 'prep' && !LC.canCallEarly(G)) || App.ui.paused) return;
-    if (G.phase === 'prep' && G.wave === 0 && !G.towers.length) { UI.toast('Build a tower first: tap a card, then a glowing tile', 'warn', 2200); return; }
+    if (G.phase === 'prep' && G.wave === 0 && !G.towers.length) { UI.toast('Build a tower first: tap a glowing tile', 'warn', 2200); return; }
     if (LC.startWave(G)) {
       G._wl = G.lives; (G.waves[G.wave] || []).forEach(function (g) { LCS.data.seen['pv-' + g[0]] = true; }); cache.pvk = null;
       track('wave_start', { mode: runMode(G), night: G.night || 0, wave: G.wave, lives: G.lives, shells: G.shells, tide: G.tide });
@@ -323,7 +403,7 @@
       if (tut.key === 'build' || tut.key === 'play') tut.key = null;
       App.ui.hint = null;
       UI.big('Wave ' + G.wave);
-      App.ui.selected = null; App.ui.placing = null;
+      App.ui.selected = null; App.ui.placing = null; UI.closeRing(); App.ui.burstArmed = false;
     }
   };
   function reasonMsg(res) {
@@ -363,15 +443,6 @@
       UI.toast(reasonMsg(res), 'warn', 1400); LCA.play('tap');
     }
   };
-  function chooseCard(type) {
-    App.ui.hauling = null;
-    var G = App.G, ui = App.ui;
-    ui.selected = null; ui.lensOpen = false;
-    ui.placing = ui.placing === type ? null : type;
-    LCA.play('tap');
-    if (ui.placing && G.shells < LC.towerCost(G, type)) UI.toast('Not enough shells yet', 'warn', 1400);
-  }
-
   // ---------- campaign progress ----------
   var Camp = UI.camp = {
     c: function () { return LCS.data.campaign; },
@@ -402,7 +473,7 @@
 
   // ---------- tutorial ----------
   var TUT = {
-    1: ['Tap a tower, then a glowing tile to build.', 'build'],
+    1: ['Tap a glowing tile to build a tower.', 'build'],
     2: ['Tap your tower to upgrade it.', 'upgrade'],
     3: ['Tap the sea to flash the lighthouse beam. It slows fog and reveals hidden sprites. Two charges, they come back.', 'beam'],
     4: ['High tide! The fog takes the sea lane. Sand towers get waterlogged and fire slower.', 'tide'],
@@ -417,7 +488,7 @@
   function showBubbleNow(text, key) {
     var b = $('bubble'); $('bubble-t').textContent = text; b.classList.add('show'); tut.key = key; document.body.classList.add('bub');
     b.classList.toggle('low', key === 'build' || key === 'play' || key === 'upgrade'); // keep the top rows free while building
-    App.ui.hint = key === 'upgrade' ? 'tower' : key === 'beam' ? 'beam' : null;
+    App.ui.hint = key === 'upgrade' ? 'tower' : key === 'beam' ? 'beam' : key === 'build' ? 'build' : null;
     if (App.G) App.G.countdownHold = true;
   }
   UI.hideBubble = function () {
@@ -522,7 +593,7 @@
 
   // ---------- overlays ----------
   function overlay(html, cls) {
-    var o = $('overlay'); o.innerHTML = html; o.classList.add('show'); o.className = 'show' + (cls ? ' ' + cls : '');
+    var o = $('overlay'); UI.closeRing(); App.ui.burstArmed = false; o.innerHTML = html; o.classList.add('show'); o.className = 'show' + (cls ? ' ' + cls : '');
     App.ui.overlayOpen = true; document.body.classList.add('ovl'); // the hint bubble waits behind overlays
   }
   UI.closeOverlay = function () {
@@ -887,7 +958,7 @@
     LCR.beamRGB = Camp.won(10) ? '190,224,255' : null; // Night 10 reward: moonlight lamp
     UI.closeOverlay(); UI.messagesReset(); UI.hideBubble(); $('tops').querySelectorAll('.pill').forEach(function (n) { n.remove(); });
     cache = {}; tut.on = tutorial; tut.key = null;
-    buildShop();
+    UI.closeRing(); ui.burstArmed = false;
     $('pvg').textContent = G.night && !daily && !storm && !endless ? '\u2605 ' + LC.challengeText(G.night) : ''; // the third-star goal, always in view
     if (opts.quiet) return;
     if (endless) UI.toast('Endless Long Night: the waves never stop. How far can you go?', 'tide', 3600);
@@ -955,12 +1026,20 @@
       // a tap on a doused tower mid-wave is a Flash over it (that is how it relights), not a tower panel
       if (d.tower && G.towers.indexOf(d.tower) >= 0 && d.tower.doused > G.t && G.phase === 'wave' && G.ab.charges >= 1) { ui.selected = null; flashAt({ tx: d.tower.x, ty: d.tower.y }); return; }
       if (d.tower && G.towers.indexOf(d.tower) >= 0) {
+        UI.closeRing(); ui.burstArmed = false;
         ui.selected = d.tower; ui.placing = null; ui.lensOpen = false; LCA.play('tap');
         if (tut.key === 'upgrade') { /* keep bubble until upgrade */ }
       } else {
-        // a tap that only closes a panel never fires, and neither does a tap with no fog on the board
-        var closing = !!ui.selected || ui.lensOpen; ui.selected = null;
-        if (!d.tower && !closing && G.enemies.length) flashAt(p);
+        // a tap that only closes a panel or the build ring never fires; a tap on an empty buildable tile opens the ring,
+        // unless the Burst is armed or fog is right there to burst
+        var closing = !!ui.selected || ui.lensOpen || !!ui.ring; ui.selected = null;
+        if (ui.ring) { UI.closeRing(); LCA.play('tap'); return; }
+        if (ui.burstArmed) { ui.burstArmed = false; flashAt(p); return; }
+        if (!d.tower && !closing) {
+          var burstable = G.phase === 'wave' && G.ab.charges >= 1 && fogNear(G, p.tx, p.ty, (G.fl ? G.fl.r : 1.3) + 0.7);
+          if (!burstable && ringBuildable(G, p.c, p.r)) UI.openRing(p.c, p.r);
+          else if (G.enemies.length) flashAt(p);
+        }
       }
     }
     cv.addEventListener('pointerup', function (ev) { up(ev, false); });
@@ -1069,9 +1148,20 @@ html += '<div class="brs" id="lo">';
     LCA.setMuted(!!LCS.data.muted);
     LCA.setMusic(!LCS.data.musicOff);
     LCA.hapticsOn = LCS.data.haptics === undefined ? LCA.inApp() : !!LCS.data.haptics;
-    $('shop').addEventListener('click', function (ev) {
-      var el = ev.target.closest ? ev.target.closest('.card') : null;
-      if (el) chooseCard(el.getAttribute('data-type'));
+    var rg = $('ring');
+    rg.addEventListener('click', function (ev) {
+      var el = ev.target.closest ? ev.target.closest('.rb') : null;
+      if (el) ringPick(el.getAttribute('data-type'));
+    });
+    ['pointerover', 'pointerdown'].forEach(function (n) { rg.addEventListener(n, function (ev) { var el = ev.target.closest ? ev.target.closest('.rb') : null; if (el) ringPreview(el.getAttribute('data-type')); }); });
+    ['pointerout', 'pointerup', 'pointercancel'].forEach(function (n) { rg.addEventListener(n, function () { ringPreview(null); }); });
+    rg.addEventListener('pointerdown', function (ev) { LCA.unlock(); ev.stopPropagation(); });
+    $('beamwrap').addEventListener('click', function () {
+      var G = App.G, ui = App.ui; LCA.unlock();
+      if (G.phase !== 'wave' && G.phase !== 'prep') return;
+      if (G.ab.charges < 1) { UI.toast('Burst is recharging', 'warn', 1200); return; }
+      UI.closeRing(); ui.selected = null; ui.burstArmed = !ui.burstArmed; LCA.play('tap');
+      if (ui.burstArmed) UI.toast('Tap the board to burst the light', null, 1400);
     });
     $('b-next').addEventListener('click', function () { LCA.unlock(); UI.callWave(); });
     $('b-up').addEventListener('click', function () {
@@ -1093,9 +1183,8 @@ html += '<div class="brs" id="lo">';
     $('b-lens').addEventListener('click', function () { if (LC.buyLens(App.G)) cache.lkey = null; });
     $('b-lx').addEventListener('click', function () { openLens(false); });
     $('b-x').addEventListener('click', function () { App.ui.selected = null; LCA.play('tap'); });
-    $('b-pause').addEventListener('click', function () { LCA.unlock(); App.ui.paused = !App.ui.paused; LCA.play('tap'); });
+    $('b-pause').addEventListener('click', function () { LCA.unlock(); LCA.play('tap'); showMenu(); });
     $('b-fast').addEventListener('click', function () { LCA.unlock(); App.ui.speed = App.ui.speed === 1 ? 2 : 1; LCA.play('tap'); });
-    $('b-menu').addEventListener('click', function () { LCA.unlock(); showMenu(); });
     $('bubble').addEventListener('click', function () {
       if (tut.key === 'play') return;
       UI.hideBubble();
@@ -1104,5 +1193,4 @@ html += '<div class="brs" id="lo">';
     $('overlay').addEventListener('pointerdown', function (e) { LCA.unlock(); });
   };
 
-  UI.buildShop = buildShop;
 })(window);

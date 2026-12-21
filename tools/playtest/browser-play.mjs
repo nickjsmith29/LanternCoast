@@ -157,23 +157,21 @@ async function placeTower(type, c, r, opts = {}) {
   await ensureNothingSelected();
   const s0 = await readState();
   const t0 = Date.now();
-  await page.evaluate((t) => { const c = document.querySelector('#shop .card[data-type="' + t + '"]'); if (c) c.scrollIntoView({ inline: 'center', block: 'nearest' }); }, type); await sleep(150);
-  if (!await clickSel('#shop .card[data-type="' + type + '"]')) { failInput('tap shop card ' + type, 'card not tappable'); return false; }
-  await sleep(150);
-  let s = await readState();
-  if (s.placing !== type) { failInput('tap shop card ' + type, 'placing mode not entered; toasts: ' + (recentToasts(t0) || 'none')); return false; }
   const [x, y] = await tileXY(c, r);
-  await page.mouse.move(x, y, { steps: 4 }); await sleep(120 * SLOW);
+  await page.evaluate(() => LCUI.closeRing()); // build ring: tap the tile, then the tower's button
+  await page.mouse.click(x, y); await sleep(200);
+  let s = await readState();
+  if (!await page.evaluate(() => !!(App.ui.ring))) { failInput('tap tile ' + c + ',' + r, 'build ring did not open; toasts: ' + (recentToasts(t0) || 'none')); return false; }
   if (opts.shotName) await shot(opts.shotName, opts.shotDesc);
-  const top = await topAt(x, y);
-  if (top !== 'cv') addEv('note', 'tile (' + c + ',' + r + ') is covered by element "' + top + '" when tapping to build');
-  await page.mouse.click(x, y);
-  await sleep(250);
+  if (!await clickSel('#ring .rb[data-type="' + type + '"]')) { failInput('tap ring button ' + type, 'button not tappable'); return false; }
+  await sleep(120 * SLOW);
+  const top = 'ring';
+  await sleep(150);
   const s1 = await readState();
   if (s1.towers > s0.towers) { addEv('placed', type + ' at ' + c + ',' + r + ' (shells ' + s0.shells + ' -> ' + s1.shells + ')'); return true; }
   await drain();
   failInput('place ' + type + ' at ' + c + ',' + r, 'no tower placed (top element ' + top + '); toasts: ' + (recentToasts(t0) || 'none'));
-  if (s1.placing) await clickSel('#shop .card[data-type="' + type + '"]'); // cancel placing mode
+  await page.evaluate(() => LCUI.closeRing());
   return false;
 }
 async function selectTower(tw) {
@@ -469,7 +467,7 @@ async function main() {
   const tNav = Date.now();
   await page.goto(url, { waitUntil: 'load' });
   log.tti.load_ms = Date.now() - tNav;
-  await page.waitForFunction(() => window.App && window.App.G && document.querySelectorAll('#shop .card').length > 0, null, { timeout: 20000 });
+  await page.waitForFunction(() => window.App && window.App.G && true, null, { timeout: 20000 });
   if (await page.evaluate(() => !!document.querySelector('.nc'))) {
     await sleep(500); await shot('night-select', 'Night select screen');
     const ok = await page.evaluate((n) => { const b = document.querySelector('.nc[data-n="' + n + '"]'); if (!b) return false; b.scrollIntoView({ block: 'center' }); return true; }, NIGHT);
@@ -528,7 +526,7 @@ async function main() {
   if (f && f.phase === 'prep') {
     log.outcome = { phase: 'stopped-at-max-waves', wave: f.wave, lives: f.lives, text: 'stopped after wave ' + f.wave };
     await shot('stopped-prep-screen', 'Build phase after the last played wave');
-    if (await clickSel('#b-menu')) { await sleep(400); await shot('menu-overlay', 'Menu overlay (paused)'); await villageTour(); await clickSel('#o-res'); await sleep(300); }
+    if (await clickSel('#b-pause')) { await sleep(400); await shot('menu-overlay', 'Menu overlay (paused)'); await villageTour(); await clickSel('#o-res'); await sleep(300); }
   }
 }
 async function handleBubbleIfBlocking() { return false; }

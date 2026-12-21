@@ -3,17 +3,19 @@
   'use strict';
   var LCA = root.LCA, LC = root.LC, LCR = root.LCR, LCArt = root.LCArt, UI = root.LCUI, App = root.App;
   var $ = function (id) { return document.getElementById(id); };
-  var RAIL_MIN = 54, RAIL_MAX = 72; // side rails (HUD on the left, wave strip and tower tray on the right); tiles are at least 40 px at 750x342
+  var RAIL_MIN = 58, RAIL_MAX = 72; // side rails (pause, speed, Bell and Burst on the left; stats and the wave button on the right); tiles are about 40 px at 750x342
   var last = 0, acc = 0, STEP = 1 / 60, rotating = false;
 
   // Landscape board: T = min(width / COLS, height / ROWS) once the two rails have taken their share.
   function layout() {
     var vw = root.innerWidth, vh = root.innerHeight;
-    var app = $('app'), fit = LCR.fit(vw - 2 * RAIL_MIN, vh);
-    var T = fit.T, rail = Math.max(RAIL_MIN, Math.min(RAIL_MAX, Math.floor((vw - fit.bw) / 2)));
+    var app = $('app'), k = Math.max(1, Math.min(1.12, vh / 390)), railMin = Math.round(RAIL_MIN * k); // HUD buttons grow a little on bigger phones, and so do the rails
+    var fit = LCR.fit(vw - 2 * railMin, vh);
+    var T = fit.T, rail = Math.max(railMin, Math.min(RAIL_MAX, Math.floor((vw - fit.bw) / 2)));
     var st = app.style;
     st.height = vh + 'px'; st.width = Math.min(vw, fit.bw + 2 * rail) + 'px';
     st.setProperty('--rail', rail + 'px'); st.setProperty('--bw', fit.bw + 'px'); st.setProperty('--bh', fit.bh + 'px');
+    st.setProperty('--k', k.toFixed(3));
     st.setProperty('--oy', Math.max(0, Math.floor((vh - fit.bh) / 2)) + 'px');
     $('stage').style.width = fit.bw + 'px'; $('stage').style.height = fit.bh + 'px';
     LCR.resize(T, root.devicePixelRatio || 1);

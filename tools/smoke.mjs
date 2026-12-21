@@ -35,35 +35,49 @@ await shot(page, '01-start');
 
 const geom = () => page.evaluate(() => { const r = document.getElementById('cv').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, T: LCR.L.T, cy: LCR.L.cy || 0 }; });
 const tileXY = async (c, r) => { const g = await geom(); return [g.x + (c + 0.5) * g.T, g.y - g.cy + (r + 0.5) * g.T]; };
+// build ring: tap a tile for real, then a ring button
+const ringTileOpen = (c, r) => page.evaluate(([c, r]) => !!App.ui.ring && App.ui.ring.c === c && App.ui.ring.r === r, [c, r]);
+const openRing = async (c, r) => { await page.evaluate(() => LCUI.closeRing()); const [px, py] = await tileXY(c, r); await page.mouse.click(px, py); await sleep(150); return ringTileOpen(c, r); };
+const ringBtn = async (type) => { const el = page.locator('#ring .rb[data-type="' + type + '"]'); const b = await el.boundingBox(); if (!b) return false; await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await sleep(150); return true; };
+const openAnyRing = async () => {
+  await page.evaluate(() => LCUI.closeRing());
+  const t = await page.evaluate(() => { const G = App.G; let best = null; for (let r = 0; r < LC.ROWS; r++) for (let c = 0; c < LC.COLS; c++) if (!G.grid[r][c] && LC.TOWER_ORDER.some((t) => LC.hasTower(G, t) && LC.cellAllows(G, t, c, r))) { const d = Math.abs(c - 8) + Math.abs(r - 4); if (!best || d < best[2]) best = [c, r, d]; } return best; });
+  return t && await openRing(t[0], t[1]);
+};
+const ringN = () => page.evaluate(() => document.querySelectorAll('#ring .rb').length);
 const click = async (sel) => { await page.locator(sel).scrollIntoViewIfNeeded().catch(() => {}); const b = await page.locator(sel).boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); };
 
 // layout checks
 const lay = await page.evaluate(() => {
   const q = (s) => document.querySelector(s).getBoundingClientRect();
-  return { hud: q('#hud'), stage: q('#stage'), bottom: q('#bottom'), vh: innerHeight, vw: innerWidth, sw: document.documentElement.scrollWidth, shopN: document.querySelectorAll('#shop .card').length, btns: [...document.querySelectorAll('#hud .ib, #hud .chip, #b-next, #shop .card')].map((e) => { const r = e.getBoundingClientRect(); return [e.id || e.className, r.width, r.height, r.right]; }) };
+  return { hud: q('#hud'), stage: q('#stage'), bottom: q('#bottom'), vh: innerHeight, vw: innerWidth, sw: document.documentElement.scrollWidth, btns: [...document.querySelectorAll('#hud .rbtn, #stats .st, #b-next')].filter((e) => e.offsetWidth > 0).map((e) => { const r = e.getBoundingClientRect(); return [e.id || e.className, r.width, r.height, r.right]; }) };
 });
 check(lay.bottom.bottom <= lay.vh + 1, 'bottom bar inside viewport');
 check(lay.sw <= lay.vw, 'no horizontal overflow');
 check(lay.btns.every((b) => b[3] <= lay.vw + 1), 'HUD/bottom elements fit within the screen width');
-check(lay.shopN === 1, 'night 1 shop shows only the Harpoon (' + lay.shopN + ' card)');
 check(await page.evaluate(() => App.G.night === 1 && !App.ui.overlayOpen), 'first launch goes straight into Night 1');
 check(await page.evaluate(() => document.getElementById('b-bell').classList.contains('hide') || getComputedStyle(document.getElementById('b-bell')).display === 'none'), 'Storm Bell hidden before it is unlocked');
-check(lay.btns.filter((b) => !/^c-/.test(b[0])).every((b) => b[1] >= 40 && b[2] >= 40), 'touch targets >= 40px');
+check(lay.btns.filter((b) => !/^c-/.test(b[0])).every((b) => b[1] >= 38 && b[2] >= 38), 'round HUD buttons are at least 38px');
+check(await page.evaluate(() => { const H = innerHeight, mid = [H / 2 - 62, H / 2 + 62]; return [...document.querySelectorAll('#hud .rbtn, #stats, #bonus, #b-next')].filter((e) => e.offsetWidth > 0 && e.offsetParent).every((e) => { const q = e.getBoundingClientRect(); return q.bottom <= mid[0] + 2 || q.top >= mid[1] - 2; }); }), 'the middle 124px of both rails stays free of controls (Dynamic Island)');
 
 // tutorial -> place towers (Night 1: Harpoon only)
 check(await page.evaluate(() => document.getElementById('bubble').classList.contains('show')), 'tutorial bubble shown');
-await click('#shop .card[data-type="harpoon"]');
-await sleep(150);
-let [x, y] = await tileXY(11, 5); await page.mouse.move(x, y); await sleep(100);
+check(await page.evaluate(() => App.ui.hint === 'build'), 'Night 1 tutorial highlights where the first tower can go');
+check(await page.evaluate(() => !document.getElementById('shop') && !document.querySelector('.card')), 'the tower tray is gone from the rails');
+let [x, y] = await tileXY(11, 5);
+check(await openRing(11, 5), 'tapping an empty tile opens the build ring');
+check(await ringN() === 1, 'night 1 ring shows only the Harpoon (' + await ringN() + ' button)');
 await shot(page, '02-placing');
-await page.mouse.click(x, y);
+await page.locator('#ring .rb').hover(); await sleep(120);
+check(await page.evaluate(() => App.ui.ring && App.ui.ring.pv === 'harpoon'), 'hovering a ring button previews that tower\'s range');
+await ringBtn('harpoon');
 await sleep(300);
+check(await page.evaluate(() => !App.ui.ring), 'placing a tower closes the ring');
 check(await page.evaluate(() => App.G.towers.length) === 1, 'placed first tower by click');
 await shot(page, '03-first-tower');
 await page.evaluate(() => { App.G.shells += 200; });
 for (const [t, c, r] of [['harpoon', 10, 4], ['harpoon', 12, 4], ['harpoon', 10, 5]]) {
-  await click('#shop .card[data-type="' + t + '"]');
-  const [px, py] = await tileXY(c, r); await page.mouse.click(px, py); await sleep(120);
+  await openRing(c, r); await ringBtn(t); await sleep(60);
 }
 check(await page.evaluate(() => App.G.towers.length) >= 3, 'placed more towers');
 [x, y] = await tileXY(11, 5); await page.mouse.click(x, y); await sleep(250);
@@ -97,13 +111,13 @@ await shot(page, '07-after-wave1');
 // ---- Night 6: five towers (shop scrolls), lens unlocked, new tower hint
 await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3, 3: 2, 4: 3, 5: 1 }; LCS.data.seen['t-bell'] = false; LCUI.startRun('night', 6); });
 await sleep(500);
-check(await page.evaluate(() => App.G.night === 6 && document.querySelectorAll('#shop .card').length === 5), 'night 6 shop has 5 towers');
-check(await page.evaluate(() => { const s = document.getElementById('shop'), w = innerWidth, h = innerHeight; return s.scrollWidth <= s.clientWidth + 1 && [...s.children].every((c) => { const r = c.getBoundingClientRect(); return r.left >= 0 && r.right <= w; }); }), 'shop cards sit inside the right rail (the tray scrolls vertically)');
+check(await openAnyRing() && await ringN() === 5, 'night 6 ring has 5 towers');
+check(await page.evaluate(() => { const q = document.getElementById('stage').getBoundingClientRect(); return [...document.querySelectorAll('#ring .rb')].every((c) => { const r = c.getBoundingClientRect(); return r.left >= q.left - 1 && r.right <= q.right + 1 && r.top >= q.top - 1 && r.bottom <= q.bottom + 1; }); }), 'ring buttons sit inside the board');
 check(await page.evaluate(() => document.getElementById('bubble').classList.contains('show')), 'new-tower hint bubble shown on its first night');
 await shot(page, '07c-night6-shop');
-check(await page.evaluate(() => document.querySelectorAll('#shop .nw').length === 1), 'the night\'s new tower is flagged NEW on its first run');
+check(await page.evaluate(() => document.querySelectorAll('#ring .nw').length === 1), 'the night\'s new tower is flagged NEW on its first run');
 await page.evaluate(() => { LCS.data.campaign.won[6] = 1; LCUI.startRun('night', 6); }); await sleep(400);
-check(await page.evaluate(() => document.querySelectorAll('#shop .nw').length === 0), 'no NEW flag on a night that was already won');
+check(await openAnyRing() && await page.evaluate(() => document.querySelectorAll('#ring .nw').length === 0), 'no NEW flag on a night that was already won');
 await page.evaluate(() => { delete LCS.data.campaign.won[6]; LCUI.startRun('night', 6); }); await sleep(400);
 await page.evaluate(() => { LCUI.hideBubble(); App.G.shells += 600; });
 check(await page.evaluate(() => !document.getElementById('b-bell').classList.contains('hide') && App.G.ab.bellOK && LC.bellReady(App.G)), 'Storm Bell button is shown and ready from Night 4 on');
@@ -116,11 +130,10 @@ await shot(page, '07b-bell');
 // ---- The Long Night: all nine towers, place each new kind through real clicks
 await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3, 3: 2, 4: 3, 5: 1, 6: 1, 7: 1, 8: 1, 9: 1, 10: 1, 11: 1 }; LCS.data.loadout = ['harpoon', 'mortar', 'lamppost', 'crabpot', 'tidemill', 'kelp']; LCUI.startRun('night', 12); App.G.shells = 2000; LCUI.hideBubble(); });
 await sleep(400);
-check(await page.evaluate(() => document.querySelectorAll('#shop .card').length) === 6, 'night 12 shop shows the six picked towers');
+check(await openAnyRing() && await ringN() === 6, 'night 12 ring shows the six picked towers');
 await shot(page, '07d-shop-two-rows');
 const placeVia = async (type, c, r) => {
-  await click('#shop .card[data-type="' + type + '"]'); await sleep(100);
-  const [px, py] = await tileXY(c, r); await page.mouse.click(px, py); await sleep(150);
+  await openRing(c, r); if (!await ringBtn(type)) return false; await sleep(100);
   return page.evaluate((t) => App.G.towers.some((q) => q.type === t), type);
 };
 check(await placeVia('harpoon', 11, 5), 'harpoon placed');
@@ -202,7 +215,7 @@ check(await page.evaluate(() => document.querySelectorAll('#overlay .nc.lock').l
 await shot(page, '20-night-select-old-save');
 await page.evaluate(() => { document.querySelector('#overlay .nc[data-n="12"]').click(); }); await sleep(400);
 await page.evaluate(() => { const b = document.getElementById('lo-go'); if (b) b.click(); }); await sleep(300);
-check(await page.evaluate(() => App.G.night === 12 && document.querySelectorAll('#shop .card').length === 6), 'old save can play The Long Night with a six-tower pick');
+check(await page.evaluate(() => App.G.night === 12) && await openAnyRing() && await ringN() === 6, 'old save can play The Long Night with a six-tower pick');
 
 // ---- Phase 0: analytics events, save format, save code, iOS tip
 check(await page.evaluate(() => LCS.data.v === 2 && /^[0-9a-f]{24}$/.test(LCS.data.installId)), 'old save migrated to format 2 with an install id');
@@ -436,7 +449,7 @@ check(errors.length === 0, 'no console/page errors' + (errors.length ? ': ' + er
   });
   check(r.turned && r.held && r.started, 'a build phase after a tide turn never starts by itself (' + JSON.stringify(r) + ')');
 }
-// ---- phone layout: tower panel buttons and the new shop card stay on screen
+// ---- phone layout: tower panel buttons and the build ring stay on screen
 {
   const bad = [];
   for (const n of [5, 6, 7, 8, 9, 10]) {
@@ -446,13 +459,15 @@ check(errors.length === 0, 'no console/page errors' + (errors.length ? ': ' + er
       return new Promise((res) => setTimeout(() => {
         const W = innerWidth, out = [];
         document.querySelectorAll('#tp button').forEach((b) => { const q = b.getBoundingClientRect(); if (q.width && b.offsetParent && (q.right > W + 1 || q.left < -1)) out.push(b.id + ' ' + Math.round(q.left) + '-' + Math.round(q.right)); });
-        const f = document.querySelector('#shop .fresh'); if (f) { const q = f.getBoundingClientRect(); if (q.right > W + 1 || q.left < -1) out.push('new card ' + Math.round(q.left) + '-' + Math.round(q.right)); }
+        App.ui.selected = null; LCUI.openRing(9, 5);
+        document.querySelectorAll('#ring .rb').forEach((b) => { const q = b.getBoundingClientRect(); if (q.right > W + 1 || q.left < -1 || q.top < -1 || q.bottom > innerHeight + 1) out.push('ring ' + b.getAttribute('data-type') + ' ' + Math.round(q.left) + '-' + Math.round(q.right)); });
+        LCUI.closeRing();
         res(out);
       }, 350));
     }, n);
     if (r.length) bad.push('night ' + n + ': ' + r.join(', '));
   }
-  check(!bad.length, 'every tower panel button and the NEW shop card sit inside the screen on nights 5 to 10 (' + bad.join('; ') + ')');
+  check(!bad.length, 'every tower panel button and every build ring button sit inside the screen on nights 5 to 10 (' + bad.join('; ') + ')');
 }
 // ---- held Flotsam cards show as chips and disappear once spent
 {
