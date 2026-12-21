@@ -3,12 +3,13 @@
   'use strict';
   var LCA = root.LCA, LC = root.LC, LCR = root.LCR, LCArt = root.LCArt, UI = root.LCUI, App = root.App;
   var $ = function (id) { return document.getElementById(id); };
+  var CHROME = 138; // HUD 42 + bottom bar (strip 40 + tray 46 + padding)
   var last = 0, acc = 0, STEP = 1 / 60;
 
   function layout() {
     var vw = root.innerWidth, vh = root.innerHeight;
     var app = $('app'), appW = Math.min(520, vw);
-    var fit = LCR.fit(appW, vh - 48 - 112);
+    var fit = LCR.fit(appW, vh - CHROME);
     var T = fit.T;
     app.style.height = vh + 'px';
     app.style.width = Math.min(vw, Math.max(T * LC.COLS, Math.min(appW, 380))) + 'px';

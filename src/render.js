@@ -75,7 +75,7 @@
   }
 
   var L = { T: 32, dpr: 1, bw: 0, bh: 0, w: 0, h: 0 };
-  var cv, ctx, night, nctx;
+  var cv, ctx, night, nctx, glowC, gctx, vigC, nsc = 1;
   var parts = [], fxs = [], texts = [];
   var lastNow = 0;
   var lightS, warmS, coolS;
@@ -145,24 +145,31 @@
 
   var R = { L: L, Art: Art, ASSETS: ASSETS };
 
-  R.init = function (canvas) { cv = canvas; ctx = cv.getContext('2d'); night = document.createElement('canvas'); nctx = night.getContext('2d'); };
+  R.init = function (canvas) { cv = canvas; ctx = cv.getContext('2d'); night = document.createElement('canvas'); nctx = night.getContext('2d'); glowC = document.createElement('canvas'); gctx = glowC.getContext('2d'); };
 
   // The board is drawn in full board coordinates (terrain cache, sim, night layer) but the canvas is a cropped view:
   // the top CROP rows (decorative deep water, fog spawns above it at y=-1) are scrolled off. L.cy is the crop in css px.
-  var CROP = 0.75;
-  R.CROP = CROP;
+  var CROP = 1.0, TUCK = 0.12; // TUCK: the bottom of the last row slides under the bottom bar (nothing interactive lives there)
+  R.CROP = CROP; R.TUCK = TUCK;
   // Choose tile size for given available box. Returns {T, bw, bh}; bh is the visible (cropped) height. Width is preferred.
   R.fit = function (availW, availH) {
-    var T = Math.max(20, Math.min(Math.floor(availW / COLS), Math.floor(availH / (ROWS - CROP))));
-    return { T: T, bw: T * COLS, bh: Math.round(T * (ROWS - CROP)) };
+    var Tw = Math.max(20, Math.floor(availW / COLS)), T = Tw, tuck = 0;
+    for (; T > 20; T--) { tuck = Math.max(0, ROWS - CROP - availH / T); if (tuck <= TUCK) break; }
+    tuck = Math.min(TUCK, Math.max(0, ROWS - CROP - availH / T));
+    var cut = Math.ceil(tuck * T - 1e-6);
+    R.tuck = cut;
+    return { T: T, bw: T * COLS, bh: T * ROWS - Math.round(CROP * T) - cut };
   };
   R.resize = function (T, dpr) {
     dpr = Math.min(2, dpr || 1);
     L.T = T; L.dpr = dpr; L.bw = T * COLS; L.bh = T * ROWS;
-    L.cy = Math.round(CROP * T); L.vh = L.bh - L.cy; L.crop = CROP;
+    L.cy = Math.round(CROP * T); L.vh = L.bh - L.cy - (R.tuck || 0); L.crop = CROP;
     cv.width = L.bw * dpr; cv.height = L.vh * dpr;
     cv.style.width = L.bw + 'px'; cv.style.height = L.vh + 'px';
-    night.width = L.bw * dpr; night.height = L.bh * dpr;
+    // the night mask and the additive glow layer are soft, so they live at about half resolution and cover only the visible rows
+    nsc = 0.5;
+    night.width = glowC.width = Math.round(L.bw * nsc); night.height = glowC.height = Math.round(L.vh * nsc);
+    vigC = null;
     if (Art.T !== T || Art.dpr !== dpr) buildSprites(T, dpr);
     LCTerrain.invalidate();
   };
@@ -475,13 +482,23 @@
   function lflick(i, now) { return 0.94 + 0.06 * Math.sin(now * 9 + i * 2.3) * Math.sin(now * 2.3 + i * 1.7); }
   function kickAmt(t, now) { var ka = t._k0 != null ? (now - t._k0) / 0.35 : 1; return ka >= 0 && ka < 1 ? 1 - ka : 0; }
 
+  function vignette() {
+    if (!vigC) {
+      vigC = mk(Math.max(2, Math.round(L.bw / 4)), Math.max(2, Math.round(L.vh / 4)));
+      var vx = vigC.getContext('2d'), vw = vigC.width, vhh = vigC.height;
+      var vg = vx.createRadialGradient(vw / 2, vhh / 2, vhh * 0.35, vw / 2, vhh / 2, vhh * 0.75);
+      vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(2,5,18,0.35)');
+      vx.fillStyle = vg; vx.fillRect(0, 0, vw, vhh);
+    }
+    return vigC;
+  }
   function drawNight(G, now) {
-    var T = L.T, i, dpr = L.dpr;
+    var T = L.T, i;
     nctx.setTransform(1, 0, 0, 1, 0, 0);
     nctx.globalCompositeOperation = 'source-over'; nctx.globalAlpha = 1;
     nctx.clearRect(0, 0, night.width, night.height);
     nctx.fillStyle = 'rgba(4,9,30,0.6)'; nctx.fillRect(0, 0, night.width, night.height);
-    nctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    nctx.setTransform(nsc, 0, 0, nsc, 0, -L.cy * nsc);
     nctx.globalCompositeOperation = 'destination-out';
     var fl = 1 + 0.03 * Math.sin(now * 3.1);
     var lp = LC.LAMP_POS;
@@ -500,29 +517,33 @@
     }
     nctx.globalAlpha = 1;
     nctx.globalCompositeOperation = 'source-over';
-    ctx.drawImage(night, 0, 0, L.bw, L.bh);
+    nctx.setTransform(1, 0, 0, 1, 0, 0); nctx.drawImage(vignette(), 0, 0, night.width, night.height); // the edge vignette rides in the night layer: one fewer full-board pass
+    ctx.drawImage(night, 0, L.cy, L.bw, L.vh);
   }
 
   function drawGlowAdds(G, now) {
     var T = L.T, i, lp = LC.LAMP_POS;
-    ctx.globalCompositeOperation = 'lighter';
+    gctx.setTransform(1, 0, 0, 1, 0, 0); gctx.globalCompositeOperation = 'source-over'; gctx.globalAlpha = 1; gctx.clearRect(0, 0, glowC.width, glowC.height);
+    gctx.setTransform(nsc, 0, 0, nsc, 0, -L.cy * nsc);
+    gctx.globalCompositeOperation = 'lighter';
     var hot = G.beam.on ? 1 : 0.6;
-    ctx.globalAlpha = 0.9 * hot; ctx.drawImage(warmS, lp.x * T - T * 3.2, lp.y * T - T * 3.2, T * 6.4, T * 6.4);
-    ctx.globalAlpha = 0.55;
+    gctx.globalAlpha = 0.9 * hot; gctx.drawImage(warmS, lp.x * T - T * 3.2, lp.y * T - T * 3.2, T * 6.4, T * 6.4);
+    gctx.globalAlpha = 0.55;
     for (i = 0; i < LC.HOUSES.length; i++) if ((G.lit || G.meta)[LC.HOUSE_BUILDINGS[i]]) {
       var wf = lflick(i + 11, now), hx = LC.HOUSES[i][0], hy = LC.HOUSES[i][1];
-      ctx.globalAlpha = 0.5 * wf; ctx.drawImage(warmS, (hx - 0.4) * T, (hy - 0.3) * T, T * 1.8, T * 1.8);
-      ctx.globalAlpha = 0.28 + 0.22 * wf * wf; ctx.drawImage(warmS, (hx + 0.5 - 0.22) * T, (hy + 0.55 - 0.22) * T, T * 0.44, T * 0.44);
+      gctx.globalAlpha = 0.5 * wf; gctx.drawImage(warmS, (hx - 0.4) * T, (hy - 0.3) * T, T * 1.8, T * 1.8);
+      gctx.globalAlpha = 0.28 + 0.22 * wf * wf; gctx.drawImage(warmS, (hx + 0.5 - 0.22) * T, (hy + 0.55 - 0.22) * T, T * 0.44, T * 0.44);
     }
-    for (i = 0; i < LC.LAMPS.length; i++) if (G.lampLit[i]) { ctx.globalAlpha = 0.55 * lflick(i, now); ctx.drawImage(warmS, (LC.LAMPS[i][0] - 0.7) * T, (LC.LAMPS[i][1] - 0.9) * T, T * 2.4, T * 2.4); }
-    ctx.globalAlpha = 0.5;
+    for (i = 0; i < LC.LAMPS.length; i++) if (G.lampLit[i]) { gctx.globalAlpha = 0.55 * lflick(i, now); gctx.drawImage(warmS, (LC.LAMPS[i][0] - 0.7) * T, (LC.LAMPS[i][1] - 0.9) * T, T * 2.4, T * 2.4); }
+    gctx.globalAlpha = 0.5;
     for (i = 0; i < G.towers.length; i++) {
       var tw = G.towers[i], ka = kickAmt(tw, now);
-      if (tw.type === 'lamppost') { ctx.globalAlpha = 0.5 * lflick(tw.id, now); ctx.drawImage(warmS, (tw.x - 1.2) * T, (tw.y - 1.3) * T, T * 2.4, T * 2.4); }
-      else if (ka > 0.01) { ctx.globalAlpha = 0.6 * ka; ctx.drawImage(warmS, (tw.x - 0.8) * T, (tw.y - 0.9) * T, T * 1.6, T * 1.6); }
+      if (tw.type === 'lamppost') { gctx.globalAlpha = 0.5 * lflick(tw.id, now); gctx.drawImage(warmS, (tw.x - 1.2) * T, (tw.y - 1.3) * T, T * 2.4, T * 2.4); }
+      else if (ka > 0.01) { gctx.globalAlpha = 0.6 * ka; gctx.drawImage(warmS, (tw.x - 0.8) * T, (tw.y - 0.9) * T, T * 1.6, T * 1.6); }
     }
-    for (i = 0; i < lights.length; i++) { var lg = lights[i], lk = lg.t / lg.dur; if (lk < 1) { ctx.globalAlpha = 0.8 * lg.a * (1 - lk); var rr = lg.r * T * 0.55; ctx.drawImage(warmS, lg.x * T - rr, lg.y * T - rr, rr * 2, rr * 2); } }
-    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    for (i = 0; i < lights.length; i++) { var lg = lights[i], lk = lg.t / lg.dur; if (lk < 1) { gctx.globalAlpha = 0.8 * lg.a * (1 - lk); var rr = lg.r * T * 0.55; gctx.drawImage(warmS, lg.x * T - rr, lg.y * T - rr, rr * 2, rr * 2); } }
+    gctx.globalAlpha = 1; gctx.globalCompositeOperation = 'source-over';
+    ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(glowC, 0, L.cy, L.bw, L.vh); ctx.globalCompositeOperation = 'source-over';
   }
 
   // ambient life: fog wisps and sea sparkles (before night), fireflies (after)
@@ -631,8 +652,8 @@
       var big = e.d.boss;
       // glow
       ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = al * (big ? 0.7 : 0.55);
-      var gr = (big ? 2.4 : 1.0) * T;
+      ctx.globalAlpha = al * (big ? 0.75 : 0.65);
+      var gr = (big ? 2.1 : 0.8) * T;
       ctx.drawImage(coolS, x - gr, y - gr + bob, gr * 2, gr * 2);
       ctx.globalCompositeOperation = 'source-over';
       // shadow
@@ -911,7 +932,9 @@
     }
   }
 
+  var PF = null; // profiling hook: R.prof = {} collects ms per stage
   R.draw = function (G, ui, now) {
+    var _t = 0; PF = R.prof ? function (n) { if (R.profSync) ctx.getImageData(0, 0, 1, 1); var t = performance.now(); R.prof[n] = (R.prof[n] || 0) + t - _t; _t = t; } : null; if (PF) _t = performance.now();
     var dt = Math.min(0.05, Math.max(0, now - lastNow)); lastNow = now;
     if (!softBuilt) buildSoft();
     var dpr = L.dpr, T = L.T;
@@ -921,19 +944,19 @@
     ctx.setTransform(dpr, 0, 0, dpr, sx * dpr, (sy - L.cy) * dpr);
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = '#081024'; ctx.fillRect(-20, -20, L.bw + 40, L.bh + 40);
-    drawTerrain(G, now);
-    drawRoutes(G, now);
-    drawScene(G, ui, now);
-    drawAmbientLow(G, ui, now);
-    drawNight(G, now);
-    drawGlowAdds(G, now);
-    drawFireflies(G, ui, now);
+    drawTerrain(G, now); if (PF) PF('drawTerrain');
+    drawRoutes(G, now); if (PF) PF('drawRoutes');
+    drawScene(G, ui, now); if (PF) PF('drawScene');
+    drawAmbientLow(G, ui, now); if (PF) PF('drawAmbientLow');
+    drawNight(G, now); if (PF) PF('drawNight');
+    drawGlowAdds(G, now); if (PF) PF('drawGlowAdds');
+    drawFireflies(G, ui, now); if (PF) PF('drawFireflies');
     if (ui.placing) drawPlacing(G, ui, now);
-    drawBeam(G, now);
-    drawEnemies(G, now);
-    drawBanks(G, now);
-    drawProjs(G, now);
-    drawFx(ui.paused ? 0 : dt);
+    drawBeam(G, now); if (PF) PF('drawBeam');
+    drawEnemies(G, now); if (PF) PF('drawEnemies');
+    drawBanks(G, now); if (PF) PF('drawBanks');
+    drawProjs(G, now); if (PF) PF('drawProjs');
+    drawFx(ui.paused ? 0 : dt); if (PF) PF('drawFx');
     if (ui.selected) {
       var s = ui.selected;
       if (LC.towerRange(G, s) > 0.8) rangeCircle(s.x, s.y, LC.towerRange(G, s));
@@ -942,12 +965,12 @@
       ctx.strokeRect(s.c * T + 2, s.r * T + 2, T - 4, T - 4);
     }
     if (ui.hint) drawHints(G, ui, now);
+    if (PF) PF('selected+hints');
     // vignette
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    var vg = ctx.createRadialGradient(L.bw / 2, L.vh / 2, L.vh * 0.35, L.bw / 2, L.vh / 2, L.vh * 0.75);
-    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(2,5,18,0.35)');
-    ctx.fillStyle = vg; ctx.fillRect(0, 0, L.bw, L.vh);
+
     if (G.shake > 0.25 && G.phase === 'defeat') { ctx.fillStyle = 'rgba(160,20,30,0.15)'; ctx.fillRect(0, 0, L.bw, L.vh); }
+    if (PF) PF('vignette');
   };
 
   root.LCArt = Art; root.LCR = R;

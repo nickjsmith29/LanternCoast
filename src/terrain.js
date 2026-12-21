@@ -27,15 +27,15 @@
     harbor: { deep: [24, 74, 128], shallow: [50, 138, 186], land: [200, 160, 96], landHi: [237, 203, 142], landLo: [168, 131, 74], wet: [104, 76, 42],
       grass: [66, 138, 90], grassHi: [109, 186, 126], grassLo: [42, 100, 68], wetG: [22, 60, 44], sunk: [196, 176, 120],
       earth: [130, 98, 56], mortar: [50, 54, 84], stones: [[122, 128, 160], [138, 140, 170], [106, 110, 146], [152, 146, 164], [130, 118, 134]],
-      trail: [166, 126, 76], trailLo: [112, 78, 44], trailHi: [214, 178, 124], pebbles: [[170, 156, 140], [130, 118, 104]] },
+      trail: [138, 100, 58], trailLo: [84, 56, 30], trailHi: [236, 204, 150], pebbles: [[170, 156, 140], [130, 118, 104]] },
     kelp: { deep: [19, 74, 85], shallow: [45, 140, 126], land: [200, 160, 96], landHi: [237, 203, 142], landLo: [168, 131, 74], wet: [104, 76, 42],
       grass: [42, 110, 78], grassHi: [90, 168, 112], grassLo: [31, 90, 66], wetG: [16, 52, 40], sunk: [196, 176, 120],
       earth: [104, 92, 56], mortar: [34, 56, 70], stones: [[100, 132, 146], [116, 146, 154], [84, 114, 132], [128, 146, 142]],
-      trail: [166, 126, 76], trailLo: [112, 78, 44], trailHi: [214, 178, 124], pebbles: [[170, 156, 140], [130, 118, 104]] },
+      trail: [138, 100, 58], trailLo: [84, 56, 30], trailHi: [236, 204, 150], pebbles: [[170, 156, 140], [130, 118, 104]] },
     ice: { deep: [24, 74, 128], shallow: [50, 138, 186], land: [140, 190, 222], landHi: [200, 230, 248], landLo: [104, 158, 202], wet: [62, 112, 168],
       grass: [66, 138, 90], grassHi: [109, 186, 126], grassLo: [42, 100, 68], wetG: [22, 60, 44], sunk: [170, 214, 236],
       earth: [118, 100, 70], mortar: [50, 54, 84], stones: [[122, 128, 160], [138, 140, 170], [106, 110, 146], [152, 146, 164], [130, 118, 134]],
-      trail: [128, 164, 206], trailLo: [60, 92, 140], trailHi: [214, 238, 252], pebbles: [[210, 230, 244], [150, 180, 210]] }
+      trail: [104, 138, 184], trailLo: [44, 70, 118], trailHi: [236, 248, 255], pebbles: [[210, 230, 244], [150, 180, 210]] }
   };
 
   // ---------- organic outlines of a set of cells ----------
@@ -468,15 +468,32 @@
       }
       g.restore();
       // packed sand / snow trail where the low lane crosses the beach
+      g.save(); g.clip(landPath); g.lineJoin = 'round'; // soft shadow spilling onto the dry sand around the trail
+      g.strokeStyle = rgba(pal.trailLo, 0.2); g.lineWidth = T * 0.7; g.stroke(sEdge);
+      g.strokeStyle = rgba(pal.trailLo, 0.22); g.lineWidth = T * 0.36; g.stroke(sEdge);
+      g.restore();
       g.save(); g.clip(landPath); g.clip(sPoly);
       g.fillStyle = rgba(pal.trail, 1); g.fillRect(-10, -10, BW + 20, BH + 20);
       var tg = g.createLinearGradient(0, 0, 0, BH); tg.addColorStop(0, 'rgba(255,240,200,0.14)'); tg.addColorStop(1, 'rgba(60,30,10,0.1)');
       g.fillStyle = tg; g.fillRect(-10, -10, BW + 20, BH + 20);
       g.lineCap = 'round'; g.lineJoin = 'round';
       [-0.17, 0.17].forEach(function (o) {
-        g.strokeStyle = rgba(pal.trailLo, 0.22); g.lineWidth = T * 0.06; g.stroke(sPolyOff(o));
-        
+        g.strokeStyle = rgba(pal.trailLo, 0.6); g.lineWidth = T * 0.075; g.stroke(sPolyOff(o));
+        g.save(); g.translate(0, T * 0.04); g.strokeStyle = rgba(pal.trailHi, 0.22); g.lineWidth = T * 0.04; g.stroke(sPolyOff(o)); g.restore();
       });
+      // footprints: alternating left/right pairs along the lane
+      (function () {
+        var lo = RS.low, st = 0, side = 1;
+        for (var q = 1; q < lo.length - 1; q++) {
+          if (Math.hypot(lo[q].x - (lo[q - 1].x), lo[q].y - lo[q - 1].y) < 0.001) continue;
+          st += Math.hypot(lo[q].x - lo[q - 1].x, lo[q].y - lo[q - 1].y);
+          if (st < T * 0.34) continue; st = 0; side = -side;
+          var ang = Math.atan2(lo[q + 1].y - lo[q - 1].y, lo[q + 1].x - lo[q - 1].x);
+          var fx = lo[q].x + lo[q].nx * side * T * 0.09, fy = lo[q].y + lo[q].ny * side * T * 0.09;
+          g.fillStyle = rgba(pal.trailLo, 0.55); g.beginPath(); g.ellipse(fx, fy, T * 0.065, T * 0.035, ang, 0, 6.283); g.fill();
+          g.fillStyle = rgba(pal.trailHi, 0.3); g.beginPath(); g.ellipse(fx - Math.cos(ang) * T * 0.01, fy - T * 0.02, T * 0.05, T * 0.02, ang, 0, 6.283); g.fill();
+        }
+      })();
       function sPolyOff(o) {
         var pth = new Path2D();
         ['low'].forEach(function (rn) { RS[rn].forEach(function (q, i) { var x = q.x + q.nx * o * T, y = q.y + q.ny * o * T; if (i) pth.lineTo(x, y); else pth.moveTo(x, y); }); });
@@ -500,16 +517,16 @@
       g.save(); g.translate(-T * 0.02, -T * 0.035); g.strokeStyle = 'rgba(225,225,250,0.2)'; g.lineWidth = T * 0.04; g.stroke(gEdge); g.restore();
       g.restore();
       g.save(); g.clip(sPoly);
-      g.strokeStyle = rgba(pal.trailLo, 0.32); g.lineWidth = T * 0.2; g.stroke(sEdge);
-      g.strokeStyle = rgba(pal.trailLo, 0.55); g.lineWidth = T * 0.05; g.stroke(sEdge);
-      g.save(); g.translate(0, -T * 0.03); g.strokeStyle = rgba(pal.trailHi, 0.3); g.lineWidth = T * 0.035; g.stroke(sEdge); g.restore();
+      g.strokeStyle = rgba(pal.trailLo, 0.4); g.lineWidth = T * 0.2; g.stroke(sEdge);
+      g.strokeStyle = rgba(pal.trailLo, 0.75); g.lineWidth = T * 0.06; g.stroke(sEdge);
+      g.save(); g.translate(0, -T * 0.03); g.strokeStyle = rgba(pal.trailHi, 0.7); g.lineWidth = T * 0.05; g.stroke(sEdge); g.restore();
       g.restore();
       g.setLineDash([T * 0.12, T * 0.3, T * 0.05, T * 0.22]); g.lineCap = 'round';
       g.save(); g.clip(gPoly);
       g.strokeStyle = rgba(pal.grass, 0.55); g.lineWidth = T * 0.14; g.stroke(gEdge);
       g.lineDashOffset = T * 0.4; g.strokeStyle = rgba(pal.grassLo, 0.5); g.lineWidth = T * 0.09; g.stroke(gEdge); g.restore();
       g.lineDashOffset = 0;
-      g.save(); g.clip(sPoly); g.strokeStyle = rgba(pal.land, 0.5); g.lineWidth = T * 0.12; g.stroke(sEdge); g.restore();
+      g.save(); g.clip(sPoly); g.strokeStyle = rgba(pal.landHi, 0.6); g.lineWidth = T * 0.1; g.stroke(sEdge); g.restore();
       g.setLineDash([]);
       g.restore();
       // tufts and pebbles spilling over the rim
