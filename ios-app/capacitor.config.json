@@ -1,0 +1,11 @@
+{
+  "appId": "com.nickjsmith29.lanterncoast",
+  "appName": "Lantern Coast",
+  "webDir": "www",
+  "backgroundColor": "#0A1226",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#0A1226",
+    "preferredContentMode": "mobile"
+  }
+}

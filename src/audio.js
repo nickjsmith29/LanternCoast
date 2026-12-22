@@ -90,12 +90,12 @@
   A.resume = function () { try { if (unlocked && ctx && ctx.state === 'suspended') ctx.resume(); } catch (e) { /* ignore */ } };
 
   // ---- haptics: Capacitor Haptics in the apps, the Vibration API on the web. Off by default on the web, on in the apps. ----
-  var PAT = { build: 12, upgrade: [10, 40, 10], life: 70, win: [20, 50, 20, 50, 70], tap: 6 };
+  var PAT = { build: 12, upgrade: [10, 40, 10], medium: 25, life: 70, lose: [40, 60, 40], win: [20, 50, 20, 50, 70], tap: 6 };
   A.haptic = function (kind) {
     if (!A.hapticsOn) return;
     try {
       var H = root.Capacitor && root.Capacitor.Plugins && root.Capacitor.Plugins.Haptics;
-      if (H) { if (kind === 'life') H.notification({ type: 'ERROR' }); else if (kind === 'win') H.notification({ type: 'SUCCESS' }); else H.impact({ style: kind === 'upgrade' ? 'MEDIUM' : 'LIGHT' }); return; }
+      if (H) { if (kind === 'life') H.notification({ type: 'ERROR' }); else if (kind === 'lose') H.notification({ type: 'WARNING' }); else if (kind === 'win') H.notification({ type: 'SUCCESS' }); else H.impact({ style: (kind === 'upgrade' || kind === 'medium') ? 'MEDIUM' : 'LIGHT' }); return; }
       if (root.navigator && root.navigator.vibrate) root.navigator.vibrate(PAT[kind] || 10);
     } catch (e) { /* ignore */ }
   };
