@@ -617,3 +617,8 @@ html,body{width:100%}
 .nc .nmeta{flex-wrap:wrap;gap:3px 5px;min-width:0}
 .nc .nmeta .stm{margin-left:0}
 .nc .nmeta .ms{flex:0 0 auto}
+
+/* battle goal line and wave dots: enamel pills so they don't compete with the painted water */
+#pvd,#pvg{align-self:flex-start;padding:4px 9px;border-radius:999px;background:rgba(5,10,30,.66);border:1.5px solid rgba(242,182,72,.4);box-shadow:0 2px 6px rgba(0,0,0,.4)}
+#pvg{font:700 11.5px/1.2 Nunito,sans-serif;color:#ffe9b0;text-shadow:none}
+#pvd:empty,#pvg:empty{display:none}

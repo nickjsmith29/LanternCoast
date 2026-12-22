@@ -39,6 +39,16 @@
   };
 
   // ---------- organic outlines of a set of cells ----------
+  // slow two-wave drift on top of the per-edge jitter, so long straight borders bend like a painted shoreline
+  function wobble(loops, T, salt) {
+    var a = (salt % 7) * 0.9, b = (salt % 11) * 0.7;
+    return loops.map(function (pts) {
+      return pts.map(function (q) {
+        var x = q[0] / T, y = q[1] / T;
+        return [q[0] + T * (0.2 * Math.sin(y * 2.6 + a) + 0.08 * Math.sin(y * 5.3 + b)), q[1] + T * (0.2 * Math.sin(x * 2.3 + b) + 0.08 * Math.sin(x * 5.1 + a))];
+      });
+    });
+  }
   function outlines(env, isIn, jit, rounds, salt) {
     var COLS = env.COLS, ROWS = env.ROWS, T = env.L.T, edges = [], starts = {}, c, r, i, isIn0 = isIn;
     isIn = function (c, r) { return c < -1 || r < -1 || c > COLS || r > ROWS ? false : isIn0(c, r); };
@@ -181,7 +191,7 @@
         return false;
       }
       var landLoops = outlines(env, isLand, 0.125, 2, seed + 11), landPath = toPath(landLoops);
-      var grassLoops = outlines(env, isGrass, 0.3, 3, seed + 23), grassPath = toPath(grassLoops);
+      var grassLoops = wobble(outlines(env, isGrass, 0.3, 3, seed + 23), env.L.T, seed), grassPath = toPath(grassLoops);
       var roadLoops = outlines(env, laneCell, 0.022, 2, seed + 37), roadPath = toPath(roadLoops);
       var waterPath = new Path2D(); waterPath.rect(-60, -60, BW + 120, BH + 120); waterPath.addPath(landPath);
 
@@ -424,7 +434,7 @@
         var sm = RS[rn], ty = [], i, j;
         for (i = 0; i < sm.length; i++) {
           var qc = Math.floor(sm[i].x / T), qr = Math.floor(sm[i].y / T), kq = kd(qc, qr);
-          ty[i] = kq === 'G' ? 1 : ((kq === 'S' || kq === 'I') && rn === 'low') ? 2 : 0;
+          ty[i] = kq === 'G' ? 1 : (kq === 'S' || kq === 'I') && (rn === 'low' || ice) ? 2 : 0; // on the ice map the high-tide lane shows on the tidal flats too, so its dry stub reads as a causeway into the sea
         }
         cline.addPath(polyPath(sm, 0));
         for (i = 0; i < sm.length;) {
