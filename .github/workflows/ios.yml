@@ -14,9 +14,6 @@ on:
         default: false
 permissions:
   contents: read
-concurrency:
-  group: ios
-  cancel-in-progress: false
 jobs:
   build:
     runs-on: macos-15
