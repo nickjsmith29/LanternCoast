@@ -122,11 +122,11 @@
   function build(env) {
     var L = env.L, T = L.T, dpr = L.dpr, LC = env.LC, COLS = env.COLS, ROWS = env.ROWS, spr = env.spr;
     var mapId = LC.curMap(), kelp = mapId === 'kelp', ice = mapId === 'ice';
-    var pal = PAL[mapId] || PAL.harbor, seed = hashStr(mapId);
+    var pal = env.pal || PAL[mapId] || PAL.harbor, seed = hashStr(mapId);
     var low = LC.ROUTE.low.cells, high = LC.ROUTE.high.cells;
     var BW = env.BW, BH = env.BH;
     var X = env.X, Y = env.Y, Y0 = Y * T, H0 = env.H0 * T, W0 = env.W0, area = (COLS * ROWS) / (W0 * env.H0); // the board sits at cell (X, Y) of the painted area
-    function offBoard(c, r) { return c < X || r < Y || c >= X + W0 || r >= Y + env.H0; }
+    function offBoard(c, r) { return env.wild || c < X || r < Y || c >= X + W0 || r >= Y + env.H0; }
     var rockSpr = keyRock(spr['tile-rock'] || mkc(8, 8));
     var out = { key: env.key, waves: [], glints: [], rockSpr: rockSpr, bw: BW, bh: BH };
 
@@ -649,7 +649,7 @@
       if (decks) [layer.ovA, layer.ovB].forEach(function (fc) { var f = fc.getContext('2d'); f.globalCompositeOperation = 'destination-out'; f.globalAlpha = 1; f.fill(decks); }); // no foam or ripples across the planks
       return layer;
     }
-    out.low = buildLayer('low'); out.high = buildLayer('high');
+    out.low = buildLayer('low'); if (!env.still) out.high = buildLayer('high'); // a still painting only ever shows low tide
     return out;
   }
 
@@ -726,7 +726,7 @@
         g.fillStyle = rgba(dark, 1); g.beginPath(); g.moveTo(q.x, top); g.quadraticCurveTo(q.x + ww * 0.45, by - q.h * 0.16, q.x + ww, by); g.quadraticCurveTo(q.x, by + q.h * 0.07, q.x - ww, by); g.quadraticCurveTo(q.x - ww * 0.45, by - q.h * 0.16, q.x, top); g.fill();
         g.fillStyle = rgba(lite, 0.75); g.beginPath(); g.moveTo(q.x, top); g.quadraticCurveTo(q.x - ww * 0.45, by - q.h * 0.16, q.x - ww, by); g.quadraticCurveTo(q.x - ww * 0.4, by - q.h * 0.02, q.x - ww * 0.1, by - q.h * 0.04); g.fill();
       }
-      if (pal === PAL.ice) { g.fillStyle = 'rgba(232,246,255,0.8)'; g.beginPath(); g.moveTo(q.x, q.y - q.h); g.lineTo(q.x + w * 0.25, q.y - q.h * 0.82); g.lineTo(q.x - w * 0.3, q.y - q.h * 0.8); g.fill(); }
+      if (pal === PAL.ice || pal.snow) { g.fillStyle = 'rgba(232,246,255,0.8)'; g.beginPath(); g.moveTo(q.x, q.y - q.h); g.lineTo(q.x + w * 0.25, q.y - q.h * 0.82); g.lineTo(q.x - w * 0.3, q.y - q.h * 0.8); g.fill(); }
     });
   }
 
@@ -734,8 +734,9 @@
   // centreline of a route in pixels: straight runs joined by circular arcs (radius up to half a cell), sampled densely
   function routeSamples(pts, T) {
     var P = pts.map(function (p) { return [p.x * T, p.y * T]; }), out = [], step = T / 10, n = P.length, start = P[0], i, k;
+    if (pts.smooth) for (i = 1; i < n - 1; i++) { line(start, P[i]); start = P[i]; }
     function line(a, b) { var d = Math.hypot(b[0] - a[0], b[1] - a[1]), m = Math.max(1, Math.ceil(d / step)); for (var j = 0; j < m; j++) out.push({ x: a[0] + (b[0] - a[0]) * j / m, y: a[1] + (b[1] - a[1]) * j / m }); }
-    for (i = 1; i < n - 1; i++) {
+    for (i = 1; i < (pts.smooth ? 0 : n - 1); i++) { // pts.smooth: already a dense curve, only resample it
       var A = P[i - 1], C0 = P[i], B = P[i + 1];
       var l1 = Math.hypot(C0[0] - A[0], C0[1] - A[1]), l2 = Math.hypot(B[0] - C0[0], B[1] - C0[1]);
       var d1 = [(C0[0] - A[0]) / l1, (C0[1] - A[1]) / l1], d2 = [(B[0] - C0[0]) / l2, (B[1] - C0[1]) / l2];
@@ -1075,6 +1076,76 @@
     }
     ctx.globalAlpha = 1; ctx.restore();
   };
+
+  // the Ice Pier under snow, for its painting (the battle board keeps its own greens)
+  var FROST = {};
+  Object.keys(PAL.ice).forEach(function (k) { FROST[k] = PAL.ice[k]; });
+  FROST.grass = [150, 184, 206]; FROST.grassHi = [222, 238, 250]; FROST.grassLo = [70, 108, 140]; FROST.wetG = [52, 90, 128]; FROST.snow = true;
+
+  // ---------- still paintings (the coast maps on the night select) ----------
+  // A one-off painting of any map in the battle board's own style, without touching the board's cache. `rows` is a grid of the
+  // same letters as LC.MAPS (covering at least w x h css px at tile size T), `route` is a dense curve of {x, y} in tiles that
+  // the road follows. Road over water becomes a curved plank walk. Returns a canvas of w x h at `dpr`.
+  T_.paint = function (o) {
+    var T = o.T, dpr = o.dpr, rows = o.rows, COLS = rows[0].length, ROWS = rows.length, cells = {}, pts = o.route.slice();
+    pts.smooth = true;
+    pts.forEach(function (p) { // every cell the road's width touches is paved
+      [-0.45, 0, 0.45].forEach(function (dx) {
+        [-0.45, 0, 0.45].forEach(function (dy) { var c = Math.floor(p.x + dx), r = Math.floor(p.y + dy); if (c >= 0 && r >= 0 && c < COLS && r < ROWS) cells[r * COLS + c] = true; });
+      });
+    });
+    var lc = { MAP: rows, curMap: function () { return o.map; }, ROUTE: { low: { pts: pts, cells: cells }, high: { pts: [{ x: -9, y: -9 }, { x: -8, y: -9 }], cells: {} } } };
+    var art = build({ L: { T: T, dpr: dpr }, LC: lc, COLS: COLS, ROWS: ROWS, W0: COLS, H0: ROWS, X: 0, Y: 0, BW: COLS * T, BH: ROWS * T, spr: (root.LCArt && root.LCArt.spr) || {}, wild: true, still: true, key: 'paint', pal: o.map === 'ice' ? FROST : null });
+    var c = mkc(o.w * dpr, o.h * dpr), g = c.getContext('2d'), L = art.low;
+    g.scale(dpr, dpr);
+    g.drawImage(L.base, 0, 0, art.bw, art.bh);
+    g.globalAlpha = 0.75; g.drawImage(L.ovA, 0, 0, art.bw, L.fh); g.globalAlpha = 0.5; g.drawImage(L.ovB, 0, 0, art.bw, L.fh); g.globalAlpha = 1;
+    pierWalk(g, routeSamples(pts, T), T, function (x, y) {
+      var cc = Math.floor(x / T), rr = Math.floor(y / T), ch = rows[Math.max(0, Math.min(ROWS - 1, rr))].charAt(Math.max(0, Math.min(COLS - 1, cc)));
+      return ch === 'W' || ch === 'D';
+    });
+    return c;
+  };
+  // the road where it crosses water: planks laid across the curve on round piles, a rope rail along each side
+  function pierWalk(g, sm, T, wet) {
+    var hw = T * 0.31, i = 0, j, k;
+    function run(a, b) {
+      function side(o2, dy) { g.beginPath(); for (k = a; k <= b; k++) { var q = sm[k], x = q.x + q.nx * o2, y = q.y + q.ny * o2 + dy; if (k === a) g.moveTo(x, y); else g.lineTo(x, y); } }
+      g.lineCap = 'butt'; g.lineJoin = 'round';
+      g.strokeStyle = 'rgba(3,8,26,0.4)'; g.lineWidth = hw * 2.1; side(0, T * 0.14); g.stroke();
+      var last = -1e9;
+      for (k = a; k <= b; k++) if (sm[k].s * T - last >= T * 0.62) { // piles
+        last = sm[k].s * T;
+        [-1, 1].forEach(function (s) { var q = sm[k], x = q.x + q.nx * hw * s, y = q.y + q.ny * hw * s; g.fillStyle = '#2b190c'; g.fillRect(x - T * 0.07, y, T * 0.14, T * 0.2); g.strokeStyle = 'rgba(232,248,255,0.6)'; g.lineWidth = Math.max(1, T * 0.03); g.beginPath(); g.ellipse(x, y + T * 0.2, T * 0.11, T * 0.05, 0, -0.4, 3.5); g.stroke(); });
+      }
+      g.strokeStyle = '#241407'; g.lineWidth = hw * 2 + T * 0.07; side(0, 0); g.stroke();
+      var tones = ['#c2925c', '#ad7f4b', '#d0a269', '#a27646'], next = sm[a].s * T, n = 0;
+      for (k = a; k <= b; k++) {
+        if (sm[k].s * T < next) continue;
+        next = sm[k].s * T + T * 0.19; n++;
+        var q2 = sm[k], w = hw * (0.96 + hash3(5, n, k) * 0.08);
+        g.save(); g.translate(q2.x, q2.y); g.rotate(Math.atan2(q2.ny, q2.nx));
+        g.fillStyle = tones[(hash3(9, n, 3) * 4) | 0]; g.fillRect(-w, -T * 0.07, w * 2, T * 0.14);
+        g.fillStyle = 'rgba(255,230,180,0.28)'; g.fillRect(-w, -T * 0.07, w * 2, T * 0.035);
+        g.fillStyle = 'rgba(30,18,8,0.55)'; g.fillRect(-w * 0.82, -T * 0.015, T * 0.035, T * 0.035); g.fillRect(w * 0.76, -T * 0.015, T * 0.035, T * 0.035);
+        g.restore();
+      }
+      [-1, 1].forEach(function (s) {
+        g.strokeStyle = 'rgba(222,198,148,0.9)'; g.lineWidth = Math.max(1, T * 0.028); side(hw * 1.02 * s, -T * 0.11); g.stroke();
+        var l2 = -1e9;
+        for (k = a; k <= b; k++) if (sm[k].s * T - l2 >= T * 0.62) {
+          l2 = sm[k].s * T; var q = sm[k], x = q.x + q.nx * hw * 1.02 * s, y = q.y + q.ny * hw * 1.02 * s;
+          g.fillStyle = '#3c2413'; g.fillRect(x - T * 0.045, y - T * 0.14, T * 0.09, T * 0.16); g.fillStyle = '#c4945c'; g.beginPath(); g.arc(x, y - T * 0.14, T * 0.055, 0, 6.283); g.fill();
+        }
+      });
+    }
+    while (i < sm.length) {
+      if (!wet(sm[i].x, sm[i].y)) { i++; continue; }
+      for (j = i; j + 1 < sm.length && wet(sm[j + 1].x, sm[j + 1].y); j++);
+      if (j - i > 3) run(Math.max(0, i - 2), Math.min(sm.length - 1, j + 2));
+      i = j + 1;
+    }
+  }
 
   root.LCTerrain = T_;
 })(window);

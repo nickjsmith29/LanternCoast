@@ -470,9 +470,17 @@ async function main() {
   await page.waitForFunction(() => window.App && window.App.G && true, null, { timeout: 20000 });
   if (await page.evaluate(() => !!document.querySelector('.nc'))) {
     await sleep(500); await shot('night-select', 'Night select screen');
-    const ok = await page.evaluate((n) => { const b = document.querySelector('.nc[data-n="' + n + '"]'); if (!b) return false; b.scrollIntoView({ block: 'center' }); return true; }, NIGHT);
+    // go to the coast that holds the night, tap its lantern to select it, then Play (tapping the already selected next night starts it at once)
+    const coast = NIGHT >= 21 ? 2 : NIGHT >= 13 ? 1 : 0;
+    for (let i = 0; i < 2; i++) {
+      const at = await page.evaluate(() => +document.querySelector('.ns-coast.on').dataset.c);
+      if (at === coast) break;
+      await page.click(at < coast ? '.ns-arrow.nxt' : '.ns-arrow.prev').catch((e) => failInput('coast arrow', e.message));
+      await sleep(400);
+    }
+    await page.click('.nc[data-n="' + NIGHT + '"]').catch((e) => failInput('tap night lantern', e.message));
     await sleep(300);
-    if (ok) await page.click('.nc[data-n="' + NIGHT + '"]').catch((e) => failInput('tap night card', e.message));
+    if (await page.isVisible('#ns-play')) await page.click('#ns-play').catch((e) => failInput('tap Play', e.message));
     await sleep(800);
     await clickSel('#lo-go', 1500).catch(() => {}); // the six-tower pick from Night 8 (the default pick is fine)
     await sleep(400);

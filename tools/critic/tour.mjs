@@ -138,13 +138,25 @@ if (want('results')) {
   await p.context().close();
 }
 if (want('menus')) {
+  // night select: the three painted coasts, early, late and with everything won
+  const tap = (page, sel) => page.evaluate((s) => document.querySelector(s).click(), sel);
   const a = await open(camp(4, { pearls: 24 })); await sleep(700); await shot(a, 'nights-early');
-  await a.evaluate(() => { document.getElementById('ns-list').scrollTop = 0; }); await sleep(200); await shot(a, 'nights-top');
-  await a.evaluate(() => { document.querySelector('.nc[data-n="9"]').click(); }); await sleep(400); await shot(a, 'nights-locked-tap');
+  await tap(a, '.nc[data-n="2"]'); await sleep(300); await shot(a, 'nights-won-selected');
+  await tap(a, '.nc[data-n="9"]'); await sleep(300); await shot(a, 'nights-locked-tap');
+  await tap(a, '#m-endless'); await sleep(350); await shot(a, 'nights-locked-mode');
+  await tap(a, '.ns-arrow.nxt'); await sleep(600); await shot(a, 'nights-kelp-fog');
+  await tap(a, '.ns-arrow.nxt'); await sleep(600); await shot(a, 'nights-ice-fog');
   await a.evaluate(() => LCUI.showVillage(() => {})); await sleep(500); await shot(a, 'village-early');
   await a.evaluate(() => LCUI.showLog(() => {})); await sleep(500); await shot(a, 'log-early'); await a.context().close();
-  const p = await open(camp(27, { pearls: 140, upgrades: { seawall: 1, netloft: 1, lamp: 1 }, endlessBest: 23, stormStars: 2, tree: { k_bell: 1 } })); await sleep(700); await shot(p, 'nights-late');
-  await p.evaluate(() => { const l = document.getElementById('ns-list'); l.scrollTop = l.scrollHeight * .45; }); await sleep(200); await shot(p, 'nights-middle');
+  let p = await open(camp(27, { pearls: 140, upgrades: { seawall: 1, netloft: 1, lamp: 1 }, endlessBest: 23, stormStars: 2, tree: { k_bell: 1 } })); await sleep(700); await shot(p, 'nights-late');
+  const tap2 = (page, sel) => page.evaluate((s) => document.querySelector(s).click(), sel);
+  await tap2(p, '.ns-arrow.prev'); await sleep(600); await shot(p, 'nights-late-kelp');
+  await tap2(p, '.ns-arrow.prev'); await sleep(600); await shot(p, 'nights-late-harbor');
+  await p.context().close();
+  const all = await open(camp(28, { pearls: 312, stormStars: 3, stormWon: { 25: 1, 28: 1 }, dailyBest: {}, upgrades: { chapel: 1, netloft: 1, lamp: 1, seawall: 1, shipwright: 1 } })); await sleep(900); await shot(all, 'nights-all-won');
+  await tap2(all, '.ns-arrow.prev'); await tap2(all, '.ns-arrow.prev'); await sleep(600); await shot(all, 'nights-all-won-harbor'); await all.context().close();
+  const q = await open(camp(17, { upgrades: { netloft: 1 } })); await sleep(700); await shot(q, 'nights-midway'); await q.context().close();
+  const p2 = await open(camp(27, { pearls: 140, upgrades: { seawall: 1, netloft: 1, lamp: 1 }, endlessBest: 23, stormStars: 2, tree: { k_bell: 1 } })); p = p2; await sleep(700);
   await p.evaluate(() => LCUI.showVillage(() => {})); await sleep(500); await shot(p, 'village');
   await p.evaluate(() => { document.querySelectorAll('.vl,.vr,.modal').forEach((e) => { e.scrollTop = 9999; }); }); await sleep(150); await shot(p, 'village-scrolled');
   await p.evaluate(() => LCUI.showLog(() => {})); await sleep(500); await shot(p, 'log');

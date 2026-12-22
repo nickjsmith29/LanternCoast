@@ -167,13 +167,23 @@ await page.evaluate(() => { LCUI.showVillage(null); }); await sleep(300); await 
 
 // night select
 await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 2, 3: 3, 4: 1, 5: 2 }; LCUI.showNights(); }); await sleep(500);
-check(await page.evaluate(() => document.querySelectorAll('#overlay .nc').length) === 28, 'night select lists 28 nights on three coasts');
+check(await page.evaluate(() => document.querySelectorAll('#overlay .nc').length) === 28 && await page.evaluate(() => [...document.querySelectorAll('#overlay .ns-coast')].map((c) => c.querySelectorAll('.nc').length).join()) === '12,8,8', 'night select maps 28 nights on three coasts');
+check(await page.evaluate(() => document.querySelector('.ns-coast.on').dataset.c === '0' && document.getElementById('ns-name').textContent === 'Harbor Village' && /^Night 6:/.test(document.querySelector('#ns-card b').textContent) && !!document.getElementById('ns-play')), 'it opens on the coast with the next night, already selected with a Play button');
+check(await page.evaluate(() => { const ns = [...document.querySelectorAll('.ns-coast.on .nc')].map((e) => e.getBoundingClientRect()); return ns.every((a, i) => a.width >= 44 && a.height >= 44 && ns.every((b, j) => i >= j || Math.hypot(a.x - b.x, a.y - b.y) >= 46)); }), 'lanterns are at least 44px to tap and do not overlap');
 check(await page.evaluate(() => document.querySelectorAll('#overlay .nc.lock').length) === 22 && await page.evaluate(() => document.querySelectorAll('#overlay .nc.next').length) === 1, 'locked nights dimmed, one next night highlighted');
 await shot(page, '12-night-select');
 await page.evaluate(() => { document.querySelector('#overlay .nc[data-n="9"]').click(); }); await sleep(300);
-check(await page.evaluate(() => App.ui.overlayOpen && !!document.querySelector('.ns')), 'tapping a locked night does not start it');
-await page.evaluate(() => { document.querySelector('#overlay .nc[data-n="6"]').click(); }); await sleep(400);
-check(await page.evaluate(() => App.G.night === 6 && !App.ui.overlayOpen), 'tapping the next night starts it');
+await page.evaluate(() => { document.querySelector('#overlay .nc[data-n="9"]').click(); }); await sleep(300);
+check(await page.evaluate(() => App.ui.overlayOpen && !!document.querySelector('.ns') && !document.getElementById('ns-play') && /Win Night 8 first/.test(document.getElementById('ns-card').textContent)), 'tapping a locked night, even twice, says what to win first and does not start it');
+await page.evaluate(() => { document.querySelector('.ns-arrow.nxt').click(); }); await sleep(500);
+check(await page.evaluate(() => document.getElementById('ns-name').textContent === 'Kelp Cove' && /^Night 13:/.test(document.querySelector('#ns-card b').textContent) && document.querySelector('.ns-arrow.prev').classList.contains('home')), 'an unreached coast can be viewed, and the arrow back to the next night glows');
+await page.mouse.move(300, 200); await page.mouse.down(); await page.mouse.move(520, 205, { steps: 4 }); await page.mouse.up(); await sleep(500);
+check(await page.evaluate(() => document.getElementById('ns-name').textContent === 'Harbor Village' && App.ui.overlayOpen), 'swiping moves between coasts without starting a night');
+await page.evaluate(() => { document.querySelector('#overlay .nc[data-n="2"]').click(); }); await sleep(200);
+check(await page.evaluate(() => App.ui.overlayOpen && /^Night 2:/.test(document.querySelector('#ns-card b').textContent)), 'the first tap on another night only selects it');
+await page.evaluate(() => { document.querySelector('#overlay .nc[data-n="6"]').click(); }); await sleep(200);
+await page.evaluate(() => { document.getElementById('ns-play').click(); }); await sleep(400);
+check(await page.evaluate(() => App.G.night === 6 && !App.ui.overlayOpen), 'Play starts the selected night');
 
 // Keeper's Log
 await page.evaluate(() => { LCS.data.campaign.log.enemies = { wisp: true, puff: true, crawler: true }; LCUI.showLog(null); }); await sleep(400);
@@ -218,11 +228,11 @@ await page.reload(); await page.waitForFunction(() => window.App && window.App.G
 check(await page.evaluate(() => !!document.querySelector('#overlay .ns')), 'a returning player lands on the night select');
 check(await page.evaluate(() => document.querySelectorAll('#overlay .nc.lock').length) === 15 && await page.evaluate(() => LCS.data.campaign.won[12] === 2), 'old save with a win: the harbor nights open and Kelp Cove next, Long Night keeps its stars');
 await shot(page, '20-night-select-old-save');
-check(await page.evaluate(() => /12 of 28 boats home/.test(document.querySelector('.ns-top').textContent) && document.querySelector('.nc.next .nsb').textContent === LCStory.before(13)), 'old migrated save: 12 boats already home, and the next card carries its story line');
+check(await page.evaluate(() => /12 of 28 boats are home/.test(document.querySelector('.ns-top').textContent) && document.querySelector('#ns-card .nsb').textContent === LCStory.before(13)), 'old migrated save: 12 boats already home, and the next card carries its story line');
 await page.evaluate(() => LCUI.showLog(null));
 check(await page.evaluate(() => !document.querySelector('.lc[data-i="oldfog"]').classList.contains('unk')), 'old save with Night 12 won has the Old Fog in the log');
 await page.evaluate(() => LCUI.showNights());
-await page.evaluate(() => { document.querySelector('#overlay .nc[data-n="12"]').click(); }); await sleep(400);
+await page.evaluate(() => { document.querySelector('#overlay .nc[data-n="12"]').click(); document.getElementById('ns-play').click(); }); await sleep(400);
 await page.evaluate(() => { const b = document.getElementById('lo-go'); if (b) b.click(); }); await sleep(300);
 check(await page.evaluate(() => App.G.night === 12 && App.G.towerSet.length === 6) && await openAnyRing() && await ringFitsTile(), 'old save can play The Long Night with a six-tower pick');
 
@@ -331,7 +341,7 @@ await shot(page, '24-results-share');
 const winNight = (n, won) => page.evaluate(([n, won]) => { LCS.data.campaign.won = won; LCUI.startRun('night', n, { loadout: ['harpoon', 'mortar', 'net', 'bell', 'lamppost', 'kelp'] }); const G = App.G; G.wavesCleared = G.total; G.wave = G.total; G.lives = 20; G.phase = 'victory'; LCUI.showResults(); return document.querySelector('.modal.res').textContent; }, [n, won]);
 const upTo = (k) => Object.fromEntries(Array.from({ length: k }, (_, i) => [i + 1, 1]));
 await page.evaluate((w) => { LCS.data.campaign.won = w; LCUI.showNights(); }, upTo(4));
-check(await page.evaluate(() => document.querySelector('.ns-top .boats').textContent.endsWith('\u2605 \u00B7 4 of 28 boats home') && document.querySelector('.nc.next .nsb').textContent === LCStory.before(5) && document.querySelector('.nc[data-n="6"] .nsb').textContent === LC.NIGHTS[6].sub), 'night select shows the boat tally, and the story line on the next night only');
+check(await page.evaluate(() => { const nsb = () => document.querySelector('#ns-card .nsb').textContent, a = document.querySelector('.ns-top .boats').textContent === '4 of 28 boats are home' && nsb() === LCStory.before(5); document.querySelector('.nc[data-n="6"]').click(); return a && nsb().startsWith(LC.NIGHTS[6].sub) && nsb() !== LCStory.before(6); }), 'night select shows the boat tally, and the story line on the next night only');
 let txt = await winNight(5, upTo(4));
 const first = await page.evaluate(() => LCStory.after(5));
 check(txt.includes(first) && txt.includes('5 of 28 boats home') && !txt.includes('lanterns burn'), 'a first win tells that boat coming home, with the tally counting it');
@@ -550,9 +560,9 @@ check(errors.length === 0, 'no console/page errors' + (errors.length ? ': ' + er
 {
   await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3, 3: 3, 4: 3 }; LCS.data.stormWon = {}; LCUI.showNights(); });
   await sleep(300);
-  const chips = await page.evaluate(() => document.querySelectorAll('#overlay .stm').length);
-  check(chips === 4, 'every won night shows a Storm chip (' + chips + ')');
-  await page.evaluate(() => { document.querySelector('#overlay .stm[data-n="2"]').click(); });
+  const chips = await page.evaluate(() => [1, 2, 3, 4, 5].filter((n) => { document.querySelector('.nc[data-n="' + n + '"]').click(); return !!document.querySelector('#ns-card .stm[data-n="' + n + '"]'); }).join());
+  check(chips === '1,2,3,4', 'every three-star night offers Storm when selected (' + chips + ')');
+  await page.evaluate(() => { document.querySelector('.nc[data-n="2"]').click(); document.querySelector('#overlay .stm[data-n="2"]').click(); });
   await sleep(300);
   const sg = await page.evaluate(() => ({ storm: App.G.storm, night: App.G.night, lives: App.G.lives, rule: Object.keys(App.G.rules).join(',') }));
   check(sg.storm && sg.night === 2 && sg.lives === 15 && sg.rule === 'bounty', 'Storm Night 2 starts with 15 lives and its one restriction (' + JSON.stringify(sg) + ')');

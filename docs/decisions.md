@@ -344,3 +344,13 @@ The painted coast fills the whole screen; the 16x8 board keeps its tile size and
 - **Daily, Weekly and Storm rules** are a small card that closes on tap or at wave 1, replacing the long toast.
 - **Endless results** show waves survived, best run and pearls only. Daily dates read as "December 22"; stored keys are unchanged.
 - **Text.** Tower stats and upgrades are written out in words. A few `sim.js` strings changed (text only).
+
+## Night select is a painted coast map
+
+The list of night cards is gone (the owner dislikes stacked cards, and the genre's best use a world map). There are three coasts, one per screen, with a lantern on a winding road for every night.
+
+- `LCTerrain.paint()` draws a still painting of any map grid with the battle board's own painter, so the maps and the battles look like one world. It never touches the board's cache. Ice Pier gets a snowy palette in the painting only.
+- Each coast is a 22x10 grid in `src/screens.js`, stretched to fit the screen so the road stays clear of the title, buttons and card. The road may dip lower on the left than on the right, where the card stands.
+- Tapping a lantern selects it and tapping it again, or Play, starts it. The next night is selected on opening, so playing is still one tap.
+- One boat is moored for every night won, matching the story's boat count. Coasts you haven't reached are dark and foggy but can be looked at.
+- Paintings are cached per screen size; the neighbouring coasts are painted a moment after opening.
