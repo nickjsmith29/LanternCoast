@@ -571,3 +571,43 @@ html,body{width:100%}
 .xb{background:var(--enamel);border:2px solid var(--brass);border-radius:50%;box-shadow:var(--lift);color:var(--cream);align-self:center;height:36px;flex:0 0 36px}
 #panel{display:contents}
 #bottom .rbot{margin-top:auto}
+
+/* ===== Landscape screens v2: menus and cards share the HUD material (navy enamel, brass rim, lantern glow); gold stays on the one primary action ===== */
+.modal{border:2px solid var(--brass);box-shadow:inset 0 0 0 1.5px rgba(255,231,163,.16),inset 0 1px 0 rgba(255,231,163,.3),0 14px 40px rgba(0,0,0,.6),0 0 26px rgba(255,190,90,.12);
+  background:radial-gradient(ellipse at 30% 0%,#22336a,#0f1838 80%)}
+.bk-btn{background:var(--enamel);border:2px solid var(--brass);box-shadow:var(--lift);border-radius:50%;width:40px;height:40px;flex:0 0 40px;padding:0;color:var(--cream)}
+.bk-btn:active{transform:translateY(1px)}
+.bld,.kn,.brb{border-color:rgba(196,138,50,.5)}
+.bld.own,.kn.own{border-color:var(--brass)}
+/* village: header bar, buildings on the left, Keeper's lens on the right, each pane scrolls on its own */
+.modal.vil{display:flex;flex-direction:column;overflow:hidden;text-align:left;padding:8px 12px 8px}
+.vil .vh{flex:0 0 auto;display:flex;align-items:center;gap:10px;padding-bottom:6px;margin-bottom:6px;border-bottom:1.5px solid rgba(196,138,50,.4)}
+.vil .vh h2{flex:1;margin:0;text-align:left}
+.vil .vh .pearls{margin:0}
+.vil .vcols{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:auto}
+.vil .vl,.vil .vr{padding:0 2px 6px}
+.vil h3.kt{margin:2px 2px 4px;font-size:14px;letter-spacing:.3px}
+.vil .dly{margin:6px 2px 0;font-size:12px}
+.vil #o-respec{margin-top:4px}
+.vil .bld:first-of-type,.vil h3.kt+.bld{margin-top:0}
+@media (max-height:600px){
+  .modal.vil{display:flex;max-width:760px;height:100%;max-height:100%;grid-template-columns:none;padding:8px 12px 8px}
+  .modal.vil>*{grid-column:auto}
+  .vil .vcols{flex-direction:row;gap:12px;overflow:hidden}
+  .vil .vl{flex:1 1 52%;min-width:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+  .vil .vr{flex:1 1 48%;min-width:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-left:12px;border-left:1.5px solid rgba(196,138,50,.3)}
+  .vil .bld{margin-top:6px;padding:6px 8px}
+  .vil .bld .hi,.vil .bld .hi img{width:40px;height:40px;flex-basis:40px}
+  .vil .bld .perks{display:flex;flex-direction:row;gap:4px;margin-top:3px}
+  .vil .bld .perks button{flex:1 1 0;min-width:0;text-align:center;min-height:34px;height:auto;padding:4px 5px;font:700 10.5px/1.15 Nunito,sans-serif;white-space:normal;box-shadow:none;border:2px solid #243a6b;color:#9fb0dc;background:#142347}
+  .vil .bld .perks button.on{border-color:#ffd98a;color:#fff;background:#2a3f78}
+  .vil .bld .owned{flex:0 0 auto;font-size:10px;padding:0 2px}
+  .vil .ktree{grid-template-columns:1fr 1fr;gap:6px}
+  .vil .kn{padding:6px 7px}
+  .modal.sc{max-width:720px}
+  .sccols{display:grid;grid-template-columns:1fr 1fr;gap:14px;text-align:left}
+  .sccols .sub{margin:0 0 4px;font-size:13px}
+  .modal.sc textarea.share{min-height:70px;height:70px;margin-bottom:4px}
+  .modal.sc>.sub{margin-bottom:6px}
+  .scmsg{min-height:16px;margin:0 0 4px}
+}

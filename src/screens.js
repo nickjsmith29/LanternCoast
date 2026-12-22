@@ -138,9 +138,9 @@
   // ---------- save code (export / import) ----------
   UI.showSaveCode = function (back) {
     var html = '<div class="modal sc"><h2>Save code</h2><p class="sub">Your whole save as one line of text. Copy it to keep a backup, or paste it on another phone or browser to continue there.</p>' +
-      '<textarea class="share" id="sc-out" readonly rows="3"></textarea><button class="btn alt" id="sc-copy">Copy my code</button>' +
-      '<p class="sub" style="margin-top:14px">Restore from a code</p><textarea class="share" id="sc-in" rows="3" placeholder="Paste a code that starts with LC1."></textarea>' +
-      '<div class="scmsg" id="sc-msg"></div><button class="btn alt" id="sc-go">Restore</button><button class="btn dim" id="sc-back">Back</button></div>';
+      '<div class="sccols"><div class="scc"><p class="sub">Your code</p><textarea class="share" id="sc-out" readonly rows="3"></textarea><button class="btn alt" id="sc-copy">Copy my code</button></div>' +
+      '<div class="scc"><p class="sub">Restore from a code</p><textarea class="share" id="sc-in" rows="3" placeholder="Paste a code that starts with LC1."></textarea>' +
+      '<div class="scmsg" id="sc-msg"></div><button class="btn alt" id="sc-go">Restore</button></div></div><button class="btn dim" id="sc-back">Back</button></div>';
     UI.overlay(html);
     var out = $('sc-out'), msg = $('sc-msg');
     out.value = LCS.exportCode();

@@ -843,7 +843,7 @@
   };
   function showVillage(back) {
     var d = LCS.data; d.perks = d.perks || {}; d.tree = d.tree || {};
-    var html = '<div class="modal vil"><h2>Lantern Village</h2><div class="pearls">' + ic('ui-pearl', 'pearl') + '<span id="pc">' + d.pearls + '</span> pearls</div>';
+    var html = '<div class="modal vil"><div class="vh"><button class="bk-btn" id="o-back" aria-label="' + (back ? 'Back' : 'Close') + '">' + (back ? '&lsaquo;' : '&times;') + '</button><h2>Lantern Village</h2><div class="pearls">' + ic('ui-pearl', 'pearl') + '<span id="pc">' + d.pearls + '</span> pearls</div></div><div class="vcols"><div class="vl"><h3 class="kt">Rebuild the village</h3>';
     var order = ['chapel', 'netloft', 'lamp', 'seawall', 'shipwright'], next = null, pick = ['seawall', 'netloft', 'shipwright', 'lamp', 'chapel'];
     pick.forEach(function (id) { if (!d.upgrades[id] && !next) next = id; });
     order.forEach(function (id) {
@@ -857,14 +857,13 @@
       var nu = LC.UPGRADES[next], need = nu.cost - d.pearls;
       html += '<div class="hint">Next: rebuild the ' + nu.name + '.' + (need > 0 ? ' ' + need + ' more pearls needed; earn them by clearing waves.' : '') + '</div>';
     } else html += '<div class="hint">The whole village is rebuilt. Pick one perk per building; you can swap between nights.</div>';
-    html += '<h3 class="kt">Keeper\'s lens</h3><div class="ktree">';
+    html += '</div><div class="vr"><h3 class="kt">Keeper\'s lens</h3><div class="ktree">';
     LC.KEEPER_TREE.forEach(function (n) {
       var own = !!d.tree[n.id];
       html += '<button class="kn ' + (own ? 'own' : '') + '" data-k="' + n.id + '"' + (!own && d.pearls < n.cost ? ' disabled' : '') + '>' + ic('lens-' + n.id.replace(/^k_/, ''), 'kni') + '<b>' + n.name + '</b><span>' + n.desc + '</span><i>' + (own ? 'Fitted' : ic('ui-pearl', 'pearl') + n.cost) + '</i></button>';
     });
     html += '</div><button class="btn dim" id="o-respec">Respec the lens (free refund)</button>';
-    html += '<div class="dly">Perks and lens upgrades apply from your next night.</div>';
-    html += '<button class="btn" id="o-back">' + (back ? 'Back' : 'Close') + '</button></div>';
+    html += '<div class="dly">Perks and lens upgrades apply from your next night.</div></div></div></div>';
     overlay(html);
     Array.prototype.forEach.call($('overlay').querySelectorAll('button[data-b]'), function (b) {
       b.addEventListener('click', function (ev) {
