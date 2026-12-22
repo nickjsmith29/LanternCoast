@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Lantern Coast: a cozy tower defense game</title>
 <meta name="claude:search" content="Lantern Coast is a cozy night-time tower defense game set in a harbor village. You build towers, steer the lighthouse beam with your finger, and survive changing tides as cute fog sprites roll in from the sea. It plays like classic tower defense games, with short runs, upgrades and a daily challenge.">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0A1226">
 <meta name="description" content="Lantern Coast is a cozy night-time tower defense game. Steer the lighthouse beam with your finger, build towers and survive the changing tides. Free to start, no ads.">
 <link rel="manifest" href="manifest.webmanifest">
@@ -33,39 +33,45 @@
 <body>
 <div id="app">
   <header id="hud">
-    <div class="chip" id="c-lives"><img data-a="ui-lives" alt=""><b id="v-lives">20</b></div>
-    <div class="chip" id="c-shells"><img data-a="ui-shell" alt=""><b id="v-shells">130</b></div>
-    <div class="chip" id="c-wave"><img data-a="ui-wave" alt=""><b id="v-wave">1/15</b></div>
-    <div class="chip tide" id="c-tide"><img id="i-tide" data-a="ui-tide-low" alt=""><span><b id="v-tide">Low</b><small id="v-turns"></small></span></div>
-    
-    <button class="ib" id="b-pause" aria-label="Pause"><img id="i-pause" data-a="ui-pause" alt=""></button>
-    <button class="ib" id="b-fast" aria-label="Speed"><img data-a="ui-fast" alt=""><i id="v-fast">1x</i></button>
-    <button class="ib" id="b-menu" aria-label="Menu"><div class="burger"></div></button>
+    <div class="rtop">
+      <button class="rbtn" id="b-pause" aria-label="Pause and menu"><img id="i-pause" data-a="ui-pause" alt=""></button>
+      <button class="rbtn" id="b-fast" aria-label="Speed"><img data-a="ui-fast" alt=""><i id="v-fast">1x</i></button>
+    </div>
+    <div class="rbot">
+      <button class="rbtn bell hide" id="b-bell" aria-label="Storm Bell"><svg aria-hidden="true" width="46" height="46" viewBox="0 0 46 46"><circle cx="23" cy="23" r="20" fill="none" stroke="#9FF0DF" stroke-width="3" stroke-linecap="round" stroke-dasharray="0 126" transform="rotate(-90 23 23)" id="bellring"></circle></svg><img data-a="ui-stormbell" alt=""><span id="bellt" class="sr">Bell</span></button>
+      <button class="rbtn burst" id="beamwrap" aria-label="Lantern Burst"><svg aria-hidden="true" width="56" height="56" viewBox="0 0 56 56"><circle cx="28" cy="28" r="24" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="3.5"></circle><circle cx="28" cy="28" r="24" fill="none" stroke="#FFB547" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="0 151" transform="rotate(-90 28 28)" id="burstring"></circle></svg><img data-a="ui-beam" alt=""><span class="pips" id="pips"></span><i id="beamauto">AUTO</i><span id="beambar"><span id="beamfill"></span><span id="beamtxt" class="sr">Burst</span></span><span id="lensbtn" class="hide">Lens</span></button>
+    </div>
   </header>
   <div id="stage">
     <canvas id="cv"></canvas>
     <div id="tops"><div id="bubble"><div class="av"><img data-a="tower-lighthouse" alt=""></div><div><p id="bubble-t"></p><small>Tap to dismiss</small></div></div></div>
-    <div id="pv"><div id="pvc"></div><div id="pvd"></div></div>
-    <div id="wprog"><i id="wpf"></i></div><div id="bossbar"><i id="bbf"></i></div><div id="leakfx"></div>
+    <div id="pv"><div id="pvc"></div><div id="pvd"></div><div id="pvg"></div></div>
+    <div id="held"></div>
+    <div id="ring"></div><div id="bossbar"><i id="bbf"></i></div><div id="leakfx"></div>
     <div id="big"></div>
     <div id="paused">PAUSED</div>
   </div>
   <footer id="bottom">
-    <div id="strip">
-      <div id="beamwrap" aria-label="Beam Flash"><img data-a="ui-beam" alt=""><div id="beambar"><div id="beamfill"></div><span id="beamtxt">Flash</span></div><i id="beamauto">AUTO</i><span id="lensbtn">Lens</span></div><button id="b-bell" class="hide" aria-label="Storm Bell"><img data-a="tower-bell" alt=""><span id="bellt">Bell</span></button>
-      <button id="b-next"><img data-a="ui-play" alt=""><span><b id="t-next">Next wave</b><small id="t-next2"></small></span></button>
+    <div id="stats">
+      <div class="st" id="c-lives"><img data-a="ui-lives" alt="Lives"><b id="v-lives">20</b></div>
+      <div class="st" id="c-shells"><img data-a="ui-shell" alt="Shells"><b id="v-shells">130</b></div>
+      <div class="st" id="c-wave"><img data-a="ui-wave" alt="Wave"><b id="v-wave">1/15</b><div id="wprog"><i id="wpf"></i></div></div>
+      <div class="st tide" id="c-tide"><img id="i-tide" data-a="ui-tide-low" alt="Tide"><b id="v-tide">Low</b><b id="v-turns"></b></div>
+    </div>
+    <div class="rbot">
+      <span id="bonus"><img data-a="ui-shell" alt=""><b id="v-bonus"></b></span>
+      <button id="b-next"><img data-a="ui-play" alt=""><b id="t-next">Next wave</b><small id="t-next2"></small></button>
     </div>
     <div id="panel">
-      <div id="shop" style="display:flex;gap:6px;flex:1;min-height:0"></div>
       <div id="lp" style="display:none">
         <div id="linfo"><img class="ti" data-a="ui-beam" alt=""><div class="tx"><div class="tn" id="lp-n"></div><div class="ts" id="lp-s"></div><div class="tu" id="lp-u"></div></div></div>
         <button class="act" id="b-lens"><img data-a="ui-upgrade" alt=""><span id="lp-l">Buy</span><span class="co"><img data-a="ui-shell" alt=""><b id="lp-c"></b></span></button>
         <button class="xb" id="b-lx" aria-label="Close">&times;</button>
       </div>
       <div id="tp" style="display:none">
-        <div id="tinfo"><img class="ti" id="tp-ic" alt=""><div class="tx"><div class="tn" id="tp-n"></div><div class="ts" id="tp-s"></div><div class="tu" id="tp-u"></div></div></div>
+        <div id="tinfo"><span class="tw"><img class="ti" id="tp-ic" alt=""><img class="cap" id="tp-cap" alt="" hidden></span><div class="tx"><div class="tn" id="tp-n"></div><div class="ts" id="tp-s"></div><div class="tu" id="tp-u"></div></div></div>
         <button class="act" id="b-up"><img data-a="ui-upgrade" alt=""><span id="up-l">Upgrade</span><span class="co"><img data-a="ui-shell" alt=""><b id="up-c"></b></span></button>
-        <button class="act" id="b-haul"><img data-a="ui-rewind" alt=""><span>Haul</span></button>
+        <button class="act" id="b-haul"><img data-a="ui-haul" alt=""><span>Haul</span></button>
         <button class="act" id="b-sell"><img data-a="ui-sell" alt=""><span>Sell</span><span class="co"><img data-a="ui-shell" alt=""><b id="sell-c"></b></span></button>
         <button class="xb" id="b-x" aria-label="Close">&times;</button>
       </div>
@@ -73,11 +79,13 @@
   </footer>
   <div id="overlay"></div>
 </div>
+<div id="rotate" role="alert"><svg class="rot-ic" viewBox="0 0 96 96" width="110" height="110" aria-hidden="true"><rect x="32" y="12" width="32" height="56" rx="7" fill="none" stroke="#FFD98A" stroke-width="5"/><circle cx="48" cy="60" r="2.6" fill="#FFD98A"/><path d="M72 74a30 30 0 0 0 14-26" fill="none" stroke="#5FD6C2" stroke-width="5" stroke-linecap="round"/><path d="M86 62v-14h-14" fill="none" stroke="#5FD6C2" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg><h2>Turn your phone sideways</h2><p>Lantern Coast is played in landscape. The fog waits while you turn.</p></div>
 <!--SCRIPTS-->
 <script src="src/sim.js"></script>
 <script src="src/store.js"></script>
 <script src="src/analytics.js"></script>
 <script src="src/audio.js"></script>
+<script src="src/terrain.js"></script>
 <script src="src/render.js"></script>
 <script src="src/ui.js"></script>
 <script src="src/screens.js"></script>

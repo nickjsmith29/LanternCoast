@@ -114,6 +114,8 @@
       case 'bell': if (throttle('bl', 120)) { tone(880, 0.9, 'sine', 0.13); tone(1320, 0.6, 'sine', 0.06); } break;
       case 'kill': if (throttle('k', 40)) { var ks = A.streak | 0; tone(480 + Math.min(ks, 12) * 45 + Math.random() * 120, 0.09, 'sine', 0.14, 0, 1100 + ks * 40); } break;
       case 'combo': tone(660, 0.12, 'triangle', 0.2); tone(880, 0.14, 'triangle', 0.2, 0.07); tone(1175, 0.2, 'triangle', 0.18, 0.14); break;
+      case 'lburst': if (throttle('lb', 80)) { noise(0.35, 0.12, 2400, 0, 5200); tone(520, 0.35, 'sine', 0.14, 0, 1040); tone(780, 0.3, 'sine', 0.08, 0.05); } break;
+      case 'douse': tone(240, 0.3, 'triangle', 0.18, 0, 120); noise(0.15, 0.08, 500); break;
       case 'flash': noise(0.3, 0.1, 2600, 0, 5200); tone(300, 0.3, 'sine', 0.12, 0, 900); break;
       case 'stormbell': tone(523, 1.4, 'sine', 0.2); tone(784, 1.2, 'sine', 0.12); tone(1046, 1.0, 'sine', 0.08, 0.05); noise(0.5, 0.1, 500, 0, 2400); break;
       case 'ready': tone(988, 0.22, 'sine', 0.1); tone(1319, 0.3, 'sine', 0.08, 0.08); break;

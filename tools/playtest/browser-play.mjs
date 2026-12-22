@@ -1,5 +1,5 @@
 // Human-like browser playtest of the real build.
-// node tools/playtest/browser-play.mjs [--w 390 --h 844] [--speed 2] [--out playtest-out/browser]
+// node tools/playtest/browser-play.mjs [--w 844 --h 390] [--speed 2] [--out playtest-out/browser]
 //                                      [--persona newcomer|skilled] [--night 1..12] [--max-waves N]
 // --night N plays campaign night N. Night 1 starts like a brand new player (tutorial). For N > 1 a save with nights 1..N-1 won is
 // seeded into localStorage, the game opens on the night select and the script taps the night card, then plays the night with the towers
@@ -18,7 +18,7 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const argv = process.argv;
 const argStr = (n, d) => { const i = argv.indexOf('--' + n); return i > 0 && argv[i + 1] !== undefined ? argv[i + 1] : d; };
 const argNum = (n, d) => +argStr(n, d);
-const W = argNum('w', 390), H = argNum('h', 844);
+const W = argNum('w', 844), H = argNum('h', 390);
 const SPEED = argNum('speed', 2) === 1 ? 1 : 2;
 const PERSONA = argStr('persona', 'skilled') === 'newcomer' ? 'newcomer' : 'skilled';
 const NIGHT = Math.max(1, Math.min(12, Math.round(argNum('night', 12))));
@@ -157,23 +157,21 @@ async function placeTower(type, c, r, opts = {}) {
   await ensureNothingSelected();
   const s0 = await readState();
   const t0 = Date.now();
-  await page.evaluate((t) => { const c = document.querySelector('#shop .card[data-type="' + t + '"]'); if (c) c.scrollIntoView({ inline: 'center', block: 'nearest' }); }, type); await sleep(150);
-  if (!await clickSel('#shop .card[data-type="' + type + '"]')) { failInput('tap shop card ' + type, 'card not tappable'); return false; }
-  await sleep(150);
-  let s = await readState();
-  if (s.placing !== type) { failInput('tap shop card ' + type, 'placing mode not entered; toasts: ' + (recentToasts(t0) || 'none')); return false; }
   const [x, y] = await tileXY(c, r);
-  await page.mouse.move(x, y, { steps: 4 }); await sleep(120 * SLOW);
+  await page.evaluate(() => LCUI.closeRing()); // build ring: tap the tile, then the tower's button
+  await page.mouse.click(x, y); await sleep(200);
+  let s = await readState();
+  if (!await page.evaluate(() => !!(App.ui.ring))) { failInput('tap tile ' + c + ',' + r, 'build ring did not open; toasts: ' + (recentToasts(t0) || 'none')); return false; }
   if (opts.shotName) await shot(opts.shotName, opts.shotDesc);
-  const top = await topAt(x, y);
-  if (top !== 'cv') addEv('note', 'tile (' + c + ',' + r + ') is covered by element "' + top + '" when tapping to build');
-  await page.mouse.click(x, y);
-  await sleep(250);
+  if (!await clickSel('#ring .rb[data-type="' + type + '"]')) { failInput('tap ring button ' + type, 'button not tappable'); return false; }
+  await sleep(120 * SLOW);
+  const top = 'ring';
+  await sleep(150);
   const s1 = await readState();
   if (s1.towers > s0.towers) { addEv('placed', type + ' at ' + c + ',' + r + ' (shells ' + s0.shells + ' -> ' + s1.shells + ')'); return true; }
   await drain();
   failInput('place ' + type + ' at ' + c + ',' + r, 'no tower placed (top element ' + top + '); toasts: ' + (recentToasts(t0) || 'none'));
-  if (s1.placing) await clickSel('#shop .card[data-type="' + type + '"]'); // cancel placing mode
+  await page.evaluate(() => LCUI.closeRing());
   return false;
 }
 async function selectTower(tw) {
@@ -227,7 +225,15 @@ async function spend(maxActions) {
   let acted = 0;
   while (acted < maxActions && Date.now() < GLOBAL_DEADLINE) {
     const s = await readState();
-    if (s.overlayOpen) break;
+    if (s.overlayOpen) {
+      // a Flotsam offer or a capstone chooser blocks the board: answer it (a gift card first), then carry on
+      const done = await page.evaluate(() => {
+        const o = document.getElementById('overlay'); if (!o || !o.classList.contains('show')) return false;
+        const b = o.querySelector('.brb.gift:not([disabled])') || o.querySelector('.brb:not([disabled])'); if (!b) return false; b.click(); return true;
+      });
+      if (!done) break;
+      await sleep(400); continue;
+    }
     const towers = await readTowers();
     // sand towers are waterlogged (slower) at high tide: nobody needs to sell them any more
     if (!shotWet && s.tide === 'high' && towers.some((t) => t.wet)) { shotWet = true; await sleep(300); await shot('waterlogged-towers', 'High tide: sand towers waterlogged (blue tint and ripples)'); }
@@ -461,13 +467,15 @@ async function main() {
   const tNav = Date.now();
   await page.goto(url, { waitUntil: 'load' });
   log.tti.load_ms = Date.now() - tNav;
-  await page.waitForFunction(() => window.App && window.App.G && document.querySelectorAll('#shop .card').length > 0, null, { timeout: 20000 });
+  await page.waitForFunction(() => window.App && window.App.G && true, null, { timeout: 20000 });
   if (await page.evaluate(() => !!document.querySelector('.nc'))) {
     await sleep(500); await shot('night-select', 'Night select screen');
     const ok = await page.evaluate((n) => { const b = document.querySelector('.nc[data-n="' + n + '"]'); if (!b) return false; b.scrollIntoView({ block: 'center' }); return true; }, NIGHT);
     await sleep(300);
     if (ok) await page.click('.nc[data-n="' + NIGHT + '"]').catch((e) => failInput('tap night card', e.message));
     await sleep(800);
+    await clickSel('#lo-go', 1500).catch(() => {}); // the six-tower pick from Night 8 (the default pick is fine)
+    await sleep(400);
     await page.waitForFunction((n) => window.App && window.App.G && (!window.App.G.nightDef || true), NIGHT, { timeout: 5000 }).catch(() => {});
   }
   const tot = await page.evaluate(() => window.App.G.total).catch(() => 15);
@@ -518,7 +526,7 @@ async function main() {
   if (f && f.phase === 'prep') {
     log.outcome = { phase: 'stopped-at-max-waves', wave: f.wave, lives: f.lives, text: 'stopped after wave ' + f.wave };
     await shot('stopped-prep-screen', 'Build phase after the last played wave');
-    if (await clickSel('#b-menu')) { await sleep(400); await shot('menu-overlay', 'Menu overlay (paused)'); await villageTour(); await clickSel('#o-res'); await sleep(300); }
+    if (await clickSel('#b-pause')) { await sleep(400); await shot('menu-overlay', 'Menu overlay (paused)'); await villageTour(); await clickSel('#o-res'); await sleep(300); }
   }
 }
 async function handleBubbleIfBlocking() { return false; }

@@ -254,3 +254,70 @@ Newcomer wins at 16 runs: Night 6 88%, Night 8 75% (after lowering their fog HP 
 - Maps ported from the parked PR 5 and rebuilt for split lanes: both new coasts have two lanes that share no tile. The difficulty toggle was not brought over.
 - Nights 13 to 28, 6 runs each, after tuning per-night fog health (13 x1.3, 20 x0.55, 21 x1.6, 26 x0.85, 28 x0.75): skilled wins every night except 28 (5/6) and 20 (6/6 with 8 lives left). Newcomer wins 33 to 100% on 13 to 27 and 4/6 on night 28. Casual wins 5/6 or better apart from night 28 (4/6).
 - Not measured: real devices, whether the Ice Pier thaw reads clearly on a phone, a long human playthrough of 16 new nights.
+
+## Storm on every night, Night 11 toy
+
+- Every won night has a Storm variant (chip on the night card): 15 lives, fog that toughens over the last five waves, and one restriction picked by night (Lean Harvest, Swift Fog or Bountiful Sea). The Long Night keeps its own Storm with no extra restriction. Winning lights the medal.
+- Bot check (6 runs, storm on): skilled wins Night 3 6/6, Night 6 4/6, Night 9 4/6, Night 11 3/6. Casual wins 6/6, 2/6, 3/6, 0/6. That is meant to be a real fight, but Storm Night 3 is gentle because it only has six waves.
+- Night 11 now pays a free Keeper node (Bell recharges sooner) instead of pearls. Free nodes stay after a respec and are never refunded.
+- Per-building icons were already drawn in the art pass.
+
+## Second fun pass (ten ranked fixes)
+
+Before and after, lab bots, 8 runs per cell unless noted. Anything under about 2 lives is noise.
+
+1. Second Tide: fixed earlier (a comment swallowed the lives and wave reset). Smoke tests it.
+2. Beam Flash is heavier and slower: 12 s per charge (was 7), 34 hp/s (was 20), Quick lamp now takes 3 s off. Casts per minute fell from 8.5 to 9 down to 5 to 5.6. Mindless caster (fires blind at the lead the moment a charge is ready, never steers) versus skilled, Nights 7 to 11: gap was 0.1 lives, now about 1.4 to 2.1. The spec asked for 4 or more. I also tried 16 s and 42 hp/s: the game got much harder for every bot and the gap shrank, so I kept 12 s. Ability share of damage stays 15 to 25% on Nights 7 to 9. Fog health on Nights 7 to 12 was lowered about 10 to 20% to pay for the weaker Flash.
+3. Board taps: a tap that only closes the tower panel does not fire, a tap with no fog on the board does not fire, and a tap on a doused tower mid-wave flashes over it. Smoke tests cover all three.
+4. Nights 2 and 3 now have stakes: fog health x2.05 and x1.9. Newcomer loses about 5 lives and wins 15 of 16; casual loses 0.3 to 0.8; skilled still loses none and ends under 150 shells. Casual three-star rate is 81 to 88%, not the under 60% asked for: tightening it further made the newcomer lose.
+5. Night 4 teaches the tide and Haul only: no Snuffers on its last wave, the Storm Bell opens on Night 5 (reward of Night 4), Haul is hidden until the first tide turn, the first flood has a tip that points at Haul, Flotsam never offers a bargain before Night 6 or at 12 lives or fewer. Night 3's reward card now announces Daily and Weekly Tide.
+6. Phone layout: tower panel buttons compacted and checked at 360 and 390 px wide, the night's new shop card scrolls into view, a soft fade shows more cards to the right. Smoke checks every panel button and the NEW card on Nights 5 to 10 at both widths. Toasts: preview chips step aside while a toast shows.
+7. A build phase after a tide turn waits for the player (full early-call bonus). Other builds keep the 8 s countdown.
+8. Three stars now mean flawless plus a side condition (no mortar, tower count, no Storm Bell and so on, from Night 4; Nights 1 to 3 and 10 stay flawless only). Storm chips appear on nights you have three-starred. Old Fog health 3000 to 3900. Skilled bot averaged 1.8 to 2.4 stars on Nights 5 to 11. Not met: Old Fog 70 s or more against the skilled bot (not measured), and Night 12 skilled stars were 2.0.
+9. Flotsam: Salvage pays 90, Whetstone says it works on final forms, no early bargains (see 5). Held cards as chips on screen: not built.
+10. Stale text: Weekly Tide toast, Fog Whale tip, README controls, Night 3 reward, Lance description. Not fixed: browser-play.mjs stall at the first tide turn, fun.mjs early-call column.
+
+## Leftovers after the second fun pass
+
+- Old Fog probe (`tools/playtest/oldfog.mjs`, 16 runs): at 3,900 health the skilled bot killed it in 58 s after it had reached 63% of the path. At 4,300 casual won 14 of 16 and skilled needed 59 s; at 4,800 casual dropped to 12 of 16 and skilled took 63 s. The 70 s target for the skilled bot cannot be reached without the casual bot losing the night more than one time in ten, so health is 4,100 and the target is not met. Skilled players beat it fastest because the Flash does most of the work; Flash balance is waiting on a design answer.
+- Held Flotsam cards show as small chips at the top right while their effect lasts (Whetstone and Driftwood until used, Thick fog for its waves, the rest all night).
+- Browser bot: it now answers a Flotsam offer or capstone chooser and the loadout screen. Night 8 played start to finish (victory, 8 lives left).
+- `fun.mjs` early column now counts waves the bot called early. The bots' build time uses up the whole countdown, so they bank no early-call shells.
+
+## Follow-up round: Lantern Burst and seven ranked items
+
+Lab bots, 8 to 16 runs per cell. Anything under about 2 lives is noise.
+
+1. **Lantern Burst replaces the Flash cone.** Tap a spot, 0.3 s later a circle of light 1.3 tiles wide lands there. Each fog inside takes 60 x min(2.5, 0.1 + 0.3 x fog caught); bosses take at least 60. Caught fog is lit and takes 30% more from towers for 4 s. It still clears fog banks and relights doused towers. Two charges, 12 s recharge. The Keeper tree texts were rewritten (Wide burst, Long glow, Lens). Skilled vs mindless (tap the lead fog) probe on Nights 7 to 11: gap 4.2 lives on average (spec 3.5 or more); skilled casts 3.8 to 4.5 a minute (spec 4.5 or fewer); abilities do 11 to 31% of damage (spec 15 to 30). Casual and newcomer bots now tap a spot with position error (0.5 and 0.9 tiles) instead of aiming a bearing.
+2. **Night 3 reward card.** The big button is now Next night; Daily Tide is the second button. Smoke checks that the main button leads to the next night on Nights 1 to 12.
+3. **Stakes.** Night 2 side goal: five towers or fewer. Night 3: no Nets. Night 4: no Mortars. The goal reads in full on the night card and under the wave counter during play. Fog health: Night 2 x1.75, Night 3 x1.38 (see bots section), Night 4 x1.15. Stakes probe (16 runs): Night 2 newcomer wins 16/16 losing 5.6, casual loses 0; Night 3 newcomer wins 16/16 losing 2.8, casual 0.2; Night 4 newcomer wins 16/16 losing 2.6, casual 1.8. The bots ignore side goals, so the three-star rate is not measurable with them (casual three-star rate is not verified).
+4. **Loadout screen.** Start is pinned at the bottom; towers sit in a two-column grid that scrolls inside. The tide line is replaced by the night's fog chips (same icons as the wave preview, first-time fog highlighted) and Tide turns Nx. Towers that counter a fog first seen tonight say Good vs that fog. Smoke checks Start inside the viewport at 360x640 and 390x844, and a chip on every night 8 to 28.
+5. **Shop.** Two rows of three compact cards, no scrolling, scroll-to-NEW and the fade removed. NEW clears once a night has been won. Smoke: all cards inside the viewport; no NEW on an already-won night.
+6. **Kelp Cove look.** Four new tiles: tinted deep water, tinted shallows, kelp beds (on shallows no lane crosses), darker green shore. No rule changes.
+7. **Storm and labels.** Fog toughening now starts six waves from the end (was four) at 0.17 per wave (was 0.24). Second Tide gives 100 shells in Storm. The Flotsam card waits for a tip bubble (the first flood tip) to be read. Per-night chips say Storm medal. Haul has its own blue button.
+
+Retune for the Burst (fog health): Night 5 0.85, Night 8 0.62, Night 10 0.8, Night 11 0.5, Night 12 0.52, Night 19 0.82, Night 20 0.34, Night 26 0.68, Night 28 0.55. Final lab (12 runs, win rate / lives left): newcomer 92% on 3 (9.9), 83% on 5, 67% on 8, 92% on 10, 58% on 11, 42% on 12; casual 100% on everything except Night 9 (92%) and Night 12 (83%); skilled 100% on Nights 1 to 12. Nights 13 to 28 (8 runs): skilled 100% except Night 20 and 28 at 94%, Night 26 at 100% on 16 runs; casual 75% on Night 20, 56% on Night 26 (the hardest cove night), 94% on Night 28. Storm probe (8 runs): skilled wins Night 6 3/8, Night 9 5/8, Night 11 6/8, Night 12 8/8.
+Not measured: touch feel of the Burst on a real phone, the three-star rate for casual humans on Nights 2 and 3.
+
+## Bots honour side goals (three-star rate)
+
+The runner now lets a bot honour the night's star side goal with a chance by skill (newcomer 30%, casual 60%, skilled 100%; `opts.goal` forces it). Those chances are my assumption, not measured from players. Probe (`stakes.mjs`, 32 to 48 runs): casual three-star rate 53% on Night 2, 50% on Night 3 and 44% on Night 4 (spec: under 60%); skilled 97%, 90% and 75%; newcomer 6%, 0% and 13%. To get Night 3 under 60% for casual, its fog health went from x1.3 to x1.42. The cost: newcomer loses 9.8 lives there (wins 48/48 but leans on Second Tide). The result is cliff-shaped: x1.38 gave casual 66% and newcomer 5.0 lives.
+
+Decision (coordinator, easy to change): Night 3 fog health is x1.38, not x1.42. A first-time player losing nearly 10 lives and leaning on Second Tide on a free night is worse than casual three-starring about 66% of the time. Casual three-star rate on Night 3 is therefore above the 60% spec by a few points.
+
+## Third round (six ranked items)
+
+1. **Burst drawn at its true size.** The delay ring and the landing disc are drawn with arcs of exactly the burst radius (`G.fl.r`, so Wide burst is covered); the old sprite had transparent padding and read as half size. A finger held on the sea shows the circle under it and fires on release. Meter says Burst.
+2. **First Burst is a hit.** Night 1 wave 1 opens with four Wisps 0.3 s apart (six at this night's count multiplier), then slower ones. The sturdy lead Wisp no longer speeds away from the group. The tutorial marker follows the lead clump and shows the true circle. Checked by hand: tapping the marker caught 6 ("x6").
+3. **Boss nights.** Nights 20 and 28: fog health on waves 3 to the one before last is x1.2, the Whale x0.78. Probe (`tools/playtest/bossnights.mjs`, 12 runs): skilled lives lost fell from 9.3 to 5.4 on Night 20 and 5.0 to 4.5 on Night 28; last-wave share of lives lost fell from 49% to 23% and from 28% to 20% (spec: under half). Lives are lost on at least four different waves on both nights (summed over runs). Casual wins 10/12 and 12/12.
+4. **Flotsam offers.** At most three a night on campaign nights, on the first, middle and last tide turns; a declined card is not offered again that night; cards for a tower or Bell that tonight's goal forbids are never offered. Smoke checks Nights 1 to 28.
+5. **Second Tide** clears fog banks (the rewind already cleared them in one path; now it always does).
+6. **Display.** Goal line hidden while a tip bubble is up and dimmed with a strike once a life is lost or the side condition is broken; held chips are icon-only in a small wrapping row; Lamp Post and Storm Bell tips show one after the other.
+
+Lab after these changes (12 runs; newcomer / casual / skilled win rate): Night 4 92/100/100, Night 8 75/100/100, Night 12 25/83/100, Night 16 75/100/100, Night 19 42/83/92, Night 20 42/75/100, Night 26 50/50/100, Night 28 17/83/100. Stakes on Nights 1 to 3 are unchanged (casual three-star rate 100/50/63; Night 3 is over the 60% spec by the coordinator's call).
+
+## Fourth round
+
+- **Slack water** held the tide for the wrong waves: it replayed the two previous waves from the wave after the pick, which crossed the turn that had just happened. Now the shift starts at the last wave of the current tide run and cannot go below it, so the current tide is held two more waves and no turn is added. The card is also a no-op when no turn is left. Smoke picks it at every possible offer on Nights 4 to 28: never more turns, current tide kept.
+- **Sound.** Lantern Burst has its own bright sound (throttled 80 ms) instead of the Mortar's; the haptic for a four-plus catch is the upgrade pulse, not the life-lost one; a Snuffer dousing a tower has its own low sound. Lamp oil and a few Keeper texts say Lantern Burst instead of Beam Flash.
+- **Night 26.** Last wave fog health x0.6 and Night 26 fog health 0.68 to 0.5. Lab (32 runs): newcomer 72%, casual 84% (was 50%), skilled 100% with 15.8 lives left. Neighbours: Night 25 casual 100%, Night 27 casual 94%.

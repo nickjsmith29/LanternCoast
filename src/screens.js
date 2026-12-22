@@ -12,21 +12,23 @@
         var def = LC.TOWER_DEFS[rw.id];
         return { art: 'tower-' + rw.id, name: def.name, line: def.blurb, tag: 'New tower', short: def.name };
       case 'lens':
-        return { art: 'tower-bell', name: 'Storm Bell', line: 'A button on the lighthouse: every fog on the board is stunned and revealed. It recharges slowly.', tag: 'New ability', short: 'Storm Bell' };
+        return { art: 'ui-stormbell', name: 'Storm Bell', line: 'A button on the lighthouse: every fog on the board is stunned and revealed. It recharges slowly.', tag: 'New ability', short: 'Storm Bell' };
       case 'mode':
-        return { art: 'ui-daily', name: 'Daily Tide', line: 'A fresh seeded challenge every day with two rule twists, and a result you can share.', tag: 'New mode', short: 'Daily Tide' };
+        return { art: 'ui-daily', name: 'Daily and Weekly Tide', line: 'A fresh seeded challenge every day with two rule twists, and a bigger one every week with three. Both have results you can share.', tag: 'New modes', short: 'Daily + Weekly' };
       case 'pearls':
         return { art: null, name: '+' + rw.n + ' pearls', line: 'A haul of pearls washed ashore. Rebuild the village for permanent perks.', tag: 'Reward', short: '+' + rw.n + ' pearls' };
       case 'lamp':
-        return { art: 'ui-beam', name: 'Moonlight Lamp', line: 'Your lighthouse now shines a cool silver-blue beam. Purely for looks, and yours to keep.', tag: 'Lamp colour', short: 'Moonlight lamp' };
+        return { art: 'ui-moonlamp', name: 'Moonlight Lamp', line: 'Your lighthouse now shines a cool silver-blue beam. Purely for looks, and yours to keep.', tag: 'Lamp colour', short: 'Moonlight lamp' };
+      case 'node':
+        return { art: 'lens-' + (rw.id === 'k_bell' ? 'bell' : 'lens'), name: 'Keeper upgrade: ' + LC.KEEPER_TREE.filter(function (k) { return k.id === rw.id; })[0].name, line: 'A free node in the Keeper\'s lens tree: ' + LC.KEEPER_TREE.filter(function (k) { return k.id === rw.id; })[0].desc + '. It stays even if you respec.', tag: 'Keeper upgrade', short: 'Keeper upgrade' };
       case 'storm':
-        return { art: 'ui-tide-high', name: 'Storm Tide', line: 'The Long Night again, with faster fog and a late surge. For keepers who want a real fight.', tag: 'New mode', short: 'Storm Tide' };
+        return { art: 'ui-storm', name: 'Storm Tide', line: 'The Long Night again, with faster fog and a late surge. For keepers who want a real fight.', tag: 'New mode', short: 'Storm Tide' };
     }
     return { art: null, name: '?', line: '', tag: '', short: '?' };
   }
   UI.rewardInfo = rewardInfo;
   function artHtml(info, cls) {
-    return info.art ? ic(info.art, cls) : '<span class="pearl big ' + (cls || '') + '"></span>';
+    return info.art ? ic(info.art, cls) : ic('ui-pearl', 'pearl big ' + (cls || ''));
   }
   function tideNote(N) {
     if (!N.tides) return N.n === 12 ? 'Tide turns 4x' : '';
@@ -35,7 +37,6 @@
   }
 
   // ---------- night select ----------
-  var BOOK = '<svg viewBox="0 0 24 24" class="bk"><path d="M4 4.5h6.5a2 2 0 0 1 1.5.7 2 2 0 0 1 1.5-.7H20v14h-6.5a2 2 0 0 0-1.5.8 2 2 0 0 0-1.5-.8H4z" fill="#FFD98A" stroke="#0A1226" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 5.4v13" stroke="#0A1226" stroke-width="1.8"/></svg>';
   var LOCK = '<svg class="lk" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2" fill="#FFD98A" stroke="#0A1226" stroke-width="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="#FFD98A" stroke-width="2.5"/></svg>';
   function miniStars(n) {
     var h = '';
@@ -55,7 +56,7 @@
     var tot = Camp.stars();
     html += '<div class="ns"><div class="ns-top">' + (back ? '<button class="bk-btn" id="ns-back" aria-label="Back">&lsaquo;</button>' : '<span class="moon"></span>') +
       '<div class="tt"><h1>Lantern Coast</h1><small>' + UI.nextGoal() + ' \u00B7 <b>' + tot + '</b>/36\u2605</small></div>' +
-      '<div class="pearls sm"><span class="pearl"></span><span>' + d.pearls + '</span></div></div>';
+      '<div class="pearls sm">' + ic('ui-pearl', 'pearl') + '<span>' + d.pearls + '</span></div></div>';
     html += '<div class="ns-list" id="ns-list"><div class="trail" id="tr"></div><div class="trail lit" id="trl"></div>';
     for (n = 1; n <= LAST; n++) {
       N = LC.NIGHTS[n];
@@ -65,20 +66,23 @@
       html += '<button class="nc' + (won ? ' won' : '') + (isNext ? ' next' : '') + (!open ? ' lock' : '') + (n === 12 ? ' long' : '') + '" data-n="' + n + '">' +
         '<span class="node"><b>' + n + '</b>' + (open ? '' : LOCK) + '</span>' +
         '<span class="nb"><span class="nn">' + N.name + '</span><span class="nsb">' + N.sub + '</span>' +
-        (open && won < 3 ? '<span class="chl">\u2605 ' + LC.challengeText(n) + '</span>' : '') + '<span class="nmeta"><i>' + N.total + ' waves</i>' + (tideNote(N) ? '<i class="tdn">' + tideNote(N) + '</i>' : '') + (won ? miniStars(won) : '') + '</span></span>' +
+        (open && won < 3 ? '<span class="chl">\u2605 ' + LC.challengeText(n) + '</span>' : '') + '<span class="nmeta"><i>' + N.total + ' waves</i>' + (tideNote(N) ? '<i class="tdn">' + tideNote(N) + '</i>' : '') + (won ? miniStars(won) : '') + (won >= 3 || (n === 12 && won && Camp.storm()) ? '<i class="stm' + ((LCS.data.stormWon || {})[n] || (n === 12 && LCS.data.stormWins) ? ' on' : '') + '" data-n="' + n + '" title="Win this night on Storm Tide for a medal">Storm medal</i>' : '') + '</span></span>' +
         '<span class="rw' + (won ? ' got' : '') + '">' + (won ? '<span class="rwa">' + artHtml(rw) + '</span><em>' + rw.short + '</em>' : '<span class="rwa q"><b>?</b></span><em>Win to reveal</em>') + '</span>' +
         (isNext ? '<span class="go">Play</span>' : '') + '</button>';
     }
     html += '</div>';
     var lg = Camp.logCount();
     html += '<div class="ns-foot"><div id="ns-msg"></div>' + dailyCal() + '<div class="modes">' +
-      modeBtn('m-storm', 'ui-tide-high', 'Storm Tide', Camp.storm() ? 'best ' + (d.stormStars || 0) + '/3' : 'Win night 12', Camp.storm()) +
+      modeBtn('m-storm', 'ui-storm', 'Storm Tide', Camp.storm() ? 'best ' + (d.stormStars || 0) + '/3' : 'Win night 12', Camp.storm()) +
       modeBtn('m-daily', 'ui-daily', 'Daily Tide', Camp.daily() ? (UI.dailyDone(0) ? 'played today' : 'new today') : 'Win night 3', Camp.daily()) +
-      modeBtn('m-weekly', 'ui-daily', 'Weekly Tide', Camp.daily() ? (d.dailyBest['w' + LC.weekStart(Date.now())] ? 'best ' + d.dailyBest['w' + LC.weekStart(Date.now())] : 'new this week') : 'Win night 3', Camp.daily()) +
-      modeBtn('m-endless', 'ui-wave', 'Endless', Camp.won(8) ? 'best ' + (d.endlessBest || 0) + ' waves' : 'Win night 8', Camp.won(8) >= 1) +
-      '</div><div class="row2"><button class="btn alt sm" id="ns-vil">' + ic('decor-house') + 'Village</button><button class="btn alt sm" id="ns-log">' + BOOK + 'Keeper\'s Log<small>' + lg.have + '/' + lg.all + '</small></button></div></div></div>';
+      modeBtn('m-weekly', 'ui-weekly', 'Weekly Tide', Camp.daily() ? (d.dailyBest['w' + LC.weekStart(Date.now())] ? 'best ' + d.dailyBest['w' + LC.weekStart(Date.now())] : 'new this week') : 'Win night 3', Camp.daily()) +
+      modeBtn('m-endless', 'ui-endless', 'Endless', Camp.won(8) ? 'best ' + (d.endlessBest || 0) + ' waves' : 'Win night 8', Camp.won(8) >= 1) +
+      '</div><div class="row2"><button class="btn alt sm" id="ns-vil">' + ic('decor-house') + 'Village</button><button class="btn alt sm" id="ns-log">' + ic('ui-book', 'bk') + 'Keeper\'s Log<small>' + lg.have + '/' + lg.all + '</small></button></div></div></div>';
     UI.overlay(html, 'full');
     var list = $('ns-list');
+    Array.prototype.forEach.call(list.querySelectorAll('.stm'), function (chip) {
+      chip.addEventListener('click', function (ev) { ev.stopPropagation(); ev.preventDefault(); UI.startRun('storm', +chip.getAttribute('data-n')); });
+    });
     var cards = list.querySelectorAll('.nc'), firstC = cards[0], lastC = cards[cards.length - 1], curC = list.querySelector('.nc[data-n="' + next + '"]');
     $('tr').style.top = (firstC.offsetTop + 44) + 'px'; $('tr').style.height = (lastC.offsetTop - firstC.offsetTop) + 'px';
     $('trl').style.top = (firstC.offsetTop + 44) + 'px'; $('trl').style.height = Math.max(0, (curC ? curC.offsetTop : lastC.offsetTop) - firstC.offsetTop) + 'px';
@@ -116,16 +120,17 @@
       '<div class="rv-tag">' + info.tag + '</div>' +
       '<div class="rv-art"><div class="rays"></div><div class="halo"></div><div class="sparks">' + spark + '</div>' + artHtml(info, 'art') + '</div>' +
       '<h2>' + info.name + '</h2><p class="what">' + info.line + '</p>';
-    var primary, act;
+    var primary, act, second = '';
     if (rw.kind === 'tower' || rw.kind === 'lens') { primary = 'Try it next night'; act = function () { UI.startRun('night', n + 1); }; }
-    else if (rw.kind === 'mode' && rw.id === 'daily') { primary = 'Play Daily Tide'; act = function () { UI.startRun('daily'); }; }
-    else if (rw.kind === 'storm') { primary = 'Try Storm Tide'; act = function () { UI.startRun('storm', 12); }; }
+    else if (rw.kind === 'mode' && rw.id === 'daily') { primary = 'Next night: ' + LC.NIGHTS[n + 1].name; act = function () { UI.startRun('night', n + 1); }; second = '<button class="btn alt" id="rv-daily">Play Daily Tide</button>'; }
+    else if (rw.kind === 'storm') { var more = n < Camp.last(); primary = more ? 'Next night: ' + LC.NIGHTS[n + 1].name : 'Try Storm Tide'; act = function () { if (more) UI.startRun('night', n + 1); else UI.startRun('storm', 12); }; if (more) second = '<button class="btn alt" id="rv-storm">Try Storm Tide</button>'; }
     else { var lastN = Camp.last(); primary = n < lastN ? 'Next night' : 'Night select'; act = function () { if (n < lastN) UI.startRun('night', n + 1); else UI.showNights(); }; }
-    html += '<button class="btn glow" id="rv-go">' + primary + '</button><button class="btn alt" id="rv-nights">Night select</button><button class="btn alt" id="rv-share">Share</button>' + UI.dailyNote(n) + UI.homeTipHtml() + '</div>';
+    html += '<button class="btn glow" id="rv-go">' + primary + '</button>' + second + '<button class="btn alt" id="rv-nights">Night select</button><button class="btn alt" id="rv-share">Share</button>' + UI.dailyNote(n) + UI.homeTipHtml() + '</div>';
     UI.overlay(html, 'reveal-bg');
     UI.track('unlock_seen', { night: n, kind: rw.kind, id: rw.id || rw.type || '', stars: r.stars });
     LCA.play('reveal');
     UI.on('#rv-go', act);
+    if (second) { UI.on('#rv-daily', function () { UI.startRun('daily'); }); UI.on('#rv-storm', function () { UI.startRun('storm', 12); }); }
     UI.on('#rv-nights', function () { UI.showNights(); });
     UI.on('#rv-share', function () { UI.share(G, r, $('rv-share')); });
   };
@@ -133,9 +138,9 @@
   // ---------- save code (export / import) ----------
   UI.showSaveCode = function (back) {
     var html = '<div class="modal sc"><h2>Save code</h2><p class="sub">Your whole save as one line of text. Copy it to keep a backup, or paste it on another phone or browser to continue there.</p>' +
-      '<textarea class="share" id="sc-out" readonly rows="3"></textarea><button class="btn alt" id="sc-copy">Copy my code</button>' +
-      '<p class="sub" style="margin-top:14px">Restore from a code</p><textarea class="share" id="sc-in" rows="3" placeholder="Paste a code that starts with LC1."></textarea>' +
-      '<div class="scmsg" id="sc-msg"></div><button class="btn alt" id="sc-go">Restore</button><button class="btn dim" id="sc-back">Back</button></div>';
+      '<div class="sccols"><div class="scc"><p class="sub">Your code</p><textarea class="share" id="sc-out" readonly rows="3"></textarea><button class="btn alt" id="sc-copy">Copy my code</button></div>' +
+      '<div class="scc"><p class="sub">Restore from a code</p><textarea class="share" id="sc-in" rows="3" placeholder="Paste a code that starts with LC1."></textarea>' +
+      '<div class="scmsg" id="sc-msg"></div><button class="btn alt" id="sc-go">Restore</button></div></div><button class="btn dim" id="sc-back">Back</button></div>';
     UI.overlay(html);
     var out = $('sc-out'), msg = $('sc-msg');
     out.value = LCS.exportCode();

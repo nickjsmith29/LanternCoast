@@ -9,6 +9,12 @@ export function runGame(persona, runIdx, opts = {}) {
   const daily = persona.daily ? LC.dailyInfo(persona.daily) : null;
   let towers = persona.towers;
   if (opts.night) { towers = LC.NIGHTS[opts.night].towers; if (opts.ban) towers = towers.filter(t => !opts.ban.includes(t)); }
+  // Star side goal (Nights 2 to 4 and on): a player who reads it honours it. Chance by skill: newcomer 30%, casual 60%, skilled 100%. opts.goal = 0/1 forces it.
+  const ch = opts.night && LC.NIGHTS[opts.night].challenge;
+  const honour = ch && (opts.goal !== undefined ? !!opts.goal : rng() < ({ newcomer: 0.3, casual: 0.6 }[persona.id] || 1));
+  let goalCap = Infinity;
+  if (honour && ch.kind === 'noTower') towers = towers.filter(t => t !== ch.type);
+  if (honour && ch.kind === 'maxTowers') goalCap = ch.n;
   // six-tower loadout from Night 7: the night's new tower stays, then the bot keeps what it values most (or opts.loadout)
   if (opts.night >= 7 && towers.length > 6 && !opts.noLoadout) {
     const lock = opts.night < 12 ? LC.NIGHTS[opts.night].newTower : null;
@@ -22,7 +28,7 @@ export function runGame(persona, runIdx, opts = {}) {
   if (opts.bell) G.ab.bellOK = true;
   const st = { idx: 0, upg: 0, run: runIdx, safe: false, lastMid: 0, beamSt: {} };
   const act = makeAct(G);
-  const cfgFor = () => (opts.noLens ? Object.assign({}, persona.cfg(st), { lens: 'none' }) : persona.cfg(st));
+  const cfgFor = () => { const c = opts.noLens ? Object.assign({}, persona.cfg(st), { lens: 'none' }) : persona.cfg(st); return goalCap < Infinity ? Object.assign({}, c, { maxTowers: Math.min(c.maxTowers, goalCap) }) : c; };
   const prep = persona.prep || ((g, s, a, r) => build(g, s, a, r, cfgFor()));
 
   const run = { persona: persona.id, run: runIdx, waves: [], rewind: null };
@@ -129,7 +135,9 @@ export function runGame(persona, runIdx, opts = {}) {
   run.finalShells = G.shells; run.lens = G.lens;
   run.mix = G.towers.reduce((m, t) => (m[t.type] = (m[t.type] || 0) + 1, m), {});
   run.byType = Object.assign({}, act.byType); run.millIncome = G.millIncome; run.night = opts.night || 0; run.total = G.total;
-  run.abShare = G.dmgT ? G.dmgAb / G.dmgT : 0; run.casts = G.st.casts; run.bells = G.st.bells; run.earlyCalls = G.st.early; run.lost = G.st.lives0 - G.lives;
+  run.abShare = G.dmgT ? G.dmgAb / G.dmgT : 0; run.casts = G.st.casts; run.bells = G.st.bells; run.earlyCalls = (run.waves || []).filter(w => w.early && !w.replay).length;
+  // waves the bot called early (its build time uses up the countdown, so it banks no bonus)
+  run.lost = G.st.lives0 - G.lives;
   run.leaks = G.leaks; run.kills = G.kills; run.rewound = !!run.rewind;
   if (st.optLog) run.optPlans = st.optLog;
   if (opts.keep) run.G = G; // diagnostics: the final game state

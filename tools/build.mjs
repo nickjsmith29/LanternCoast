@@ -43,7 +43,7 @@ for (const f of pwaFiles) fs.copyFileSync(path.join(root, 'pwa', f), path.join(O
 fs.writeFileSync(path.join(OUT, 'manifest.webmanifest'), JSON.stringify({
   id: './', name: 'Lantern Coast', short_name: 'Lantern Coast',
   description: 'A cozy night-time tower defense game. Steer the lighthouse beam and keep the harbor lit.',
-  start_url: './', scope: './', display: 'standalone', orientation: 'portrait',
+  start_url: './', scope: './', display: 'standalone', orientation: 'landscape',
   background_color: '#0A1226', theme_color: '#0A1226', categories: ['games'],
   icons: [
     { src: 'icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },

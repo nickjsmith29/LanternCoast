@@ -3,24 +3,57 @@
   'use strict';
   var LCA = root.LCA, LC = root.LC, LCR = root.LCR, LCArt = root.LCArt, UI = root.LCUI, App = root.App;
   var $ = function (id) { return document.getElementById(id); };
-  var last = 0, acc = 0, STEP = 1 / 60;
+  var RAIL_MIN = 58, RAIL_MAX = 72; // side rails (pause, speed, Bell and Burst on the left; stats and the wave button on the right); tiles are about 40 px at 750x342
+  var last = 0, acc = 0, STEP = 1 / 60, rotating = false;
 
+  // Safe-area insets (viewport-fit=cover) read through a probe element, so JS sizing can avoid the notch and home indicator.
+  var probe = null;
+  function insets() {
+    if (!probe) {
+      probe = document.createElement('div');
+      probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+      document.body.appendChild(probe);
+    }
+    var cs = root.getComputedStyle(probe), n = function (v) { return parseFloat(v) || 0; };
+    return { t: n(cs.paddingTop), r: n(cs.paddingRight), b: n(cs.paddingBottom), l: n(cs.paddingLeft) };
+  }
+
+  // Landscape board: T = min(width / COLS, height / ROWS) once the two rails have taken their share.
   function layout() {
-    var vw = root.innerWidth, vh = root.innerHeight;
-    var app = $('app'), appW = Math.min(520, vw);
-    var fit = LCR.fit(appW, vh - 56 - 138);
-    var T = fit.T;
-    app.style.height = vh + 'px';
-    app.style.width = Math.min(vw, Math.max(T * LC.COLS, Math.min(appW, 380))) + 'px';
+    var ins = insets(), vw = root.innerWidth - ins.l - ins.r, vh = root.innerHeight - ins.t - ins.b; // keep clear of the notch, Dynamic Island and home indicator
+    var app = $('app'), k = Math.max(1, Math.min(1.12, vh / 390)), railMin = Math.round(RAIL_MIN * k); // HUD buttons grow a little on bigger phones, and so do the rails
+    var fit = LCR.fit(vw - 2 * railMin, vh);
+    var T = fit.T, rail = Math.max(railMin, Math.min(RAIL_MAX, Math.floor((vw - fit.bw) / 2)));
+    var st = app.style;
+    st.marginLeft = (ins.l + Math.max(0, Math.floor((vw - Math.min(vw, fit.bw + 2 * rail)) / 2))) + 'px'; st.marginRight = '0'; st.marginTop = ins.t + 'px';
+    st.height = vh + 'px'; st.width = Math.min(vw, fit.bw + 2 * rail) + 'px';
+    st.setProperty('--rail', rail + 'px'); st.setProperty('--bw', fit.bw + 'px'); st.setProperty('--bh', fit.bh + 'px');
+    st.setProperty('--k', k.toFixed(3));
+    st.setProperty('--oy', Math.max(0, Math.floor((vh - fit.bh) / 2)) + 'px');
     $('stage').style.width = fit.bw + 'px'; $('stage').style.height = fit.bh + 'px';
     LCR.resize(T, root.devicePixelRatio || 1);
+    checkOrientation();
+  }
+
+  // Browsers cannot force landscape: in portrait a full-screen prompt covers the game and pauses it.
+  function checkOrientation() {
+    var portrait = root.innerHeight > root.innerWidth, el = $('rotate');
+    if (!el) return;
+    el.classList.toggle('show', portrait); rotating = portrait;
+    if (portrait) LCA.setIntensity(0);
+  }
+  function lockLandscape() {
+    try {
+      var o = root.screen && root.screen.orientation;
+      if (o && o.lock) { var p = o.lock('landscape'); if (p && p.catch) p.catch(function () { /* needs fullscreen on most browsers */ }); }
+    } catch (e) { /* optional */ }
   }
 
   function frame(ts) {
     var now = ts / 1000, dt = Math.min(0.1, now - last); last = now;
     var G = App.G, ui = App.ui;
     UI.tick();
-    if (!ui.paused && !ui.overlayOpen) {
+    if (!ui.paused && !ui.overlayOpen && !rotating) {
       acc += dt * ui.speed * (performance.now() < (ui.slowUntil || 0) ? 0.3 : 1); G.rtScale = 1 / ui.speed;
       var n = 0;
       while (acc >= STEP && n < 8) {
@@ -54,6 +87,7 @@
     layout();
     UI.boot();
     root.addEventListener('resize', layout);
+    document.addEventListener('pointerdown', function once() { document.removeEventListener('pointerdown', once); lockLandscape(); });
     root.addEventListener('orientationchange', function () { setTimeout(layout, 120); });
     document.addEventListener('visibilitychange', function () { if (!document.hidden) LCA.resume(); if (document.hidden) { LCA.suspend(); App.ui.paused = true; UI.trackQuit(App.G, 'hidden'); } });
     root.addEventListener('pagehide', function () { UI.trackQuit(App.G, 'hidden'); });

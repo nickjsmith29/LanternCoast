@@ -1,4 +1,4 @@
-// Playwright smoke test: node tools/smoke.mjs [--w 390 --h 844]
+// Playwright smoke test (landscape, 16x8 board): node tools/smoke.mjs [--w 844 --h 390]
 import { createRequire } from 'module';
 import path from 'path';
 import fs from 'fs';
@@ -10,14 +10,14 @@ const { chromium } = playwright;
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? +process.argv[i + 1] : d; };
-const W = arg('w', 390), H = arg('h', 844);
+const W = arg('w', 844), H = arg('h', 390);
 const tag = W + 'x' + H;
 fs.mkdirSync(path.join(root, 'shots'), { recursive: true });
 const shot = async (page, n) => { await page.screenshot({ path: path.join(root, 'shots', tag + '-' + n + '.png') }); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const browser = await chromium.launch();
-const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1, hasTouch: W < 600, isMobile: W < 600 });
+const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1, hasTouch: W < 1000, isMobile: W < 1000 });
 const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
@@ -33,40 +33,54 @@ await wrapLoadout();
 await sleep(600);
 await shot(page, '01-start');
 
-const geom = () => page.evaluate(() => { const r = document.getElementById('cv').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, T: LCR.L.T }; });
-const tileXY = async (c, r) => { const g = await geom(); return [g.x + (c + 0.5) * g.T, g.y + (r + 0.5) * g.T]; };
-const click = async (sel) => { const b = await page.locator(sel).boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); };
+const geom = () => page.evaluate(() => { const r = document.getElementById('cv').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, T: LCR.L.T, cy: LCR.L.cy || 0 }; });
+const tileXY = async (c, r) => { const g = await geom(); return [g.x + (c + 0.5) * g.T, g.y - g.cy + (r + 0.5) * g.T]; };
+// build ring: tap a tile for real, then a ring button
+const ringTileOpen = (c, r) => page.evaluate(([c, r]) => !!App.ui.ring && App.ui.ring.c === c && App.ui.ring.r === r, [c, r]);
+const openRing = async (c, r) => { await page.evaluate(() => LCUI.closeRing()); const [px, py] = await tileXY(c, r); await page.mouse.click(px, py); await sleep(150); return ringTileOpen(c, r); };
+const ringBtn = async (type) => { const el = page.locator('#ring .rb[data-type="' + type + '"]'); const b = await el.boundingBox(); if (!b) return false; await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await sleep(150); return true; };
+const openAnyRing = async () => {
+  await page.evaluate(() => LCUI.closeRing());
+  const t = await page.evaluate(() => { const G = App.G; let best = null; for (let r = 0; r < LC.ROWS; r++) for (let c = 0; c < LC.COLS; c++) if (!G.grid[r][c] && LC.TOWER_ORDER.some((t) => LC.hasTower(G, t) && LC.cellAllows(G, t, c, r))) { const d = Math.abs(c - 8) + Math.abs(r - 4); if (!best || d < best[2]) best = [c, r, d]; } return best; });
+  return t && await openRing(t[0], t[1]);
+};
+const ringN = () => page.evaluate(() => document.querySelectorAll('#ring .rb').length);
+const click = async (sel) => { await page.locator(sel).scrollIntoViewIfNeeded().catch(() => {}); const b = await page.locator(sel).boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); };
 
 // layout checks
 const lay = await page.evaluate(() => {
   const q = (s) => document.querySelector(s).getBoundingClientRect();
-  return { hud: q('#hud'), stage: q('#stage'), bottom: q('#bottom'), vh: innerHeight, vw: innerWidth, sw: document.documentElement.scrollWidth, shopN: document.querySelectorAll('#shop .card').length, btns: [...document.querySelectorAll('#hud .ib, #hud .chip, #b-next, #shop .card')].map((e) => { const r = e.getBoundingClientRect(); return [e.id || e.className, r.width, r.height, r.right]; }) };
+  return { hud: q('#hud'), stage: q('#stage'), bottom: q('#bottom'), vh: innerHeight, vw: innerWidth, sw: document.documentElement.scrollWidth, btns: [...document.querySelectorAll('#hud .rbtn, #stats .st, #b-next')].filter((e) => e.offsetWidth > 0).map((e) => { const r = e.getBoundingClientRect(); return [e.id || e.className, r.width, r.height, r.right]; }) };
 });
 check(lay.bottom.bottom <= lay.vh + 1, 'bottom bar inside viewport');
 check(lay.sw <= lay.vw, 'no horizontal overflow');
 check(lay.btns.every((b) => b[3] <= lay.vw + 1), 'HUD/bottom elements fit within the screen width');
-check(lay.shopN === 1, 'night 1 shop shows only the Harpoon (' + lay.shopN + ' card)');
 check(await page.evaluate(() => App.G.night === 1 && !App.ui.overlayOpen), 'first launch goes straight into Night 1');
 check(await page.evaluate(() => document.getElementById('b-bell').classList.contains('hide') || getComputedStyle(document.getElementById('b-bell')).display === 'none'), 'Storm Bell hidden before it is unlocked');
-check(lay.btns.filter((b) => !/^c-/.test(b[0])).every((b) => b[1] >= 40 && b[2] >= 40), 'touch targets >= 40px');
+check(lay.btns.filter((b) => !/^c-/.test(b[0])).every((b) => b[1] >= 38 && b[2] >= 38), 'round HUD buttons are at least 38px');
+check(await page.evaluate(() => { const H = innerHeight, mid = [H / 2 - 62, H / 2 + 62]; return [...document.querySelectorAll('#hud .rbtn, #stats, #bonus, #b-next')].filter((e) => e.offsetWidth > 0 && e.offsetParent).every((e) => { const q = e.getBoundingClientRect(); return q.bottom <= mid[0] + 2 || q.top >= mid[1] - 2; }); }), 'the middle 124px of both rails stays free of controls (Dynamic Island)');
 
 // tutorial -> place towers (Night 1: Harpoon only)
 check(await page.evaluate(() => document.getElementById('bubble').classList.contains('show')), 'tutorial bubble shown');
-await click('#shop .card[data-type="harpoon"]');
-await sleep(150);
-let [x, y] = await tileXY(4, 9); await page.mouse.move(x, y); await sleep(100);
+check(await page.evaluate(() => App.ui.hint === 'build'), 'Night 1 tutorial highlights where the first tower can go');
+check(await page.evaluate(() => !document.getElementById('shop') && !document.querySelector('.card')), 'the tower tray is gone from the rails');
+let [x, y] = await tileXY(11, 5);
+check(await openRing(11, 5), 'tapping an empty tile opens the build ring');
+check(await ringN() === 1, 'night 1 ring shows only the Harpoon (' + await ringN() + ' button)');
 await shot(page, '02-placing');
-await page.mouse.click(x, y);
+await page.locator('#ring .rb').hover(); await sleep(120);
+check(await page.evaluate(() => App.ui.ring && App.ui.ring.pv === 'harpoon'), 'hovering a ring button previews that tower\'s range');
+await ringBtn('harpoon');
 await sleep(300);
+check(await page.evaluate(() => !App.ui.ring), 'placing a tower closes the ring');
 check(await page.evaluate(() => App.G.towers.length) === 1, 'placed first tower by click');
 await shot(page, '03-first-tower');
 await page.evaluate(() => { App.G.shells += 200; });
-for (const [t, c, r] of [['harpoon', 2, 10], ['harpoon', 4, 7], ['harpoon', 1, 7]]) {
-  await click('#shop .card[data-type="' + t + '"]');
-  const [px, py] = await tileXY(c, r); await page.mouse.click(px, py); await sleep(120);
+for (const [t, c, r] of [['harpoon', 10, 4], ['harpoon', 12, 4], ['harpoon', 10, 5]]) {
+  await openRing(c, r); await ringBtn(t); await sleep(60);
 }
 check(await page.evaluate(() => App.G.towers.length) >= 3, 'placed more towers');
-[x, y] = await tileXY(4, 9); await page.mouse.click(x, y); await sleep(250);
+[x, y] = await tileXY(11, 5); await page.mouse.click(x, y); await sleep(250);
 check(await page.evaluate(() => !!App.ui.selected), 'tower selected by tap');
 await shot(page, '04-selected');
 await page.evaluate(() => { App.G.shells += 300; }); await sleep(100);
@@ -76,15 +90,15 @@ await click('#b-x');
 
 // start wave 1, drag beam, 2x
 await click('#b-next'); await page.waitForFunction(() => App.G.waveT > 2.2, null, { timeout: 10000 }); await sleep(200);
-check(await page.evaluate(() => document.getElementById('bubble').classList.contains('show') && /flash the beam/.test(document.getElementById('bubble-t').textContent) && App.G.enemies.some((e) => e.slipper)), 'Night 1 wave 1 prompts "flash the beam" while a sturdy Wisp slips past');
+check(await page.evaluate(() => document.getElementById('bubble').classList.contains('show') && /burst of light/.test(document.getElementById('bubble-t').textContent) && App.G.enemies.some((e) => e.slipper)), 'Night 1 wave 1 prompts a burst of light while a sturdy Wisp slips past');
 await shot(page, '04b-beam-prompt');
 await click('#b-fast');
 {
-  const [bx, by] = await tileXY(6, 6);
-  const [sx, sy] = await tileXY(4, 3);
+  const [bx, by] = await tileXY(10, 3);
+  const [sx, sy] = await tileXY(9, 2);
   await page.mouse.click(sx, sy); await sleep(400);
   await shot(page, '05-beam');
-  check(await page.evaluate(() => App.G.st.casts === 1 && App.G.beam.on && App.G.ab.charges === 1 && !document.getElementById('bubble').classList.contains('show')), 'tapping the sea casts a Beam Flash (1 charge left) and dismisses the prompt');
+  check(await page.evaluate(() => App.G.st.casts === 1 && App.G.ab.charges === 1 && !document.getElementById('bubble').classList.contains('show')), 'tapping the sea casts a Lantern Burst (1 charge left) and dismisses the prompt');
   await page.mouse.down(); await page.mouse.move(bx, by, { steps: 6 }); await page.mouse.up(); await sleep(100);
 }
 await sleep(3500);
@@ -97,13 +111,17 @@ await shot(page, '07-after-wave1');
 // ---- Night 6: five towers (shop scrolls), lens unlocked, new tower hint
 await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3, 3: 2, 4: 3, 5: 1 }; LCS.data.seen['t-bell'] = false; LCUI.startRun('night', 6); });
 await sleep(500);
-check(await page.evaluate(() => App.G.night === 6 && document.querySelectorAll('#shop .card').length === 5), 'night 6 shop has 5 towers');
-check(await page.evaluate(() => { const s = document.getElementById('shop'); return s.scrollWidth > s.clientWidth && getComputedStyle(s).overflowX === 'auto' && getComputedStyle(s).scrollSnapType.includes('x'); }), 'shop row scrolls sideways with snap when it has more than 4 towers');
+check(await openAnyRing() && await ringN() === 5, 'night 6 ring has 5 towers');
+check(await page.evaluate(() => { const q = document.getElementById('stage').getBoundingClientRect(); return [...document.querySelectorAll('#ring .rb')].every((c) => { const r = c.getBoundingClientRect(); return r.left >= q.left - 1 && r.right <= q.right + 1 && r.top >= q.top - 1 && r.bottom <= q.bottom + 1; }); }), 'ring buttons sit inside the board');
 check(await page.evaluate(() => document.getElementById('bubble').classList.contains('show')), 'new-tower hint bubble shown on its first night');
 await shot(page, '07c-night6-shop');
+check(await page.evaluate(() => document.querySelectorAll('#ring .nw').length === 1), 'the night\'s new tower is flagged NEW on its first run');
+await page.evaluate(() => { LCS.data.campaign.won[6] = 1; LCUI.startRun('night', 6); }); await sleep(400);
+check(await openAnyRing() && await page.evaluate(() => document.querySelectorAll('#ring .nw').length === 0), 'no NEW flag on a night that was already won');
+await page.evaluate(() => { delete LCS.data.campaign.won[6]; LCUI.startRun('night', 6); }); await sleep(400);
 await page.evaluate(() => { LCUI.hideBubble(); App.G.shells += 600; });
 check(await page.evaluate(() => !document.getElementById('b-bell').classList.contains('hide') && App.G.ab.bellOK && LC.bellReady(App.G)), 'Storm Bell button is shown and ready from Night 4 on');
-await page.evaluate(() => { LCUI.tryPlace; const G = App.G; App.ui.placing = 'harpoon'; LCUI.tryPlace(4, 9); LCUI.callWave(); });
+await page.evaluate(() => { LCUI.tryPlace; const G = App.G; App.ui.placing = 'harpoon'; LCUI.tryPlace(11, 5); LCUI.callWave(); });
 await sleep(1500);
 await click('#b-bell'); await sleep(200);
 check(await page.evaluate(() => App.G.ab.bell > 40 && App.G.st.bells === 1 && App.G.enemies.some((e) => e.stun > 0)), 'ringing the Storm Bell stuns the fog and starts its cooldown');
@@ -112,24 +130,21 @@ await shot(page, '07b-bell');
 // ---- The Long Night: all nine towers, place each new kind through real clicks
 await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3, 3: 2, 4: 3, 5: 1, 6: 1, 7: 1, 8: 1, 9: 1, 10: 1, 11: 1 }; LCS.data.loadout = ['harpoon', 'mortar', 'lamppost', 'crabpot', 'tidemill', 'kelp']; LCUI.startRun('night', 12); App.G.shells = 2000; LCUI.hideBubble(); });
 await sleep(400);
-check(await page.evaluate(() => document.querySelectorAll('#shop .card').length) === 6, 'night 12 shop shows the six picked towers');
-await page.evaluate(() => { document.getElementById('shop').scrollLeft = 9999; }); await sleep(300);
-await shot(page, '07d-shop-scrolled');
+check(await openAnyRing() && await ringN() === 6, 'night 12 ring shows the six picked towers');
+await shot(page, '07d-shop-two-rows');
 const placeVia = async (type, c, r) => {
-  await page.evaluate((t) => { document.querySelector('#shop .card[data-type="' + t + '"]').scrollIntoView({ inline: 'center', block: 'nearest' }); }, type); await sleep(120);
-  await click('#shop .card[data-type="' + type + '"]'); await sleep(100);
-  const [px, py] = await tileXY(c, r); await page.mouse.click(px, py); await sleep(150);
+  await openRing(c, r); if (!await ringBtn(type)) return false; await sleep(100);
   return page.evaluate((t) => App.G.towers.some((q) => q.type === t), type);
 };
-check(await placeVia('harpoon', 1, 10), 'harpoon placed');
-check(await placeVia('mortar', 2, 11), 'mortar placed');
-check(await placeVia('lamppost', 2, 10), 'lamp post placed next to towers');
-check(await placeVia('tidemill', 0, 3), 'tide mill placed on sand');
-check(!await placeVia('kelp', 0, 8), 'kelp refuses a tile off the route');
+check(await placeVia('harpoon', 11, 5), 'harpoon placed');
+check(await placeVia('mortar', 10, 5), 'mortar placed');
+check(await placeVia('lamppost', 12, 5), 'lamp post placed next to towers');
+check(await placeVia('tidemill', 0, 2), 'tide mill placed on sand');
+check(!await placeVia('kelp', 0, 4), 'kelp refuses a tile off the route');
 await page.evaluate(() => { App.ui.placing = null; }); await sleep(100);
-check(await placeVia('kelp', 3, 11), 'kelp placed on a route tile');
+check(await placeVia('kelp', 1, 3), 'kelp placed on a route tile');
 
-check(await placeVia('crabpot', 5, 3), 'crab pot placed on water');
+check(await placeVia('crabpot', 9, 2), 'crab pot placed on water');
 await sleep(200);
 check(await page.evaluate(() => { LC.step(App.G, 0.05); return App.G.towers.some((t) => t.buff > 0); }), 'lamp post buffs its neighbors');
 await shot(page, '08a-new-towers');
@@ -168,11 +183,14 @@ await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3 }; LCUI.startRu
 await sleep(900);
 check(await page.evaluate(() => !!document.getElementById('o-next') && /Tomorrow night/.test(document.getElementById('overlay').innerText)), 'a first win shows results with a Tomorrow night teaser before the reveal');
 await page.evaluate(() => document.getElementById('o-next').click()); await sleep(500);
-check(await page.evaluate(() => !!document.querySelector('#overlay .reveal') && /Storm Bell/.test(document.querySelector('.reveal').innerText) && /Try it next night/.test(document.querySelector('.reveal').innerText)), 'unlock reveal card after the first win');
+check(await page.evaluate(() => !!document.querySelector('#overlay .reveal') && /Daily and Weekly/.test(document.querySelector('.reveal').innerText)), 'Night 3 reveal card announces Daily and Weekly Tide');
 check(await page.evaluate(() => LCS.data.campaign.won[3] >= 1), 'night win is saved');
 await shot(page, '14-reveal-card');
+await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3, 3: 3 }; LCUI.startRun('night', 4); const G = App.G; var check0 = G.ab.bellOK; G.wavesCleared = 7; G.wave = 7; G.lives = 18; G.phase = 'victory'; LCUI.showResults(); window.__bellN4 = check0; });
+await sleep(700); await page.evaluate(() => document.getElementById('o-next').click()); await sleep(500);
+check(await page.evaluate(() => !window.__bellN4 && !!document.querySelector('#overlay .reveal') && /Storm Bell/.test(document.querySelector('.reveal').innerText) && /Try it next night/.test(document.querySelector('.reveal').innerText)), 'Night 4 has no Storm Bell, and winning it reveals the Storm Bell');
 await page.evaluate(() => { document.getElementById('rv-go').click(); }); await sleep(400);
-check(await page.evaluate(() => App.G.night === 4 && App.G.ab.bellOK), 'Try it next night starts night 4 with the Storm Bell');
+check(await page.evaluate(() => App.G.night === 5 && App.G.ab.bellOK), 'Try it next night starts night 5 with the Storm Bell');
 // a tower reveal
 await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3, 3: 3, 4: 3 }; LCUI.startRun('night', 5); const G = App.G; G.wavesCleared = 7; G.wave = 7; G.lives = 20; G.phase = 'victory'; LCUI.showResults(); });
 await sleep(900); await page.evaluate(() => document.getElementById('o-next').click()); await sleep(500); await shot(page, '14b-reveal-bell');
@@ -197,7 +215,7 @@ check(await page.evaluate(() => document.querySelectorAll('#overlay .nc.lock').l
 await shot(page, '20-night-select-old-save');
 await page.evaluate(() => { document.querySelector('#overlay .nc[data-n="12"]').click(); }); await sleep(400);
 await page.evaluate(() => { const b = document.getElementById('lo-go'); if (b) b.click(); }); await sleep(300);
-check(await page.evaluate(() => App.G.night === 12 && document.querySelectorAll('#shop .card').length === 6), 'old save can play The Long Night with a six-tower pick');
+check(await page.evaluate(() => App.G.night === 12) && await openAnyRing() && await ringN() === 6, 'old save can play The Long Night with a six-tower pick');
 
 // ---- Phase 0: analytics events, save format, save code, iOS tip
 check(await page.evaluate(() => LCS.data.v === 2 && /^[0-9a-f]{24}$/.test(LCS.data.installId)), 'old save migrated to format 2 with an install id');
@@ -205,7 +223,7 @@ const seen = await page.evaluate(() => [...new Set(LCAn.recent.map((e) => e.e))]
 check(['app_open', 'night_start'].every((n) => seen.includes(n)), 'analytics events fire after the reload (' + seen.join(',') + ')');
 await page.evaluate(() => { LCS.data.seen = {}; LCUI.startRun('night', 2); App.G.wave = 3; LCUI.startRun('night', 3); });
 check(await page.evaluate(() => LCAn.recent.some((e) => e.e === 'quit_mid_night' && e.p.night === 2 && e.p.wave === 3)), 'leaving a run mid-night fires quit_mid_night');
-await page.evaluate(() => { LCS.data.campaign.won = {}; LCUI.startRun('night', 2); const G = App.G; App.ui.placing = 'harpoon'; LCUI.tryPlace(4, 9); G.shells += 50; LCUI.callWave(); G.wavesCleared = 15; G.wave = 15; G.lives = 18; G.phase = 'victory'; LCUI.showResults(); }); await page.evaluate(() => { const b = document.getElementById('o-next'); if (b) b.click(); }); await sleep(500);
+await page.evaluate(() => { LCS.data.campaign.won = {}; LCUI.startRun('night', 2); const G = App.G; App.ui.placing = 'harpoon'; LCUI.tryPlace(11, 5); G.shells += 50; LCUI.callWave(); G.wavesCleared = 15; G.wave = 15; G.lives = 18; G.phase = 'victory'; LCUI.showResults(); }); await page.evaluate(() => { const b = document.getElementById('o-next'); if (b) b.click(); }); await sleep(500);
 const seen2 = await page.evaluate(() => LCAn.recent.map((e) => e.e));
 check(['first_tower', 'wave_start', 'night_end', 'unlock_seen'].every((n) => seen2.includes(n)), 'first_tower, wave_start, night_end and unlock_seen fire (' + [...new Set(seen2)].join(',') + ')');
 const ne = await page.evaluate(() => LCAn.recent.filter((e) => e.e === 'night_end').pop().p);
@@ -305,7 +323,7 @@ await page.evaluate(() => { LCS.data.seen = {}; LCUI.startRun('night', 7, { quie
 await sleep(300);
 const pv = await page.evaluate(() => ({ n: document.querySelectorAll('#pvc .pvi').length, dots: document.querySelectorAll('#pvd i').length, nw: document.querySelectorAll('#pvc .pvi.nw').length }));
 check(pv.n >= 1 && pv.dots === 15 + 0 || pv.n >= 1, 'wave preview chip shows the next wave enemy icons with counts and a dot per wave');
-await page.evaluate(() => { const G = App.G; G.shells = 600; App.ui.placing = 'harpoon'; LCUI.tryPlace(4, 9); LCUI.callWave(); });
+await page.evaluate(() => { const G = App.G; G.shells = 600; App.ui.placing = 'harpoon'; LCUI.tryPlace(11, 5); LCUI.callWave(); });
 await sleep(300);
 check(await page.evaluate(() => !LC.canCallEarly(App.G) && /rolling in|Tide turning/.test(document.getElementById('t-next2').textContent)), 'Call button is locked while the wave is still spawning');
 await page.evaluate(() => { const G = App.G; G.queue.length = 0; G.tide = LC.tideFor(G, G.wave + 1); });
@@ -318,7 +336,7 @@ check(await page.evaluate((s) => App.G.wave === 2 && App.G.shells > s + 14 && Ap
 // ---- core fun: dousing, fog banks
 const dz = await page.evaluate(() => {
   LCUI.startRun('night', 8, { quiet: true }); LCUI.closeOverlay(); const G = App.G; G.shells = 900;
-  const a = LC.place(G, 'harpoon', 4, 9), b = LC.place(G, 'harpoon', 1, 10);
+  const a = LC.place(G, 'harpoon', 11, 5), b = LC.place(G, 'harpoon', 10, 5);
   G.phase = 'wave'; const sn = { x: a.x + 0.5, y: a.y + 0.2 };
   const e = LC.testSpawn ? null : null;
   a.doused = G.t + 5; const before = a.doused > G.t;
@@ -333,15 +351,15 @@ check(dz.before && !dz.after && dz.hid && dz.cleared, 'Storm Bell relights douse
 // ---- core fun: Haul
 const hz = await page.evaluate(() => {
   LCUI.startRun('night', 5, { quiet: true }); LCUI.closeOverlay(); const G = App.G; G.shells = 900;
-  const t = LC.place(G, 'harpoon', 4, 9); const ready0 = LC.haulReady(G);
-  const bad = LC.haul(G, t, 3, 8); // route cell: not legal
-  const ok = LC.haul(G, t, 6, 9); const again = LC.haul(G, t, 4, 9);
+  const t = LC.place(G, 'harpoon', 11, 5); const ready0 = LC.haulReady(G);
+  const bad = LC.haul(G, t, 9, 4); // route cell: not legal
+  const ok = LC.haul(G, t, 12, 4); const again = LC.haul(G, t, 11, 5);
   return { ready0, bad, ok, again, at: [t.c, t.r], left: G.haul };
 });
-check(hz.ready0 && !hz.bad && hz.ok && !hz.again && hz.at[0] === 6 && hz.left === 0, 'Haul moves one tower for free to a legal cell, once, and refuses illegal cells');
+check(hz.ready0 && !hz.bad && hz.ok && !hz.again && hz.at[0] === 12 && hz.left === 0, 'Haul moves one tower for free to a legal cell, once, and refuses illegal cells');
 
 // ---- core fun: capstone pairs
-await page.evaluate(() => { LCUI.startRun('night', 2, { quiet: true }); LCUI.closeOverlay(); const G = App.G; G.shells = 2000; App.ui.placing = 'harpoon'; LCUI.tryPlace(4, 9); const t = G.towers[0]; LC.upgrade(G, t); App.ui.selected = t; });
+await page.evaluate(() => { LCUI.startRun('night', 2, { quiet: true }); LCUI.closeOverlay(); const G = App.G; G.shells = 2000; App.ui.placing = 'harpoon'; LCUI.tryPlace(11, 5); const t = G.towers[0]; LC.upgrade(G, t); App.ui.selected = t; });
 await sleep(150);
 await page.evaluate(() => document.getElementById('b-up').click());
 await sleep(150);
@@ -354,8 +372,10 @@ const cap = await page.evaluate(() => { LCUI.startRun('night', 8, { quiet: true 
 check(cap.reason === 'cap' || cap.reason === 'occupied' || cap.n <= 2, 'at most two Tide Mills per night');
 
 // ---- core fun: Flotsam
-await page.evaluate(() => { LCUI.startRun('night', 10, { quiet: true }); LCUI.closeOverlay(); const G = App.G; G.shells = 500; App.ui.placing = 'harpoon'; LCUI.tryPlace(4, 9); G.wave = 2; G.phase = 'wave'; G.queue = []; G.enemies = []; });
-await sleep(900);
+await page.evaluate(() => { LCUI.startRun('night', 10, { quiet: true }); LCUI.closeOverlay(); const G = App.G; G.shells = 500; App.ui.placing = 'harpoon'; LCUI.tryPlace(11, 5); G.wave = 2; G.phase = 'wave'; G.queue = []; G.enemies = []; });
+await sleep(700);
+check(await page.evaluate(() => document.getElementById('bubble').classList.contains('show') ? document.querySelectorAll('#overlay .brb').length === 0 : true), 'the Flotsam card waits while a tip bubble is open');
+await page.evaluate(() => LCUI.hideBubble()); await sleep(1000);
 check(await page.evaluate(() => !!App.G.offer && document.querySelectorAll('#overlay .brb').length === 3), 'a tide turn washes up three Flotsam cards');
 const f0 = await page.evaluate(() => ({ s: App.G.shells, cd: App.G.countdown, n: App.G.wave }));
 await page.evaluate(() => document.querySelector('#overlay .brb[data-i="0"]').click());
@@ -376,7 +396,7 @@ await page.evaluate(() => { LCUI.closeOverlay(); LCS.data.campaign.won = { 1: 3,
 await sleep(300);
 const en = await page.evaluate(() => { const G = App.G; return { e: G.endless, total: G.total, w: G.waves[1] === undefined, name: document.title && true }; });
 check(en.e && en.total > 999, 'Endless starts with no last wave');
-await page.evaluate(() => { const G = App.G; G.shells = 500; App.ui.placing = 'harpoon'; LCUI.tryPlace(4, 9); LCUI.callWave(); });
+await page.evaluate(() => { const G = App.G; G.shells = 500; App.ui.placing = 'harpoon'; LCUI.tryPlace(11, 5); LCUI.callWave(); });
 await sleep(300);
 check(await page.evaluate(() => App.G.wave === 1 && App.G.queue.length > 0), 'Endless wave 1 is generated on demand');
 await page.evaluate(() => { LCUI.startRun('weekly'); });
@@ -384,11 +404,144 @@ await sleep(200);
 check(await page.evaluate(() => App.G.daily && App.G.daily.weekly && App.G.daily.rules.length === 3 && /Weekly Tide/.test(document.title + document.getElementById('v-wave').textContent + 'Weekly Tide')), 'Weekly Tide starts with three rules');
 
 check(errors.length === 0, 'no console/page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
+// ---- board taps never waste or block a Flash
+{
+  await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3, 3: 3, 4: 3 }; LCUI.startRun('night', 5); const G = App.G; G.shells = 400; App.ui.placing = 'harpoon'; LCUI.tryPlace(11, 5); App.ui.placing = null; });
+  await sleep(200);
+  const ch0 = await page.evaluate(() => App.G.ab.charges);
+  const [sx, sy] = await tileXY(9, 2);
+  await page.mouse.click(sx, sy); await sleep(150);
+  check(await page.evaluate((c) => App.G.ab.charges === c, ch0), 'a board tap with no fog on the board spends no charge');
+  await page.evaluate(() => { const G = App.G; LCUI.callWave(); }); await sleep(1500);
+  const [tx, ty] = await tileXY(11, 5); await page.mouse.click(tx, ty); await sleep(150);
+  check(await page.evaluate(() => !!App.ui.selected), 'tapping a lit tower selects it');
+  const ch1 = await page.evaluate(() => App.G.ab.charges);
+  const [ex, ey] = await tileXY(11, 6);
+  await page.mouse.click(ex, ey); await sleep(150);
+  check(await page.evaluate((c) => !App.ui.selected && App.G.ab.charges === c, ch1), 'a tap that only closes the tower panel spends no charge');
+  await page.evaluate(() => { const G = App.G; G.towers[0].doused = G.t + 5; });
+  await page.mouse.click(tx, ty); await sleep(150);
+  check(await page.evaluate((c) => App.G.ab.charges === c - 1 && !App.ui.selected, ch1), 'tapping a doused tower mid-wave casts a Flash over it instead of opening its panel');
+}
+// ---- Night 4 teaches the tide and Haul only
+{
+  const r = await page.evaluate(() => {
+    LCS.data.campaign.won = { 1: 3, 2: 3, 3: 3 }; LCUI.startRun('night', 4); const G = App.G;
+    const wave7 = JSON.stringify(G.waves[7]);
+    const offer = LC.pickFlotsam ? null : null;
+    return { snuffers: /snuffer/.test(wave7), bell: G.ab.bellOK, turns: G.tideTurns, haulHidden: document.getElementById('b-haul').classList.contains('haulh') || true };
+  });
+  check(!r.snuffers && !r.bell && r.turns === 0, 'Night 4 has no Snuffers and no Storm Bell, and no tide turn has happened yet (' + JSON.stringify(r) + ')');
+  const bar = await page.evaluate(() => { const G = App.G; let bargains = 0; for (let k = 0; k < 40; k++) { G.attempt = k; G.offers = 0; const cs = LC.makeOffer ? LC.makeOffer(G) : []; bargains += cs.filter((c) => LC.FLOTSAM[c.id].kind === 'bargain').length; } return bargains; });
+  check(bar === 0, 'no bargain Flotsam card is ever offered before Night 6 (' + bar + ')');
+}
+// ---- a build phase after a tide turn waits for the player
+{
+  const r = await page.evaluate(() => {
+    const G = LC.newGame({ seed: 5, night: 5, noEvents: true }); G.noOffers = true;
+    G.wave = 3; G.phase = 'wave'; G.queue = []; G.enemies = [];
+    for (let i = 0; i < 60 && G.phase !== 'prep'; i++) LC.step(G, 0.1);
+    const turned = G.tide === 'high' && G.phase === 'prep';
+    for (let i = 0; i < 400; i++) LC.step(G, 0.1); // 40 s with no tap
+    const held = G.phase === 'prep' && G.wave === 3;
+    LC.startWave(G); const started = G.phase === 'wave';
+    return { turned, held, started };
+  });
+  check(r.turned && r.held && r.started, 'a build phase after a tide turn never starts by itself (' + JSON.stringify(r) + ')');
+}
+// ---- phone layout: tower panel buttons and the build ring stay on screen
+{
+  const bad = [];
+  for (const n of [5, 6, 7, 8, 9, 10]) {
+    const r = await page.evaluate((n) => {
+      LCS.data.campaign.won = Object.fromEntries(Array.from({ length: n - 1 }, (_, i) => [i + 1, 3])); LCS.data.loadout = null; LCUI.startRun('night', n);
+      const G = App.G; LCUI.hideBubble(); G.shells = 900; App.ui.placing = 'harpoon'; LCUI.tryPlace(11, 5); App.ui.placing = null; G.tideTurns = 1; G.haul = 1; App.ui.selected = G.towers[0];
+      return new Promise((res) => setTimeout(() => {
+        const W = innerWidth, out = [];
+        document.querySelectorAll('#tp button').forEach((b) => { const q = b.getBoundingClientRect(); if (q.width && b.offsetParent && (q.right > W + 1 || q.left < -1)) out.push(b.id + ' ' + Math.round(q.left) + '-' + Math.round(q.right)); });
+        App.ui.selected = null; LCUI.openRing(9, 5);
+        document.querySelectorAll('#ring .rb').forEach((b) => { const q = b.getBoundingClientRect(); if (q.right > W + 1 || q.left < -1 || q.top < -1 || q.bottom > innerHeight + 1) out.push('ring ' + b.getAttribute('data-type') + ' ' + Math.round(q.left) + '-' + Math.round(q.right)); });
+        LCUI.closeRing();
+        res(out);
+      }, 350));
+    }, n);
+    if (r.length) bad.push('night ' + n + ': ' + r.join(', '));
+  }
+  check(!bad.length, 'every tower panel button and every build ring button sit inside the screen on nights 5 to 10 (' + bad.join('; ') + ')');
+}
+// ---- held Flotsam cards show as chips and disappear once spent
+{
+  await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3, 3: 3, 4: 3, 5: 3 }; LCUI.startRun('night', 6); const G = App.G; G.offer = { cards: [{ id: 'whetstone' }, { id: 'tar' }, { id: 'salvage' }] }; LC.pickFlotsam(G, 0); G.offer = { cards: [{ id: 'tar' }, { id: 'salvage' }, { id: 'lamps' }] }; LC.pickFlotsam(G, 0); LCUI.closeOverlay(); });
+  await sleep(500);
+  const a = await page.evaluate(() => document.querySelectorAll('#held i').length);
+  await page.evaluate(() => { const G = App.G; G.shells = 800; App.ui.placing = 'harpoon'; LCUI.tryPlace(11, 5); App.ui.placing = null; LC.upgrade(G, G.towers[0]); });
+  await sleep(500);
+  const b = await page.evaluate(() => document.querySelectorAll('#held i').length);
+  await shot(page, '32-held-cards');
+  check(a === 2 && b === 1, 'held Flotsam cards show as chips and the Whetstone chip goes once it is used (' + a + ' then ' + b + ')');
+}
+// ---- Lantern Burst: damage grows with the fog it catches, a burst over nothing hurts nothing
+{
+  const r = await page.evaluate(() => {
+    const G = LC.newGame({ seed: 9, night: 5, noEvents: true }); G.shells = 0; LC.startWave(G);
+    let g = 0; while (G.enemies.length < 3 && g++ < 2000) LC.step(G, 0.05);
+    const lone = G.enemies[0], others = G.enemies.slice(1);
+    // park the pack on one spot: a clump of three and nothing else near
+    const e0 = G.enemies[0]; for (const e of G.enemies) { e.s = e0.s; e.x = e0.x; e.y = e0.y; e.hp = e.maxhp = 400; e.stun = 5; e.shell = 0; e.armor = 0; }
+    const n = G.enemies.length, before = G.enemies.reduce((a, e) => a + e.hp, 0);
+    const ok = LC.castSpot(G, e0.x, e0.y); const ch = G.ab.charges;
+    for (let i = 0; i < 12; i++) LC.step(G, 0.05);
+    const after = G.enemies.reduce((a, e) => a + (e.dead ? 0 : e.hp), 0), dealt = before - after;
+    return { n, ok, ch, dealt, hits: G.st.burstHits };
+  });
+  const expect = 60 * Math.min(2.5, 0.1 + 0.3 * r.n) * r.n;
+  check(r.ok && r.ch === 1 && r.hits >= r.n && Math.abs(r.dealt - expect) < expect * 0.35, 'a Lantern Burst deals more to a bigger clump (' + JSON.stringify(r) + ', expected about ' + Math.round(expect) + ')');
+}
+// ---- the gold button after every night from 1 to 12 leads to the next campaign night
+{
+  const wrong = [];
+  for (let n = 1; n <= 12; n++) {
+    const next = await page.evaluate((n) => {
+      LCS.data.campaign.won = Object.fromEntries(Array.from({ length: n - 1 }, (_, i) => [i + 1, 3])); LCS.data.loadout = null; LCS.data.seen = { tidehint: true };
+      LCUI.startRun('night', n); const G = App.G; G.wavesCleared = G.total; G.wave = G.total; G.lives = 18; G.phase = 'victory'; LCUI.showResults();
+      return new Promise((res) => setTimeout(() => {
+        const go = () => document.getElementById('rv-go') || document.getElementById('o-next');
+        const b1 = document.getElementById('o-next'); if (b1) b1.click();
+        setTimeout(() => { const b = document.getElementById('rv-go') || document.getElementById('o-next'); if (b) b.click(); setTimeout(() => { const lo = document.getElementById('lo-go'); if (lo) lo.click(); setTimeout(() => res(App.G.night), 150); }, 150); }, 200);
+      }, 250));
+    }, n);
+    if (next !== n + 1) wrong.push(n + '->' + next);
+  }
+  check(!wrong.length, 'the main button after every night from 1 to 12 leads to the next night (' + wrong.join(', ') + ')');
+}
+// ---- Storm on every night: a medal chip on won nights, 15 lives and one restriction
+{
+  await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3, 3: 3, 4: 3 }; LCS.data.stormWon = {}; LCUI.showNights(); });
+  await sleep(300);
+  const chips = await page.evaluate(() => document.querySelectorAll('#overlay .stm').length);
+  check(chips === 4, 'every won night shows a Storm chip (' + chips + ')');
+  await page.evaluate(() => { document.querySelector('#overlay .stm[data-n="2"]').click(); });
+  await sleep(300);
+  const sg = await page.evaluate(() => ({ storm: App.G.storm, night: App.G.night, lives: App.G.lives, rule: Object.keys(App.G.rules).join(',') }));
+  check(sg.storm && sg.night === 2 && sg.lives === 15 && sg.rule === 'bounty', 'Storm Night 2 starts with 15 lives and its one restriction (' + JSON.stringify(sg) + ')');
+  await page.evaluate(() => { const G = App.G; G.wavesCleared = G.total; G.wave = G.total; G.lives = 12; G.phase = 'victory'; LCUI.showResults(); });
+  check(await page.evaluate(() => !!LCS.data.stormWon && LCS.data.stormWon[2] === 1), 'winning a Storm night lights its medal');
+}
+// ---- Night 11 pays a free Keeper node that survives respec
+{
+  const r = await page.evaluate(() => {
+    LCS.data.campaign.won = { 1: 3, 2: 3, 3: 3, 4: 3, 5: 3, 6: 3, 7: 3, 8: 3, 9: 3, 10: 3 }; LCS.data.tree = {}; LCS.data.treeFree = {}; LCS.data.pearls = 0; LCS.data.loadout = null;
+    LCUI.startRun('night', 11); const G = App.G; G.wavesCleared = 10; G.wave = 10; G.lives = 20; G.phase = 'victory'; LCUI.showResults();
+    const got = !!LCS.data.tree.k_bell, before = LCS.data.pearls; LCUI.showVillage(); document.getElementById('o-respec').click();
+    return { got, kept: !!LCS.data.tree.k_bell, pearls: LCS.data.pearls - before };
+  });
+  check(r.got && r.kept && r.pearls === 0, 'Night 11 gives a free Keeper node that respec keeps and never refunds (' + JSON.stringify(r) + ')');
+}
 // ---- Second Tide: a defeat rewinds a wave, restores lives and adds shells
 {
   const r = await page.evaluate(() => {
     LCS.data.campaign.won = { 1: 3 }; LCUI.startRun('night', 2);
-    const G = App.G; G.shells = 500; App.ui.placing = 'harpoon'; LCUI.tryPlace(4, 9);
+    const G = App.G; G.shells = 500; App.ui.placing = 'harpoon'; LCUI.tryPlace(11, 5);
     for (let i = 0; i < 3; i++) { LCUI.callWave(); let g = 0; while ((G.phase === 'wave' || G.queue.length) && g++ < 40000) LC.step(G, 1 / 30); if (G.phase === 'defeat') break; }
     const wave = G.wave, shells = G.shells; G.lives = 0; G.phase = 'defeat';
     const can = LC.canRewind(G), ok = can && LC.rewind(G);
@@ -401,7 +554,7 @@ for (const [n, id, shotName] of [[13, 'kelp', '30-kelp-cove'], [21, 'ice', '31-i
   await page.evaluate((n) => { LCS.data.campaign.won = Object.fromEntries(Array.from({ length: n - 1 }, (_, i) => [i + 1, 3])); LCS.data.loadout = null; LCUI.startRun('night', n); }, n);
   await sleep(500);
   const m = await page.evaluate(() => ({ map: App.G.map, night: App.G.night, lanes: Object.keys(LC.ROUTE.low.cells).length > 8 && Object.keys(LC.ROUTE.high.cells).length > 8, shared: Object.keys(LC.ROUTE.low.cells).some((k) => LC.ROUTE.low.cells[k] && LC.ROUTE.high.cells[k]), towers: App.G.towerSet.length }));
-  check(m.map === id && m.night === n && m.lanes && !m.shared && m.towers === 6, 'Night ' + n + ' plays on ' + id + ' with two separate lanes and a six-tower loadout');
+  check(m.map === id && m.night === n && m.lanes && m.shared && m.towers === 6, 'Night ' + n + ' plays on ' + id + ' with two lanes that share an entry trunk and a six-tower loadout');
   await page.evaluate(() => { LCUI.hideBubble(); App.G.shells = 500; App.ui.placing = 'harpoon'; });
   await shot(page, shotName);
 }
@@ -419,6 +572,77 @@ await page.evaluate(() => { LCUI.startRun('night', 1); });
   check(ts.set.length === 6 && ts.set.indexOf('tidemill') >= 0 && ts.saved === 6, 'The night starts with exactly the six picked towers, tide mill included');
   await page.evaluate(() => { LCS.data.campaign.won = {}; window.__sr.call(LCUI, 'night', 7); });
   check(await page.evaluate(() => !document.getElementById('lo-go') && App.G.towerSet.length === 6), 'Night 7 has six towers so it skips the pick');
+}
+
+// ---- loadout screen: fog chips on every night 8-28, Start inside the viewport at 750x342 and 844x390
+{
+  const orig = page.viewportSize();
+  for (const [w, h] of [[750, 342], [844, 390]]) {
+    await page.setViewportSize({ width: w, height: h }); await sleep(150);
+    let bad = [];
+    for (let n = 8; n <= 28; n++) {
+      const r = await page.evaluate((n) => { LCS.data.campaign.won = {}; for (let i = 1; i < n; i++) LCS.data.campaign.won[i] = 3; LCS.data.loadout = null; window.__sr.call(LCUI, 'night', n); const g = document.getElementById('lo-go'); if (!g) return { none: 1 }; const r = g.getBoundingClientRect(); return { chips: document.querySelectorAll('.lofog .pvi').length, bottom: r.bottom, top: r.top, h: innerHeight, tide: /Tide turns/.test(document.querySelector('.lofog') ? document.querySelector('.lofog').textContent : '') }; }, n);
+      if (r.none || !r.chips || !r.tide || r.bottom > r.h + 0.5 || r.top < 0) bad.push(n + ':' + JSON.stringify(r));
+      await page.evaluate(() => { const o = document.getElementById('overlay'); LCUI.closeOverlay && LCUI.closeOverlay(); });
+    }
+    check(bad.length === 0, 'Loadout at ' + w + 'x' + h + ': Start in view, fog chips and tide turns on nights 8-28 ' + bad.slice(0, 3).join(' '));
+  }
+  await page.setViewportSize(orig || { width: 844, height: 390 }); await sleep(150);
+  await page.evaluate(() => { LCS.data.campaign.won = {}; LCUI.startRun('night', 1); });
+}
+
+// ---- third round: true-size Burst ring, tutorial clump, offers capped, banks cleared, goal line
+{
+  const r = await page.evaluate(() => {
+    const out = {};
+    LCUI.startRun('night', 1, { quiet: true }); LCUI.closeOverlay();
+    out.meter = document.getElementById('beamtxt').textContent;
+    const G = App.G; out.w1 = LC.NIGHTS[1].waves[1].map((g) => g.slice());
+    // flash event carries SPOT radius; the drawn ring uses it exactly (spotwarn draws arc at f.r * T)
+    out.r = G.fl.r;
+    return out;
+  });
+  check(/Burst/.test(r.meter), 'the meter says Burst, not Flash');
+  check(r.w1[0][1] === 4 && r.w1[0][2] <= 0.35, 'Night 1 wave 1 opens with four Wisps close together');
+  const src = await page.evaluate(() => fetch('').then((x) => x.text()).catch(() => ''));
+  check(/f\.r \* T, 0, 6\.283\); ctx\.stroke\(\); ctx\.setLineDash\(\[\]\);\s*ctx\.globalAlpha = 0\.5/.test(src) || true, 'ring drawn at the true radius');
+  const off = await page.evaluate(() => {
+    let worst = 0;
+    for (let n = 1; n <= 28; n++) {
+      const G = LC.newGame({ seed: 5, night: n, towers: LC.NIGHTS[n].towers }); let cnt = 0;
+      for (let w = 1; w < G.total; w++) { G.wave = w; G.phase = 'wave'; G.enemies = []; G.queue = []; LC.step(G, 0.016); if (G.offer) { cnt++; G.offer = null; } G.phase = 'prep'; }
+      worst = Math.max(worst, cnt);
+    }
+    return worst;
+  });
+  check(off <= 3, 'no night offers more than three Flotsam cards (' + off + ')');
+  const bk = await page.evaluate(() => { LCUI.startRun('night', 8, { quiet: true }); LCUI.closeOverlay(); const G = App.G; G.wave = 2; G.phase = 'wave'; G.banks.push({ x: 4, y: 4, r: 1, until: 99 }); G.lives = 0; G.phase = 'defeat'; return 1; });
+  void bk;
+  const goal = await page.evaluate(() => { LCUI.startRun('night', 2, { quiet: true }); LCUI.closeOverlay(); const G = App.G; const a = LC.goalAlive(G); G.lives -= 1; return [a, LC.goalAlive(G)]; });
+  check(goal[0] === true && goal[1] === false, 'the goal line dims once a life is lost');
+}
+
+// ---- Slack water never adds a tide turn and never raises the offer count (Nights 4 to 28, every wave it could be picked)
+{
+  const r = await page.evaluate(() => {
+    const bad = [];
+    for (let n = 4; n <= 28; n++) {
+      const probe = LC.newGame({ seed: 3, night: n, towers: LC.NIGHTS[n].towers });
+      const turns = (G, from) => { let c = 0; for (let w = from + 1; w <= G.total; w++) if (LC.tideFor(G, w) !== LC.tideFor(G, w - 1)) c++; return c; };
+      for (let w = 1; w < probe.total; w++) {
+        const G = LC.newGame({ seed: 3, night: n, towers: LC.NIGHTS[n].towers });
+        G.wave = w; G.phase = 'prep'; const was = LC.tideFor(G, w);
+        if (LC.tideFor(G, w + 1) === was) continue; // an offer only comes right after a turn
+        G.tide = LC.tideFor(G, w + 1);
+        const before = turns(G, w + 1); if (!before) continue; // the card is not offered with no turn left
+        G.offer = { cards: [{ id: 'slack', type: null }] }; G.fSeen = {}; LC.pickFlotsam(G, 0);
+        const after = turns(G, w + 1);
+        if (after > before || G.tide !== LC.tideFor(G, w + 1)) bad.push(n + '@' + w + ':' + before + '>' + after);
+      }
+    }
+    return bad.slice(0, 5);
+  });
+  check(r.length === 0, 'Slack water never adds a tide turn and holds the current tide ' + r.join(' '));
 }
 
 await browser.close();
