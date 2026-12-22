@@ -787,8 +787,7 @@
     var n = G.night || 12;
     if (!r.won) return 'Win Night ' + n + ' to ' + (n === 12 ? 'unlock Storm Tide' : n < Camp.last() ? 'unlock Night ' + (n + 1) : 'finish the coast');
     var parts = [];
-    if (r.challenge && r.stars < 3) parts.push('For 3 stars: ' + LC.challengeText(n).replace(/^Win/, 'win'));
-    if (!parts.length && n >= Camp.last()) parts.push(UI.nextGoal()); // earlier nights already tease the next one below
+    if (n >= Camp.last()) parts.push(UI.nextGoal()); // earlier nights already tease the next one below
     return parts.join('<br>');
   }
   UI.resultGoal = resultGoal;
@@ -799,13 +798,16 @@
     html += '<div class="ntag">' + title(G) + '</div>';
     if (G.storm) html += '<div><span class="rule storm">Storm Tide</span></div>';
     // the lost fleet: campaign nights only. A first win brings that night's boat home; replays keep the plain lines.
-    var sn = !G.daily && !G.storm && !G.endless ? G.night : 0, tale = '';
-    if (sn && r.won && G.firstWin) { // sits above the buttons: the left column has no room to spare on small phones
+    var sn = !G.daily && !G.storm && !G.endless ? G.night : 0, tale = ''; // the story (or the plain line) heads the button column
+    if (sn && r.won && G.firstWin) {
       tale = '<div class="tale"><div class="teller">' + ic(sn === Story.FLEET ? 'who-nan' : 'who-pip', 'face') + '<div><p class="sub story">' + Story.after(sn) + '</p><div class="boats">' + Story.tally(d.campaign.won) + '</div></div></div>' +
         (sn === Story.FLEET ? '<p class="sub ending">' + Story.ENDING + '</p>' : '') + '</div>';
-    } else if (sn && !r.won && !Camp.won(sn)) html += '<div class="teller loss">' + ic('who-pip-worried', 'face') + '<p class="sub story">' + Story.LOSS + '</p></div>';
-    else html += '<p class="sub">' + (r.won ? (r.lost >= 10 ? 'The lanterns burn, but the harbor took a hit.' : 'The lanterns burn bright. The harbor is safe.') : 'The village is still standing. Try again.') + '</p>';
-    if (G.endless) html = html.replace('The fog won this time', 'The fog got through at last').replace('The village is still standing. Try again.', 'You held out ' + r.waves + ' waves. Best: ' + (d.endlessBest || 0) + '.');
+    } else if (sn && !r.won && !Camp.won(sn)) tale = '<div class="teller loss">' + ic('who-pip-worried', 'face') + '<p class="sub story">' + Story.LOSS + '</p></div>';
+    else {
+      var line = r.won ? (r.lost >= 10 ? 'The lanterns burn, but the harbor took a hit.' : 'The lanterns burn bright. The harbor is safe.') : G.endless ? 'You held out ' + r.waves + ' waves. Best: ' + (d.endlessBest || 0) + '.' : 'The village is still standing. Try again.';
+      tale = '<div class="teller plain">' + ic(r.won ? 'who-pip' : 'who-pip-worried', 'face') + '<p class="sub story">' + line + '</p></div>';
+    }
+    if (G.endless) html = html.replace('The fog won this time', 'The fog got through at last');
     if (!G.daily && !G.endless) html += '<div class="stars">' + UI.starsHtml(r.stars) + '</div>';
     html += '<div class="stats"><span>Waves cleared</span><b>' + r.waves + ' / ' + G.total + '</b><span>Lives left</span><b>' + r.lives + '</b>';
     if (G.daily) html += '<span>Score</span><b>' + r.score + '</b><span>Best today</span><b>' + (d.dailyBest[G.daily.date] || 0) + (G.newBest ? ' new!' : '') + '</b>';
@@ -822,7 +824,6 @@
     if (goal) html += '<div class="goal">' + goal + '</div>';
     if (G.daily) {
       html += '<div>' + G.daily.rules.map(function (x) { return '<span class="rule">' + LC.ruleName(x) + '</span>'; }).join('') + '</div>';
-      html += '<button class="btn alt" id="o-copy">Copy result</button><textarea class="share" id="o-share" readonly style="display:none"></textarea>';
     }
     if (r.won && !G.daily) html += UI.homeTipHtml();
     var nxt = (G.night && !G.daily && !G.storm && r.won && G.night < Camp.last()) ? G.night + 1 : 0;
@@ -830,13 +831,14 @@
       var nn = LC.NIGHTS[nxt], ne = nn.newEnemy && LC.ENEMY_DEFS[nn.newEnemy];
       html += '<div class="dly tmrw">Tomorrow night: ' + (ne ? 'something new. <span class="sil">' + ic('enemy-' + nn.newEnemy) + '</span> ' + ne.desc.split('.')[0] + '.' : nn.sub + '.') + '</div>';
     }
-    html += '</div><div class="rr">';
-    if (nxt) html += '<button class="btn" id="o-next">Next night<small>Night ' + nxt + ' \u00B7 ' + LC.NIGHTS[nxt].name + '</small></button><button class="btn alt" id="o-again">Replay this night</button>';
+    // one gold button on top, then the others in rows
+    var share = r.won || G.daily ? '<button class="btn alt" id="o-sharecard">Share</button>' : '';
+    html += '</div><div class="rr">' + tale;
+    if (nxt) html += '<button class="btn" id="o-next">Next night<small>Night ' + nxt + ' \u00B7 ' + LC.NIGHTS[nxt].name + '</small></button><div class="row2"><button class="btn alt" id="o-again">Replay this night</button>' + share + '</div>';
     else html += '<button class="btn" id="o-again">' + (r.won ? 'Play again' : 'Try again') + '</button>';
     if (G.night === 12 && !G.daily && !G.storm && r.won) html += stormBtn();
-    if (r.won || G.daily) html = html.replace(/<div class="rr">/, '<div class="rr"><button class="btn alt" id="o-sharecard">Share</button>');
-    if (tale) html = html.replace('<div class="rr">', '<div class="rr">' + tale);
-    html += '<div class="row2"><button class="btn alt" id="o-nights">All nights</button><button class="btn alt" id="o-vil">Village</button></div></div></div>';
+    if (G.daily) html += '<div class="row2"><button class="btn alt" id="o-copy">Copy result</button>' + share + '</div><textarea class="share" id="o-share" readonly style="display:none"></textarea>';
+    html += '<div class="row2"><button class="btn alt" id="o-nights">All nights</button><button class="btn alt" id="o-vil">Village</button>' + (nxt || G.daily ? '' : share) + '</div></div></div>';
     overlay(html);
     on('#o-sharecard', function () { UI.share(G, r, $('o-sharecard')); });
     on('#o-again', function () { UI.startRun(G.endless ? 'endless' : G.daily ? (G.daily.weekly ? 'weekly' : 'daily') : G.storm ? 'storm' : 'night', G.night || 12); });
@@ -877,9 +879,9 @@
     order.forEach(function (id) {
       var u = LC.UPGRADES[id], own = !!d.upgrades[id], can = d.pearls >= u.cost, pk = d.perks[id] === 'b' ? 'b' : 'a';
       var who = '';
-      Object.keys(Story.VILLAGERS).forEach(function (vn) { var v = Story.VILLAGERS[vn]; if (v.building === id && Camp.won(+vn)) who = '<div class="home">' + (v.art ? ic(v.art, 'face') : '') + v.name + ' is home</div>'; });
-      html += '<div class="bld ' + (own ? 'own' : 'off') + '"><div class="hi">' + ic('bld-' + id) + '</div><div class="tx"><div class="tn">' + u.name + '</div>' + who;
-      if (own) html += '<div class="perks"><button data-p="' + id + ':a" class="' + (pk === 'a' ? 'on' : '') + '">' + u.a + '</button><button data-p="' + id + ':b" class="' + (pk === 'b' ? 'on' : '') + '">' + u.b + '</button></div></div><div class="owned">Rebuilt</div>';
+      Object.keys(Story.VILLAGERS).forEach(function (vn) { var v = Story.VILLAGERS[vn]; if (v.building === id && Camp.won(+vn)) who = '<div class="home">' + (v.art ? ic(v.art, 'face') : '') + '<span>' + v.name + ' is home</span></div>'; });
+      html += '<div class="bld ' + (own ? 'own' : 'off') + '"><div class="hi">' + ic('bld-' + id) + (own ? '<div class="owned">Rebuilt</div>' : '') + '</div><div class="tx"><div class="th"><div class="tn">' + u.name + '</div>' + who + '</div>';
+      if (own) html += '<div class="perks"><button data-p="' + id + ':a" class="' + (pk === 'a' ? 'on' : '') + '">' + u.a + '</button><button data-p="' + id + ':b" class="' + (pk === 'b' ? 'on' : '') + '">' + u.b + '</button></div></div>';
       else html += '<div class="td">' + u.a + ', or ' + (/^(Storm|Lamp)/.test(u.b) ? u.b : u.b.charAt(0).toLowerCase() + u.b.slice(1)) + '</div></div><button data-b="' + id + '"' + (can ? '' : ' disabled') + '>' + ic('ui-pearl', 'pearl') + u.cost + '</button>';
       html += '</div>';
     });
@@ -890,7 +892,7 @@
     html += '</div><div class="vr"><h3 class="kt">Your lighthouse</h3><div class="ktree">';
     LC.KEEPER_TREE.forEach(function (n) {
       var own = !!d.tree[n.id];
-      html += '<button class="kn ' + (own ? 'own' : '') + '" data-k="' + n.id + '"' + (!own && d.pearls < n.cost ? ' disabled' : '') + '>' + ic('lens-' + n.id.replace(/^k_/, ''), 'kni') + '<b>' + n.name + '</b><span>' + n.desc + '</span><i>' + (own ? 'Owned' : ic('ui-pearl', 'pearl') + n.cost) + '</i></button>';
+      html += '<button class="kn ' + (own ? 'own' : '') + '" data-k="' + n.id + '"' + (!own && d.pearls < n.cost ? ' disabled' : '') + '>' + ic('lens-' + n.id.replace(/^k_/, ''), 'kni') + '<span class="kx"><b>' + n.name + '</b><span>' + n.desc + '</span></span><i>' + (own ? 'Owned' : ic('ui-pearl', 'pearl') + n.cost) + '</i></button>';
     });
     html += '</div><button class="btn dim" id="o-respec">Undo upgrades and refund pearls</button>';
     html += '<div class="dly">Changes start on your next night.</div></div></div></div>';
@@ -932,7 +934,7 @@
       '<div class="row2"><button class="btn dim" id="o-snd">Sound: ' + (LCA.muted ? 'off' : 'on') + '</button><button class="btn dim" id="o-mus">Music: ' + (LCS.data.musicOff ? 'off' : 'on') + '</button></div>' +
       '<div class="row2"><button class="btn dim" id="o-hap">Vibration: ' + (LCA.hapticsOn ? 'on' : 'off') + '</button><button class="btn dim" id="o-an">Analytics: ' + (LCS.data.analyticsOff ? 'off' : 'on') + '</button></div>' +
       (Camp.won(5) >= 1 ? '<div class="row2"><button class="btn dim" id="o-keep">Auto-Burst: ' + (LCS.data.keeper ? 'on' : 'off') + '</button></div>' : '') +
-      '<button class="btn dim" id="o-save">Save code<small>Back up your progress or move it to another phone</small></button></div>';
+      '<button class="btn dim' + (Camp.won(5) >= 1 ? '' : ' wide') + '" id="o-save">Save code<small>Back up your progress or move it to another phone</small></button></div>';
     overlay(html);
     var armed = false;
     on('#o-res', function () { ui.paused = false; UI.closeOverlay(); });

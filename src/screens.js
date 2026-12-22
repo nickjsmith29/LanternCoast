@@ -20,7 +20,7 @@
       case 'lamp':
         return { art: 'ui-moonlamp', name: 'Moonlight Lamp', line: 'Your lighthouse now shines silver-blue. It\'s just for looks, and it\'s yours to keep.', tag: 'New look', short: 'Moonlight lamp' };
       case 'node':
-        return { art: 'lens-' + (rw.id === 'k_bell' ? 'bell' : 'lens'), name: 'Keeper upgrade: ' + LC.KEEPER_TREE.filter(function (k) { return k.id === rw.id; })[0].name, line: 'A free upgrade for your lighthouse: ' + LC.KEEPER_TREE.filter(function (k) { return k.id === rw.id; })[0].desc + '. It\'s yours for good.', tag: 'Keeper upgrade', short: 'Keeper upgrade' };
+        return { art: 'lens-' + (rw.id === 'k_bell' ? 'bell' : 'lens'), name: LC.KEEPER_TREE.filter(function (k) { return k.id === rw.id; })[0].name, line: 'A free upgrade for your lighthouse: ' + LC.KEEPER_TREE.filter(function (k) { return k.id === rw.id; })[0].desc + '. It\'s yours for good.', tag: 'Keeper upgrade', short: 'Keeper upgrade' };
       case 'storm':
         return { art: 'ui-storm', name: 'Storm Tide', line: 'The Long Night again, but the fog is faster and gets tougher toward the end. For keepers who want a real fight.', tag: 'New mode', short: 'Storm Tide' };
     }
@@ -116,18 +116,17 @@
     var n = G.night, N = LC.NIGHTS[n], rw = N.reward, info = rewardInfo(rw), d = LCS.data;
     var spark = '', vg = Story.VILLAGERS[n];
     for (var i = 0; i < 10; i++) spark += '<i style="--a:' + (i * 36) + 'deg;--d:' + (0.35 + (i % 4) * 0.12).toFixed(2) + 's;--r:' + (84 + (i % 3) * 14) + 'px"></i>';
-    var html = '<div class="reveal"><div class="rv-head"><span>Night ' + n + ' cleared</span><div class="stars sm">' + UI.starsHtml(r.stars) + '</div>' +
+    var quote = vg ? '<div class="rv-quote">' + (vg.art ? ic(vg.art, 'face') : '') + '<div><p>\u201C' + vg.quote + '\u201D</p><b>' + vg.name + '</b></div></div>' : '';
+    var html = '<div class="reveal"><div class="rv-head"><div class="rv-won"><span>Night ' + n + ' cleared</span><div class="stars sm">' + UI.starsHtml(r.stars) + '</div></div>' +
       '<small>' + N.name + ' \u00B7 +' + r.pearls + (G.bonusPearls ? ' +' + G.bonusPearls + ' bonus' : '') + ' pearls \u00B7 ' + r.lives + ' lives left</small></div>' +
-      (vg ? '<div class="rv-quote">' + (vg.art ? ic(vg.art, 'face') : '') + '<div><p>\u201C' + vg.quote + '\u201D</p><b>' + vg.name + '</b></div></div>' : '') +
-      '<div class="rv-tag">' + info.tag + '</div>' +
-      '<div class="rv-art"><div class="rays"></div><div class="halo"></div><div class="sparks">' + spark + '</div>' + artHtml(info, 'art') + '</div>' +
-      '<h2>' + info.name + '</h2><p class="what">' + info.line + '</p>';
+      '<div class="rv-body"><div class="rv-art"><div class="rays"></div><div class="halo"></div><div class="sparks">' + spark + '</div>' + artHtml(info, 'art') + '</div>' +
+      '<div class="rv-text"><div class="rv-tag">' + info.tag + '</div><h2>' + info.name + '</h2><p class="what">' + info.line + '</p>' + quote + '</div></div>';
     var primary, act, second = '';
     if (rw.kind === 'tower' || rw.kind === 'lens') { primary = 'Play Night ' + (n + 1); act = function () { UI.startRun('night', n + 1); }; }
     else if (rw.kind === 'mode' && rw.id === 'daily') { primary = 'Play Night ' + (n + 1); act = function () { UI.startRun('night', n + 1); }; second = '<button class="btn alt" id="rv-daily">Try the Daily Tide</button>'; }
     else if (rw.kind === 'storm') { var more = n < Camp.last(); primary = more ? 'Play Night ' + (n + 1) : 'Try Storm Tide'; act = function () { if (more) UI.startRun('night', n + 1); else UI.startRun('storm', 12); }; if (more) second = '<button class="btn alt" id="rv-storm">Try Storm Tide</button>'; }
     else { var lastN = Camp.last(); primary = n < lastN ? 'Play Night ' + (n + 1) : 'All nights'; act = function () { if (n < lastN) UI.startRun('night', n + 1); else UI.showNights(); }; }
-    html += '<button class="btn glow" id="rv-go">' + primary + '</button>' + second + '<button class="btn alt" id="rv-nights">All nights</button><button class="btn alt" id="rv-share">Share</button>' + UI.dailyNote(n) + UI.homeTipHtml() + '</div>';
+    html += UI.dailyNote(n) + UI.homeTipHtml() + '<div class="rv-foot"><button class="btn alt" id="rv-nights">All nights</button><button class="btn alt" id="rv-share">Share</button>' + second + '<button class="btn glow" id="rv-go">' + primary + '</button></div></div>';
     UI.overlay(html, 'reveal-bg');
     UI.track('unlock_seen', { night: n, kind: rw.kind, id: rw.id || rw.type || '', stars: r.stars });
     LCA.play('reveal');
@@ -142,7 +141,7 @@
     var html = '<div class="modal sc"><h2>Save code</h2><p class="sub">This code holds all your progress. Keep a copy as a backup, or paste it on another phone or browser to pick up where you left off.</p>' +
       '<div class="sccols"><div class="scc"><p class="sub">Your code</p><textarea class="share" id="sc-out" readonly rows="3"></textarea><button class="btn alt" id="sc-copy">Copy my code</button></div>' +
       '<div class="scc"><p class="sub">Restore from a code</p><textarea class="share" id="sc-in" rows="3" placeholder="Paste a code that starts with LC1."></textarea>' +
-      '<div class="scmsg" id="sc-msg"></div><button class="btn alt" id="sc-go">Restore</button></div></div><button class="btn dim" id="sc-back">Back</button></div>';
+      '<button class="btn alt" id="sc-go">Restore</button></div></div><div class="scmsg" id="sc-msg"></div><button class="btn dim" id="sc-back">Back</button></div>';
     UI.overlay(html);
     var out = $('sc-out'), msg = $('sc-msg');
     out.value = LCS.exportCode();
@@ -194,8 +193,8 @@
       });
       h += '</div><div class="log-detail">';
       if (!sel) h += '<p class="empty">Tap a picture to read about it.</p>';
-      else if (!sel.ok) h += '<div class="ld-art"><span class="la unk">' + ic(sel.art, 'sil') + '<b>?</b></span></div><div class="ld-tx"><div class="tn">Undiscovered</div><div class="td">' + sel.hint + '</div></div>';
-      else h += '<div class="ld-art">' + ic(sel.art) + '</div><div class="ld-tx"><div class="tn">' + sel.name + '</div><div class="td">' + sel.desc + '</div>' + (sel.note ? '<div class="nan">' + ic('who-nan', 'face') + '<div><b>Nan\'s note</b>' + sel.note + '</div></div>' : '') + '<div class="tip"><b>Tip</b> ' + sel.tip + '</div></div>';
+      else if (!sel.ok) h += '<div class="ld-head"><div class="ld-art"><span class="la unk">' + ic(sel.art, 'sil') + '<b>?</b></span></div><div class="ld-tx"><div class="tn">Undiscovered</div><div class="td">' + sel.hint + '</div></div></div>';
+      else h += '<div class="ld-head"><div class="ld-art">' + ic(sel.art) + '</div><div class="ld-tx"><div class="tn">' + sel.name + '</div><div class="td">' + sel.desc + '</div></div></div>' + (sel.note ? '<div class="nan">' + ic('who-nan', 'face') + '<div><b>Nan\'s note</b>' + sel.note + '</div></div>' : '') + '<div class="tip"><b>Tip</b> ' + sel.tip + '</div>';
       h += '</div></div>';
       UI.overlay(h, 'full');
       var body = document.querySelector('.log-body'); if (body && render.scroll) body.scrollTop = render.scroll;
