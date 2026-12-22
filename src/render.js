@@ -490,13 +490,13 @@
     return vigC;
   }
   var moonKey = null, moonPts = [];
-  function moonSpots() { // every second sand cell, in tile units (cached per map)
+  function moonSpots() { // one point per 2x2 block of sand, in tile units (cached per map)
     var key = LC.MAP.join('');
     if (key !== moonKey) {
       moonKey = key; moonPts = [];
       for (var r = 0; r < ROWS; r++) for (var c = 0; c < COLS; c++) {
         var ch = LC.terrain(c, r);
-        if ((ch === 'S' || ch === 'I') && (c + r) % 2 === 0) moonPts.push([c + 0.5, r + 0.5]);
+        if ((ch === 'S' || ch === 'I') && c % 2 === 0 && r % 2 === 0) moonPts.push([c + 1, r + 1]); // wide, overlapping, so the sum is smooth
       }
     }
     return moonPts;
@@ -513,7 +513,7 @@
     var lp = LC.LAMP_POS;
     lightAt(lp.x * T, lp.y * T, T * 3.8 * fl, 1);
     var moon = moonSpots(); // moonlit beach: lifts the sand out of the dark so the lane across it reads
-    for (i = 0; i < moon.length; i++) lightAt(moon[i][0] * T, moon[i][1] * T, T * 2.3, 0.4);
+    for (i = 0; i < moon.length; i++) lightAt(moon[i][0] * T, moon[i][1] * T, T * 3.4, 0.33);
     for (i = 0; i < LC.HOUSES.length; i++) if ((G.lit || G.meta)[LC.HOUSE_BUILDINGS[i]]) lightAt((LC.HOUSES[i][0] + 0.5) * T, (LC.HOUSES[i][1] + 0.55) * T, T * 1.7, 0.85 * lflick(i + 11, now));
     for (i = 0; i < LC.LAMPS.length; i++) if (G.lampLit[i]) lightAt((LC.LAMPS[i][0] + 0.5) * T, (LC.LAMPS[i][1] + 0.3) * T, T * 2.0 * (0.97 + 0.03 * lflick(i, now)), 0.9 * lflick(i, now));
     for (i = 0; i < G.towers.length; i++) {
@@ -884,19 +884,21 @@
     for (var r = 0; r < ROWS; r++) for (var c = 0; c < COLS; c++) {
       var ok = LC.cellAllows(G, type, c, r);
       if (!ok) continue;
-      var cx = c * T + T / 2, cy = r * T + T / 2;
-      if (ui.subtle) { // the painted coast stays the hero: a small pulsing lantern mote marks each spot, no tile boxes
-        var ph = 0.5 + 0.5 * Math.sin(now * 3 + (c + r) * 0.7);
-        var gr = ctx.createRadialGradient(cx, cy, 0, cx, cy, T * 0.34);
-        gr.addColorStop(0, 'rgba(255,238,170,' + (0.5 + 0.3 * ph).toFixed(3) + ')'); gr.addColorStop(1, 'rgba(255,220,130,0)');
-        ctx.fillStyle = gr; ctx.fillRect(cx - T * 0.34, cy - T * 0.34, T * 0.68, T * 0.68);
-        ctx.fillStyle = 'rgba(255,250,225,' + (0.75 + 0.2 * ph).toFixed(3) + ')'; ctx.beginPath(); ctx.arc(cx, cy, T * 0.065, 0, 6.283); ctx.fill();
+      var cx = c * T + T / 2, cy = r * T + T / 2, hv = ui.hover, near = hv && hv.c >= 0 && hv.c < COLS && hv.r >= 0 && hv.r < ROWS;
+      if (ui.subtle || !near) { // the painted coast stays the hero: a few dim lantern motes mark the spots (no finger yet, or the Night 1 hint), no tile boxes
+        var ph = 0.5 + 0.5 * Math.sin(now * (2.2 + ((c * 7 + r * 13) % 5) * 0.35) + c * 1.9 + r * 2.7);
+        var gr = ctx.createRadialGradient(cx, cy, 0, cx, cy, T * 0.26);
+        gr.addColorStop(0, 'rgba(255,236,170,' + (0.22 + 0.26 * ph).toFixed(3) + ')'); gr.addColorStop(1, 'rgba(255,220,130,0)');
+        ctx.fillStyle = gr; ctx.fillRect(cx - T * 0.26, cy - T * 0.26, T * 0.52, T * 0.52);
+        ctx.fillStyle = 'rgba(255,248,220,' + (0.4 + 0.35 * ph).toFixed(3) + ')'; ctx.beginPath(); ctx.arc(cx, cy, T * 0.04, 0, 6.283); ctx.fill();
         continue;
       }
-      // placing a tower: a soft rounded glow plus a thin outline, the only time the cell grid shows
+      // placing a tower: thin outlines only near the finger, fading out with distance
+      var dist = Math.hypot(c - hv.c, r - hv.r), fa = Math.max(0, Math.min(1, 1 - (dist - 0.8) / 2.4));
+      if (fa <= 0.02) { ctx.fillStyle = 'rgba(255,248,220,0.4)'; ctx.beginPath(); ctx.arc(cx, cy, T * 0.035, 0, 6.283); ctx.fill(); continue; }
       rrect(c * T + 5, r * T + 5, T - 10, T - 10, T * 0.26);
-      ctx.fillStyle = 'rgba(255,236,170,' + (0.05 + 0.07 * pulse).toFixed(3) + ')'; ctx.fill();
-      ctx.strokeStyle = 'rgba(255,240,190,' + (0.38 + 0.25 * pulse).toFixed(3) + ')'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = 'rgba(255,236,170,' + ((0.04 + 0.06 * pulse) * fa).toFixed(3) + ')'; ctx.fill();
+      ctx.strokeStyle = 'rgba(255,240,190,' + ((0.35 + 0.25 * pulse) * fa).toFixed(3) + ')'; ctx.lineWidth = 1.5; ctx.stroke();
     }
     if (type === 'kelp') { // kelp: gold ring where both tides' routes cross, red dot where sand floods at high tide
       for (r = 0; r < ROWS; r++) for (c = 0; c < COLS; c++) {

@@ -181,7 +181,7 @@
         return false;
       }
       var landLoops = outlines(env, isLand, 0.125, 2, seed + 11), landPath = toPath(landLoops);
-      var grassLoops = outlines(env, isGrass, 0.13, 2, seed + 23), grassPath = toPath(grassLoops);
+      var grassLoops = outlines(env, isGrass, 0.3, 3, seed + 23), grassPath = toPath(grassLoops);
       var roadLoops = outlines(env, laneCell, 0.022, 2, seed + 37), roadPath = toPath(roadLoops);
       var waterPath = new Path2D(); waterPath.rect(-60, -60, BW + 120, BH + 120); waterPath.addPath(landPath);
 
@@ -528,6 +528,32 @@
       g.lineDashOffset = 0;
       g.save(); g.clip(sPoly); g.strokeStyle = rgba(pal.landHi, 0.6); g.lineWidth = T * 0.1; g.stroke(sEdge); g.restore();
       g.setLineDash([]);
+      g.restore();
+      // where the sand track meets the cobbles: sand dust drifts over the first stones, stones and mortar creep onto the sand
+      g.save(); g.clip(landPath); g.clip(allPoly);
+      ['low', 'high'].forEach(function (rn) {
+        var sm = RS[rn], tyAt = function (q) { var kq = kd(Math.floor(q.x / T), Math.floor(q.y / T)); return kq === 'G' ? 1 : (kq === 'S' || kq === 'I') ? 2 : 0; };
+        for (var i = 2; i < sm.length - 2; i++) {
+          var a = tyAt(sm[i - 1]), b = tyAt(sm[i]);
+          if (!a || !b || a === b) continue;
+          var tx = sm[i + 1].x - sm[i - 1].x, ty2 = sm[i + 1].y - sm[i - 1].y, tl = Math.hypot(tx, ty2) || 1; tx /= tl; ty2 /= tl;
+          var cob = b === 1 ? 1 : -1, sd = mulberry((seed + i * 131) | 0);
+          for (var k = 0; k < 2; k++) { // soft tinted wash on each side of the seam
+            var side = k ? 1 : -1, wx = sm[i].x + tx * cob * side * T * 0.55, wy = sm[i].y + ty2 * cob * side * T * 0.55;
+            var wg = g.createRadialGradient(wx, wy, 0, wx, wy, T * 1.0);
+            wg.addColorStop(0, side > 0 ? rgba(pal.trail, 0.5) : rgba(pal.mortar, 0.4)); wg.addColorStop(1, rgba(side > 0 ? pal.trail : pal.mortar, 0));
+            g.fillStyle = wg; g.fillRect(wx - T, wy - T, T * 2, T * 2);
+          }
+          for (var n = 0; n < 46; n++) {
+            var along = (sd() - 0.5) * 2.8 * T, across = (sd() - 0.5) * 2 * HW * 0.95;
+            var fade = 1 - Math.abs(along) / (1.4 * T);
+            if (sd() > fade * 0.9) continue;
+            var px = sm[i].x + tx * along + sm[i].nx * across, py = sm[i].y + ty2 * along + sm[i].ny * across, onCob = along * cob > 0;
+            if (onCob) { g.fillStyle = sd() < 0.5 ? rgba(pal.trailHi, 0.45) : rgba(pal.trail, 0.55); g.beginPath(); g.arc(px, py, T * (0.015 + sd() * 0.03), 0, 6.283); g.fill(); }
+            else stone(g, px, py, T * (0.05 + sd() * 0.07), sd, pal.stones);
+          }
+        }
+      });
       g.restore();
       // tufts and pebbles spilling over the rim
       ['low', 'high'].forEach(function (rn) {
