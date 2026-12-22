@@ -15,7 +15,10 @@
       document.body.appendChild(probe);
     }
     var cs = root.getComputedStyle(probe), n = function (v) { return parseFloat(v) || 0; };
-    return { t: n(cs.paddingTop), r: n(cs.paddingRight), b: n(cs.paddingBottom), l: n(cs.paddingLeft) };
+    var raw = root.__lcInsets || { t: n(cs.paddingTop), r: n(cs.paddingRight), b: n(cs.paddingBottom), l: n(cs.paddingLeft) }; // __lcInsets: screenshot tools fake a notched phone
+    // The notch and the home indicator are small and sit mid-edge, while the rails keep their buttons near the corners:
+    // give back most of the inset so the board uses the screen (full-screen iPhone showed wide dark bands).
+    return { t: raw.t, r: Math.round(raw.r * 0.3), b: Math.round(raw.b * 0.3), l: Math.round(raw.l * 0.3) };
   }
 
   // Landscape board: T = min(width / COLS, height / ROWS) once the two rails have taken their share.

@@ -24,14 +24,14 @@
   function mix(a, b, t) { return [Math.round(a[0] + (b[0] - a[0]) * t), Math.round(a[1] + (b[1] - a[1]) * t), Math.round(a[2] + (b[2] - a[2]) * t)]; }
 
   var PAL = {
-    harbor: { deep: [24, 74, 128], shallow: [50, 138, 186], land: [200, 160, 96], landHi: [237, 203, 142], landLo: [168, 131, 74], wet: [104, 76, 42],
+    harbor: { deep: [24, 74, 128], shallow: [50, 138, 186], land: [228, 198, 142], landHi: [250, 230, 178], landLo: [204, 172, 114], wet: [170, 136, 86],
       grass: [66, 138, 90], grassHi: [109, 186, 126], grassLo: [42, 100, 68], wetG: [22, 60, 44], sunk: [196, 176, 120],
       earth: [130, 98, 56], mortar: [50, 54, 84], stones: [[122, 128, 160], [138, 140, 170], [106, 110, 146], [152, 146, 164], [130, 118, 134]],
-      trail: [138, 100, 58], trailLo: [84, 56, 30], trailHi: [236, 204, 150], pebbles: [[170, 156, 140], [130, 118, 104]] },
-    kelp: { deep: [19, 74, 85], shallow: [45, 140, 126], land: [200, 160, 96], landHi: [237, 203, 142], landLo: [168, 131, 74], wet: [104, 76, 42],
+      trail: [184, 142, 92], trailLo: [138, 98, 54], trailHi: [252, 228, 180], pebbles: [[190, 176, 158], [150, 136, 120]] },
+    kelp: { deep: [19, 74, 85], shallow: [45, 140, 126], land: [228, 198, 142], landHi: [250, 230, 178], landLo: [204, 172, 114], wet: [170, 136, 86],
       grass: [42, 110, 78], grassHi: [90, 168, 112], grassLo: [31, 90, 66], wetG: [16, 52, 40], sunk: [196, 176, 120],
       earth: [104, 92, 56], mortar: [34, 56, 70], stones: [[100, 132, 146], [116, 146, 154], [84, 114, 132], [128, 146, 142]],
-      trail: [138, 100, 58], trailLo: [84, 56, 30], trailHi: [236, 204, 150], pebbles: [[170, 156, 140], [130, 118, 104]] },
+      trail: [184, 142, 92], trailLo: [138, 98, 54], trailHi: [252, 228, 180], pebbles: [[190, 176, 158], [150, 136, 120]] },
     ice: { deep: [24, 74, 128], shallow: [50, 138, 186], land: [140, 190, 222], landHi: [200, 230, 248], landLo: [104, 158, 202], wet: [62, 112, 168],
       grass: [66, 138, 90], grassHi: [109, 186, 126], grassLo: [42, 100, 68], wetG: [22, 60, 44], sunk: [170, 214, 236],
       earth: [118, 100, 70], mortar: [50, 54, 84], stones: [[122, 128, 160], [138, 140, 170], [106, 110, 146], [152, 146, 164], [130, 118, 134]],
@@ -39,6 +39,16 @@
   };
 
   // ---------- organic outlines of a set of cells ----------
+  // slow two-wave drift on top of the per-edge jitter, so long straight borders bend like a painted shoreline
+  function wobble(loops, T, salt) {
+    var a = (salt % 7) * 0.9, b = (salt % 11) * 0.7;
+    return loops.map(function (pts) {
+      return pts.map(function (q) {
+        var x = q[0] / T, y = q[1] / T;
+        return [q[0] + T * (0.2 * Math.sin(y * 2.6 + a) + 0.08 * Math.sin(y * 5.3 + b)), q[1] + T * (0.2 * Math.sin(x * 2.3 + b) + 0.08 * Math.sin(x * 5.1 + a))];
+      });
+    });
+  }
   function outlines(env, isIn, jit, rounds, salt) {
     var COLS = env.COLS, ROWS = env.ROWS, T = env.L.T, edges = [], starts = {}, c, r, i, isIn0 = isIn;
     isIn = function (c, r) { return c < -1 || r < -1 || c > COLS || r > ROWS ? false : isIn0(c, r); };
@@ -181,7 +191,7 @@
         return false;
       }
       var landLoops = outlines(env, isLand, 0.125, 2, seed + 11), landPath = toPath(landLoops);
-      var grassLoops = outlines(env, isGrass, 0.13, 2, seed + 23), grassPath = toPath(grassLoops);
+      var grassLoops = wobble(outlines(env, isGrass, 0.3, 3, seed + 23), env.L.T, seed), grassPath = toPath(grassLoops);
       var roadLoops = outlines(env, laneCell, 0.022, 2, seed + 37), roadPath = toPath(roadLoops);
       var waterPath = new Path2D(); waterPath.rect(-60, -60, BW + 120, BH + 120); waterPath.addPath(landPath);
 
@@ -282,7 +292,7 @@
       }
       // wet band hugging the shore (land side)
       g.lineJoin = 'round';
-      [[0.72, 0.08], [0.46, 0.12], [0.24, 0.18], [0.1, 0.22]].forEach(function (w) { g.strokeStyle = rgba(pal.wet, w[1]); g.lineWidth = T * w[0]; g.stroke(landPath); });
+      [[0.78, 0.035], [0.64, 0.04], [0.5, 0.05], [0.38, 0.06], [0.27, 0.07], [0.17, 0.08], [0.09, 0.09]].forEach(function (w) { g.strokeStyle = rgba(pal.wet, w[1]); g.lineWidth = T * w[0]; g.stroke(landPath); });
       if (ice) {
         // glassy ice sheet: cool gradient, long soft reflections, frozen cracks, snow drifts along the shore
         var ig = g.createLinearGradient(0, BH * 0.1, BW, BH * 0.55);
@@ -424,7 +434,7 @@
         var sm = RS[rn], ty = [], i, j;
         for (i = 0; i < sm.length; i++) {
           var qc = Math.floor(sm[i].x / T), qr = Math.floor(sm[i].y / T), kq = kd(qc, qr);
-          ty[i] = kq === 'G' ? 1 : ((kq === 'S' || kq === 'I') && rn === 'low') ? 2 : 0;
+          ty[i] = kq === 'G' ? 1 : (kq === 'S' || kq === 'I') && (rn === 'low' || ice) ? 2 : 0; // on the ice map the high-tide lane shows on the tidal flats too, so its dry stub reads as a causeway into the sea
         }
         cline.addPath(polyPath(sm, 0));
         for (i = 0; i < sm.length;) {
@@ -469,8 +479,7 @@
       g.restore();
       // packed sand / snow trail where the low lane crosses the beach
       g.save(); g.clip(landPath); g.lineJoin = 'round'; // soft shadow spilling onto the dry sand around the trail
-      g.strokeStyle = rgba(pal.trailLo, 0.2); g.lineWidth = T * 0.7; g.stroke(sEdge);
-      g.strokeStyle = rgba(pal.trailLo, 0.22); g.lineWidth = T * 0.36; g.stroke(sEdge);
+      [[0.8, 0.05], [0.66, 0.06], [0.52, 0.07], [0.4, 0.08], [0.28, 0.09], [0.18, 0.1]].forEach(function (w) { g.strokeStyle = rgba(pal.trailLo, w[1]); g.lineWidth = T * w[0]; g.stroke(sEdge); });
       g.restore();
       g.save(); g.clip(landPath); g.clip(sPoly);
       g.fillStyle = rgba(pal.trail, 1); g.fillRect(-10, -10, BW + 20, BH + 20);
@@ -528,6 +537,32 @@
       g.lineDashOffset = 0;
       g.save(); g.clip(sPoly); g.strokeStyle = rgba(pal.landHi, 0.6); g.lineWidth = T * 0.1; g.stroke(sEdge); g.restore();
       g.setLineDash([]);
+      g.restore();
+      // where the sand track meets the cobbles: sand dust drifts over the first stones, stones and mortar creep onto the sand
+      g.save(); g.clip(landPath); g.clip(allPoly);
+      ['low', 'high'].forEach(function (rn) {
+        var sm = RS[rn], tyAt = function (q) { var kq = kd(Math.floor(q.x / T), Math.floor(q.y / T)); return kq === 'G' ? 1 : (kq === 'S' || kq === 'I') ? 2 : 0; };
+        for (var i = 2; i < sm.length - 2; i++) {
+          var a = tyAt(sm[i - 1]), b = tyAt(sm[i]);
+          if (!a || !b || a === b) continue;
+          var tx = sm[i + 1].x - sm[i - 1].x, ty2 = sm[i + 1].y - sm[i - 1].y, tl = Math.hypot(tx, ty2) || 1; tx /= tl; ty2 /= tl;
+          var cob = b === 1 ? 1 : -1, sd = mulberry((seed + i * 131) | 0);
+          for (var k = 0; k < 2; k++) { // soft tinted wash on each side of the seam
+            var side = k ? 1 : -1, wx = sm[i].x + tx * cob * side * T * 0.55, wy = sm[i].y + ty2 * cob * side * T * 0.55;
+            var wg = g.createRadialGradient(wx, wy, 0, wx, wy, T * 1.0);
+            wg.addColorStop(0, side > 0 ? rgba(pal.trail, 0.5) : rgba(pal.mortar, 0.4)); wg.addColorStop(1, rgba(side > 0 ? pal.trail : pal.mortar, 0));
+            g.fillStyle = wg; g.fillRect(wx - T, wy - T, T * 2, T * 2);
+          }
+          for (var n = 0; n < 46; n++) {
+            var along = (sd() - 0.5) * 2.8 * T, across = (sd() - 0.5) * 2 * HW * 0.95;
+            var fade = 1 - Math.abs(along) / (1.4 * T);
+            if (sd() > fade * 0.9) continue;
+            var px = sm[i].x + tx * along + sm[i].nx * across, py = sm[i].y + ty2 * along + sm[i].ny * across, onCob = along * cob > 0;
+            if (onCob) { g.fillStyle = sd() < 0.5 ? rgba(pal.trailHi, 0.45) : rgba(pal.trail, 0.55); g.beginPath(); g.arc(px, py, T * (0.015 + sd() * 0.03), 0, 6.283); g.fill(); }
+            else stone(g, px, py, T * (0.05 + sd() * 0.07), sd, pal.stones);
+          }
+        }
+      });
       g.restore();
       // tufts and pebbles spilling over the rim
       ['low', 'high'].forEach(function (rn) {

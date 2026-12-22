@@ -394,7 +394,7 @@
   UI.callWave = function () {
     var G = App.G;
     if (!G || (G.phase !== 'prep' && !LC.canCallEarly(G)) || App.ui.paused) return;
-    if (G.phase === 'prep' && G.wave === 0 && !G.towers.length) { UI.toast('Build a tower first: tap a glowing tile', 'warn', 2200); return; }
+    if (G.phase === 'prep' && G.wave === 0 && !G.towers.length) { UI.toast('Build a tower first: tap a light on the coast', 'warn', 2200); return; }
     if (LC.startWave(G)) {
       G._wl = G.lives; (G.waves[G.wave] || []).forEach(function (g) { LCS.data.seen['pv-' + g[0]] = true; }); cache.pvk = null;
       track('wave_start', { mode: runMode(G), night: G.night || 0, wave: G.wave, lives: G.lives, shells: G.shells, tide: G.tide });
@@ -473,7 +473,7 @@
 
   // ---------- tutorial ----------
   var TUT = {
-    1: ['Tap a glowing tile to build a tower.', 'build'],
+    1: ['Tap one of the little lights on the coast to build a tower.', 'build'],
     2: ['Tap your tower to upgrade it.', 'upgrade'],
     3: ['Tap the sea to flash the lighthouse beam. It slows fog and reveals hidden sprites. Two charges, they come back.', 'beam'],
     4: ['High tide! The fog takes the sea lane. Sand towers get waterlogged and fire slower.', 'tide'],
