@@ -9,7 +9,15 @@ export function runGame(persona, runIdx, opts = {}) {
   const daily = persona.daily ? LC.dailyInfo(persona.daily) : null;
   let towers = persona.towers;
   if (opts.night) { towers = LC.NIGHTS[opts.night].towers; if (opts.ban) towers = towers.filter(t => !opts.ban.includes(t)); }
-  const G = LC.newGame({ seed, meta: persona.meta, daily, storm: !!persona.storm, noEvents: true, night: opts.night || 0, towers, keeper: !!opts.keeper });
+  // six-tower loadout from Night 7: the night's new tower stays, then the bot keeps what it values most (or opts.loadout)
+  if (opts.night >= 7 && towers.length > 6 && !opts.noLoadout) {
+    const lock = opts.night < 12 ? LC.NIGHTS[opts.night].newTower : null;
+    const keep = opts.loadout || ['harpoon', 'net', 'mortar', 'bell', 'kelp', 'crabpot', 'tidemill', 'lamppost', 'foghorn'];
+    const pick = []; if (lock && towers.includes(lock)) pick.push(lock);
+    for (const t of keep) if (pick.length < 6 && towers.includes(t) && !pick.includes(t)) pick.push(t);
+    towers = pick;
+  }
+  const G = LC.newGame({ seed, meta: persona.meta, daily, storm: !!persona.storm, noEvents: true, night: opts.night || 0, towers: opts.endless ? undefined : towers, keeper: !!opts.keeper, endless: !!opts.endless });
   if (opts.hp) G.hpMul *= opts.hp;
   if (opts.bell) G.ab.bellOK = true;
   const st = { idx: 0, upg: 0, run: runIdx, safe: false, lastMid: 0, beamSt: {} };
@@ -20,7 +28,8 @@ export function runGame(persona, runIdx, opts = {}) {
   const run = { persona: persona.id, run: runIdx, waves: [], rewind: null };
   let maxStarted = 0, prepSec = 0, preps = 0, guard = 0;
 
-  while (G.phase === 'prep' && guard++ < 100) {
+  while (G.phase === 'prep' && guard++ < (opts.maxWaves ? opts.maxWaves + 20 : 100)) {
+    if (opts.maxWaves && G.wave >= opts.maxWaves) break;
     const w = G.wave + 1;
     const entry = { w, replay: w <= maxStarted, tide: G.tide, lives0: G.lives };
     entry.tideChanged = w > 1 && LC.tideFor(G, w) !== LC.tideFor(G, w - 1);

@@ -236,3 +236,21 @@ Capstone pairs: every tower's level 3 is now a choice (Lance or Rapid Reel, Weig
 Flotsam (spec 7): at each tide turn from Night 4 (and in the Daily) three cards wash up, keep one: Salvage, Driftwood, Whetstone, Lamp oil, Slack water, Tarred nets, Long fuses, Bright lamps, Bell metal, and three bargains (Thick fog, Swift fog, Wrecker's lantern; at most one per offer). No repeats in a night; offers are seeded by night and attempt (campaign) or date (Daily). Daily scores add 60 per bargain and 15 per early call. Bot pick rates over 366 offers: 22% to 50% per card (Bell metal 50%).
 End of night (spec 10): results come first (with the star rules spelled out and a "Tomorrow night" line showing the next new enemy as a silhouette), then a first win shows the reveal card when you press Next night. A defeat names the fog that cost the most lives and shows its tip; Second Tide adds 50 shells. Night 12's normal waves now run a median of 16 s (p90 26-34 s); the Old Fog wave still runs about 85 s.
 Newcomer wins at 16 runs: Night 6 88%, Night 8 75% (after lowering their fog HP to 0.85x). Not built: the 6-tower loadout (spec 8), Keeper tree and Village rework (spec 9), Storm per night, bargains in the Daily UI beyond scoring.
+
+## Lasting progress, Endless, Weekly Tide
+
+- Keeper's lens tree: 8 nodes, about 390 pearls in total (extra Flash charge 60, faster recharge 50, wider cone 40, hotter burn 50, lens 50, shorter Bell cooldown 60, longer stun 40, Clockwork Keeper at 60% 40). Respec refunds everything.
+- Village buildings now carry an A/B perk each (chapel, netloft, lamp, seawall, shipwright). Swapping is free, so players can try both.
+- Endless: all towers, Storm Bell available, waves generated from a cycle of three light and three heavy tides. Pearls = waves cleared / 2.
+- Weekly Tide: one seed per week with three rules, unlocked with Daily after Night 3. It does not touch the Daily streak.
+- Endless bot probe (4 runs each, 70-wave cap): newcomer 11 to 31 waves, casual 29 to 49, skilled 34 to 49.
+- Not measured: real-device feel, and how long the village tree takes to complete in real play.
+
+## Six-tower loadout, Kelp Cove and Ice Pier (nights 13 to 28)
+
+- Loadout: from Night 8 (when more than six towers are open), and for Storm and Daily, the player picks six towers before the night. The night's new tower is locked in. The last pick is remembered. Night 7 already has six towers so it skips the pick. Endless keeps every tower.
+- Loadout probe, Night 11, skilled bot, 6 runs each: every pick won 6/6, and five picks kept 15 or more lives (control 17.8, no lamp post 19.2, crabby 17.5, no mortar 17.5, with foghorn 15.2). Worst pick was 12.0 lives, so no pick is a trap. The casual bot swung from 4.5 to 12.3 lives depending on the pick, so picking matters for newer players.
+- Lab with the bot default pick (8 runs, nights 8 to 12): newcomer 88/75/50/63/88%, casual 100/100/100/75/100%, skilled 100% everywhere.
+- Maps ported from the parked PR 5 and rebuilt for split lanes: both new coasts have two lanes that share no tile. The difficulty toggle was not brought over.
+- Nights 13 to 28, 6 runs each, after tuning per-night fog health (13 x1.3, 20 x0.55, 21 x1.6, 26 x0.85, 28 x0.75): skilled wins every night except 28 (5/6) and 20 (6/6 with 8 lives left). Newcomer wins 33 to 100% on 13 to 27 and 4/6 on night 28. Casual wins 5/6 or better apart from night 28 (4/6).
+- Not measured: real devices, whether the Ice Pier thaw reads clearly on a phone, a long human playthrough of 16 new nights.
