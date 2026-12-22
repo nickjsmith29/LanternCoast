@@ -69,13 +69,13 @@
   function importCode(code) {
     try {
       code = String(code || '').replace(/\s+/g, '');
-      if (code.indexOf(PREFIX) !== 0) return { ok: false, error: 'That is not a Lantern Coast save code.' };
+      if (code.indexOf(PREFIX) !== 0) return { ok: false, error: 'That isn\'t a Lantern Coast save code.' };
       var rest = code.slice(PREFIX.length), dot = rest.lastIndexOf('.');
-      if (dot < 1) return { ok: false, error: 'The code looks cut off. Copy the whole thing.' };
+      if (dot < 1) return { ok: false, error: 'Part of the code is missing. Try copying the whole thing.' };
       var body = rest.slice(0, dot);
-      if (sum(body) !== rest.slice(dot + 1)) return { ok: false, error: 'The code has a typo or is cut off. Copy it again.' };
+      if (sum(body) !== rest.slice(dot + 1)) return { ok: false, error: 'Something in the code isn\'t right. Try copying it again.' };
       var o = JSON.parse(b64dec(body));
-      if (!o || typeof o !== 'object' || !o.campaign || typeof o.campaign !== 'object' || typeof o.pearls !== 'number') return { ok: false, error: 'That code does not hold a valid save.' };
+      if (!o || typeof o !== 'object' || !o.campaign || typeof o.campaign !== 'object' || typeof o.pearls !== 'number') return { ok: false, error: 'That code doesn\'t have a save in it.' };
       var keep = data.installId, k;
       for (k in data) delete data[k];
       for (k in o) data[k] = o[k];
@@ -86,7 +86,7 @@
       if (!c.log.enemies) c.log.enemies = {}; if (!c.log.towers) c.log.towers = {};
       save();
       return { ok: true };
-    } catch (e) { return { ok: false, error: 'That code could not be read.' }; }
+    } catch (e) { return { ok: false, error: 'We couldn\'t read that code. Try copying it again.' }; }
   }
   // Ask the browser not to evict our storage (Chrome/Firefox grant it from engagement; Safari ignores it unless installed).
   function requestPersist() {

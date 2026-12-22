@@ -117,7 +117,7 @@ await p2.evaluate(() => { LCUI.showMenu(); });
 await p2.click('#o-save'); await sleep(200);
 await p2.fill('#sc-in', code);
 await p2.click('#sc-go'); await sleep(150);
-check(await p2.evaluate(() => /replaces/i.test(document.getElementById('sc-go').textContent + document.getElementById('sc-msg').textContent)), 'restore asks to confirm before replacing');
+check(await p2.evaluate(() => /replace/i.test(document.getElementById('sc-go').textContent + document.getElementById('sc-msg').textContent)), 'restore asks to confirm before replacing');
 await Promise.all([p2.waitForNavigation({ timeout: 8000 }), p2.click('#sc-go')]);
 await p2.waitForFunction(() => window.App && window.App.G, null, { timeout: 15000 }); await sleep(600);
 const got = await p2.evaluate(() => ({ pearls: LCS.data.pearls, won: LCS.data.campaign.won, id: LCS.data.installId, v: LCS.data.v }));

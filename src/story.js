@@ -5,11 +5,11 @@
   // [before the night, after the first win]
   var LINES = [null,
     ['The fleet is lost in the fog. Keep the light on.', 'The Second Helping is home! Marnie Tuck lost the fish but kept her nets.'],
-    ['One home. Now the fog sends something fluffier.', 'Bram Stone rows in on the Stubborn Goat with a quarry mortar. Nobody asks.'],
-    ['The fog has found some armor.', 'The mail boat Late Again is home, with a tide almanac. There\'s a new tide in it every day.'],
+    ['One boat home. Now the fog is sending something fluffier.', 'Bram Stone rows in on the Stubborn Goat with a quarry mortar. Nobody asks.'],
+    ['The fog has found some armor.', 'The mail boat Late Again is home with a tide almanac. It has a new tide for every day.'],
     ['High tide tonight, and the fog can swim.', 'Brother Tam brings the chapel bell home, and news: he saw Nan\'s lamp, far out, still lit.'],
     ['Something out there is stealing lamps.', 'Cobb came home in the dark, steering by the sound of a buoy. Pip pretends not to cry.'],
-    ['Pop one, get two. Pip calls that cheating.', 'Odette Keel is back on the Loose Plank. She made its funnel into a foghorn.'],
+    ['Pop one, get two. Pip calls that cheating.', 'Odette Keel is back on the Loose Plank. She turned its funnel into a foghorn.'],
     ['The fog has told its friends about us.', 'The miller\'s boat, Daily Bread, is home. The Tide Mill turns again.'],
     ['Something huge is coming, with a boat on its back.', 'The whale let go of the Salad Days. Its crew lived on kelp for a week and brought you some.'],
     ['The fog is wearing shells. The crabbers will be furious.', 'The crab boat Pinch is home. The crabs are on our side now. Mostly.'],
@@ -18,17 +18,17 @@
     ['The Old Fog is coming to see the light for itself.', 'The Old Fog slipped off down the coast, and the Long Story slipped home.'],
     ['A new coast, and an old lighthouse. Mind the spiders.', 'The Soggy Biscuit saw a light in the cove for the first time in years.'],
     ['The fog has found two ways in.', 'The Both Ways came in backwards. Her captain says that was the plan.'],
-    ['The water is staying up late. Use it.', 'The oyster boat Deep End is home. That\'s where the pearls come from.'],
+    ['The tide is staying in late tonight. Use it.', 'The oyster boat Deep End is home. That\'s where the pearls come from.'],
     ['Snuffers everywhere. Where do they take all those lamps?', 'The Hush crept home without a lamp. She saw hundreds of them, glowing inside the fog.'],
     ['Shellbacks in the kelp. Don\'t step on the salad.', 'The Hard Bargain is home, and would like a receipt.'],
-    ['Everything splits tonight.', 'The Twice Shy followed Nan\'s lamp halfway, then yours the rest of the way.'],
+    ['Everything splits tonight.', 'The Twice Shy followed Nan\'s lamp halfway home, and yours the rest of the way.'],
     ['A little of everything, and a lot of it.', 'The Full House is home: nine crew, one goat, no explanation.'],
     ['The giant has a boat, and it won\'t share.', 'The whale gave up the Big Regret. Nan\'s boat went north, to the ice.'],
     ['You can build on the ice. Until you can\'t.', 'The Cold Feet is home. All ten toes accounted for.'],
     ['High tide melts the pier. Plan for wet boots.', 'The Thin Excuse floated free when the ice went.'],
     ['Heavy shells, thin ice.', 'The Crackerjack is home. Bram has opinions about the pier.'],
     ['Snuffers in the snow. Keep something lit.', 'The Blank Page found us by your light alone.'],
-    ['The fog is sliding in, in bunches.', 'The Loose Change is home. That\'s 25, and Pip is out of chalk.'],
+    ['The fog is sliding in by the bunch.', 'The Loose Change is home. That\'s 25, and Pip is out of chalk.'],
     ['Quiet water, then a lot of it.', 'The Hot Soup is home. She left Nan a pot. Nan is close.'],
     ['All the fog there is, and one lamp behind it.', 'The Nearly There is home. One boat left.'],
     ['The last giant has the last boat. Bring Nan home.', 'Nan\'s boat, the Patience, is home. "You kept it lit," she says. "Budge over."']
@@ -47,13 +47,13 @@
     puff: 'Looks like a pillow. Is not a pillow.',
     crawler: 'All that armor, and still scared of a net.',
     snuffer: 'It doesn\'t eat the lamps. It carries them off. Why?',
-    drifter: 'Hit it once and you owe yourself two more.',
+    drifter: 'Pop one and you have two new problems.',
     shellback: 'Stubborn. Reminds me of Bram.',
     fogwhale: 'Not hunting. Fetching.',
     oldfog: 'It stopped by my lamp a whole hour once. Just looking.'
   };
   var ENDING = 'Nan hung a lamp at the end of the pier for the Old Fog. It was only ever afraid of the dark. It still visits.';
-  var LOSS = 'The boat is still out there, and so is your light. Try again.';
+  var LOSS = 'The boat is still out there, and your light is still on. Try again.';
   var MODES = {
     storm: 'Cobb tells the story of that night. It gets worse every time he tells it.',
     endless: 'The Old Fog can\'t sleep. Neither can you.'

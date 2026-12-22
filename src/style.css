@@ -639,6 +639,8 @@ body.bub #pvg{visibility:visible}
 #pvg{max-width:340px}
 body.bub #pvg{visibility:hidden}
 #tp.lft,#tp.rgt{width:420px;max-width:calc(100% - 2 * (var(--rail) + 8px))}
+/* room for the Move button beside the tower text */
+#tp.lft:has(#b-haul:not(.hide)),#tp.rgt:has(#b-haul:not(.hide)){width:530px}
 #tp.lft{left:calc(var(--rail) + 8px);right:auto}
 #tp.rgt{right:calc(var(--rail) + 8px);left:auto}
 #overlay{padding-left:calc(8px + var(--insl,0px));padding-right:calc(8px + var(--insr,0px))}

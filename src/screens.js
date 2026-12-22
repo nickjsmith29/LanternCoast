@@ -10,19 +10,19 @@
     switch (rw.kind) {
       case 'tower':
         var def = LC.TOWER_DEFS[rw.id];
-        return { art: 'tower-' + rw.id, name: def.name, line: def.blurb, tag: 'New tower', short: def.name };
+        return { art: 'tower-' + rw.id, name: def.name, line: def.blurb + '.', tag: 'New tower', short: def.name };
       case 'lens':
-        return { art: 'ui-stormbell', name: 'Storm Bell', line: 'A button beside the Burst: every fog on the board is stunned and revealed, and towers a Snuffer put out relight. It recharges slowly.', tag: 'New ability', short: 'Storm Bell' };
+        return { art: 'ui-stormbell', name: 'Storm Bell', line: 'Ring it to stun all the fog, reveal what\'s hiding and relight any towers that went dark. It takes a while to recharge.', tag: 'New ability', short: 'Storm Bell' };
       case 'mode':
-        return { art: 'ui-daily', name: 'Daily and Weekly Tide', line: 'A fresh seeded challenge every day with two rule twists, and a bigger one every week with three. Both have results you can share.', tag: 'New modes', short: 'Tide modes' };
+        return { art: 'ui-daily', name: 'Daily and Weekly Tide', line: 'A new challenge every day with two twists, and a bigger one every week with three. Share your score with friends.', tag: 'New modes', short: 'Tide modes' };
       case 'pearls':
-        return { art: null, name: '+' + rw.n + ' pearls', line: 'A haul of pearls washed ashore. Rebuild the village for permanent perks.', tag: 'Reward', short: '+' + rw.n + ' pearls' };
+        return { art: null, name: '+' + rw.n + ' pearls', line: 'Pearls have washed ashore. Spend them in the village on upgrades you keep.', tag: 'Reward', short: '+' + rw.n + ' pearls' };
       case 'lamp':
-        return { art: 'ui-moonlamp', name: 'Moonlight Lamp', line: 'Your lighthouse now shines a cool silver-blue beam. Purely for looks, and yours to keep.', tag: 'Lamp colour', short: 'Moonlight lamp' };
+        return { art: 'ui-moonlamp', name: 'Moonlight Lamp', line: 'Your lighthouse now shines silver-blue. It\'s just for looks, and it\'s yours to keep.', tag: 'New look', short: 'Moonlight lamp' };
       case 'node':
-        return { art: 'lens-' + (rw.id === 'k_bell' ? 'bell' : 'lens'), name: 'Keeper upgrade: ' + LC.KEEPER_TREE.filter(function (k) { return k.id === rw.id; })[0].name, line: 'A free node in the Keeper\'s lens tree: ' + LC.KEEPER_TREE.filter(function (k) { return k.id === rw.id; })[0].desc + '. It stays even if you respec.', tag: 'Keeper upgrade', short: 'Keeper upgrade' };
+        return { art: 'lens-' + (rw.id === 'k_bell' ? 'bell' : 'lens'), name: 'Keeper upgrade: ' + LC.KEEPER_TREE.filter(function (k) { return k.id === rw.id; })[0].name, line: 'A free upgrade for your lighthouse: ' + LC.KEEPER_TREE.filter(function (k) { return k.id === rw.id; })[0].desc + '. It\'s yours for good.', tag: 'Keeper upgrade', short: 'Keeper upgrade' };
       case 'storm':
-        return { art: 'ui-storm', name: 'Storm Tide', line: 'The Long Night again, with faster fog and a late surge. For keepers who want a real fight.', tag: 'New mode', short: 'Storm Tide' };
+        return { art: 'ui-storm', name: 'Storm Tide', line: 'The Long Night again, but the fog is faster and gets tougher toward the end. For keepers who want a real fight.', tag: 'New mode', short: 'Storm Tide' };
     }
     return { art: null, name: '?', line: '', tag: '', short: '?' };
   }
@@ -31,9 +31,9 @@
     return info.art ? ic(info.art, cls) : ic('ui-pearl', 'pearl big ' + (cls || ''));
   }
   function tideNote(N) {
-    if (!N.tides) return N.n === 12 ? 'Tide turns 4x' : '';
+    if (!N.tides) return N.n === 12 ? 'Tide turns 4 times' : '';
     var turns = 0; for (var i = 1; i < N.tides.length; i++) if (N.tides.charAt(i) !== N.tides.charAt(i - 1)) turns++;
-    return turns ? 'Tide turns ' + (turns === 1 ? 'once' : turns + 'x') : '';
+    return turns ? 'Tide turns ' + (turns === 1 ? 'once' : turns + ' times') : '';
   }
 
   // ---------- night select ----------
@@ -73,10 +73,10 @@
     html += '</div>';
     var lg = Camp.logCount();
     html += '<div class="ns-foot"><div id="ns-msg"></div>' + dailyCal() + '<div class="modes">' +
-      modeBtn('m-storm', 'ui-storm', 'Storm Tide', Camp.storm() ? 'best ' + (d.stormStars || 0) + '/3' : 'Win night 12', Camp.storm()) +
-      modeBtn('m-daily', 'ui-daily', 'Daily Tide', Camp.daily() ? (UI.dailyDone(0) ? 'played today' : 'new today') : 'Win night 3', Camp.daily()) +
-      modeBtn('m-weekly', 'ui-weekly', 'Weekly Tide', Camp.daily() ? (d.dailyBest['w' + LC.weekStart(Date.now())] ? 'best ' + d.dailyBest['w' + LC.weekStart(Date.now())] : 'new this week') : 'Win night 3', Camp.daily()) +
-      modeBtn('m-endless', 'ui-endless', 'Endless', Camp.won(8) ? 'best ' + (d.endlessBest || 0) + ' waves' : 'Win night 8', Camp.won(8) >= 1) +
+      modeBtn('m-storm', 'ui-storm', 'Storm Tide', Camp.storm() ? 'best ' + (d.stormStars || 0) + '/3' : 'Win Night 12', Camp.storm()) +
+      modeBtn('m-daily', 'ui-daily', 'Daily Tide', Camp.daily() ? (UI.dailyDone(0) ? 'played today' : 'new today') : 'Win Night 3', Camp.daily()) +
+      modeBtn('m-weekly', 'ui-weekly', 'Weekly Tide', Camp.daily() ? (d.dailyBest['w' + LC.weekStart(Date.now())] ? 'best ' + d.dailyBest['w' + LC.weekStart(Date.now())] : 'new this week') : 'Win Night 3', Camp.daily()) +
+      modeBtn('m-endless', 'ui-endless', 'Endless', Camp.won(8) ? 'best ' + (d.endlessBest || 0) + ' waves' : 'Win Night 8', Camp.won(8) >= 1) +
       '</div><div class="row2"><button class="btn alt sm" id="ns-vil">' + ic('decor-house') + 'Village</button><button class="btn alt sm" id="ns-log">' + ic('ui-book', 'bk') + 'Keeper\'s Log<small>' + lg.have + '/' + lg.all + '</small></button></div></div></div>';
     UI.overlay(html, 'full');
     var list = $('ns-list');
@@ -95,7 +95,7 @@
       b.addEventListener('click', function (ev) {
         ev.stopPropagation();
         var k = +b.getAttribute('data-n'); LCA.unlock(); LCA.play('tap');
-        if (!Camp.unlocked(k)) { msg('Win Night ' + (k - 1) + ' to open this night'); return; }
+        if (!Camp.unlocked(k)) { msg('Win Night ' + (k - 1) + ' first'); return; }
         UI.startRun('night', k);
       });
     });
@@ -123,11 +123,11 @@
       '<div class="rv-art"><div class="rays"></div><div class="halo"></div><div class="sparks">' + spark + '</div>' + artHtml(info, 'art') + '</div>' +
       '<h2>' + info.name + '</h2><p class="what">' + info.line + '</p>';
     var primary, act, second = '';
-    if (rw.kind === 'tower' || rw.kind === 'lens') { primary = 'Try it next night'; act = function () { UI.startRun('night', n + 1); }; }
-    else if (rw.kind === 'mode' && rw.id === 'daily') { primary = 'Next night: ' + LC.NIGHTS[n + 1].name; act = function () { UI.startRun('night', n + 1); }; second = '<button class="btn alt" id="rv-daily">Play Daily Tide</button>'; }
-    else if (rw.kind === 'storm') { var more = n < Camp.last(); primary = more ? 'Next night: ' + LC.NIGHTS[n + 1].name : 'Try Storm Tide'; act = function () { if (more) UI.startRun('night', n + 1); else UI.startRun('storm', 12); }; if (more) second = '<button class="btn alt" id="rv-storm">Try Storm Tide</button>'; }
-    else { var lastN = Camp.last(); primary = n < lastN ? 'Next night' : 'Night select'; act = function () { if (n < lastN) UI.startRun('night', n + 1); else UI.showNights(); }; }
-    html += '<button class="btn glow" id="rv-go">' + primary + '</button>' + second + '<button class="btn alt" id="rv-nights">Night select</button><button class="btn alt" id="rv-share">Share</button>' + UI.dailyNote(n) + UI.homeTipHtml() + '</div>';
+    if (rw.kind === 'tower' || rw.kind === 'lens') { primary = 'Play Night ' + (n + 1); act = function () { UI.startRun('night', n + 1); }; }
+    else if (rw.kind === 'mode' && rw.id === 'daily') { primary = 'Play Night ' + (n + 1); act = function () { UI.startRun('night', n + 1); }; second = '<button class="btn alt" id="rv-daily">Try the Daily Tide</button>'; }
+    else if (rw.kind === 'storm') { var more = n < Camp.last(); primary = more ? 'Play Night ' + (n + 1) : 'Try Storm Tide'; act = function () { if (more) UI.startRun('night', n + 1); else UI.startRun('storm', 12); }; if (more) second = '<button class="btn alt" id="rv-storm">Try Storm Tide</button>'; }
+    else { var lastN = Camp.last(); primary = n < lastN ? 'Play Night ' + (n + 1) : 'All nights'; act = function () { if (n < lastN) UI.startRun('night', n + 1); else UI.showNights(); }; }
+    html += '<button class="btn glow" id="rv-go">' + primary + '</button>' + second + '<button class="btn alt" id="rv-nights">All nights</button><button class="btn alt" id="rv-share">Share</button>' + UI.dailyNote(n) + UI.homeTipHtml() + '</div>';
     UI.overlay(html, 'reveal-bg');
     UI.track('unlock_seen', { night: n, kind: rw.kind, id: rw.id || rw.type || '', stars: r.stars });
     LCA.play('reveal');
@@ -139,7 +139,7 @@
 
   // ---------- save code (export / import) ----------
   UI.showSaveCode = function (back) {
-    var html = '<div class="modal sc"><h2>Save code</h2><p class="sub">Your whole save as one line of text. Copy it to keep a backup, or paste it on another phone or browser to continue there.</p>' +
+    var html = '<div class="modal sc"><h2>Save code</h2><p class="sub">This code holds all your progress. Keep a copy as a backup, or paste it on another phone or browser to pick up where you left off.</p>' +
       '<div class="sccols"><div class="scc"><p class="sub">Your code</p><textarea class="share" id="sc-out" readonly rows="3"></textarea><button class="btn alt" id="sc-copy">Copy my code</button></div>' +
       '<div class="scc"><p class="sub">Restore from a code</p><textarea class="share" id="sc-in" rows="3" placeholder="Paste a code that starts with LC1."></textarea>' +
       '<div class="scmsg" id="sc-msg"></div><button class="btn alt" id="sc-go">Restore</button></div></div><button class="btn dim" id="sc-back">Back</button></div>';
@@ -157,10 +157,10 @@
     UI.on('#sc-go', function () {
       var v = $('sc-in').value;
       if (!v.trim()) { say('Paste a save code first.', true); return; }
-      if (!armed) { armed = true; $('sc-go').textContent = 'Tap again: replaces this save'; say('Restoring replaces the progress on this device.'); return; }
+      if (!armed) { armed = true; $('sc-go').textContent = 'Tap again to replace this save'; say('This will replace your progress on this device.'); return; }
       var res = LCS.importCode(v);
       if (!res.ok) { armed = false; $('sc-go').textContent = 'Restore'; say(res.error, true); return; }
-      say('Restored. Loading...');
+      say('Got it. Loading your save...');
       setTimeout(function () { try { root.location.reload(); } catch (e) { UI.boot(); } }, 500);
     });
     UI.on('#sc-back', function () { if (back) back(); else UI.closeOverlay(); });
@@ -173,11 +173,11 @@
       var out = [];
       LC.TOWER_ORDER.forEach(function (t) {
         var def = LC.TOWER_DEFS[t], ok = Camp.tower(t), un = Camp.unlockNight(t);
-        out.push({ kind: 'tower', id: t, art: 'tower-' + t, ok: ok, name: def.name, desc: def.blurb, tip: def.tip, hint: un ? 'Win Night ' + un + ' to discover it.' : '' });
+        out.push({ kind: 'tower', id: t, art: 'tower-' + t, ok: ok, name: def.name, desc: def.blurb + '.', tip: def.tip, hint: un ? 'Win Night ' + un + ' to unlock it.' : '' });
       });
       Camp.logFog().forEach(function (t) {
         var def = LC.ENEMY_DEFS[t], ok = Camp.enemy(t);
-        out.push({ kind: 'enemy', id: t, art: 'enemy-' + t, ok: ok, name: def.name, desc: def.desc, tip: def.tip, note: Story.NOTES[t], hint: t === 'oldfog' ? 'Meet it on Night 12 to discover it.' : 'Meet it on a night to discover it.' });
+        out.push({ kind: 'enemy', id: t, art: 'enemy-' + t, ok: ok, name: def.name, desc: def.desc, tip: def.tip, note: Story.NOTES[t], hint: t === 'oldfog' ? 'You\'ll meet it on Night 12.' : 'You haven\'t met this one yet.' });
       });
       return out;
     }
@@ -193,7 +193,7 @@
         h += '</div>';
       });
       h += '</div><div class="log-detail">';
-      if (!sel) h += '<p class="empty">Tap an entry to read it.</p>';
+      if (!sel) h += '<p class="empty">Tap a picture to read about it.</p>';
       else if (!sel.ok) h += '<div class="ld-art"><span class="la unk">' + ic(sel.art, 'sil') + '<b>?</b></span></div><div class="ld-tx"><div class="tn">Undiscovered</div><div class="td">' + sel.hint + '</div></div>';
       else h += '<div class="ld-art">' + ic(sel.art) + '</div><div class="ld-tx"><div class="tn">' + sel.name + '</div><div class="td">' + sel.desc + '</div>' + (sel.note ? '<div class="nan"><b>Nan\'s note</b> ' + sel.note + '</div>' : '') + '<div class="tip"><b>Tip</b> ' + sel.tip + '</div></div>';
       h += '</div></div>';
