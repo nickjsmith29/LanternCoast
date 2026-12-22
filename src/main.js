@@ -6,13 +6,26 @@
   var RAIL_MIN = 58, RAIL_MAX = 72; // side rails (pause, speed, Bell and Burst on the left; stats and the wave button on the right); tiles are about 40 px at 750x342
   var last = 0, acc = 0, STEP = 1 / 60, rotating = false;
 
+  // Safe-area insets (viewport-fit=cover) read through a probe element, so JS sizing can avoid the notch and home indicator.
+  var probe = null;
+  function insets() {
+    if (!probe) {
+      probe = document.createElement('div');
+      probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+      document.body.appendChild(probe);
+    }
+    var cs = root.getComputedStyle(probe), n = function (v) { return parseFloat(v) || 0; };
+    return { t: n(cs.paddingTop), r: n(cs.paddingRight), b: n(cs.paddingBottom), l: n(cs.paddingLeft) };
+  }
+
   // Landscape board: T = min(width / COLS, height / ROWS) once the two rails have taken their share.
   function layout() {
-    var vw = root.innerWidth, vh = root.innerHeight;
+    var ins = insets(), vw = root.innerWidth - ins.l - ins.r, vh = root.innerHeight - ins.t - ins.b; // keep clear of the notch, Dynamic Island and home indicator
     var app = $('app'), k = Math.max(1, Math.min(1.12, vh / 390)), railMin = Math.round(RAIL_MIN * k); // HUD buttons grow a little on bigger phones, and so do the rails
     var fit = LCR.fit(vw - 2 * railMin, vh);
     var T = fit.T, rail = Math.max(railMin, Math.min(RAIL_MAX, Math.floor((vw - fit.bw) / 2)));
     var st = app.style;
+    st.marginLeft = (ins.l + Math.max(0, Math.floor((vw - Math.min(vw, fit.bw + 2 * rail)) / 2))) + 'px'; st.marginRight = '0'; st.marginTop = ins.t + 'px';
     st.height = vh + 'px'; st.width = Math.min(vw, fit.bw + 2 * rail) + 'px';
     st.setProperty('--rail', rail + 'px'); st.setProperty('--bw', fit.bw + 'px'); st.setProperty('--bh', fit.bh + 'px');
     st.setProperty('--k', k.toFixed(3));
