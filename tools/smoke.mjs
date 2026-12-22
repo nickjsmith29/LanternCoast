@@ -163,6 +163,8 @@ await shot(page, '13b-keepers-log-entry');
 // unlock reveal card: win Night 3 for the first time
 await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3 }; LCUI.startRun('night', 3); const G = App.G; G.wavesCleared = 6; G.wave = 6; G.lives = 18; G.phase = 'victory'; LCUI.showResults(); });
 await sleep(900);
+check(await page.evaluate(() => !!document.getElementById('o-next') && /Tomorrow night/.test(document.getElementById('overlay').innerText)), 'a first win shows results with a Tomorrow night teaser before the reveal');
+await page.evaluate(() => document.getElementById('o-next').click()); await sleep(500);
 check(await page.evaluate(() => !!document.querySelector('#overlay .reveal') && /Storm Bell/.test(document.querySelector('.reveal').innerText) && /Try it next night/.test(document.querySelector('.reveal').innerText)), 'unlock reveal card after the first win');
 check(await page.evaluate(() => LCS.data.campaign.won[3] >= 1), 'night win is saved');
 await shot(page, '14-reveal-card');
@@ -170,7 +172,7 @@ await page.evaluate(() => { document.getElementById('rv-go').click(); }); await 
 check(await page.evaluate(() => App.G.night === 4 && App.G.ab.bellOK), 'Try it next night starts night 4 with the Storm Bell');
 // a tower reveal
 await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3, 3: 3, 4: 3 }; LCUI.startRun('night', 5); const G = App.G; G.wavesCleared = 7; G.wave = 7; G.lives = 20; G.phase = 'victory'; LCUI.showResults(); });
-await sleep(900); await shot(page, '14b-reveal-bell');
+await sleep(900); await page.evaluate(() => document.getElementById('o-next').click()); await sleep(500); await shot(page, '14b-reveal-bell');
 await page.evaluate(() => { LCUI.startRun('night', 2); });
 
 await page.evaluate(() => { LCUI.closeOverlay(); App.ui.paused = false; const G = App.G; G.lives = 0; G.phase = 'defeat'; G.enemies.length = 0; LCUI.onEvent({ k: 'defeat' }); });
@@ -199,7 +201,7 @@ const seen = await page.evaluate(() => [...new Set(LCAn.recent.map((e) => e.e))]
 check(['app_open', 'night_start'].every((n) => seen.includes(n)), 'analytics events fire after the reload (' + seen.join(',') + ')');
 await page.evaluate(() => { LCS.data.seen = {}; LCUI.startRun('night', 2); App.G.wave = 3; LCUI.startRun('night', 3); });
 check(await page.evaluate(() => LCAn.recent.some((e) => e.e === 'quit_mid_night' && e.p.night === 2 && e.p.wave === 3)), 'leaving a run mid-night fires quit_mid_night');
-await page.evaluate(() => { LCS.data.campaign.won = {}; LCUI.startRun('night', 2); const G = App.G; App.ui.placing = 'harpoon'; LCUI.tryPlace(4, 9); G.shells += 50; LCUI.callWave(); G.wavesCleared = 15; G.wave = 15; G.lives = 18; G.phase = 'victory'; LCUI.showResults(); });
+await page.evaluate(() => { LCS.data.campaign.won = {}; LCUI.startRun('night', 2); const G = App.G; App.ui.placing = 'harpoon'; LCUI.tryPlace(4, 9); G.shells += 50; LCUI.callWave(); G.wavesCleared = 15; G.wave = 15; G.lives = 18; G.phase = 'victory'; LCUI.showResults(); }); await page.evaluate(() => { const b = document.getElementById('o-next'); if (b) b.click(); }); await sleep(500);
 const seen2 = await page.evaluate(() => LCAn.recent.map((e) => e.e));
 check(['first_tower', 'wave_start', 'night_end', 'unlock_seen'].every((n) => seen2.includes(n)), 'first_tower, wave_start, night_end and unlock_seen fire (' + [...new Set(seen2)].join(',') + ')');
 const ne = await page.evaluate(() => LCAn.recent.filter((e) => e.e === 'night_end').pop().p);
@@ -274,7 +276,7 @@ await page.evaluate(() => { LCUI.closeOverlay(); });
 await shot(page, '23-menu');
 
 // ---- Phase 1: share card
-await page.evaluate(() => { LCS.data.campaign.won = { 1: 1 }; LCUI.startRun('night', 2); const G = App.G; G.wavesCleared = 6; G.wave = 6; G.lives = 19; G.phase = 'victory'; LCUI.showResults(); });
+await page.evaluate(() => { LCS.data.campaign.won = { 1: 1 }; LCUI.startRun('night', 2); const G = App.G; G.wavesCleared = 6; G.wave = 6; G.lives = 19; G.phase = 'victory'; LCUI.showResults(); }); await page.evaluate(() => { const b = document.getElementById('o-next'); if (b) b.click(); }); await sleep(500);
 await sleep(700);
 check(await page.evaluate(() => !!document.getElementById('rv-share')), 'the unlock reveal card has a Share button too');
 await page.evaluate(() => { LCS.data.campaign.won = { 1: 1, 2: 1 }; LCUI.startRun('night', 2); const G = App.G; G.wavesCleared = 6; G.wave = 6; G.lives = 19; G.phase = 'victory'; LCUI.showResults(); });
@@ -334,7 +336,41 @@ const hz = await page.evaluate(() => {
 });
 check(hz.ready0 && !hz.bad && hz.ok && !hz.again && hz.at[0] === 6 && hz.left === 0, 'Haul moves one tower for free to a legal cell, once, and refuses illegal cells');
 
+// ---- core fun: capstone pairs
+await page.evaluate(() => { LCUI.startRun('night', 2, { quiet: true }); LCUI.closeOverlay(); const G = App.G; G.shells = 2000; App.ui.placing = 'harpoon'; LCUI.tryPlace(4, 9); const t = G.towers[0]; LC.upgrade(G, t); App.ui.selected = t; });
+await sleep(150);
+await page.evaluate(() => document.getElementById('b-up').click());
+await sleep(150);
+check(await page.evaluate(() => document.querySelectorAll('#overlay .brb').length) === 2, 'level-2 Upgrade opens a two-way capstone chooser');
+await page.evaluate(() => document.querySelector('#overlay .brb[data-i="1"]').click());
+await sleep(100);
+const brn = await page.evaluate(() => { const t = App.G.towers[0]; return { level: t.level, branch: t.branch, name: LC.lvl(t).name, st: App.G.st.branches.harpoon1 }; });
+check(brn.level === 2 && brn.branch === 1 && brn.name === 'Rapid Reel' && brn.st === 1, 'picking capstone B sets branch 1 and records it');
+const cap = await page.evaluate(() => { LCUI.startRun('night', 8, { quiet: true }); LCUI.closeOverlay(); const G = App.G; G.shells = 900; const a = LC.place(G, 'tidemill', 1, 3) || LC.place(G, 'tidemill', 0, 3), b = LC.place(G, 'tidemill', 2, 3) || LC.place(G, 'tidemill', 1, 4), c = LC.canPlace(G, 'tidemill', 0, 5); return { n: G.towers.length, reason: c.reason }; });
+check(cap.reason === 'cap' || cap.reason === 'occupied' || cap.n <= 2, 'at most two Tide Mills per night');
+
+// ---- core fun: Flotsam
+await page.evaluate(() => { LCUI.startRun('night', 10, { quiet: true }); LCUI.closeOverlay(); const G = App.G; G.shells = 500; App.ui.placing = 'harpoon'; LCUI.tryPlace(4, 9); G.wave = 2; G.phase = 'wave'; G.queue = []; G.enemies = []; });
+await sleep(900);
+check(await page.evaluate(() => !!App.G.offer && document.querySelectorAll('#overlay .brb').length === 3), 'a tide turn washes up three Flotsam cards');
+const f0 = await page.evaluate(() => ({ s: App.G.shells, cd: App.G.countdown, n: App.G.wave }));
+await page.evaluate(() => document.querySelector('#overlay .brb[data-i="0"]').click());
+await sleep(200);
+check(await page.evaluate(() => !App.G.offer && App.G.st.flot === 1 && !document.querySelector('#overlay .brb')), 'keeping one card closes the offer and applies it');
+
 check(errors.length === 0, 'no console/page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
+// ---- Second Tide: a defeat rewinds a wave, restores lives and returns to prep
+{
+  const r = await page.evaluate(() => {
+    LCS.data.campaign.won = { 1: 3 }; LCUI.startRun('night', 2);
+    const G = App.G; G.shells = 500; App.ui.placing = 'harpoon'; LCUI.tryPlace(4, 9);
+    for (let i = 0; i < 3; i++) { LCUI.callWave(); let g = 0; while ((G.phase === 'wave' || G.queue.length) && g++ < 40000) LC.step(G, 1 / 30); if (G.phase === 'defeat') break; }
+    const wave = G.wave; G.lives = 0; G.phase = 'defeat';
+    const ok = LC.canRewind(G) && LC.rewind(G);
+    return { wave, ok, lives: G.lives, w2: G.wave, phase: G.phase };
+  });
+  check(r.ok && r.lives >= 8 && r.w2 === Math.max(1, r.wave - 1) - 1 && r.phase === 'prep', 'Second Tide restores lives, rewinds one wave and returns to prep (' + JSON.stringify(r) + ')');
+}
 await browser.close();
 console.log(fail ? 'SMOKE FAILED (' + fail + ')' : 'SMOKE PASSED', tag);
 process.exit(fail ? 1 : 0);

@@ -106,7 +106,8 @@
     return '';
   }
   function nextDesc(t) {
-    if (t.level >= 2) return 'Max level';
+    if (t.level >= 2) return LC.lvl(t).name ? LC.lvl(t).name + ': ' + LC.lvl(t).bd : 'Max level';
+    if (t.level === 1 && LC.TOWER_DEFS[t.type].alt) return 'Final form, pick one: ' + LC.TOWER_DEFS[t.type].levels[2].name + ' or ' + LC.TOWER_DEFS[t.type].alt.name;
     var n = LC.TOWER_DEFS[t.type].levels[t.level + 1], p = LC.TOWER_DEFS[t.type].levels[t.level], bits = [];
     if (n.dmg !== p.dmg) bits.push('dmg ' + n.dmg);
     if (n.rate !== p.rate) bits.push(n.rate + '/s');
@@ -150,7 +151,7 @@
       $('sell-c').textContent = '+' + LC.sellValue(t);
       var uc = LC.upgradeCost(G, t);
       $('up-c').textContent = uc === null ? '' : uc;
-      $('up-l').textContent = uc === null ? 'Max' : 'Upgrade';
+      $('up-l').textContent = uc === null ? 'Max' : t.level === 1 && def.alt ? 'Choose' : 'Upgrade';
       $('b-up').querySelector('.co').style.display = uc === null ? 'none' : 'flex';
     }
     var hr = LC.haulReady(G);
@@ -319,6 +320,7 @@
       case 'route': return 'The fog walks here';
       case 'needwater': return 'Buoys go on shallow water';
       case 'locked': return 'Not unlocked yet';
+      case 'cap': return 'Two Tide Mills per night';
       case 'needpath': return 'Kelp grows on the fog\'s route';
       case 'needsand': return 'Mills need dry sand';
       case 'decor': return 'A lamp post is here';
@@ -464,6 +466,8 @@
         }
         break;
       case 'wave': if (e.bank) { UI.big('A fog bank rolls in'); LCA.play('boss'); } break;
+      case 'offer': setTimeout(function () { if (App.G && App.G.offer && !App.ui.overlayOpen) UI.showOffer(); }, 450); break;
+      case 'picked': LCA.play('upgrade'); break;
       case 'flash': LCA.play('tap'); break;
       case 'stormbell': LCA.play('boss'); LCA.haptic('life'); break;
       case 'charge': LCA.play('tap'); break;
@@ -679,7 +683,6 @@
   function showResults() {
     var G = App.G, r = LC.result(G), d = LCS.data;
     if (!G.paid) pay(G, r);
-    if (G.night && !G.daily && !G.storm && r.won && G.firstWin && UI.showReveal) { UI.showReveal(G, r); return; }
     var html = '<div class="modal"><h2 class="' + (r.won ? '' : 'bad') + '">' + (r.won ? 'Victory!' : 'The fog won this time') + '</h2>';
     html += '<div class="ntag">' + title(G) + '</div>';
     if (G.storm) html += '<div><span class="rule storm">Storm Tide</span></div>';
@@ -690,7 +693,12 @@
     else html += G.storm ? '<span>Best Storm stars</span><b>' + (d.stormStars || 0) + ' / 3</b>' : '<span>Best stars</span><b>' + Camp.won(G.night || 12) + ' / 3</b>';
     html += '<span class="pe">Pearls earned</span><b style="color:#bfeaff">+' + r.pearls + '</b></div>';
     if (!G.daily && r.won && r.challenge) html += '<div class="dly star-list"><span class="ok">\u2605 Won</span><span class="' + (r.lost <= 5 ? 'ok' : '') + '">\u2605 Lost ' + r.lost + ' ' + (r.lost === 1 ? 'life' : 'lives') + ' (5 or fewer)</span><span class="' + (r.challengeMet ? 'ok' : '') + '">\u2605 ' + LC.challengeText(G.night) + '</span></div>';
-    else if (!G.daily && r.won) html += '<div class="dly">Stars: win \u00B7 15+ lives left \u00B7 no Second Tide</div>';
+    else if (!G.daily && r.won) html += '<div class="dly">Stars: win \u00B7 lose 5 lives or fewer \u00B7 lose none and skip Second Tide</div>';
+    if (!r.won && !G.daily) {
+      var worst = null, lk = G.leakBy || {};
+      Object.keys(lk).forEach(function (k) { if (!worst || lk[k] > lk[worst]) worst = k; });
+      if (worst) html += '<div class="dly">Most fog through: <b>' + LC.ENEMY_DEFS[worst].name + '</b> (' + lk[worst] + ' lives). ' + LC.ENEMY_DEFS[worst].tip + '</div>';
+    }
     html += '<div class="goal">' + resultGoal(G, r) + '</div>';
     if (G.daily) {
       html += '<div>' + G.daily.rules.map(function (x) { return '<span class="rule">' + LC.ruleName(x) + '</span>'; }).join('') + '</div>';
@@ -698,6 +706,10 @@
     }
     if (r.won && !G.daily) html += UI.homeTipHtml();
     var nxt = (G.night && !G.daily && !G.storm && r.won && G.night < 12) ? G.night + 1 : 0;
+    if (nxt) {
+      var nn = LC.NIGHTS[nxt], ne = nn.newEnemy && LC.ENEMY_DEFS[nn.newEnemy];
+      html += '<div class="dly tmrw">Tomorrow night: ' + (ne ? '<span class="sil">' + ic('enemy-' + nn.newEnemy) + '</span> something new in the fog. ' + ne.desc.split('.')[0] + '.' : nn.sub + '.') + '</div>';
+    }
     if (nxt) html += '<button class="btn" id="o-next">Next night<small>Night ' + nxt + ' \u00B7 ' + LC.NIGHTS[nxt].name + '</small></button><button class="btn alt" id="o-again">Replay this night</button>';
     else html += '<button class="btn" id="o-again">' + (r.won ? 'Play again' : 'Try again') + '</button>';
     if (G.night === 12 && !G.daily && !G.storm && r.won) html += stormBtn();
@@ -706,7 +718,7 @@
     overlay(html);
     on('#o-sharecard', function () { UI.share(G, r, $('o-sharecard')); });
     on('#o-again', function () { UI.startRun(G.daily ? 'daily' : G.storm ? 'storm' : 'night', G.night || 12); });
-    on('#o-next', function () { UI.startRun('night', nxt); });
+    on('#o-next', function () { if (G.firstWin && !G.revealShown && UI.showReveal) { G.revealShown = true; UI.showReveal(G, r); return; } UI.startRun('night', nxt); });
     on('#o-storm', function () { if (stormUnlocked()) UI.startRun('storm', 12); });
     on('#o-nights', function () { UI.showNights(); });
     on('#o-vil', function () { showVillage(showResults); });
@@ -885,6 +897,49 @@
     cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   }
   // called every frame: long-press -> beam on tower tiles
+  // final upgrade: pick one of two capstones (the sim's upgrade(G, t, branch))
+  UI.showBranch = function (t) {
+    var G = App.G, def = LC.TOWER_DEFS[t.type], cost = LC.upgradeCost(G, t), opts = [def.levels[2], def.alt], html = '<div class="modal br"><h2>Choose a final form</h2><p class="sub">' + def.name + ' \u00B7 ' + cost + ' shells. Both cost the same.</p><div class="brs">';
+    opts.forEach(function (o, i) {
+      var bits = [];
+      if (o.dmg) bits.push('dmg ' + o.dmg);
+      if (o.rate) bits.push(o.rate + '/s');
+      if (o.pulse) bits.push('every ' + o.pulse + 's');
+      if (o.period) bits.push('every ' + o.period + 's');
+      if (o.splash) bits.push('splash ' + o.splash);
+      if (o.slow) bits.push('slow ' + Math.round(o.slow * 100) + '%');
+      if (o.buff) bits.push('+' + Math.round(o.buff * 100) + '% neighbors');
+      if (o.income) bits.push('+' + o.income + ' shells');
+      if (o.snare) bits.push('snare ' + o.snare + 's');
+      if (o.push) bits.push('push ' + o.push);
+      html += '<button class="brb" data-i="' + i + '"' + (G.shells < cost ? ' disabled' : '') + '>' + ic('tower-' + t.type, 'ti') + '<b>' + o.name + '</b><span>' + o.bd + '</span><small>' + bits.join(' \u00B7 ') + '</small></button>';
+    });
+    html += '</div><button class="btn dim" id="br-x">Not now</button></div>';
+    overlay(html);
+    Array.prototype.forEach.call($('overlay').querySelectorAll('button[data-i]'), function (b) {
+      b.addEventListener('click', function (ev) { ev.stopPropagation(); if (LC.upgrade(G, t, +b.getAttribute('data-i'))) { cache.tkey = null; } UI.closeOverlay(); LCA.play('upgrade'); });
+    });
+    on('#br-x', function () { UI.closeOverlay(); });
+  };
+  // Flotsam: three cards washed up at each tide turn, keep one
+  UI.showOffer = function () {
+    var G = App.G, o = G.offer; if (!o) return;
+    var html = '<div class="modal br"><h2>The tide washes up\u2026</h2><p class="sub">Keep one. The tide turns now.</p><div class="brs">';
+    o.cards.forEach(function (c, i) {
+      var d = LC.FLOTSAM[c.id], desc = c.id === 'driftwood' && c.type ? 'A free ' + LC.TOWER_DEFS[c.type].name + ' (your next one)' : d.desc;
+      html += '<button class="brb ' + d.kind + '" data-i="' + i + '">' + ic(c.type ? 'tower-' + c.type : 'ui-shell', 'ti') + '<b>' + d.name + '</b><span>' + desc + '</span><small>' + (d.kind === 'gift' ? 'Gift' : d.kind === 'boost' ? 'Lasts the night' : 'Bargain') + '</small></button>';
+    });
+    html += '</div></div>';
+    overlay(html);
+    Array.prototype.forEach.call($('overlay').querySelectorAll('button[data-i]'), function (b) {
+      b.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        var c = o.cards[+b.getAttribute('data-i')];
+        if (LC.pickFlotsam(G, +b.getAttribute('data-i'))) { track('flotsam', { id: c.id, night: G.night || 0 }); UI.toast(LC.FLOTSAM[c.id].name + ': ' + LC.FLOTSAM[c.id].desc, 'tide', 2600); }
+        UI.closeOverlay();
+      });
+    });
+  };
   UI.tick = function () {
     // Night 1: show the signature verb in wave 1, as soon as the sturdy Wisp is on the board
     var G0 = App.G;
@@ -908,6 +963,7 @@
     $('b-next').addEventListener('click', function () { LCA.unlock(); UI.callWave(); });
     $('b-up').addEventListener('click', function () {
       var G = App.G, t = App.ui.selected;
+      if (t && t.level === 1 && LC.TOWER_DEFS[t.type].alt) { UI.showBranch(t); return; } // the last upgrade is a choice of two
       if (t && LC.upgrade(G, t)) { cache.tkey = null; }
     });
     $('b-haul').addEventListener('click', function () {

@@ -1,6 +1,6 @@
 // Plays one full game for a persona and records per-wave metrics.
 import { LC, cfg, COUNTDOWN, makeAct, richness, driveWave } from './common.mjs';
-import { beamTick, build } from './bots.mjs';
+import { beamTick, build, flotsamPick } from './bots.mjs';
 
 // opts.night: play one campaign night instead of the classic full run; opts.ban: towers the bot may not use (ablations)
 export function runGame(persona, runIdx, opts = {}) {
@@ -25,6 +25,7 @@ export function runGame(persona, runIdx, opts = {}) {
     const entry = { w, replay: w <= maxStarted, tide: G.tide, lives0: G.lives };
     entry.tideChanged = w > 1 && LC.tideFor(G, w) !== LC.tideFor(G, w - 1);
 
+    if (G.offer) { entry.offer = G.offer.cards.map(c => c.id); flotsamPick(G, rng, persona.id === 'newcomer' ? 'newcomer' : 'skilled'); entry.pick = G.fSeen && Object.keys(G.fSeen).pop(); }
     // ---- prep phase: snapshot options, then let the bot build
     entry.shells0 = G.shells;
     entry.rich = richness(G);
