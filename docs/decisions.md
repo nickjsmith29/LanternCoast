@@ -321,3 +321,7 @@ Lab after these changes (12 runs; newcomer / casual / skilled win rate): Night 4
 - **Slack water** held the tide for the wrong waves: it replayed the two previous waves from the wave after the pick, which crossed the turn that had just happened. Now the shift starts at the last wave of the current tide run and cannot go below it, so the current tide is held two more waves and no turn is added. The card is also a no-op when no turn is left. Smoke picks it at every possible offer on Nights 4 to 28: never more turns, current tide kept.
 - **Sound.** Lantern Burst has its own bright sound (throttled 80 ms) instead of the Mortar's; the haptic for a four-plus catch is the upgrade pulse, not the life-lost one; a Snuffer dousing a tower has its own low sound. Lamp oil and a few Keeper texts say Lantern Burst instead of Beam Flash.
 - **Night 26.** Last wave fog health x0.6 and Night 26 fog health 0.68 to 0.5. Lab (32 runs): newcomer 72%, casual 84% (was 50%), skilled 100% with 15.8 lives left. Neighbours: Night 25 casual 100%, Night 27 casual 94%.
+
+## The lost fleet (story text)
+
+All story lines live in `src/story.js` (`LCStory`): one boat per night, brought home by the first win, so the tally comes from the save's won nights and the save format is unchanged. The UI only reads it. The Old Fog is listed in the Keeper's Log through `Camp.logFog()`, not `LC.ENEMY_ORDER`, which the sim and bots use.

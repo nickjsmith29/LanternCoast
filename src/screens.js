@@ -1,7 +1,7 @@
 /* Lantern Coast - campaign screens: night select, unlock reveal card, Keeper's Log. */
 (function (root) {
   'use strict';
-  var LC = root.LC, LCS = root.LCS, LCA = root.LCA, UI = root.LCUI, Camp = UI.camp, App = root.App;
+  var LC = root.LC, LCS = root.LCS, LCA = root.LCA, UI = root.LCUI, Camp = UI.camp, App = root.App, Story = root.LCStory;
   function $(id) { return document.getElementById(id); }
   var ic = UI.ic;
 
@@ -55,7 +55,7 @@
     var d = LCS.data, next = Camp.next(), html = '', n, N, LAST = Camp.last(), curMap = '';
     var tot = Camp.stars();
     html += '<div class="ns"><div class="ns-top">' + (back ? '<button class="bk-btn" id="ns-back" aria-label="Back">&lsaquo;</button>' : '<span class="moon"></span>') +
-      '<div class="tt"><h1>Lantern Coast</h1><small>' + UI.nextGoal() + ' \u00B7 <b>' + tot + '</b>/' + (Camp.last() * 3) + '\u2605</small></div>' +
+      '<div class="tt"><h1>Lantern Coast</h1><small>' + UI.nextGoal() + ' \u00B7 <b>' + tot + '</b>/' + (Camp.last() * 3) + '\u2605</small><small class="boats">' + Story.tally(d.campaign.won) + '</small></div>' +
       '<div class="pearls sm">' + ic('ui-pearl', 'pearl') + '<span>' + d.pearls + '</span></div></div>';
     html += '<div class="ns-list" id="ns-list"><div class="trail" id="tr"></div><div class="trail lit" id="trl"></div>';
     for (n = 1; n <= LAST; n++) {
@@ -65,7 +65,7 @@
       if ((N.map || 'harbor') !== curMap) { curMap = N.map || 'harbor'; html += '<div class="mh"><span>' + LC.MAPS[curMap].name + '</span><small>Nights ' + n + '\u2013' + (curMap === 'harbor' ? 12 : n + 7) + '</small></div>'; }
       html += '<button class="nc' + (won ? ' won' : '') + (isNext ? ' next' : '') + (!open ? ' lock' : '') + (n === 12 ? ' long' : '') + '" data-n="' + n + '">' +
         '<span class="node"><b>' + n + '</b>' + (open ? '' : LOCK) + '</span>' +
-        '<span class="nb"><span class="nn">' + N.name + '</span><span class="nsb">' + N.sub + '</span>' +
+        '<span class="nb"><span class="nn">' + N.name + '</span><span class="nsb' + (isNext ? ' story' : '') + '">' + (isNext ? Story.before(n) : N.sub) + '</span>' +
         (open && won < 3 ? '<span class="chl">\u2605 ' + LC.challengeText(n) + '</span>' : '') + '<span class="nmeta"><i>' + N.total + ' waves</i>' + (tideNote(N) ? '<i class="tdn">' + tideNote(N) + '</i>' : '') + (won ? miniStars(won) : '') + (won >= 3 || (n === 12 && won && Camp.storm()) ? '<i class="stm' + ((LCS.data.stormWon || {})[n] || (n === 12 && LCS.data.stormWins) ? ' on' : '') + '" data-n="' + n + '" title="Win this night on Storm Tide for a medal">Storm medal</i>' : '') + '</span></span>' +
         '<span class="rw' + (won ? ' got' : '') + '">' + (won ? '<span class="rwa">' + artHtml(rw) + '</span><em>' + rw.short + '</em>' : '<span class="rwa q"><b>?</b></span><em>Win to reveal</em>') + '</span>' +
         (isNext ? '<span class="go">Play</span>' : '') + '</button>';
@@ -114,10 +114,11 @@
   // ---------- unlock reveal ----------
   UI.showReveal = function (G, r) {
     var n = G.night, N = LC.NIGHTS[n], rw = N.reward, info = rewardInfo(rw), d = LCS.data;
-    var spark = '';
+    var spark = '', vg = Story.VILLAGERS[n];
     for (var i = 0; i < 10; i++) spark += '<i style="--a:' + (i * 36) + 'deg;--d:' + (0.35 + (i % 4) * 0.12).toFixed(2) + 's;--r:' + (84 + (i % 3) * 14) + 'px"></i>';
     var html = '<div class="reveal"><div class="rv-head"><span>Night ' + n + ' cleared</span><div class="stars sm">' + UI.starsHtml(r.stars) + '</div>' +
       '<small>' + N.name + ' \u00B7 +' + r.pearls + (G.bonusPearls ? ' +' + G.bonusPearls + ' bonus' : '') + ' pearls \u00B7 ' + r.lives + ' lives left</small></div>' +
+      (vg ? '<div class="rv-quote"><p>\u201C' + vg.quote + '\u201D</p><b>' + vg.name + '</b></div>' : '') +
       '<div class="rv-tag">' + info.tag + '</div>' +
       '<div class="rv-art"><div class="rays"></div><div class="halo"></div><div class="sparks">' + spark + '</div>' + artHtml(info, 'art') + '</div>' +
       '<h2>' + info.name + '</h2><p class="what">' + info.line + '</p>';
@@ -174,9 +175,9 @@
         var def = LC.TOWER_DEFS[t], ok = Camp.tower(t), un = Camp.unlockNight(t);
         out.push({ kind: 'tower', id: t, art: 'tower-' + t, ok: ok, name: def.name, desc: def.blurb, tip: def.tip, hint: un ? 'Win Night ' + un + ' to discover it.' : '' });
       });
-      LC.ENEMY_ORDER.forEach(function (t) {
+      Camp.logFog().forEach(function (t) {
         var def = LC.ENEMY_DEFS[t], ok = Camp.enemy(t);
-        out.push({ kind: 'enemy', id: t, art: 'enemy-' + t, ok: ok, name: def.name, desc: def.desc, tip: def.tip, hint: 'Meet it on a night to discover it.' });
+        out.push({ kind: 'enemy', id: t, art: 'enemy-' + t, ok: ok, name: def.name, desc: def.desc, tip: def.tip, note: Story.NOTES[t], hint: t === 'oldfog' ? 'Meet it on Night 12 to discover it.' : 'Meet it on a night to discover it.' });
       });
       return out;
     }
@@ -194,7 +195,7 @@
       h += '</div><div class="log-detail">';
       if (!sel) h += '<p class="empty">Tap an entry to read it.</p>';
       else if (!sel.ok) h += '<div class="ld-art"><span class="la unk">' + ic(sel.art, 'sil') + '<b>?</b></span></div><div class="ld-tx"><div class="tn">Undiscovered</div><div class="td">' + sel.hint + '</div></div>';
-      else h += '<div class="ld-art">' + ic(sel.art) + '</div><div class="ld-tx"><div class="tn">' + sel.name + '</div><div class="td">' + sel.desc + '</div><div class="tip"><b>Tip</b> ' + sel.tip + '</div></div>';
+      else h += '<div class="ld-art">' + ic(sel.art) + '</div><div class="ld-tx"><div class="tn">' + sel.name + '</div><div class="td">' + sel.desc + '</div>' + (sel.note ? '<div class="nan"><b>Nan\'s note</b> ' + sel.note + '</div>' : '') + '<div class="tip"><b>Tip</b> ' + sel.tip + '</div></div>';
       h += '</div></div>';
       UI.overlay(h, 'full');
       var body = document.querySelector('.log-body'); if (body && render.scroll) body.scrollTop = render.scroll;

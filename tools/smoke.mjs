@@ -60,7 +60,9 @@ check(await page.evaluate(() => document.getElementById('b-bell').classList.cont
 check(lay.btns.filter((b) => !/^c-/.test(b[0])).every((b) => b[1] >= 38 && b[2] >= 38), 'round HUD buttons are at least 38px');
 check(await page.evaluate(() => { const H = innerHeight, mid = [H / 2 - 62, H / 2 + 62]; return [...document.querySelectorAll('#hud .rbtn, #stats, #bonus, #b-next')].filter((e) => e.offsetWidth > 0 && e.offsetParent).every((e) => { const q = e.getBoundingClientRect(); return q.bottom <= mid[0] + 2 || q.top >= mid[1] - 2; }); }), 'the middle 124px of both rails stays free of controls (Dynamic Island)');
 
-// tutorial -> place towers (Night 1: Harpoon only)
+// tutorial -> place towers (Night 1: Harpoon only). The lost fleet's opening line is read first, then the build tip follows it.
+check(await page.evaluate(() => document.querySelector('#tops .pill').textContent === LCStory.before(1) && !document.getElementById('bubble').classList.contains('show')), 'Night 1 opens on the story line, with the build tip waiting behind it');
+await page.waitForFunction(() => document.getElementById('bubble').classList.contains('show'), null, { timeout: 8000 });
 check(await page.evaluate(() => document.getElementById('bubble').classList.contains('show')), 'tutorial bubble shown');
 check(await page.evaluate(() => App.ui.hint === 'build'), 'Night 1 tutorial highlights where the first tower can go');
 check(await page.evaluate(() => !document.getElementById('shop') && !document.querySelector('.card')), 'the tower tray is gone from the rails');
@@ -172,7 +174,7 @@ check(await page.evaluate(() => App.G.night === 6 && !App.ui.overlayOpen), 'tapp
 
 // Keeper's Log
 await page.evaluate(() => { LCS.data.campaign.log.enemies = { wisp: true, puff: true, crawler: true }; LCUI.showLog(null); }); await sleep(400);
-check(await page.evaluate(() => document.querySelectorAll('#overlay .lc').length) === 16 && await page.evaluate(() => document.querySelectorAll('#overlay .lc.unk').length) >= 8, "Keeper's Log shows towers and fog, undiscovered ones as ?");
+check(await page.evaluate(() => document.querySelectorAll('#overlay .lc').length) === 17 && await page.evaluate(() => document.querySelectorAll('#overlay .lc.unk').length) >= 8, "Keeper's Log shows towers and fog, undiscovered ones as ?");
 await shot(page, '13-keepers-log');
 await page.evaluate(() => { document.querySelector('#overlay .lc[data-i="net"]').click(); }); await sleep(250);
 check(await page.evaluate(() => /Tip/.test(document.querySelector('.log-detail').innerText)), 'log entry shows a tip');
@@ -213,6 +215,10 @@ await page.reload(); await page.waitForFunction(() => window.App && window.App.G
 check(await page.evaluate(() => !!document.querySelector('#overlay .ns')), 'a returning player lands on the night select');
 check(await page.evaluate(() => document.querySelectorAll('#overlay .nc.lock').length) === 15 && await page.evaluate(() => LCS.data.campaign.won[12] === 2), 'old save with a win: the harbor nights open and Kelp Cove next, Long Night keeps its stars');
 await shot(page, '20-night-select-old-save');
+check(await page.evaluate(() => /12 of 28 boats home/.test(document.querySelector('.ns-top').textContent) && document.querySelector('.nc.next .nsb').textContent === LCStory.before(13)), 'old migrated save: 12 boats already home, and the next card carries its story line');
+await page.evaluate(() => LCUI.showLog(null));
+check(await page.evaluate(() => !document.querySelector('.lc[data-i="oldfog"]').classList.contains('unk')), 'old save with Night 12 won has the Old Fog in the log');
+await page.evaluate(() => LCUI.showNights());
 await page.evaluate(() => { document.querySelector('#overlay .nc[data-n="12"]').click(); }); await sleep(400);
 await page.evaluate(() => { const b = document.getElementById('lo-go'); if (b) b.click(); }); await sleep(300);
 check(await page.evaluate(() => App.G.night === 12) && await openAnyRing() && await ringN() === 6, 'old save can play The Long Night with a six-tower pick');
@@ -317,6 +323,29 @@ check(!!dlf && /lantern-coast\.png/.test(dlf.suggestedFilename()), 'without a sh
 await page.evaluate(() => { LCUI.startRun('daily'); const G = App.G; G.wavesCleared = 4; G.phase = 'defeat'; LCUI.showResults(); });
 check(await page.evaluate(() => !!document.getElementById('o-sharecard')), 'every Daily result has a Share button');
 await shot(page, '24-results-share');
+
+// ---- the lost fleet story
+const winNight = (n, won) => page.evaluate(([n, won]) => { LCS.data.campaign.won = won; LCUI.startRun('night', n, { loadout: ['harpoon', 'mortar', 'net', 'bell', 'lamppost', 'kelp'] }); const G = App.G; G.wavesCleared = G.total; G.wave = G.total; G.lives = 20; G.phase = 'victory'; LCUI.showResults(); return document.querySelector('.modal.res').textContent; }, [n, won]);
+const upTo = (k) => Object.fromEntries(Array.from({ length: k }, (_, i) => [i + 1, 1]));
+await page.evaluate((w) => { LCS.data.campaign.won = w; LCUI.showNights(); }, upTo(4));
+check(await page.evaluate(() => document.querySelector('.ns-top .boats').textContent === '4 of 28 boats home' && document.querySelector('.nc.next .nsb').textContent === LCStory.before(5) && document.querySelector('.nc[data-n="6"] .nsb').textContent === LC.NIGHTS[6].sub), 'night select shows the boat tally, and the story line on the next night only');
+let txt = await winNight(5, upTo(4));
+const first = await page.evaluate(() => LCStory.after(5));
+check(txt.includes(first) && txt.includes('5 of 28 boats home') && !txt.includes('lanterns burn'), 'a first win tells that boat coming home, with the tally counting it');
+await page.evaluate(() => { document.getElementById('o-vil').click(); document.getElementById('o-back').click(); });
+check(await page.evaluate((l) => document.querySelector('.modal.res').textContent.includes(l), first), 'the story line survives a visit to the Village');
+await page.evaluate(() => document.getElementById('o-next').click());
+check(await page.evaluate(() => document.querySelector('.rv-quote').textContent.includes(LCStory.VILLAGERS[5].quote) && document.querySelector('.rv-quote b').textContent === 'Cobb'), 'the unlock card carries the villager\'s quote');
+txt = await winNight(5, upTo(5));
+check(!txt.includes(first) && txt.includes('lanterns burn') && !txt.includes('boats home'), 'a replay keeps the plain line');
+const lose = (won) => page.evaluate((won) => { LCS.data.campaign.won = won; LCUI.startRun('night', 2); const G = App.G; G.phase = 'defeat'; G.lives = 0; LCUI.showResults(); return document.querySelector('.modal.res').textContent.includes(LCStory.LOSS); }, won);
+check(await lose(upTo(1)), 'losing a night not yet won shows the story loss line');
+check(!await lose(upTo(2)), 'losing a replay does not');
+txt = await winNight(28, upTo(27));
+check(await page.evaluate((t) => t.includes(LCStory.after(28)) && t.includes(LCStory.ENDING) && t.includes('28 of 28 boats home'), txt), 'Night 28 shows the ending with all boats home');
+await page.evaluate(() => { LCS.data.campaign.won = {}; LCS.data.tutorialDone = false; LCUI.startRun('night', 1); App.ui.placing = 'harpoon'; LCUI.tryPlace(11, 5); });
+await page.waitForFunction(() => document.getElementById('bubble').classList.contains('show'), null, { timeout: 8000 });
+check(await page.evaluate(() => /Press play/.test(document.getElementById('bubble-t').textContent)), 'a tower built during the story line skips on to the play tip');
 
 // ---- core fun: preview chip and early call
 await page.evaluate(() => { LCS.data.seen = {}; LCUI.startRun('night', 7, { quiet: true }); LCUI.closeOverlay(); LCUI.hideBubble(); });

@@ -1,7 +1,7 @@
 /* Lantern Coast - HUD, panels, overlays, input, tutorial. */
 (function (root) {
   'use strict';
-  var LC = root.LC, LCS = root.LCS, LCA = root.LCA, LCR = root.LCR, LCArt = root.LCArt;
+  var LC = root.LC, LCS = root.LCS, LCA = root.LCA, LCR = root.LCR, LCArt = root.LCArt, Story = root.LCStory;
   function $(id) { return document.getElementById(id); }
   var App = root.App = {
     G: null, mode: 'night', night: 1, daily: null,
@@ -33,10 +33,11 @@
   function clearPill() { clearTimeout(pillT); if (pillEl && pillEl.parentNode) pillEl.parentNode.removeChild(pillEl); pillEl = null; }
   function pump() {
     var now = Date.now();
-    msgQ = msgQ.filter(function (m) { return now - m.t < 9000; });
+    msgQ = msgQ.filter(function (m) { return m.keep || now - m.t < 9000; });
     if (msgBusy() || !msgQ.length || (App.ui && App.ui.overlayOpen)) return;
     msgQ.sort(function (a, b) { return b.pri - a.pri || a.t - b.t; });
     var m = msgQ.shift();
+    if (m.key === 'build' && App.G && App.G.towers.length) { m.text = 'Press play when ready.'; m.key = 'play'; } // built while the opening story line was up
     if (m.bubble) showBubbleNow(m.text, m.key); else showPill(m.text, m.cls, m.ms);
   }
   function showPill(text, cls, ms) {
@@ -412,6 +413,8 @@
       G._wl = G.lives; (G.waves[G.wave] || []).forEach(function (g) { LCS.data.seen['pv-' + g[0]] = true; }); cache.pvk = null;
       track('wave_start', { mode: runMode(G), night: G.night || 0, wave: G.wave, lives: G.lives, shells: G.shells, tide: G.tide });
       LCA.play('wave');
+      msgQ = msgQ.filter(function (m) { return !(m.bubble && (m.key === 'build' || m.key === 'play')); });
+      if (pillEl && / hold/.test(pillEl.className)) clearPill();
       UI.hideBubble();
       if (tut.key === 'build' || tut.key === 'play') tut.key = null;
       App.ui.hint = null;
@@ -474,11 +477,13 @@
       return out;
     },
     tower: function (type) { return Camp.towers().indexOf(type) >= 0 || (type === 'lamppost' && Camp.won(4) >= 1); }, // the Lamp Post opens with Night 5
-    enemy: function (type) { return !!LCS.data.campaign.log.enemies[type]; },
+    enemy: function (type) { return !!LCS.data.campaign.log.enemies[type] || (type === 'oldfog' && Camp.won(12) >= 1); },
+    // the fog the Keeper's Log lists: the Old Fog is added here only (ENEMY_ORDER drives the sim and the bots)
+    logFog: function () { return LC.ENEMY_ORDER.concat('oldfog'); },
     logCount: function () {
-      var have = 0, all = LC.TOWER_ORDER.length + LC.ENEMY_ORDER.length;
+      var have = 0, all = LC.TOWER_ORDER.length + Camp.logFog().length;
       LC.TOWER_ORDER.forEach(function (t) { if (Camp.tower(t)) have++; });
-      LC.ENEMY_ORDER.forEach(function (t) { if (Camp.enemy(t)) have++; });
+      Camp.logFog().forEach(function (t) { if (Camp.enemy(t)) have++; });
       return { have: have, all: all };
     },
     unlockNight: function (type) { for (var n = 1; n <= Camp.last(); n++) { var rw = LC.NIGHTS[n].reward; if (rw.kind === 'tower' && rw.id === type) return n; } return 0; }
@@ -494,6 +499,8 @@
   };
   UI.showBubble = function (text, key) {
     var pri = key === 'tide' || key === 'hint' ? 2 : 3;
+    // a 'hold' toast (Night 1's story line) is read out in full first; the bubble follows it
+    if (pillEl && / hold/.test(pillEl.className)) { msgQ.push({ bubble: true, text: text, key: key, pri: pri, t: Date.now(), keep: true }); return; }
     if (pri >= 2) { clearPill(); if (bubbleOn() && pri < 3) { msgQ.push({ bubble: true, text: text, key: key, pri: pri, t: Date.now() }); return; } }
     else if (msgBusy()) { msgQ.push({ bubble: true, text: text, key: key, pri: pri, t: Date.now() }); return; }
     showBubbleNow(text, key);
@@ -527,7 +534,8 @@
   function startHints(G) {
     var d = G.nightDef, seen = LCS.data.seen;
     if (!d || G.daily) return;
-    UI.toast('Night ' + d.n + ' \u00B7 ' + d.name, 'tide', 3200);
+    if (G.tutorial && d.n === 1) UI.toast(Story.before(1), 'tide hold', 4500);
+    else UI.toast('Night ' + d.n + ' \u00B7 ' + d.name, 'tide', 3200);
     if (G.tutorial) return;
     if (d.newTower && d.newTower !== 'harpoon' && !seen['t-' + d.newTower]) {
       seen['t-' + d.newTower] = true; LCS.save();
@@ -791,7 +799,13 @@
     var html = '<div class="modal res"><div class="rl"><h2 class="' + (r.won ? '' : 'bad') + '">' + (r.won ? 'Victory!' : 'The fog won this time') + '</h2>';
     html += '<div class="ntag">' + title(G) + '</div>';
     if (G.storm) html += '<div><span class="rule storm">Storm Tide</span></div>';
-    html += '<p class="sub">' + (r.won ? (r.lost >= 10 ? 'The lanterns burn, but the harbor took a hit.' : 'The lanterns burn bright. The harbor is safe.') : 'The village survives to try again.') + '</p>';
+    // the lost fleet: campaign nights only. A first win brings that night's boat home; replays keep the plain lines.
+    var sn = !G.daily && !G.storm && !G.endless ? G.night : 0, tale = '';
+    if (sn && r.won && G.firstWin) { // sits above the buttons: the left column has no room to spare on small phones
+      tale = '<div class="tale"><p class="sub story">' + Story.after(sn) + '</p><div class="boats">' + Story.tally(d.campaign.won) + '</div>' +
+        (sn === Story.FLEET ? '<p class="sub ending">' + Story.ENDING + '</p>' : '') + '</div>';
+    } else if (sn && !r.won && !Camp.won(sn)) html += '<p class="sub story">' + Story.LOSS + '</p>';
+    else html += '<p class="sub">' + (r.won ? (r.lost >= 10 ? 'The lanterns burn, but the harbor took a hit.' : 'The lanterns burn bright. The harbor is safe.') : 'The village survives to try again.') + '</p>';
     if (G.endless) html = html.replace('The fog won this time', 'The fog finally won').replace('The village survives to try again.', 'You held out ' + r.waves + ' waves. Best: ' + (d.endlessBest || 0) + '.');
     if (!G.daily && !G.endless) html += '<div class="stars">' + UI.starsHtml(r.stars) + '</div>';
     html += '<div class="stats"><span>Waves cleared</span><b>' + r.waves + ' / ' + G.total + '</b><span>Lives left</span><b>' + r.lives + '</b>';
@@ -821,6 +835,7 @@
     else html += '<button class="btn" id="o-again">' + (r.won ? 'Play again' : 'Try again') + '</button>';
     if (G.night === 12 && !G.daily && !G.storm && r.won) html += stormBtn();
     if (r.won || G.daily) html = html.replace(/<div class="rr">/, '<div class="rr"><button class="btn alt" id="o-sharecard">Share</button>');
+    if (tale) html = html.replace('<div class="rr">', '<div class="rr">' + tale);
     html += '<div class="row2"><button class="btn alt" id="o-nights">Nights</button><button class="btn alt" id="o-vil">Village</button></div></div></div>';
     overlay(html);
     on('#o-sharecard', function () { UI.share(G, r, $('o-sharecard')); });
@@ -861,7 +876,9 @@
     pick.forEach(function (id) { if (!d.upgrades[id] && !next) next = id; });
     order.forEach(function (id) {
       var u = LC.UPGRADES[id], own = !!d.upgrades[id], can = d.pearls >= u.cost, pk = d.perks[id] === 'b' ? 'b' : 'a';
-      html += '<div class="bld ' + (own ? 'own' : 'off') + '"><div class="hi">' + ic('bld-' + id) + '</div><div class="tx"><div class="tn">' + u.name + '</div>';
+      var who = '';
+      Object.keys(Story.VILLAGERS).forEach(function (vn) { var v = Story.VILLAGERS[vn]; if (v.building === id && Camp.won(+vn)) who = '<div class="home">' + v.name + ' is home</div>'; });
+      html += '<div class="bld ' + (own ? 'own' : 'off') + '"><div class="hi">' + ic('bld-' + id) + '</div><div class="tx"><div class="tn">' + u.name + '</div>' + who;
       if (own) html += '<div class="perks"><button data-p="' + id + ':a" class="' + (pk === 'a' ? 'on' : '') + '">' + u.a + '</button><button data-p="' + id + ':b" class="' + (pk === 'b' ? 'on' : '') + '">' + u.b + '</button></div></div><div class="owned">Rebuilt</div>';
       else html += '<div class="td">' + u.a + ' or ' + u.b.toLowerCase() + '</div></div><button data-b="' + id + '"' + (can ? '' : ' disabled') + '>' + ic('ui-pearl', 'pearl') + u.cost + '</button>';
       html += '</div>';
@@ -973,10 +990,10 @@
     UI.closeRing(); ui.burstArmed = false;
     $('pvg').textContent = G.night && !daily && !storm && !endless ? '\u2605 ' + LC.challengeText(G.night) : ''; // the third-star goal, always in view
     if (opts.quiet) return;
-    if (endless) UI.toast('Endless Long Night: the waves never stop. How far can you go?', 'tide', 3600);
+    if (endless) UI.toast('Endless Long Night: the waves never stop. How far can you go?\n' + Story.MODES.endless, 'tide two', 4800);
     if (daily) track('daily_start', { date: daily.date }); else track('night_start', { mode: mode, night: night, tutorial: !!tutorial });
     if (daily) UI.toast((daily.weekly ? 'Weekly Tide: ' : 'Daily Tide: ') + daily.rules.map(function (x) { var d = LC.DAILY_RULES.filter(function (q) { return q.id === x; })[0]; return LC.ruleName(x) + ' (' + (d ? d.desc.toLowerCase() : '') + ')'; }).join(' \u00B7 '), 'tide', daily.weekly ? 9000 : 6500);
-    else if (storm) { var sr = LC.stormRule(night), sd = sr && LC.DAILY_RULES.filter(function (q) { return q.id === sr; })[0]; UI.toast('Storm Tide: faster fog that toughens late, 15 lives' + (sd ? ' \u00B7 ' + sd.name + ' (' + sd.desc.toLowerCase() + ')' : ''), 'warn', 4800); }
+    else if (storm) { var sr = LC.stormRule(night), sd = sr && LC.DAILY_RULES.filter(function (q) { return q.id === sr; })[0]; UI.toast('Storm Tide: faster fog that toughens late, 15 lives' + (sd ? ' \u00B7 ' + sd.name + ' (' + sd.desc.toLowerCase() + ')' : '') + '\n' + Story.MODES.storm, 'warn two', 6000); }
     else startHints(G);
     if (tutorial) tutorialFor(1);
   };

@@ -645,3 +645,21 @@ body.bub #pvg{visibility:hidden}
 #pvg{max-width:62%}
 #overlay.full{padding-left:var(--insl,0px);padding-right:var(--insr,0px)}
 body.tpo #pvg{visibility:hidden}
+
+/* the lost fleet story lines (src/story.js) */
+.pill.two{white-space:pre-line}
+.ns-top .boats{display:block;color:#ffd98a}
+.nc .nsb.story{white-space:normal;color:#dbe5ff;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.modal .sub.story{margin-bottom:2px;color:#eaf0ff}
+.modal .tale .sub.story{font-size:15px;line-height:1.3;color:#fff1c8}
+.tale{margin-bottom:4px}.tale .sub.story{margin-top:0}
+.boats{font:700 12px/1.3 Nunito,sans-serif;color:#ffd98a}
+.modal .sub.ending{margin:6px 0 0;font-style:italic;color:#ffe9b0}
+.rv-quote{margin:6px 0 0}
+.rv-quote p{margin:0;font:700 13.5px/1.3 Nunito,sans-serif;font-style:italic;color:#fff1c8}
+.rv-quote b{display:block;font:700 11px/1.3 Nunito,sans-serif;color:#9fb0dc}
+.bld .home{font:700 11px/1.25 Nunito,sans-serif;color:#a8efc4}
+.ld-tx .nan{margin-top:6px;font:700 12px/1.3 Nunito,sans-serif;font-style:italic;color:#ffe9b0}
+.ld-tx .nan b{display:block;font:700 11px/1.3 Fredoka,sans-serif;font-style:normal;color:#ffd98a}
+@media (max-height:600px){.rv-quote{margin:2px 0 0}.rv-quote p{font-size:12.5px;line-height:1.2}.reveal .stars.sm svg{width:24px;height:24px}}
+@media (max-height:380px){.reveal .btn{min-height:36px;margin-top:4px}}
