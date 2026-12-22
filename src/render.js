@@ -74,8 +74,11 @@
     return c;
   }
 
-  var L = { T: 32, dpr: 1, bw: 0, bh: 0, w: 0, h: 0 };
-  var cv, ctx, night, nctx, glowC, gctx, vigC, nsc = 1;
+  // ox, oy: css px from the screen's top left corner to tile (0,0); sw, sh: the screen; spare: painted beyond it for screen shake;
+  // pad: how many cells of coast are painted around the board on each side
+  var L = { T: 32, dpr: 1, bw: 0, bh: 0, w: 0, h: 0, ox: 0, oy: 0, sw: 0, sh: 0, spare: 0, pad: { l: 0, r: 0, t: 0, b: 0 } };
+  var scene;
+  var cv, ctx, night, nctx, vigC, nsc = 1;
   var parts = [], fxs = [], texts = [];
   var lastNow = 0;
   var lightS, warmS, coolS;
@@ -145,7 +148,10 @@
 
   var R = { L: L, Art: Art, ASSETS: ASSETS };
 
-  R.init = function (canvas) { cv = canvas; ctx = cv.getContext('2d'); night = document.createElement('canvas'); nctx = night.getContext('2d'); glowC = document.createElement('canvas'); gctx = glowC.getContext('2d'); };
+  // #cv is the board's box and takes the taps; the picture is painted on #scene, a canvas behind everything that fills the screen
+  R.init = function (canvas) {
+    cv = canvas; scene = document.createElement('canvas'); scene.id = 'scene'; scene.setAttribute('aria-hidden', 'true');
+    document.body.insertBefore(scene, document.body.firstChild); ctx = scene.getContext('2d'); night = document.createElement('canvas'); nctx = night.getContext('2d'); };
 
   // The board is drawn in full board coordinates (terrain cache, sim, night layer) but the canvas is a cropped view:
   // the top CROP rows (decorative deep water, fog spawns above it at y=-1) are scrolled off. L.cy is the crop in css px.
@@ -157,19 +163,37 @@
     R.tuck = 0;
     return { T: T, bw: T * COLS, bh: T * ROWS };
   };
-  R.resize = function (T, dpr) {
+  // view: { w, h } the screen in css px and { ox, oy } where the board's top left corner sits on it (default: the board alone)
+  R.resize = function (T, dpr, view) {
     dpr = Math.min(2, dpr || 1);
     L.T = T; L.dpr = dpr; L.bw = T * COLS; L.bh = T * ROWS;
     L.cy = Math.round(CROP * T); L.vh = L.bh - L.cy - (R.tuck || 0); L.crop = CROP;
-    cv.width = L.bw * dpr; cv.height = L.vh * dpr;
+    var v = view || { w: L.bw, h: L.vh, ox: 0, oy: 0 };
+    L.sw = v.w; L.sh = v.h; L.ox = Math.round(v.ox * dpr) / dpr; L.oy = Math.round(v.oy * dpr) / dpr; L.spare = Math.ceil(T * 0.25);
+    var cells = function (gap) { return Math.max(0, Math.min(8, Math.ceil((gap + L.spare) / T))); };
+    L.pad = { l: cells(L.ox), r: cells(L.sw - L.ox - L.bw), t: cells(L.oy), b: cells(L.sh - L.oy - L.vh) };
+    scene.width = Math.round(L.sw * dpr); scene.height = Math.round(L.sh * dpr);
+    scene.style.width = L.sw + 'px'; scene.style.height = L.sh + 'px';
+    cv.width = L.bw; cv.height = L.vh;
     cv.style.width = L.bw + 'px'; cv.style.height = L.vh + 'px';
-    // the night mask and the additive glow layer are soft, so they live at about half resolution and cover only the visible rows
+    // the night mask is soft, so it lives at about half resolution; it covers the screen and the spare
     nsc = 0.5;
-    night.width = glowC.width = Math.round(L.bw * nsc); night.height = glowC.height = Math.round(L.vh * nsc);
+    night.width = Math.round((L.sw + 2 * L.spare) * nsc); night.height = Math.round((L.sh + 2 * L.spare) * nsc);
     vigC = null;
     if (Art.T !== T || Art.dpr !== dpr) buildSprites(T, dpr);
     LCTerrain.invalidate();
   };
+
+  // just the board, cut out of the screen-wide picture (for the share card)
+  R.boardImage = function () {
+    var d = L.dpr, c = mk(L.bw * d, L.vh * d);
+    c.getContext('2d').drawImage(scene, Math.round(L.ox * d), Math.round(L.oy * d), c.width, c.height, 0, 0, c.width, c.height);
+    return c;
+  };
+  // the whole screen (plus the shake spare), in board px
+  function fillScreen(style) { ctx.fillStyle = style; ctx.fillRect(-L.ox - L.spare, -L.oy - L.spare, L.sw + 2 * L.spare, L.sh + 2 * L.spare); }
+  function screenLayer(c2) { c2.setTransform(nsc, 0, 0, nsc, (L.ox + L.spare) * nsc, (L.oy - L.cy + L.spare) * nsc); }
+  function blitLayer(img) { ctx.drawImage(img, -L.ox - L.spare, L.cy - L.oy - L.spare, L.sw + 2 * L.spare, L.sh + 2 * L.spare); }
 
   // pointer (css px relative to canvas) -> tile coordinates
   R.toTile = function (px, py) { return { x: px / L.T, y: (py + L.cy) / L.T }; };
@@ -479,24 +503,32 @@
   function lflick(i, now) { return 0.94 + 0.06 * Math.sin(now * 9 + i * 2.3) * Math.sin(now * 2.3 + i * 1.7); }
   function kickAmt(t, now) { var ka = t._k0 != null ? (now - t._k0) / 0.35 : 1; return ka >= 0 && ka < 1 ? 1 - ka : 0; }
 
+  // the screen's vignette: a mild oval, and the left and right edges sink into shadow so the floating controls stay legible
   function vignette() {
     if (!vigC) {
-      vigC = mk(Math.max(2, Math.round(L.bw / 4)), Math.max(2, Math.round(L.vh / 4)));
-      var vx = vigC.getContext('2d'), vw = vigC.width, vhh = vigC.height;
-      var vg = vx.createRadialGradient(vw / 2, vhh / 2, vhh * 0.35, vw / 2, vhh / 2, vhh * 0.75);
-      vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(2,5,18,0.35)');
-      vx.fillStyle = vg; vx.fillRect(0, 0, vw, vhh);
+      var sw = L.sw + 2 * L.spare, sh = L.sh + 2 * L.spare;
+      vigC = mk(Math.max(2, Math.round(sw / 4)), Math.max(2, Math.round(sh / 4)));
+      var vx = vigC.getContext('2d'), vw = vigC.width, vhh = vigC.height, k = vw / sw;
+      vx.save(); vx.translate(vw / 2, vhh / 2); vx.scale(vw / 2, vhh / 2);
+      var vg = vx.createRadialGradient(0, 0, 0.7, 0, 0, 1.45);
+      vg.addColorStop(0, 'rgba(2,5,18,0)'); vg.addColorStop(1, 'rgba(2,5,18,0.45)');
+      vx.fillStyle = vg; vx.fillRect(-1, -1, 2, 2); vx.restore();
+      [[0, 1, L.ox], [vw, -1, L.sw - L.ox - L.bw]].forEach(function (e) {
+        var reach = (Math.max(60, e[2]) + L.T * 0.6 + L.spare) * k, lg = vx.createLinearGradient(e[0], 0, e[0] + e[1] * reach, 0);
+        lg.addColorStop(0, 'rgba(3,7,22,0.55)'); lg.addColorStop(0.45, 'rgba(3,7,22,0.3)'); lg.addColorStop(1, 'rgba(3,7,22,0)');
+        vx.fillStyle = lg; vx.fillRect(e[1] > 0 ? 0 : vw - reach, 0, reach, vhh);
+      });
     }
     return vigC;
   }
   var moonKey = null, moonPts = [];
-  function moonSpots() { // one point per 2x2 block of sand, in tile units (cached per map)
-    var key = LC.MAP.join('');
-    if (key !== moonKey) {
-      moonKey = key; moonPts = [];
-      for (var r = 0; r < ROWS; r++) for (var c = 0; c < COLS; c++) {
-        var ch = LC.terrain(c, r);
-        if ((ch === 'S' || ch === 'I') && c % 2 === 0 && r % 2 === 0) moonPts.push([c + 1, r + 1]); // wide, overlapping, so the sum is smooth
+  function moonSpots() { // one point per 2x2 block of sand, in board tile units, the coast around the board included
+    var v = LCTerrain.view(); if (!v) return moonPts;
+    if (v !== moonKey) {
+      moonKey = v; moonPts = [];
+      for (var r = 0; r < v.MAP.length; r++) for (var c = 0; c < v.cols; c++) {
+        var ch = v.MAP[r].charAt(c);
+        if ((ch === 'S' || ch === 'I') && (c - v.X) % 2 === 0 && (r - v.Y) % 2 === 0) moonPts.push([c - v.X + 1, r - v.Y + 1]); // wide, overlapping, so the sum is smooth
       }
     }
     return moonPts;
@@ -506,8 +538,8 @@
     nctx.setTransform(1, 0, 0, 1, 0, 0);
     nctx.globalCompositeOperation = 'source-over'; nctx.globalAlpha = 1;
     nctx.clearRect(0, 0, night.width, night.height);
-    nctx.fillStyle = 'rgba(4,9,30,0.6)'; nctx.fillRect(0, 0, night.width, night.height);
-    nctx.setTransform(nsc, 0, 0, nsc, 0, -L.cy * nsc);
+    nctx.fillStyle = 'rgba(4,9,30,0.5)'; nctx.fillRect(0, 0, night.width, night.height);
+    screenLayer(nctx);
     nctx.globalCompositeOperation = 'destination-out';
     var fl = 1 + 0.03 * Math.sin(now * 3.1);
     var lp = LC.LAMP_POS;
@@ -528,33 +560,30 @@
     }
     nctx.globalAlpha = 1;
     nctx.globalCompositeOperation = 'source-over';
-    nctx.setTransform(1, 0, 0, 1, 0, 0); nctx.drawImage(vignette(), 0, 0, night.width, night.height); // the edge vignette rides in the night layer: one fewer full-board pass
-    ctx.drawImage(night, 0, L.cy, L.bw, L.vh);
+    nctx.setTransform(1, 0, 0, 1, 0, 0); nctx.drawImage(vignette(), 0, 0, night.width, night.height); // the edge vignette rides in the night layer: one fewer full-screen pass
+    blitLayer(night);
   }
 
   function drawGlowAdds(G, now) {
     var T = L.T, i, lp = LC.LAMP_POS;
-    gctx.setTransform(1, 0, 0, 1, 0, 0); gctx.globalCompositeOperation = 'source-over'; gctx.globalAlpha = 1; gctx.clearRect(0, 0, glowC.width, glowC.height);
-    gctx.setTransform(nsc, 0, 0, nsc, 0, -L.cy * nsc);
-    gctx.globalCompositeOperation = 'lighter';
+    ctx.globalCompositeOperation = 'lighter'; // added straight onto the picture: only the lit patches cost anything, not a screen-wide layer
     var hot = G.beam.on ? 1 : 0.6;
-    gctx.globalAlpha = 0.9 * hot; gctx.drawImage(warmS, lp.x * T - T * 3.2, lp.y * T - T * 3.2, T * 6.4, T * 6.4);
-    gctx.globalAlpha = 0.55;
+    ctx.globalAlpha = 0.9 * hot; ctx.drawImage(warmS, lp.x * T - T * 3.2, lp.y * T - T * 3.2, T * 6.4, T * 6.4);
+    ctx.globalAlpha = 0.55;
     for (i = 0; i < LC.HOUSES.length; i++) if ((G.lit || G.meta)[LC.HOUSE_BUILDINGS[i]]) {
       var wf = lflick(i + 11, now), hx = LC.HOUSES[i][0], hy = LC.HOUSES[i][1];
-      gctx.globalAlpha = 0.5 * wf; gctx.drawImage(warmS, (hx - 0.4) * T, (hy - 0.3) * T, T * 1.8, T * 1.8);
-      gctx.globalAlpha = 0.28 + 0.22 * wf * wf; gctx.drawImage(warmS, (hx + 0.5 - 0.22) * T, (hy + 0.55 - 0.22) * T, T * 0.44, T * 0.44);
+      ctx.globalAlpha = 0.5 * wf; ctx.drawImage(warmS, (hx - 0.4) * T, (hy - 0.3) * T, T * 1.8, T * 1.8);
+      ctx.globalAlpha = 0.28 + 0.22 * wf * wf; ctx.drawImage(warmS, (hx + 0.5 - 0.22) * T, (hy + 0.55 - 0.22) * T, T * 0.44, T * 0.44);
     }
-    for (i = 0; i < LC.LAMPS.length; i++) if (G.lampLit[i]) { gctx.globalAlpha = 0.55 * lflick(i, now); gctx.drawImage(warmS, (LC.LAMPS[i][0] - 0.7) * T, (LC.LAMPS[i][1] - 0.9) * T, T * 2.4, T * 2.4); }
-    gctx.globalAlpha = 0.5;
+    for (i = 0; i < LC.LAMPS.length; i++) if (G.lampLit[i]) { ctx.globalAlpha = 0.55 * lflick(i, now); ctx.drawImage(warmS, (LC.LAMPS[i][0] - 0.7) * T, (LC.LAMPS[i][1] - 0.9) * T, T * 2.4, T * 2.4); }
+    ctx.globalAlpha = 0.5;
     for (i = 0; i < G.towers.length; i++) {
       var tw = G.towers[i], ka = kickAmt(tw, now);
-      if (tw.type === 'lamppost') { gctx.globalAlpha = 0.5 * lflick(tw.id, now); gctx.drawImage(warmS, (tw.x - 1.2) * T, (tw.y - 1.3) * T, T * 2.4, T * 2.4); }
-      else if (ka > 0.01) { gctx.globalAlpha = 0.6 * ka; gctx.drawImage(warmS, (tw.x - 0.8) * T, (tw.y - 0.9) * T, T * 1.6, T * 1.6); }
+      if (tw.type === 'lamppost') { ctx.globalAlpha = 0.5 * lflick(tw.id, now); ctx.drawImage(warmS, (tw.x - 1.2) * T, (tw.y - 1.3) * T, T * 2.4, T * 2.4); }
+      else if (ka > 0.01) { ctx.globalAlpha = 0.6 * ka; ctx.drawImage(warmS, (tw.x - 0.8) * T, (tw.y - 0.9) * T, T * 1.6, T * 1.6); }
     }
-    for (i = 0; i < lights.length; i++) { var lg = lights[i], lk = lg.t / lg.dur; if (lk < 1) { gctx.globalAlpha = 0.8 * lg.a * (1 - lk); var rr = lg.r * T * 0.55; gctx.drawImage(warmS, lg.x * T - rr, lg.y * T - rr, rr * 2, rr * 2); } }
-    gctx.globalAlpha = 1; gctx.globalCompositeOperation = 'source-over';
-    ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(glowC, 0, L.cy, L.bw, L.vh); ctx.globalCompositeOperation = 'source-over';
+    for (i = 0; i < lights.length; i++) { var lg = lights[i], lk = lg.t / lg.dur; if (lk < 1) { ctx.globalAlpha = 0.8 * lg.a * (1 - lk); var rr = lg.r * T * 0.55; ctx.drawImage(warmS, lg.x * T - rr, lg.y * T - rr, rr * 2, rr * 2); } }
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   }
 
   // ambient life: fog wisps and sea sparkles (before night), fireflies (after)
@@ -562,7 +591,7 @@
     if (reduced()) return;
     var T = L.T, i, c = cells();
     for (i = 0; i < 4; i++) {
-      var x = ((now * (0.13 + 0.07 * hs(i)) + hs(i + 5) * 14) % (COLS + 6)) - 3, y = 0.3 + i * 0.42 + hs(i * 2.7) * 0.2; // drifts along the sea at the top
+      var x = ((now * (0.13 + 0.07 * hs(i)) + hs(i + 5) * 14) % (COLS + L.pad.l + L.pad.r + 4)) - 2 - L.pad.l, y = 0.3 + i * 0.42 + hs(i * 2.7) * 0.2; // drifts along the sea at the top
       ctx.globalAlpha = 0.11 + 0.04 * Math.sin(now * 0.5 + i * 2);
       ctx.drawImage(soft.fog, x * T - T * 1.7, y * T - T * 0.4, T * 3.4, T * 0.8);
     }
@@ -613,9 +642,22 @@
     }
   }
 
+  // the coast now shows where the fog comes from and where it leaves: it gathers out of the haze over its first tile of travel
+  // and thins away over the last stretch of the lane
   function enemyAlpha(G, e) {
-    if (!e.hidden) return 1;
-    return e.revealUntil > G.t ? 1 : 0.5;
+    var a = !e.hidden || e.revealUntil > G.t ? 1 : 0.5;
+    if (e._s0 == null) e._s0 = e.s;
+    if (e._s0 < 2) a *= Math.max(0.05, Math.min(1, 0.1 + 0.9 * (e.s - e._s0)));
+    return a * Math.max(0.3, Math.min(1, 0.3 + (e.R.len - e.s)));
+  }
+  function drawHaze(G, now) { // a soft bank of sea fog where the lane comes in
+    var T = L.T, p = LC.ROUTE[G.tide].pts[0], d = LC.ROUTE[G.tide].d0, i;
+    for (i = 0; i < 5; i++) {
+      var t = reduced() ? 0 : now, back = (i % 3) * 0.55 - 0.1, side = Math.sin(t * 0.35 + i * 2.1) * 0.35 + (i - 2) * 0.22, rr = T * (0.9 + 0.2 * (i % 2));
+      ctx.globalAlpha = 0.14 + 0.05 * Math.sin(t * 0.8 + i);
+      ctx.drawImage(soft.fog, (p.x - d.dx * back - d.dy * side) * T - rr, (p.y - d.dy * back + d.dx * side) * T - rr * 0.7, rr * 2, rr * 1.4);
+    }
+    ctx.globalAlpha = 1;
   }
 
   // doused towers: a dark ring and a small smoke wisp; fog banks: soft pale puffs
@@ -925,8 +967,8 @@
 
   // the build ring is open: dim the board (no grid) and mark the chosen tile; the tower under the finger of a ring button shows its range
   function drawRing(G, ui, now) {
-    var T = L.T, rg = ui.ring, W = COLS * T, H = ROWS * T;
-    ctx.fillStyle = 'rgba(5,10,30,0.28)'; ctx.fillRect(0, 0, W, H);
+    var T = L.T, rg = ui.ring;
+    fillScreen('rgba(5,10,30,0.28)');
     var x = rg.c * T + 1, y = rg.r * T + 1, w = T - 2, rad = T * 0.13, pulse = 0.5 + 0.5 * Math.sin(now * 4);
     ctx.save();
     ctx.shadowColor = 'rgba(255,181,71,0.6)'; ctx.shadowBlur = 14;
@@ -986,9 +1028,9 @@
     var sx = 0, sy = 0;
     if (G.shake > 0 && !ui.reduceMotion) { var m = Math.min(1, G.shake) * T * 0.14; sx = (Math.random() - 0.5) * m; sy = (Math.random() - 0.5) * m; }
     if (shakeV > 0) { if (!ui.reduceMotion) { var sm = Math.min(1, shakeV) * T * 0.09; sx += (Math.random() - 0.5) * sm; sy += (Math.random() - 0.5) * sm; } if (!ui.paused) shakeV = Math.max(0, shakeV - dt * 2.5); }
-    ctx.setTransform(dpr, 0, 0, dpr, sx * dpr, (sy - L.cy) * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, (L.ox + sx) * dpr, (L.oy + sy - L.cy) * dpr);
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-    ctx.fillStyle = '#081024'; ctx.fillRect(-20, -20, L.bw + 40, L.bh + 40);
+    fillScreen('#081024');
     drawTerrain(G, now); if (PF) PF('drawTerrain');
     drawRoutes(G, now); if (PF) PF('drawRoutes');
     drawScene(G, ui, now); if (PF) PF('drawScene');
@@ -1000,6 +1042,7 @@
     else if (ui.ring) drawRing(G, ui, now);
     else if (ui.hint === 'build') drawPlacing(G, { placing: 'harpoon', hover: null, subtle: true }, now); // Night 1: show where the first tower can go
     drawBeam(G, now); if (PF) PF('drawBeam');
+    drawHaze(G, now);
     drawEnemies(G, now); if (PF) PF('drawEnemies');
     drawBanks(G, now); if (PF) PF('drawBanks');
     drawProjs(G, now); if (PF) PF('drawProjs');
@@ -1015,10 +1058,8 @@
     }
     if (ui.hint) drawHints(G, ui, now);
     if (PF) PF('selected+hints');
-    // vignette
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-    if (G.shake > 0.25 && G.phase === 'defeat') { ctx.fillStyle = 'rgba(160,20,30,0.15)'; ctx.fillRect(0, 0, L.bw, L.vh); }
+    ctx.setTransform(dpr, 0, 0, dpr, L.ox * dpr, L.oy * dpr);
+    if (G.shake > 0.25 && G.phase === 'defeat') fillScreen('rgba(160,20,30,0.15)');
     if (PF) PF('vignette');
   };
 

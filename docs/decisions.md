@@ -325,3 +325,14 @@ Lab after these changes (12 runs; newcomer / casual / skilled win rate): Night 4
 ## The lost fleet (story text)
 
 All story lines live in `src/story.js` (`LCStory`): one boat per night, brought home by the first win, so the tally comes from the save's won nights and the save format is unchanged. The UI only reads it. The Old Fog is listed in the Keeper's Log through `Camp.logFog()`, not `LC.ENEMY_ORDER`, which the sim and bots use.
+
+## Full-bleed coast
+
+The painted coast fills the whole screen; the 16x8 board keeps its tile size and place, and the controls float on the painting.
+
+- **Canvases.** `#scene` (created by render.js, fixed behind everything) holds the picture. `#cv` keeps exactly the board's box and only takes the taps, so ui.js, the smoke test and the tools still measure tiles from it. The share card uses `LCR.boardImage()`.
+- **Terrain.** `terrain.js` paints an extended map: margin cells repeat the edge cells, drifted a row or column further out so bays and headlands form, lanes run straight off, and pines, skerries and grass patches appear only outside the board. Hashes use board coordinates, so the board itself looks the same on every screen size.
+- **Fog.** It fades in over its first tile from a haze at the lane's entrance and thins away at the exit.
+- **Docks.** A lone or pier-end dock is a small jetty on piles.
+- **Light.** Ambient night went from 0.6 to 0.5. The vignette also darkens the left and right edges under the buttons. The glow is now added straight onto the picture instead of through a screen-wide layer, which keeps the frame cost about where it was.
+- **CSS.** The overlay, pause, leak and dawn/dusk tints are fixed to the screen, not the board or `#app`.

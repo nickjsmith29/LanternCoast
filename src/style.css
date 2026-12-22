@@ -741,3 +741,17 @@ body.tpo #pvg{visibility:hidden}
 .log-detail .nan{display:flex;align-items:center;gap:8px;text-align:left;margin-top:6px;font:700 12px/1.3 Nunito,sans-serif;font-style:italic;color:#ffe9b0}
 .log-detail .nan b{display:block;font:700 11px/1.3 Fredoka,sans-serif;font-style:normal;color:#ffd98a}
 
+
+/* ===== Full-bleed coast: the painting (#scene, behind everything) fills the screen and the controls float on it ===== */
+body{background:#081024}
+#scene{position:fixed;left:0;top:0;pointer-events:none}
+#app{background:none;overflow:visible}
+#stage{background:none;border-radius:0;box-shadow:none;overflow:visible}
+#stage::before{content:none}
+#stats{background:rgba(4,8,24,.72);box-shadow:inset 0 2px 4px rgba(0,0,0,.6),0 2px 8px rgba(0,0,0,.45)}
+/* whole-screen tints (paused, a leak, dawn and dusk) must not stop at the board's box */
+#paused,#leakfx,body.dawn #stage::after,body.dusk #stage::after{position:fixed}
+.rbtn,#stats,#bonus,#b-next{z-index:5}
+#overlay{position:fixed;--ov:10px;padding:calc(var(--appt,0px) + var(--ov)) calc(var(--appr,0px) + var(--ov) + var(--insr,0px)) calc(var(--appb,0px) + var(--ov)) calc(var(--appl,0px) + var(--ov) + var(--insl,0px))}
+#overlay.full{padding:var(--appt,0px) calc(var(--appr,0px) + var(--insr,0px)) var(--appb,0px) calc(var(--appl,0px) + var(--insl,0px))}
+@media (max-height:600px){#overlay{--ov:8px}}

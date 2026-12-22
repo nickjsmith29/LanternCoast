@@ -669,7 +669,7 @@
     var W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H;
     var x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, '#16264e'); g.addColorStop(1, '#0A1226'); x.fillStyle = g; x.fillRect(0, 0, W, H);
-    var cv = $('cv'), bw = 900, bh = Math.round(bw * cv.height / cv.width), maxH = 830;
+    var cv = LCR.boardImage(), bw = 900, bh = Math.round(bw * cv.height / cv.width), maxH = 830;
     if (bh > maxH) { bh = maxH; bw = Math.round(bh * cv.width / cv.height); }
     var bx = Math.round((W - bw) / 2), by = 275;
     x.fillStyle = '#0A1226'; x.fillRect(bx - 10, by - 10, bw + 20, bh + 20);
