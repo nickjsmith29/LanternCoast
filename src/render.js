@@ -27,7 +27,7 @@
       '<circle cx="38" cy="38" r="9" fill="#fff" opacity="0.35"/><text x="48" y="62" text-anchor="middle" font-family="Fredoka,Nunito,sans-serif" font-weight="700" font-size="38" fill="#0A1226">' + letter + '</text></svg>';
     return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
   }
-  Art.src = function (n) { return Art.missing[n] ? placeholder(n) : (root.LC_ASSETS && root.LC_ASSETS[n]) || 'assets/' + n + '.svg'; };
+  Art.src = function (n) { return Art.missing[n] ? placeholder(n) : (root.LC_ASSETS && root.LC_ASSETS[n]) || 'assets/' + n + (n.indexOf('who-') === 0 ? '.webp' : '.svg'); };
   Art.has = function (n) { return !Art.missing[n]; };
   Art.load = function () {
     return Promise.all(ASSETS.map(function (n) {
