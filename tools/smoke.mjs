@@ -674,6 +674,19 @@ await page.evaluate(() => { LCUI.startRun('night', 1); });
   check(r.length === 0, 'Slack water never adds a tide turn and holds the current tide ' + r.join(' '));
 }
 
+// ---- portraits: Pip on a first win, the villager on their unlock card
+{
+  const win = (n) => page.evaluate((n) => { const w = {}; for (let i = 1; i < n; i++) w[i] = 3; LCS.data.campaign.won = w; LCUI.startRun('night', n); const G = App.G; G.wavesCleared = G.total; G.wave = G.total; G.lives = 20; G.phase = 'victory'; LCUI.showResults(); }, n);
+  const loaded = (sel) => page.evaluate((sel) => { const i = document.querySelector(sel); return !!i && i.complete && i.naturalWidth > 0; }, sel);
+  const reveal = async () => { await page.evaluate(() => document.getElementById('o-next').click()); await sleep(500); };
+  await win(1); await sleep(500);
+  check(await loaded('#overlay .tale img.face'), 'a first win shows Pip beside the story line');
+  await reveal();
+  check(await loaded('#overlay .rv-quote img.face'), 'the Night 1 unlock shows Marnie beside her quote');
+  await win(2); await sleep(500); await reveal();
+  check(await page.evaluate(() => !!document.querySelector('#overlay .rv-quote p') && !document.querySelector('#overlay .rv-quote img')), 'a villager without art keeps the text-only quote');
+}
+
 await browser.close();
 console.log(fail ? 'SMOKE FAILED (' + fail + ')' : 'SMOKE PASSED', tag);
 process.exit(fail ? 1 : 0);

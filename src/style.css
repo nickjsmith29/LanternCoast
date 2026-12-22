@@ -659,6 +659,16 @@ body.tpo #pvg{visibility:hidden}
 .rv-quote p{margin:0;font:700 13.5px/1.3 Nunito,sans-serif;font-style:italic;color:#fff1c8}
 .rv-quote b{display:block;font:700 11px/1.3 Nunito,sans-serif;color:#9fb0dc}
 .bld .home{font:700 11px/1.25 Nunito,sans-serif;color:#a8efc4}
+/* portraits: Pip tells the result, a villager sits beside their quote and their building */
+.teller,.rv-quote{display:flex;align-items:center;gap:8px;text-align:left}
+.teller>div,.rv-quote>div{min-width:0}
+.teller .face{flex:0 0 auto;width:60px;height:60px}
+.teller.loss{margin:2px 0}.teller.loss .face{width:44px;height:44px}.teller.loss .sub{margin:0}
+.rv-quote{justify-content:center}
+.rv-quote .face{flex:0 0 auto;width:56px;height:56px}
+.bld .home{display:flex;align-items:center;gap:6px}.bld .home .face{flex:0 0 auto;width:38px;height:38px}
+@media (max-height:600px){.rv-quote{justify-content:flex-start}}
+@media (max-height:380px){.rv-quote .face{width:52px;height:52px}}
 .ld-tx .nan{margin-top:6px;font:700 12px/1.3 Nunito,sans-serif;font-style:italic;color:#ffe9b0}
 .ld-tx .nan b{display:block;font:700 11px/1.3 Fredoka,sans-serif;font-style:normal;color:#ffd98a}
 @media (max-height:600px){.rv-quote{margin:2px 0 0}.rv-quote p{font-size:12.5px;line-height:1.2}.reveal .stars.sm svg{width:24px;height:24px}}

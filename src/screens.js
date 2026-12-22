@@ -118,7 +118,7 @@
     for (var i = 0; i < 10; i++) spark += '<i style="--a:' + (i * 36) + 'deg;--d:' + (0.35 + (i % 4) * 0.12).toFixed(2) + 's;--r:' + (84 + (i % 3) * 14) + 'px"></i>';
     var html = '<div class="reveal"><div class="rv-head"><span>Night ' + n + ' cleared</span><div class="stars sm">' + UI.starsHtml(r.stars) + '</div>' +
       '<small>' + N.name + ' \u00B7 +' + r.pearls + (G.bonusPearls ? ' +' + G.bonusPearls + ' bonus' : '') + ' pearls \u00B7 ' + r.lives + ' lives left</small></div>' +
-      (vg ? '<div class="rv-quote"><p>\u201C' + vg.quote + '\u201D</p><b>' + vg.name + '</b></div>' : '') +
+      (vg ? '<div class="rv-quote">' + (vg.art ? ic(vg.art, 'face') : '') + '<div><p>\u201C' + vg.quote + '\u201D</p><b>' + vg.name + '</b></div></div>' : '') +
       '<div class="rv-tag">' + info.tag + '</div>' +
       '<div class="rv-art"><div class="rays"></div><div class="halo"></div><div class="sparks">' + spark + '</div>' + artHtml(info, 'art') + '</div>' +
       '<h2>' + info.name + '</h2><p class="what">' + info.line + '</p>';

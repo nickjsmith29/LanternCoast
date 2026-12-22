@@ -801,9 +801,9 @@
     // the lost fleet: campaign nights only. A first win brings that night's boat home; replays keep the plain lines.
     var sn = !G.daily && !G.storm && !G.endless ? G.night : 0, tale = '';
     if (sn && r.won && G.firstWin) { // sits above the buttons: the left column has no room to spare on small phones
-      tale = '<div class="tale"><p class="sub story">' + Story.after(sn) + '</p><div class="boats">' + Story.tally(d.campaign.won) + '</div>' +
+      tale = '<div class="tale"><div class="teller">' + ic('who-pip', 'face') + '<div><p class="sub story">' + Story.after(sn) + '</p><div class="boats">' + Story.tally(d.campaign.won) + '</div></div></div>' +
         (sn === Story.FLEET ? '<p class="sub ending">' + Story.ENDING + '</p>' : '') + '</div>';
-    } else if (sn && !r.won && !Camp.won(sn)) html += '<p class="sub story">' + Story.LOSS + '</p>';
+    } else if (sn && !r.won && !Camp.won(sn)) html += '<div class="teller loss">' + ic('who-pip-worried', 'face') + '<p class="sub story">' + Story.LOSS + '</p></div>';
     else html += '<p class="sub">' + (r.won ? (r.lost >= 10 ? 'The lanterns burn, but the harbor took a hit.' : 'The lanterns burn bright. The harbor is safe.') : 'The village survives to try again.') + '</p>';
     if (G.endless) html = html.replace('The fog won this time', 'The fog finally won').replace('The village survives to try again.', 'You held out ' + r.waves + ' waves. Best: ' + (d.endlessBest || 0) + '.');
     if (!G.daily && !G.endless) html += '<div class="stars">' + UI.starsHtml(r.stars) + '</div>';
@@ -877,7 +877,7 @@
     order.forEach(function (id) {
       var u = LC.UPGRADES[id], own = !!d.upgrades[id], can = d.pearls >= u.cost, pk = d.perks[id] === 'b' ? 'b' : 'a';
       var who = '';
-      Object.keys(Story.VILLAGERS).forEach(function (vn) { var v = Story.VILLAGERS[vn]; if (v.building === id && Camp.won(+vn)) who = '<div class="home">' + v.name + ' is home</div>'; });
+      Object.keys(Story.VILLAGERS).forEach(function (vn) { var v = Story.VILLAGERS[vn]; if (v.building === id && Camp.won(+vn)) who = '<div class="home">' + (v.art ? ic(v.art, 'face') : '') + v.name + ' is home</div>'; });
       html += '<div class="bld ' + (own ? 'own' : 'off') + '"><div class="hi">' + ic('bld-' + id) + '</div><div class="tx"><div class="tn">' + u.name + '</div>' + who;
       if (own) html += '<div class="perks"><button data-p="' + id + ':a" class="' + (pk === 'a' ? 'on' : '') + '">' + u.a + '</button><button data-p="' + id + ':b" class="' + (pk === 'b' ? 'on' : '') + '">' + u.b + '</button></div></div><div class="owned">Rebuilt</div>';
       else html += '<div class="td">' + u.a + ' or ' + u.b.toLowerCase() + '</div></div><button data-b="' + id + '"' + (can ? '' : ' disabled') + '>' + ic('ui-pearl', 'pearl') + u.cost + '</button>';

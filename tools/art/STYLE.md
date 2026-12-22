@@ -17,3 +17,5 @@ Icons must read at their game size on a dark navy UI: bold silhouette, chunky, o
 Author at 2x the game size (e.g. a 32 px icon is a 64x64 viewBox) and set width/height = viewBox size.
 Keep gradient/filter ids unique per file is not required (each file is separate), but keep each file self-contained (no external refs, no fonts, no <image>).
 Keep each file small (aim < 8 KB).
+
+Villager portraits (who-*.svg, tools/art/gen_portraits.py): bust in a brass porthole, 192x192, shown at 38 to 60 px. Head about 60% of the ring, hat may rise above it, big dark oval eyes with two highlights, one prop that says the job. Check at 44 px before using.
