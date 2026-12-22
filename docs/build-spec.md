@@ -64,8 +64,8 @@ Add a few decor-lamp posts along the land road for atmosphere (not on route cell
 ## The Tide (signature mechanic)
 - Tide changes at the start of waves 4, 7, 10, 13: waves 1-3 low, 4-6 high, 7-9 low, 10-12 high, 13-15 low.
 - High tide: all S tiles (incl. route cells on sand) render as tile-sand-flooded with a 1.5 s animated
-  transition (water creeping in). Towers on S tiles go "quiet": don't fire, drawn dimmed with a small
-  water-ripple marker. They return at low tide. Docks, rocks, grass, water towers unaffected.
+  transition (water creeping in). Towers on S tiles are "waterlogged" (updated in Round 1, see decisions.md): they keep firing at x0.6 rate,
+  drawn with a blue tint and water ripples. Docks, rocks, grass, water towers unaffected.
 - The enemy route switches accordingly. Tide only changes between waves, never with enemies on the map.
 - Can't build on S tiles during high tide (they're underwater).
 
@@ -88,7 +88,7 @@ enemies in range.
 | --- | --- | --- | --- | --- | --- |
 | Harpoon (tower-harpoon, fx-harpoon) | land (S,R,K,G) | 50 | dmg 14, 1.4/s, range 2.6 | +60: dmg 24, 1.6/s | +110: dmg 40, 1.8/s, range 3.0, ignores armor |
 | Net (tower-net, fx-net) | land | 60 | dmg 4, 0.8/s, range 2.2, splash 0.8, slow 45% 1.6 s | +60: slow 55% 2 s, splash 1.0 | +100: dmg 10, slow 60%, range 2.6 |
-| Mortar (tower-mortar, fx-burst) | land | 90 | dmg 35, 0.45/s, range 3.6, min range 1.0, splash 1.1 | +90: dmg 60 | +150: dmg 95, splash 1.4 |
+| Mortar (tower-mortar, fx-burst) | land | 100 | dmg 35, 0.45/s, range 3.6, min range 1.0, splash 1.1 | +90: dmg 60 | +150: dmg 95, splash 1.4 |
 | Bell Buoy (tower-bell, fx-bell-ring) | W only (not route cells) | 100 | pulse every 1.5 s: dmg 12 to all in range 1.7; constantly reveals hidden enemies in range | +80: dmg 20, range 1.9 | +130: dmg 32, pulse also stuns 0.3 s |
 Bell Buoy is LOCKED in the first run; unlocked by rebuilding the Chapel (village). Shop card shows a lock
 and "Rebuild the Chapel" when locked.
@@ -101,13 +101,13 @@ Enemies glow (draw them after the night overlay so they read as cool lights in t
 | --- | --- | --- | --- | --- | --- | --- |
 | Wisp | enemy-wisp | 30 | 1.6 | 4 | 1 | fast |
 | Puff | enemy-puff | 110 | 0.75 | 9 | 2 | tanky |
-| Crawler | enemy-crawler | 60 | 1.1 | 7 | 1 | armor 4 (flat reduction per hit, min 1) |
+| Crawler | enemy-crawler | 60 | 1.1 | 7 | 1 | armor 6 (flat reduction per hit, min 1; Net splash, the beam and L3 Harpoon ignore it) |
 | Snuffer | enemy-snuffer | 45 | 1.3 | 8 | 1 | hidden: towers can't target it unless revealed by beam or a Bell Buoy in range; drawn at 35% alpha when hidden; snuffs out decor lamps it passes (cosmetic, relit at wave end) |
 | Fog Whale | enemy-fogwhale | 1500 | 0.45 | 80 | 10 | boss, armor 2, drawn at 128x96 game size |
 
 ## Waves (15) and economy
-Start: 20 lives, 130 shells. Wave clear bonus: 20 + 3*wave. Calling the next wave early gives +1 shell per
-remaining countdown second. Between waves a 12 s countdown auto-starts the next wave, EXCEPT before wave 1 and
+Start: 20 lives, 130 shells. Wave clear bonus: 20 + wave (+10 on waves 1-5, +6 on waves 6-10). Calling the next wave early gives +1 shell per
+remaining countdown second. Between waves a 10 s countdown auto-starts the next wave, EXCEPT before wave 1 and
 during tutorial waves (1-3), which wait for the Next Wave button. Waves should last ~30-45 s at 1x.
 Suggested composition (groups run in sequence; tune with the harness):
 1: 8 wisp. 2: 10 wisp, 3 puff. 3: 12 wisp, 5 puff. 4 (first high tide): 10 wisp, 6 crawler.
@@ -124,7 +124,7 @@ One idea per wave, shown as a small speech bubble from the lighthouse keeper + p
   "Press play when ready."
 - Before wave 2: "Tap your tower to upgrade it."
 - Before wave 3: "Hold and drag on the sea to aim the lighthouse beam. It slows fog and reveals hidden sprites. Don't let it overheat."
-- Before wave 4: "High tide! The beach floods. Sand towers go quiet and the fog takes the sea lane. Docks, rocks and buoys keep working."
+- Before wave 4: "High tide! The fog takes the sea lane. Sand towers get waterlogged and fire slower."
 - Before wave 6 (first snuffer): "Snuffers hide in the dark. Light them up with the beam."
 Bubbles dismiss on tap or automatically after the player does the action.
 
