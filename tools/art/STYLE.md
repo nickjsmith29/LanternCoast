@@ -18,4 +18,4 @@ Author at 2x the game size (e.g. a 32 px icon is a 64x64 viewBox) and set width/
 Keep gradient/filter ids unique per file is not required (each file is separate), but keep each file self-contained (no external refs, no fonts, no <image>).
 Keep each file small (aim < 8 KB).
 
-Villager portraits (who-*.webp) are painted, not icon-style: tools/art/paint_portraits.py makes layered SVGs and tools/art/bake_portraits.mjs bakes them to assets/who-*.webp at 320 px. They are shown at 48 to 84 px, so check them at 48 px before using.
+Villager portraits (who-*.webp) are painted, not icon-style: tools/art/paint_portraits.py makes layered SVGs and tools/art/bake_portraits.mjs bakes them to assets/who-*.webp at 320 px. They are shown at 48 to 84 px, so check them at 48 px before using. Faces are storybook, not realistic: soft irises with no spokes, smiling lower lids, a tiny nose, hair in a few big locks, and the head tipped a few degrees. Realistic eyes, wrinkles or single hairs on these proportions look eerie.

@@ -44,17 +44,22 @@ def ring():
     for t in range(22, 180, 27):
         x, y = a(t, RI + 14); o += ell(x + 1, y + 2, 7.5, 7.5, '#3c230c', .8) + ell(x, y, 6, 6, '#e9b252') + ell(x + 1.4, y + 1.6, 4, 4, '#9a5e1c', .55, 2) + ell(x - 1.8, y - 2, 2.2, 1.8, '#fffbe6')
     return o
-def eye(x, y, w, h, iris, lid, look=0, lidw=5, side=1, droop=0):
-    c = uid('c'); d = f'M{x-w} {y+2} C{x-w*.55} {y-h*1.15+droop} {x+w*.55} {y-h*1.15+droop} {x+w} {y+1} C{x+w*.55} {y+h*.95} {x-w*.55} {y+h*.95} {x-w} {y+2}Z'
-    D.append(f'<clipPath id="{c}"><path d="{d}"/></clipPath>'); r = h * 1.02; ix = x + look
-    s = path(d, '#fbf6ee') + f'<g clip-path="url(#{c})">' + ell(ix, y, r, r, mix(iris, '#000000', .55)) + ell(ix, y, r * .88, r * .88, rad([(0, mix(iris, '#000000', .2)), (.55, iris), (1, mix(iris, '#000000', .35))], ix, y + 2, r * .9))
-    for k in range(18):
-        t = k * math.pi / 9; s += line(f'M{ix+r*.42*math.cos(t):.1f} {y+r*.42*math.sin(t):.1f} L{ix+r*.8*math.cos(t):.1f} {y+r*.8*math.sin(t):.1f}', mix(iris, '#ffffff', .45), .9, .55)
-    s += ell(ix, y + r * .45, r * .55, r * .3, mix(iris, '#ffe9b0', .6), .6, 1) + ell(ix, y, r * .52, r * .52, '#140c0a') + ell(x, y - h * .95, w * 1.1, h * .55, '#3a2430', .5, 2) + '</g>'
-    s += ell(ix - r * .34, y - r * .4, r * .27, r * .27, '#fff') + ell(ix + r * .4, y + r * .34, r * .12, r * .12, '#fff', .9)
-    s += path(f'M{x-w-2} {y+3} C{x-w*.55} {y-h*1.3+droop} {x+w*.55} {y-h*1.3+droop} {x+w+2} {y+2} C{x+w*.55} {y-h*1.0+droop} {x-w*.55} {y-h*1.0+droop} {x-w-2} {y+3}Z', lid) + line(f'M{x-w} {y+2} C{x-w*.55} {y-h*1.17+droop} {x+w*.55} {y-h*1.17+droop} {x+w} {y+1}', lid, lidw * .5)
-    s += line(f'M{x-w*.8} {y+h*.55} C{x-w*.4} {y+h*.95} {x+w*.4} {y+h*.95} {x+w*.8} {y+h*.5}', lid, 1.6, .55) + line(f'M{x-w*.85} {y-h*.95+droop} C{x-w*.4} {y-h*1.6+droop} {x+w*.4} {y-h*1.6+droop} {x+w*.9} {y-h*.9+droop}', lid, 2, .4, 1)
-    return s
+def eye(x, y, w, h, iris, lid, out=1, look=2, smile=.5):
+    """storybook eye: big soft iris tucked under the lid, no iris spokes, lower lid lifted by the smile. out = side of the outer corner"""
+    c = uid('c'); xi, xo = x - out * w, x + out * w; top, bot = y - h * 1.42, y + h * (1.28 - .62 * smile)
+    d = f'M{xi} {y+h*.3} C{x-out*w*.72} {top} {x+out*w*.62} {top} {xo} {y+h*.12} C{x+out*w*.6} {bot} {x-out*w*.6} {bot} {xi} {y+h*.3}Z'
+    D.append(f'<clipPath id="{c}"><path d="{d}"/></clipPath>'); r = h * .86; ix, iy = x + look - out * w * .1, y - h * .08
+    s = line(d, lid, 2.2, .45) + path(d, '#fffaf2') + f'<g clip-path="url(#{c})">' + ell(ix, iy, r, r, grad([(0, mix(iris, '#1a0a06', .72)), (.5, iris), (1, mix(iris, '#ffc27a', .5))])) + ell(ix, iy, r * .5, r * .54, '#1d0f0c') + ell(x, y - h * 1.02, w * 1.1, h * .5, '#5a3340', .42, 2) + '</g>'
+    s += ell(ix - r * .34, iy - r * .36, r * .3, r * .33, '#fff') + ell(ix + r * .38, iy + r * .42, r * .13, r * .13, '#fff', .8)
+    s += path(f'M{xi} {y+h*.34} C{x-out*w*.72} {top-1} {x+out*w*.62} {top-1} {xo} {y+h*.12} L{xo+out*4.5} {y-h*.16} C{x+out*w*.66} {top-6} {x-out*w*.7} {top-4} {xi} {y+h*.34}Z', lid)
+    return s + line(f'M{x-out*w*.5} {y+h*(1.02-.46*smile)} Q{x} {y+h*(1.2-.46*smile)} {x+out*w*.7} {y+h*(.82-.42*smile)}', lid, 1.5, .4)
+def brow(x0, y0, mx, my, x1, y1, w, c):
+    """one smooth tapered brow with a rounded inner end"""
+    n = 14; P = [((1-t)**2*x0 + 2*t*(1-t)*mx + t*t*x1, (1-t)**2*y0 + 2*t*(1-t)*my + t*t*y1, w * (.5 - .36 * t ** 1.4) * min(1, .35 + t * 4)) for t in (k / n for k in range(n + 1))]
+    return path('M' + ' L'.join(f'{x:.1f} {y-h:.1f}' for x, y, h in P) + ' L' + ' L'.join(f'{x:.1f} {y+h:.1f}' for x, y, h in reversed(P)) + 'Z', c, 1, 0, f'stroke="{c}" stroke-width="2.4" {J}')
+def clump(d, c0, c1, edge, strands=(), hi='#fff', w=2.4):
+    """a big readable lock of hair with a few soft strands"""
+    return form(d, grad([(0, c0), (1, c1)]), ''.join(line(q, hi, sw, o, 1) for q, sw, o in strands), edge, w)
 def lantern(x, y, s=1):
     b = grad([(0, '#ffe9a8'), (.5, '#d9983a'), (1, '#6e3f12')], 0, 0, 1, 1); e = '#3c230c'
     g = ell(0, 6, 16, 22, rad([(0, '#ffffff'), (.35, '#fff0b8'), (.75, '#ffbf55'), (1, '#e07f2a')], 0, 8, 24)) + path('M0 -8 C7 2 7 14 0 18 C-7 14 -7 2 0 -8Z', '#fff', .95, 1)
@@ -91,46 +96,36 @@ def pip(worried=False):
         ribs += line(f'M{x:.1f} {y-14:.1f} Q{x+lean+3:.1f} {y+8:.1f} {x+lean:.1f} {y+34:.1f}', '#8e261c', 1.8, .55) + line(f'M{x+2.4:.1f} {y-12:.1f} Q{x+lean+5.4:.1f} {y+8:.1f} {x+lean+2.4:.1f} {y+32:.1f}', '#ffb49a', 1.4, .55)
     ribs += line('M124 312 C160 334 240 334 276 312', '#fff1df', 7, .85) + line('M124 312 C160 334 240 334 276 312', '#d9c0a8', 1.4, .7, 0, 'stroke-dasharray="2 4"')
     f += '<g transform="translate(0 -15)">' + form(sc, grad([(0, '#f4694a'), (1, '#c23a28')]), ribs, '#5f1712', 3.4) + '</g>'
-    # ears
-    skin = lambda: grad([(0, '#e9a67c'), (.5, '#f7c49c'), (1, '#ffd9ae')], 0, 0, 1, 0)
-    for x, sx in ((121, 1), (279, -1)):
-        f += form(f'M{x+10*sx} 176 C{x-6*sx} 164 {x-20*sx} 176 {x-17*sx} 198 C{x-15*sx} 216 {x-2*sx} 228 {x+10*sx} 220Z', skin(), ell(x - 2 * sx, 200, 9, 16, '#b3562f', .6, 3) + (ell(x - 14 * sx, 196, 5, 16, '#fff0c8', .8, 2) if sx < 0 else ''), E, 3)
-        f += line(f'M{x+4*sx} 184 C{x-9*sx} 180 {x-12*sx} 194 {x-6*sx} 208', '#a04c2a', 2.4, .7)
-    # side hair behind the face
-    pal = ['#8f3a12', '#b9521a', '#d97528', '#f09a45', '#ffbf72']
-    def tuft(n, xr, yr, tx, ty, w, lo=0): return ''.join(lock(R.uniform(*xr), R.uniform(*yr), R.uniform(*tx), R.uniform(*ty), R.uniform(-9, 9), R.uniform(*w), pal[min(4, lo + int(R.triangular(0, 5, 1.8)))]) for _ in range(n))
-    # face
-    face = 'M127 172 C117 218 128 264 162 284 C182 296 218 296 238 284 C272 264 283 218 273 172 C266 126 134 126 127 172Z'
-    s = ell(130, 230, 34, 74, '#a9503a', .5, 14) + ell(200, 154, 90, 30, '#8a3d2c', .72, 8) + ell(272, 226, 24, 60, '#ffe9ae', .85, 8) + ell(200, 298, 60, 15, '#b05a34', .6, 8)
-    s += ell(155, 232, 22, 15, '#f0644a', .5, 8) + ell(246, 232, 22, 15, '#f5704c', .5, 8) + ell(164, 200, 24, 15, '#b86042', .32, 6) + ell(236, 200, 24, 15, '#c46b48', .28, 6)
-    s += ell(204, 176, 10, 22, '#ffe6c4', .5, 6) + ell(200, 284, 14, 6, '#ffe0b8', .55, 4)
-    f += form(face, skin(), s, E, 3.2)
-    for _ in range(34):
-        sx = R.choice((-1, 1)); x = 200 + sx * R.triangular(14, 62, 40); y = R.triangular(212, 242, 224); f += ell(x, y, R.uniform(1.1, 2.3), R.uniform(1, 1.9), '#b05a30', round(R.uniform(.35, .75), 2))
-    f += ell(200, 217, 2, 1.7, '#b05a30', .5)
-    # nose
-    f += ell(191, 222, 7, 9, '#b8603e', .5, 3) + path('M187 226 C186 214 194 208 201 209 C210 210 214 218 212 227 C208 234 192 234 187 226Z', '#f7b184', .8, 2) + line('M187 225 C185 231 190 235 195 232 M212 225 C214 231 209 235 205 232', '#9a4526', 2.6, .8) + line('M195 233 Q200 236 205 233', '#9a4526', 2, .5) + ell(203, 216, 4, 3, '#fff0d2', .65, 1)
-    # eyes and brows
-    f += eye(165, 203, 22, 21, '#8a5226', '#4a2015', 1) + eye(235, 203, 22, 21, '#8a5226', '#4a2015', -1)
-    # mouth
+    # ---- head, drawn upright then tipped a little so it isn't a stiff mask
+    body, f = f, ''
+    HE = '#7a2f10'
+    f += clump('M118 150 C98 176 98 214 108 238 C116 236 120 230 122 224 C124 236 130 244 138 246 L262 246 C272 242 276 234 278 224 C282 232 286 236 292 236 C302 212 300 176 282 150Z', '#a8481a', '#c9601f', HE)
+    for x, sx in ((120, 1), (281, -1)):
+        f += form(f'M{x+10*sx} 192 C{x-4*sx} 182 {x-18*sx} 190 {x-16*sx} 210 C{x-14*sx} 226 {x-2*sx} 236 {x+10*sx} 230Z', '#f6b98f', ell(x - 1 * sx, 212, 8, 13, '#d47a55', .7, 3), E, 2.6)
+    face = 'M124 182 C120 216 124 248 146 271 C163 288 184 295 201 295 C218 295 239 288 256 271 C278 248 282 216 277 182 C268 106 132 106 124 182Z'
+    s = ell(118, 250, 30, 70, '#d07a54', .5, 14) + ell(200, 146, 90, 22, '#b8623f', .55, 8) + ell(276, 226, 14, 50, '#fff0c4', .7, 8) + ell(200, 300, 56, 12, '#cf7d56', .55, 8)
+    s += ell(150, 246, 20, 14, '#f47c62', .5, 8) + ell(253, 246, 20, 14, '#f47c62', .5, 8)
+    f += form(face, rad([(0, '#ffe2c2'), (.6, '#fbcaa0'), (1, '#efaa7e')], 196, 206, 104), s, E, 3)
+    for sx in (-1, 1):
+        for dx, dy, r in ((36, 0, 1.9), (45, 4, 2.2), (54, -1, 1.8), (41, 9, 1.7), (50, 11, 1.8)): f += ell(201 + sx * dx, 236 + dy + (sx > 0), r, r * .9, '#c8703f', .6)
+    # small button nose: a soft shadow and a highlight, no hard nostrils
+    f += ell(203, 239, 10, 6, '#e08a62', .6, 2) + line('M194 238 Q201 245 209 238', '#a9502e', 2.8, .85) + ell(200, 230, 5, 3.6, '#fff3dd', .75, 1)
+    f += eye(166, 212, 22, 19.5, '#7a4420', '#4a2015', -1, 2, 0 if worried else .55) + eye(236, 212, 22, 19.5, '#7a4420', '#4a2015', 1, 2, 0 if worried else .55)
     if worried:
-        f += ell(200, 266, 22, 7, '#a9503a', .4, 4) + path('M178 262 C186 252 196 253 202 257 C210 261 216 260 222 254 C218 264 208 265 201 262 C193 258 187 257 178 262Z', '#6e2418') + line('M190 272 Q200 268 211 271', '#a04c2a', 2.4, .6, 1) + line('M174 260 Q176 264 180 264 M221 252 Q225 253 225 257', E, 2.4, .7)
+        f += brow(182, 174, 166, 174, 146, 186, 8, '#a3431a') + brow(220, 174, 236, 174, 256, 186, 8, '#a3431a')
+        f += line('M185 267 Q194 258 203 261 Q212 264 219 260', '#7a2a1c', 3.6) + line('M194 275 Q202 273 210 275', '#c8704c', 2.4, .6, 1)
     else:
-        m = 'M164 248 C182 257 218 257 236 246 C236 268 222 281 201 281 C180 281 165 270 164 248Z'
-        t = path('M166 246 C184 256 216 256 235 244 L231 258 C218 266 184 267 170 259Z', '#fffaf0') + line('M181 252 L182 264 M220 252 L219 264', '#e2d3c4', 1.4, .7) + path('M195 252 L206 252 L205 267 L196 267Z', '#5a1418') + ell(202, 280, 21, 10, '#e4675f') + ell(204, 276, 11, 4, '#ff9a8c', .8, 1) + ell(200, 247, 40, 5, '#3a0d10', .45, 2)
-        f += form(m, '#5a1418', t, '#6e2418', 3) + line('M159 244 Q162 250 167 250 M241 242 Q238 248 233 248', E, 3, .8) + line('M154 238 Q150 248 156 258 M247 236 Q252 246 246 257', '#a9503a', 3, .28, 2)
-    # chalk smudge
-    f += line('M138 236 L160 250 M147 230 L168 243', '#fff', 6, .5, 2) + line('M139 236 L158 248 M148 230 L166 242', '#fff', 3.4, .8, 1)
-    # hair: temples, then a messy fringe under the brim
-    f += tuft(20, (118, 134), (158, 172), (110, 134), (204, 236), (9, 15)) + tuft(18, (268, 282), (158, 172), (268, 292), (202, 232), (9, 15), 1)
-    f += ''.join(lock(x, 146, x + R.uniform(-20, 16), 176 + 7 * math.sin(x / 7.5) - (8 if 180 < x < 224 else 0), R.uniform(-9, 9), 21, '#7a2e0e') for x in range(130, 276, 9))
-    f += ''.join(lock(x + R.uniform(-4, 4), 146, x + (x - 214) * .1 + 7 * math.cos(x / 7.5), 172 + 8 * math.sin(x / 7.5) - (8 if 180 < x < 224 else 0), R.uniform(-5, 5), R.uniform(5, 9), pal[min(4, int(R.triangular(1, 5, 2.4) + (x > 220)))]) for x in range(128, 276, 4))
-    f += ell(200, 156, 78, 9, '#3a1208', .6, 6)
-    for sx, cx in ((-1, 165), (1, 235)):
-        for k in range(15):
-            t = k / 14; x = cx + sx * (-20 + 42 * t)
-            y = (170 + 13 * t) if worried else (181 - 12 * math.sin(math.pi * (.25 + .6 * t)))
-            f += lock(x - sx * 3, y + 4, x + sx * 10, y - 2 + (4 if worried else 3 * t), 2 * sx, 7 - 3 * t, R.choice(['#7a2e0e', '#8f3a12', '#a84a18']))
+        f += brow(180, 180, 165, 170, 144, 182, 8, '#a3431a') + brow(222, 179, 237, 167, 258, 180, 8, '#a3431a')
+        m = 'M172 254 C188 261 216 261 232 252 C231 272 218 283 202 283 C186 283 174 273 172 254Z'
+        t = path('M170 250 C188 259 216 259 234 249 L230 262 C216 270 188 270 175 263Z', '#fffdf6') + path('M205 255 L214 255 Q214 270 209.500 270 Q205 270 205 255Z', '#7a1f22') + ell(202, 285, 17, 9, '#ef7d72')
+        f += form(m, '#7a1f22', t, '#6e2418', 2.6) + line('M167 251 Q169 256 174 256 M237 249 Q236 254 231 255', '#8e3a22', 2.6, .8)
+    f += line('M140 254 L156 262 M146 247 L162 255', '#ffffff', 4.5, .75, 1)
+    # hair: sideburns and a swept fringe in a few big locks
+    hs = lambda *a: [(q, 2.6, .55) for q in a]; H0, H1, HH = '#c9601f', '#f08c36', '#ffc47c'
+    f += clump('M116 146 C112 176 116 196 126 214 C132 200 134 186 142 168 L146 146Z', H0, H1, HE, hs('M124 160 Q122 182 127 200'), HH) + clump('M285 146 C290 176 286 196 276 214 C270 200 268 186 260 168 L256 146Z', H0, H1, HE, hs('M277 160 Q280 182 275 200'), HH)
+    for d, q in (('M236 130 C252 142 262 152 268 172 C252 172 236 162 222 146Z', 'M240 142 Q254 152 261 166'), ('M134 130 C130 148 134 162 144 174 C154 166 164 154 170 136Z', 'M146 144 Q142 156 146 166'), ('M156 130 C154 148 160 164 174 172 C184 162 192 150 194 132Z', 'M168 142 Q166 154 174 164'), ('M184 128 C184 146 194 162 212 168 C222 158 226 146 226 130Z', 'M198 140 Q200 152 211 161'), ('M212 128 C216 144 228 156 246 160 C250 150 250 140 246 128Z', 'M226 138 Q232 148 243 154')): f += clump(d, H0, H1, HE, hs(q), HH)
+    f += ell(202, 136, 88, 10, '#4a1a0a', .5, 6)
+    hat_, f = f, ''
     # cap: dome, panels, stitching, brim
     dome = 'M108 146 C84 72 138 26 206 26 C274 28 320 82 292 148 C250 118 152 116 108 146Z'
     ds = ell(118, 110, 40, 80, '#0f1c4c', .6, 14) + ell(262, 72, 50, 40, '#b9ceff', .5, 14) + ell(170, 56, 44, 18, '#e2ecff', .55, 8) + ell(200, 142, 110, 18, '#0a1436', .7, 8) + ell(298, 120, 14, 40, '#ff9d5c', .6, 6)
@@ -142,6 +137,7 @@ def pip(worried=False):
     f += form(brim, grad([(0, '#5f7fd2'), (1, '#263b7a')]), bs, '#101b46', 4, tex='wool')
     # badge
     f += ell(202, 92, 21, 21, '#0a1436', .6, 3) + form('M182 88 A19 19 0 1 1 220 88 A19 19 0 1 1 182 88Z', grad([(0, '#fff0b8'), (.5, '#d9983a'), (1, '#7a4614')], 0, 0, 1, 1), ell(201, 88, 13, 13, '#8a5218', .6) + ell(202, 89, 12, 12, '#e2a640'), '#3c230c', 3) + path('M201 76 C210 86 209 97 201 99 C193 97 192 87 201 76Z', '#e8502c') + path('M201 85 C206 90 205 96 201 97 C197 96 197 90 201 85Z', '#ffd36a') + line('M187 82 C190 75 196 72 202 72', '#fffbe6', 2.4, .9)
+    f = body + f'<g transform="rotate(-4 200 290)">{hat_}<g transform="translate(202 32) scale(1.02 .86) translate(-204 -20)">{f}</g></g>'
     glow = f'<circle cx="314" cy="244" r="120" fill="{rad([(0,"#ffc870",.55),(.5,"#ff9f3a",.16),(1,"#ff9f3a",0)],314,244,120)}" style="mix-blend-mode:screen"/>'
     return wrap(back, f'<g transform="translate(16 6) scale(.92)">{f}</g>', glow)
 # ---------------------------------------------------------------- Marnie Tuck
@@ -184,47 +180,35 @@ def marnie():
     f += line('M234 330 C270 304 332 314 374 356', '#3a2412', 8) + line('M234 330 C270 304 332 314 374 356', '#c79a62', 5) + line('M234 329 C270 303 332 313 374 355', '#7a5228', 5, .7, 0, 'stroke-dasharray="1.5 5"')
     for x, y in ((250, 320), (290, 313), (330, 325)):
         f += ell(x + 2, y + 4, 14, 13, '#22140c', .5, 3) + form(f'M{x-13} {y} A13 12 0 1 1 {x+13} {y} A13 12 0 1 1 {x-13} {y}Z', grad([(0, '#ff9a78'), (.5, '#e2583c'), (1, '#8e261c')], 0, 0, 1, 1), ell(x - 4, y - 5, 5, 3.4, '#ffe9dc', .9, 1), '#5f1712', 3)
-    # curls behind the face
-    hp = ['#24110c', '#3a1d14', '#54301f', '#754a30', '#9a6a48']; gp = ['#5d5058', '#857a82', '#b3a9ae']
-    def curl(x, y, s, grey=False, a0=0):
-        p = gp if grey else hp[1:]; o = ell(x, y, s * 1.02, s * 1.02, '#24110c')
-        for q in range(4):
-            rr = s * (.92 - q * .22); a = a0 + q * 1.1; x0, y0 = x + rr * math.cos(a), y + rr * math.sin(a); x1, y1 = x + rr * math.cos(a + 3.9), y + rr * math.sin(a + 3.9)
-            for w, cc, op in ((s * .22, p[min(len(p) - 1, q % len(p))], 1), (s * .07, p[-1], .8)): o += line(f'M{x0:.1f} {y0:.1f} A{rr:.1f} {rr:.1f} 0 1 1 {x1:.1f} {y1:.1f}', cc, round(w, 1), op)
-        return o
-    side = [(112, 170, 17), (100, 196, 18), (110, 218, 17), (98, 240, 18), (112, 262, 17), (126, 280, 14), (128, 190, 14), (124, 240, 14)]
-    for m in (0, 1): f += ell(286 if m else 114, 226, 28, 66, '#24110c', 1, 3)
-    for m in (0, 1):
-        for q, (x, y, z) in enumerate(side): f += curl(400 - x if m else x, y + (3 if m else 0), z, (q + m) % 4 == 2, R.uniform(0, 6))
-    # face
-    face = 'M126 170 C118 222 128 268 160 292 C182 308 220 308 242 292 C274 268 283 222 275 170 C268 124 134 124 126 170Z'
-    s = ell(276, 236, 30, 84, '#6b2e1c', .6, 14) + ell(200, 156, 88, 26, '#5a2415', .7, 8) + ell(130, 220, 20, 60, '#ffd9a8', .6, 8) + ell(200, 306, 62, 15, '#7a3820', .7, 8)
-    s += ell(154, 240, 24, 16, '#d6553a', .42, 8) + ell(246, 240, 24, 16, '#c9482f', .42, 8) + ell(164, 202, 26, 16, '#8a4428', .42, 6) + ell(236, 202, 26, 16, '#7d3a22', .45, 6) + ell(198, 178, 12, 26, '#f6c594', .5, 6) + ell(198, 292, 18, 8, '#f0b482', .6, 4) + ell(150, 224, 18, 7, '#ffd9a8', .45, 4)
-    f += form(face, grad([(0, '#e3a271'), (.5, '#cf8a5a'), (1, '#a9643c')], 0, 0, 1, 0), s, E, 3.2)
-    # age: soft lines round eyes, mouth and brow
-    for d, w, o in (('M168 230 Q158 240 152 254', 3, .4), ('M234 230 Q246 240 250 252', 3, .45), ('M146 221 Q162 229 180 221', 2, .4), ('M220 221 Q238 229 254 220', 2, .4), ('M172 164 Q200 158 226 163', 2, .3)): f += line(d, '#7a3820', w, o, 1)
-    for sx, x in ((-1, 139), (1, 261)):
-        for dy, l in ((-6, 9), (0, 11), (6, 9)): f += line(f'M{x} {206+dy*.6} q{sx*l*.6:.1f} {dy*.3:.1f} {sx*l} {dy}', '#6b2e1c', 1.8, .55)
-    # nose
-    f += ell(212, 222, 10, 18, '#7a3820', .5, 4) + path('M180 232 C178 218 190 210 199 211 C210 210 221 218 219 232 C214 242 186 242 180 232Z', '#d98f60', .85, 2) + line('M180 230 C177 238 184 243 190 239 M219 230 C222 238 215 243 209 239', '#5a2415', 3, .8) + line('M190 240 Q200 245 209 240', '#5a2415', 2.2, .6) + ell(197, 221, 5.5, 4, '#ffe6c4', .75, 1)
-    # eyes: a little heavier lidded than Pip's; brows, one always up
-    f += eye(165, 203, 20, 17, '#5b7f56', '#2e130c', 1, 5, 1, 2) + eye(235, 202, 20, 17, '#5b7f56', '#2e130c', 1, 5, 1, 0)
-    for sx, cx, up in ((-1, 165, 0), (1, 235, 6)):
-        for q in range(19):
-            t = q / 18; x = cx + sx * (-22 + 48 * t); y = 181 - up - (9 + up * .5) * math.sin(math.pi * (.2 + .62 * t))
-            f += lock(x - sx * 3, y + 4, x + sx * 10, y - 1 + 4 * t, 2 * sx, 7.4 - 3.4 * t, R.choice(['#24110c', '#3a1d14', '#54301f', '#3a1d14']))
-    # wry closed smile
-    f += ell(204, 276, 26, 6, '#6b2e1c', .4, 3) + path('M166 258 C182 262 190 259 200 261 C212 258 228 254 240 246 C234 266 216 273 200 273 C186 273 174 268 166 258Z', '#b1503c') + path('M178 267 C190 272 212 272 226 262 C218 274 190 278 178 267Z', '#d9775c', .8, 1)
-    f += line('M163 257 C182 264 192 260 200 262 C214 260 230 254 243 244', '#4a160f', 3.4) + line('M240 240 Q247 244 246 252', '#5a2415', 3, .7) + line('M184 284 Q200 289 216 283', '#7a3820', 2.4, .5, 1) + ell(197, 268, 10, 2, '#ffc9ae', .6, 1)
-    # hair at the brow
-    for x, y, z, g in ((140, 160, 14, 0), (160, 154, 13, 1), (180, 150, 12, 0), (224, 143, 11, 0), (244, 146, 11, 0), (266, 156, 12, 0)): f += curl(x, y, z, g, R.uniform(0, 6))
-    f += ell(200, 146, 84, 9, '#1a0906', .55, 6)
+    # ---- head: loose wavy hair in big shapes, a warm grown-up face
+    body, f = f, ''
+    HE = '#24110c'; H0, H1, HH = '#4a2618', '#7a4830', '#b98258'; G = '#c9bfc0'
+    hs = lambda c, *a: [(q, 3, .6) if c == HH else (q, 4.5, .8) for q in a]
+    f += clump('M124 140 C98 156 88 180 96 200 C80 214 82 240 96 250 C86 268 98 294 120 292 C130 304 150 300 154 286 L160 150Z', H0, H1, HE, hs(HH, 'M112 164 C98 184 116 200 104 220 C96 238 112 250 106 270', 'M126 176 C116 196 130 214 118 236 C112 254 126 266 122 284'), HH, 3)
+    f += clump('M276 140 C304 156 312 180 304 200 C320 214 318 240 304 250 C314 268 302 294 280 292 C270 304 250 300 246 286 L240 150Z', H0, H1, HE, hs(HH, 'M290 168 C304 186 286 202 298 222 C304 240 290 250 296 272', 'M276 200 C286 214 274 232 284 250'), HH, 3)
+    f += line('M118 168 C106 188 122 206 111 228 C104 246 119 258 114 278', G, 4, .75, 1)
+    face = 'M127 184 C123 220 128 250 149 274 C165 291 185 299 201 299 C217 299 237 291 253 274 C273 250 280 220 275 184 C266 104 136 104 127 184Z'
+    s = ell(280, 244, 28, 74, '#8a4428', .5, 14) + ell(200, 146, 88, 20, '#7a3a20', .55, 8) + ell(128, 222, 13, 46, '#ffdcae', .5, 8) + ell(200, 303, 56, 12, '#8e4a2c', .55, 8)
+    s += ell(151, 248, 20, 13, '#dc6648', .42, 8) + ell(251, 248, 20, 13, '#d85f42', .42, 8)
+    f += form(face, rad([(0, '#e9b083'), (.6, '#d69362'), (1, '#b9713f')], 192, 208, 106), s, E, 3)
+    # a few soft laugh lines, nothing carved
+    f += line('M176 246 Q167 252 164 260 M228 246 Q238 251 241 258', '#a35c38', 2.6, .5, 1) + line('M141 219 L134 215 M141 225 L133 226 M260 218 L267 214 M260 224 L268 225', '#8e4a2c', 2, .6)
+    f += ell(204, 243, 13, 6, '#a9623c', .55, 2) + line('M190 239 Q193 245 201 245 Q210 245 213 238', '#7a3a20', 2.8, .85) + ell(200, 231, 5.5, 4.5, '#ffe3c0', .65, 2)
+    f += eye(166, 213, 21, 17, '#6e4526', '#33150d', -1, 2, .95) + eye(236, 212, 21, 17.5, '#6e4526', '#33150d', 1, 2, .9)
+    f += brow(183, 187, 166, 178, 144, 189, 8, '#3a1d14') + brow(219, 183, 237, 167, 259, 182, 8, '#3a1d14')
+    # one-sided smile
+    f += path('M178 265 C190 270 212 271 229 260 C222 277 192 280 178 265Z', '#c4614c') + ell(204, 271, 10, 2.4, '#eb9a80', .7, 1) + line('M171 262 C186 269 214 269 235 256', '#6b2318', 3.2) + line('M234 251 Q239 255 237 260', '#8e4a2c', 2.6, .8)
+    # hair swept back from a side parting under the scarf
+    f += clump('M178 118 C166 146 146 154 136 172 C130 184 128 194 124 206 C114 188 114 160 124 136Z', H0, H1, HE, hs(HH, 'M164 134 C152 150 134 156 127 180'), HH) + line('M156 134 C146 146 130 154 123 172', G, 4, .7, 1)
+    f += clump('M172 118 C196 146 232 146 256 162 C268 172 274 186 278 204 C290 184 288 156 276 134Z', H0, H1, HE, hs(HH, 'M196 132 C224 144 256 146 274 176', 'M216 130 C240 138 264 142 278 164'), HH)
+    f += ell(200, 134, 84, 9, '#1a0906', .5, 6)
     # hoop
     f += ''.join(f'<circle cx="112" cy="{y}" r="13" fill="none" stroke="{c}" stroke-width="{w}"/>' for y, c, w in ((272, '#3c230c', 8), (272, '#e2a640', 5))) + line('M101 268 A12 12 0 0 1 110 260', '#fffbe0', 2.4)
     # netting needle, wound with twine, tucked behind the ear
     nd = form('M-9 -62 Q0 -84 9 -62 L9 50 L0 40 L-9 50Z', grad([(0, '#e8b67c'), (.5, '#b67a42'), (1, '#6e4222')], 0, 0, 1, 0), line('M-3 -60 V44', '#7a4c26', 1.2, .6) + line('M4 -50 V40', '#f6d3a0', 1.6, .7) + path('M-3 -58 Q0 -64 3 -58 V-24 H-3Z', '#3a2010'), '#3a2010', 3)
     nd += ''.join(line(f'M-10 {y} L10 {y+4}', c, 3.2) for y, c in ((-8, '#5fd0be'), (-3, '#8fe0d0'), (2, '#4fb8a8'), (7, '#8fe0d0'), (12, '#5fd0be')))
     f += f'<g transform="translate(300 156) rotate(26)">{nd}</g>'
+    head_, f = f, ''
     # headscarf: tails, dome with folds pulled to the knot, printed dots, stitched hem
     tg = lambda: grad([(0, '#7fe6d2'), (.5, '#36ab9b'), (1, '#17635c')], 0, 0, 1, 1); TE = '#0c3b37'
     f += form('M280 130 C312 108 342 116 350 138 C334 146 314 146 288 142Z', tg(), line('M286 136 Q314 122 344 134', '#0f4a45', 4, .5, 2) + line('M290 128 Q316 112 340 124', '#d8fff4', 3, .6, 1), TE, 3.4) + form('M282 138 C312 146 332 170 326 202 C306 194 288 172 278 146Z', tg(), line('M286 146 Q308 166 318 194', '#0f4a45', 4, .5, 2) + line('M296 146 Q316 164 322 184', '#d8fff4', 2.6, .5, 1), TE, 3.4)
@@ -235,6 +219,7 @@ def marnie():
     q += line('M106 150 C148 110 252 110 292 148', '#e4fff8', 1.8, .7, 0, 'stroke-dasharray="5 4"')
     f += form(dome, grad([(0, '#74e2cd'), (.5, '#33a797'), (1, '#1a6f67')], 0, 0, 1, 1), q, TE, 4, tex='wool')
     f += form('M272 128 C276 116 296 116 300 130 C304 146 292 156 282 152 C272 148 268 140 272 128Z', tg(), ell(281, 126, 6, 5, '#e4fff8', .8, 2) + line('M276 142 Q288 146 298 136', '#0c4540', 3, .5, 1), TE, 3.4)
+    f = body + f'<g transform="rotate(3 200 290)">{head_}<g transform="translate(200 28) scale(1.03 .9) translate(-200 -20)">{f}</g></g>'
     return wrap(back, f'<g transform="translate(16 6) scale(.92)">{f}</g>')
 A = {'who-pip': pip, 'who-pip-worried': lambda: pip(True), 'who-marnie': marnie}
 if __name__ == '__main__':
