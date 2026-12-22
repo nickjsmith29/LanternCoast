@@ -38,13 +38,16 @@ const tileXY = async (c, r) => { const g = await geom(); return [g.x + (c + 0.5)
 // build ring: tap a tile for real, then a ring button
 const ringTileOpen = (c, r) => page.evaluate(([c, r]) => !!App.ui.ring && App.ui.ring.c === c && App.ui.ring.r === r, [c, r]);
 const openRing = async (c, r) => { await page.evaluate(() => LCUI.closeRing()); const [px, py] = await tileXY(c, r); await page.mouse.click(px, py); await sleep(150); return ringTileOpen(c, r); };
-const ringBtn = async (type) => { const el = page.locator('#ring .rb[data-type="' + type + '"]'); const b = await el.boundingBox(); if (!b) return false; await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await sleep(150); return true; };
+const ringBtn = async (type) => { const el = page.locator('#ring .rb[data-type="' + type + '"]'); if (!await el.count()) return false; const b = await el.boundingBox(); if (!b) return false; await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await sleep(150); return true; };
 const openAnyRing = async () => {
   await page.evaluate(() => LCUI.closeRing());
   const t = await page.evaluate(() => { const G = App.G; let best = null; for (let r = 0; r < LC.ROWS; r++) for (let c = 0; c < LC.COLS; c++) if (!G.grid[r][c] && LC.TOWER_ORDER.some((t) => LC.hasTower(G, t) && LC.cellAllows(G, t, c, r))) { const d = Math.abs(c - 8) + Math.abs(r - 4); if (!best || d < best[2]) best = [c, r, d]; } return best; });
   return t && await openRing(t[0], t[1]);
 };
 const ringN = () => page.evaluate(() => document.querySelectorAll('#ring .rb').length);
+// the ring offers exactly tonight's towers that can stand on the tapped tile (poor or not)
+const ringFitsTile = () => page.evaluate(() => { const G = App.G, g = App.ui.ring; if (!g) return false; const want = LC.TOWER_ORDER.filter((t) => LC.hasTower(G, t) && LC.cellAllows(G, t, g.c, g.r)); return want.length > 0 && [...document.querySelectorAll('#ring .rb')].map((b) => b.getAttribute('data-type')).join() === want.join(); });
+const openRingFor = async (type) => { const t = await page.evaluate((type) => { for (let r = 0; r < LC.ROWS; r++) for (let c = 2; c < LC.COLS; c++) if (LC.cellAllows(App.G, type, c, r)) return [c, r]; return null; }, type); return t && await openRing(t[0], t[1]); };
 const click = async (sel) => { await page.locator(sel).scrollIntoViewIfNeeded().catch(() => {}); const b = await page.locator(sel).boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); };
 
 // layout checks
@@ -113,13 +116,13 @@ await shot(page, '07-after-wave1');
 // ---- Night 6: five towers (shop scrolls), lens unlocked, new tower hint
 await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3, 3: 2, 4: 3, 5: 1 }; LCS.data.seen['t-bell'] = false; LCUI.startRun('night', 6); });
 await sleep(500);
-check(await openAnyRing() && await ringN() === 5, 'night 6 ring has 5 towers');
+check(await openAnyRing() && await ringFitsTile(), 'night 6 ring shows only the towers that can go on that tile');
 check(await page.evaluate(() => { const q = document.getElementById('stage').getBoundingClientRect(); return [...document.querySelectorAll('#ring .rb')].every((c) => { const r = c.getBoundingClientRect(); return r.left >= q.left - 1 && r.right <= q.right + 1 && r.top >= q.top - 1 && r.bottom <= q.bottom + 1; }); }), 'ring buttons sit inside the board');
 check(await page.evaluate(() => document.getElementById('bubble').classList.contains('show')), 'new-tower hint bubble shown on its first night');
 await shot(page, '07c-night6-shop');
-check(await page.evaluate(() => document.querySelectorAll('#ring .nw').length === 1), 'the night\'s new tower is flagged NEW on its first run');
+check(await openRingFor('bell') && await page.evaluate(() => document.querySelectorAll('#ring .nw').length === 1), 'the night\'s new tower is flagged NEW on its first run');
 await page.evaluate(() => { LCS.data.campaign.won[6] = 1; LCUI.startRun('night', 6); }); await sleep(400);
-check(await openAnyRing() && await page.evaluate(() => document.querySelectorAll('#ring .nw').length === 0), 'no NEW flag on a night that was already won');
+check(await openRingFor('bell') && await page.evaluate(() => document.querySelectorAll('#ring .nw').length === 0), 'no NEW flag on a night that was already won');
 await page.evaluate(() => { delete LCS.data.campaign.won[6]; LCUI.startRun('night', 6); }); await sleep(400);
 await page.evaluate(() => { LCUI.hideBubble(); App.G.shells += 600; });
 check(await page.evaluate(() => !document.getElementById('b-bell').classList.contains('hide') && App.G.ab.bellOK && LC.bellReady(App.G)), 'Storm Bell button is shown and ready from Night 4 on');
@@ -132,7 +135,7 @@ await shot(page, '07b-bell');
 // ---- The Long Night: all nine towers, place each new kind through real clicks
 await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3, 3: 2, 4: 3, 5: 1, 6: 1, 7: 1, 8: 1, 9: 1, 10: 1, 11: 1 }; LCS.data.loadout = ['harpoon', 'mortar', 'lamppost', 'crabpot', 'tidemill', 'kelp']; LCUI.startRun('night', 12); App.G.shells = 2000; LCUI.hideBubble(); });
 await sleep(400);
-check(await openAnyRing() && await ringN() === 6, 'night 12 ring shows the six picked towers');
+check(await openAnyRing() && await ringFitsTile(), 'night 12 ring shows the picked towers that fit the tile');
 await shot(page, '07d-shop-two-rows');
 const placeVia = async (type, c, r) => {
   await openRing(c, r); if (!await ringBtn(type)) return false; await sleep(100);
@@ -164,13 +167,23 @@ await page.evaluate(() => { LCUI.showVillage(null); }); await sleep(300); await 
 
 // night select
 await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 2, 3: 3, 4: 1, 5: 2 }; LCUI.showNights(); }); await sleep(500);
-check(await page.evaluate(() => document.querySelectorAll('#overlay .nc').length) === 28, 'night select lists 28 nights on three coasts');
+check(await page.evaluate(() => document.querySelectorAll('#overlay .nc').length) === 28 && await page.evaluate(() => [...document.querySelectorAll('#overlay .ns-coast')].map((c) => c.querySelectorAll('.nc').length).join()) === '12,8,8', 'night select maps 28 nights on three coasts');
+check(await page.evaluate(() => document.querySelector('.ns-coast.on').dataset.c === '0' && document.getElementById('ns-name').textContent === 'Harbor Village' && /^Night 6:/.test(document.querySelector('#ns-card b').textContent) && !!document.getElementById('ns-play')), 'it opens on the coast with the next night, already selected with a Play button');
+check(await page.evaluate(() => { const ns = [...document.querySelectorAll('.ns-coast.on .nc')].map((e) => e.getBoundingClientRect()); return ns.every((a, i) => a.width >= 44 && a.height >= 44 && ns.every((b, j) => i >= j || Math.hypot(a.x - b.x, a.y - b.y) >= 46)); }), 'lanterns are at least 44px to tap and do not overlap');
 check(await page.evaluate(() => document.querySelectorAll('#overlay .nc.lock').length) === 22 && await page.evaluate(() => document.querySelectorAll('#overlay .nc.next').length) === 1, 'locked nights dimmed, one next night highlighted');
 await shot(page, '12-night-select');
 await page.evaluate(() => { document.querySelector('#overlay .nc[data-n="9"]').click(); }); await sleep(300);
-check(await page.evaluate(() => App.ui.overlayOpen && !!document.querySelector('.ns')), 'tapping a locked night does not start it');
-await page.evaluate(() => { document.querySelector('#overlay .nc[data-n="6"]').click(); }); await sleep(400);
-check(await page.evaluate(() => App.G.night === 6 && !App.ui.overlayOpen), 'tapping the next night starts it');
+await page.evaluate(() => { document.querySelector('#overlay .nc[data-n="9"]').click(); }); await sleep(300);
+check(await page.evaluate(() => App.ui.overlayOpen && !!document.querySelector('.ns') && !document.getElementById('ns-play') && /Win Night 8 first/.test(document.getElementById('ns-card').textContent)), 'tapping a locked night, even twice, says what to win first and does not start it');
+await page.evaluate(() => { document.querySelector('.ns-arrow.nxt').click(); }); await sleep(500);
+check(await page.evaluate(() => document.getElementById('ns-name').textContent === 'Kelp Cove' && /^Night 13:/.test(document.querySelector('#ns-card b').textContent) && document.querySelector('.ns-arrow.prev').classList.contains('home')), 'an unreached coast can be viewed, and the arrow back to the next night glows');
+await page.mouse.move(300, 200); await page.mouse.down(); await page.mouse.move(520, 205, { steps: 4 }); await page.mouse.up(); await sleep(500);
+check(await page.evaluate(() => document.getElementById('ns-name').textContent === 'Harbor Village' && App.ui.overlayOpen), 'swiping moves between coasts without starting a night');
+await page.evaluate(() => { document.querySelector('#overlay .nc[data-n="2"]').click(); }); await sleep(200);
+check(await page.evaluate(() => App.ui.overlayOpen && /^Night 2:/.test(document.querySelector('#ns-card b').textContent)), 'the first tap on another night only selects it');
+await page.evaluate(() => { document.querySelector('#overlay .nc[data-n="6"]').click(); }); await sleep(200);
+await page.evaluate(() => { document.getElementById('ns-play').click(); }); await sleep(400);
+check(await page.evaluate(() => App.G.night === 6 && !App.ui.overlayOpen), 'Play starts the selected night');
 
 // Keeper's Log
 await page.evaluate(() => { LCS.data.campaign.log.enemies = { wisp: true, puff: true, crawler: true }; LCUI.showLog(null); }); await sleep(400);
@@ -215,13 +228,13 @@ await page.reload(); await page.waitForFunction(() => window.App && window.App.G
 check(await page.evaluate(() => !!document.querySelector('#overlay .ns')), 'a returning player lands on the night select');
 check(await page.evaluate(() => document.querySelectorAll('#overlay .nc.lock').length) === 15 && await page.evaluate(() => LCS.data.campaign.won[12] === 2), 'old save with a win: the harbor nights open and Kelp Cove next, Long Night keeps its stars');
 await shot(page, '20-night-select-old-save');
-check(await page.evaluate(() => /12 of 28 boats home/.test(document.querySelector('.ns-top').textContent) && document.querySelector('.nc.next .nsb').textContent === LCStory.before(13)), 'old migrated save: 12 boats already home, and the next card carries its story line');
+check(await page.evaluate(() => /12 of 28 boats are home/.test(document.querySelector('.ns-top').textContent) && document.querySelector('#ns-card .nsb').textContent === LCStory.before(13)), 'old migrated save: 12 boats already home, and the next card carries its story line');
 await page.evaluate(() => LCUI.showLog(null));
 check(await page.evaluate(() => !document.querySelector('.lc[data-i="oldfog"]').classList.contains('unk')), 'old save with Night 12 won has the Old Fog in the log');
 await page.evaluate(() => LCUI.showNights());
-await page.evaluate(() => { document.querySelector('#overlay .nc[data-n="12"]').click(); }); await sleep(400);
+await page.evaluate(() => { document.querySelector('#overlay .nc[data-n="12"]').click(); document.getElementById('ns-play').click(); }); await sleep(400);
 await page.evaluate(() => { const b = document.getElementById('lo-go'); if (b) b.click(); }); await sleep(300);
-check(await page.evaluate(() => App.G.night === 12) && await openAnyRing() && await ringN() === 6, 'old save can play The Long Night with a six-tower pick');
+check(await page.evaluate(() => App.G.night === 12 && App.G.towerSet.length === 6) && await openAnyRing() && await ringFitsTile(), 'old save can play The Long Night with a six-tower pick');
 
 // ---- Phase 0: analytics events, save format, save code, iOS tip
 check(await page.evaluate(() => LCS.data.v === 2 && /^[0-9a-f]{24}$/.test(LCS.data.installId)), 'old save migrated to format 2 with an install id');
@@ -328,7 +341,7 @@ await shot(page, '24-results-share');
 const winNight = (n, won) => page.evaluate(([n, won]) => { LCS.data.campaign.won = won; LCUI.startRun('night', n, { loadout: ['harpoon', 'mortar', 'net', 'bell', 'lamppost', 'kelp'] }); const G = App.G; G.wavesCleared = G.total; G.wave = G.total; G.lives = 20; G.phase = 'victory'; LCUI.showResults(); return document.querySelector('.modal.res').textContent; }, [n, won]);
 const upTo = (k) => Object.fromEntries(Array.from({ length: k }, (_, i) => [i + 1, 1]));
 await page.evaluate((w) => { LCS.data.campaign.won = w; LCUI.showNights(); }, upTo(4));
-check(await page.evaluate(() => document.querySelector('.ns-top .boats').textContent.endsWith('\u2605 \u00B7 4 of 28 boats home') && document.querySelector('.nc.next .nsb').textContent === LCStory.before(5) && document.querySelector('.nc[data-n="6"] .nsb').textContent === LC.NIGHTS[6].sub), 'night select shows the boat tally, and the story line on the next night only');
+check(await page.evaluate(() => { const nsb = () => document.querySelector('#ns-card .nsb').textContent, a = document.querySelector('.ns-top .boats').textContent === '4 of 28 boats are home' && nsb() === LCStory.before(5); document.querySelector('.nc[data-n="6"]').click(); return a && nsb().startsWith(LC.NIGHTS[6].sub) && nsb() !== LCStory.before(6); }), 'night select shows the boat tally, and the story line on the next night only');
 let txt = await winNight(5, upTo(4));
 const first = await page.evaluate(() => LCStory.after(5));
 check(txt.includes(first) && txt.includes('5 of 28 boats home') && !txt.includes('lanterns burn'), 'a first win tells that boat coming home, with the tally counting it');
@@ -345,7 +358,7 @@ txt = await winNight(28, upTo(27));
 check(await page.evaluate((t) => t.includes(LCStory.after(28)) && t.includes(LCStory.ENDING) && t.includes('28 of 28 boats home'), txt), 'Night 28 shows the ending with all boats home');
 await page.evaluate(() => { LCS.data.campaign.won = {}; LCS.data.tutorialDone = false; LCUI.startRun('night', 1); App.ui.placing = 'harpoon'; LCUI.tryPlace(11, 5); });
 await page.waitForFunction(() => document.getElementById('bubble').classList.contains('show'), null, { timeout: 8000 });
-check(await page.evaluate(() => /press play/i.test(document.getElementById('bubble-t').textContent)), 'a tower built during the story line skips on to the play tip');
+check(await page.evaluate(() => /Tap Start and the fog will come/.test(document.getElementById('bubble-t').textContent)), 'a tower built during the story line skips on to the play tip');
 
 // ---- core fun: preview chip and early call
 await page.evaluate(() => { LCS.data.seen = {}; LCUI.startRun('night', 7, { quiet: true }); LCUI.closeOverlay(); LCUI.hideBubble(); });
@@ -547,9 +560,9 @@ check(errors.length === 0, 'no console/page errors' + (errors.length ? ': ' + er
 {
   await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3, 3: 3, 4: 3 }; LCS.data.stormWon = {}; LCUI.showNights(); });
   await sleep(300);
-  const chips = await page.evaluate(() => document.querySelectorAll('#overlay .stm').length);
-  check(chips === 4, 'every won night shows a Storm chip (' + chips + ')');
-  await page.evaluate(() => { document.querySelector('#overlay .stm[data-n="2"]').click(); });
+  const chips = await page.evaluate(() => [1, 2, 3, 4, 5].filter((n) => { document.querySelector('.nc[data-n="' + n + '"]').click(); return !!document.querySelector('#ns-card .stm[data-n="' + n + '"]'); }).join());
+  check(chips === '1,2,3,4', 'every three-star night offers Storm when selected (' + chips + ')');
+  await page.evaluate(() => { document.querySelector('.nc[data-n="2"]').click(); document.querySelector('#overlay .stm[data-n="2"]').click(); });
   await sleep(300);
   const sg = await page.evaluate(() => ({ storm: App.G.storm, night: App.G.night, lives: App.G.lives, rule: Object.keys(App.G.rules).join(',') }));
   check(sg.storm && sg.night === 2 && sg.lives === 15 && sg.rule === 'bounty', 'Storm Night 2 starts with 15 lives and its one restriction (' + JSON.stringify(sg) + ')');
@@ -610,7 +623,7 @@ await page.evaluate(() => { LCUI.startRun('night', 1); });
     await page.setViewportSize({ width: w, height: h }); await sleep(150);
     let bad = [];
     for (let n = 8; n <= 28; n++) {
-      const r = await page.evaluate((n) => { LCS.data.campaign.won = {}; for (let i = 1; i < n; i++) LCS.data.campaign.won[i] = 3; LCS.data.loadout = null; window.__sr.call(LCUI, 'night', n); const g = document.getElementById('lo-go'); if (!g) return { none: 1 }; const r = g.getBoundingClientRect(); return { chips: document.querySelectorAll('.lofog .pvi').length, bottom: r.bottom, top: r.top, h: innerHeight, tide: /Tide turns|No tide tonight/.test(document.querySelector('.lofog') ? document.querySelector('.lofog').textContent : '') }; }, n);
+      const r = await page.evaluate((n) => { LCS.data.campaign.won = {}; for (let i = 1; i < n; i++) LCS.data.campaign.won[i] = 3; LCS.data.loadout = null; window.__sr.call(LCUI, 'night', n); const g = document.getElementById('lo-go'); if (!g) return { none: 1 }; const r = g.getBoundingClientRect(); return { chips: document.querySelectorAll('.lofog .pvi').length, bottom: r.bottom, top: r.top, h: innerHeight, tide: /The tide turns [^.]* tonight|The tide doesn.t turn tonight/.test(document.querySelector('.lofog') ? document.querySelector('.lofog').textContent : '') }; }, n);
       if (r.none || !r.chips || !r.tide || r.bottom > r.h + 0.5 || r.top < 0) bad.push(n + ':' + JSON.stringify(r));
       await page.evaluate(() => { const o = document.getElementById('overlay'); LCUI.closeOverlay && LCUI.closeOverlay(); });
     }
@@ -648,7 +661,36 @@ await page.evaluate(() => { LCUI.startRun('night', 1); });
   const bk = await page.evaluate(() => { LCUI.startRun('night', 8, { quiet: true }); LCUI.closeOverlay(); const G = App.G; G.wave = 2; G.phase = 'wave'; G.banks.push({ x: 4, y: 4, r: 1, until: 99 }); G.lives = 0; G.phase = 'defeat'; return 1; });
   void bk;
   const goal = await page.evaluate(() => { LCUI.startRun('night', 2, { quiet: true }); LCUI.closeOverlay(); const G = App.G; const a = LC.goalAlive(G); G.lives -= 1; return [a, LC.goalAlive(G)]; });
-  check(goal[0] === true && goal[1] === false, 'the goal line dims once a life is lost');
+  check(goal[0] === true && goal[1] === false, 'the goal is lost once a life is lost');
+}
+
+// ---- star goal, named ring, rule card, endless results
+{
+  await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3, 3: 3, 4: 3 }; LCUI.startRun('night', 5); LCUI.messagesReset(); LCUI.hideBubble(); }); await sleep(300);
+  const star = () => page.evaluate(() => ({ full: getComputedStyle(document.getElementById('pvg')).visibility === 'visible', star: !document.getElementById('pvstar').hidden, lost: document.getElementById('pvstar').classList.contains('lost') }));
+  let s = await star();
+  check(s.full && !s.star, 'before wave 1 the whole third-star sentence shows (' + JSON.stringify(s) + ')');
+  await page.evaluate(() => { const G = App.G; G.shells = 400; App.ui.placing = 'harpoon'; LCUI.tryPlace(11, 5); App.ui.placing = null; LCUI.callWave(); }); await sleep(300);
+  s = await star();
+  check(!s.full && s.star && !s.lost, 'at wave 1 it folds into a star (' + JSON.stringify(s) + ')');
+  const before = await page.evaluate(() => { LCUI.messagesReset(); return App.G.ab.charges; });
+  await click('#pvstar'); await sleep(200);
+  check(await page.evaluate((b) => /^For your third star: win/.test(document.querySelector('#tops .pill').textContent) && App.G.ab.charges === b && !App.ui.ring, before), 'tapping the star says the goal, and casts and builds nothing');
+  await page.evaluate(() => { LCUI.messagesReset(); App.G.lives -= 1; }); await sleep(200);
+  await click('#pvstar'); await sleep(200);
+  check((await star()).lost && await page.evaluate(() => /missed the third star/.test(document.querySelector('#tops .pill').textContent)), 'a lost goal dims the star and says so kindly');
+  await page.evaluate(() => { LCUI.messagesReset(); LCUI.startRun('endless'); }); await sleep(200);
+  check(await openRingFor('tidemill') && await ringN() === 6 && await page.evaluate(() => [...document.querySelectorAll('#ring .rn')].every((e) => e.textContent && parseFloat(getComputedStyle(e).fontSize) >= 10.5)), 'every ring button names its tower');
+  check(await page.evaluate(() => { const bs = [...document.querySelectorAll('#ring .rb')].map((b) => { const a = b.getBoundingClientRect(), t = b.querySelector('.rt').getBoundingClientRect(); return [Math.min(a.left, t.left), a.top, Math.max(a.right, t.right), t.bottom]; }); return bs.every((a, i) => bs.every((b, j) => i >= j || a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1])); }), 'ring buttons and their names never overlap');
+  await page.evaluate(() => { const g = App.ui.ring; App.G.tide = 'high'; App.G.shells += 1; void g; }); await sleep(200);
+  check(await page.evaluate(() => !App.ui.ring) || await ringFitsTile(), 'an open ring follows the tide');
+  await page.evaluate(() => { LCUI.closeRing(); LCUI.startRun('weekly'); }); await sleep(300);
+  check(await page.evaluate(() => !document.getElementById('rules').hidden && document.querySelectorAll('#rules .rr1').length === 3 && /This week's twists/.test(document.getElementById('rules').textContent)), 'Weekly Tide lists its three rules on a card');
+  await click('#rules'); await sleep(100);
+  check(await page.evaluate(() => document.getElementById('rules').hidden && !App.ui.ring), 'tapping the rule card only closes it');
+  await page.evaluate(() => { LCS.data.endlessBest = 4; LCUI.startRun('endless'); const G = App.G; G.wavesCleared = 1; G.lives = 0; G.phase = 'defeat'; LCUI.showResults(); });
+  const res = await page.evaluate(() => document.querySelector('.modal.res').textContent);
+  check(/Waves survived1/.test(res) && /held out for 1 wave\./.test(res) && !/9999|Best stars|unlock/.test(res), 'Endless results count waves survived, with no stars or unlock goal');
 }
 
 // ---- Slack water never adds a tide turn and never raises the offer count (Nights 4 to 28, every wave it could be picked)
@@ -689,6 +731,33 @@ await page.evaluate(() => { LCUI.startRun('night', 1); });
   }
   await win(28); await sleep(500);
   check(await loaded('#overlay .tale img.face') && await page.evaluate(() => document.querySelector('#overlay .tale img.face').src === LCArt.src('who-nan')), 'Night 28 shows Nan home at last');
+}
+
+// ---- leaving a run takes intent: the map opened from the pause menu resumes it, and anything else asks once first
+{
+  const play = () => page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3, 3: 3, 4: 3, 5: 1 }; LCUI.startRun('night', 5); LC.startWave(App.G); window.__g = App.G; });
+  const toMap = async () => { await click('#b-pause'); await sleep(350); await click('#o-nights'); await sleep(400); };
+  const same = () => page.evaluate(() => App.G === window.__g);
+  const back = () => page.evaluate(() => App.G === window.__g && !App.ui.overlayOpen && !App.ui.paused);
+  const tap = async (sel) => { await click(sel); await sleep(300); };
+  const said = () => page.evaluate(() => { const m = document.getElementById('ns-msg'); return !!m && m.classList.contains('show') && m.textContent === 'Tap again to leave tonight\'s run'; });
+  await play(); await toMap();
+  check(await page.evaluate(() => /^Night 5:/.test(document.querySelector('#ns-card b').textContent)), 'the map opens on the paused night, even with a later night to play');
+  check(await page.evaluate(() => document.getElementById('ns-play').textContent === 'Resume' && !!document.getElementById('ns-over')), 'the paused night\'s card offers Resume and Start over');
+  await tap('#ns-play'); check(await back(), 'Resume returns to the same run, unpaused');
+  await toMap(); await tap('.nc[data-n="5"]'); check(await back(), 'tapping the selected lantern of the paused night resumes it');
+  await toMap(); await tap('#ns-over'); check(await same() && await said(), 'Start over asks once first'); await tap('#ns-over');
+  check(await page.evaluate(() => App.G !== window.__g && App.G.night === 5 && App.G.wave === 0), 'the second tap starts the night over');
+  for (const [first, second, what] of [['.nc[data-n="3"]', '#ns-play', 'another night\'s Play'], ['.nc[data-n="3"]', '.nc[data-n="3"]', 'another night\'s lantern'], [null, '#m-daily', 'the Daily Tide'], [null, '#m-weekly', 'the Weekly Tide']]) {
+    await play(); await toMap(); if (first) await tap(first); await tap(second);
+    check(await same() && await said(), what + ' asks before leaving a run'); await tap(second);
+    check(await page.evaluate(() => App.G !== window.__g || !!document.getElementById('lo-go')), what + ' starts on the second tap');
+    await page.evaluate(() => LCUI.closeOverlay());
+  }
+  await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3, 3: 3, 4: 3 }; LCUI.startRun('night', 5); window.__g = App.G; });
+  await toMap(); await tap('.nc[data-n="3"]'); await tap('#ns-play');
+  check(await page.evaluate(() => App.G !== window.__g && App.G.night === 3), 'with no wave called yet, another night starts at once');
+  check(await page.evaluate(() => { LCS.data.campaign.won = { 1: 3 }; LCS.data.normalWins = 0; LCUI.showNights(); document.querySelector('.nc[data-n="1"]').click(); return !document.querySelector('#ns-card .stm'); }), 'no Storm button on a card while Storm Tide is locked');
 }
 
 await browser.close();

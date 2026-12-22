@@ -35,7 +35,12 @@
     st.setProperty('--insl', Math.max(0, Math.round(ins.rawL * 0.72) - ins.l) + 'px'); st.setProperty('--insr', Math.max(0, Math.round(ins.rawR * 0.72) - ins.r) + 'px'); // the rest of the notch inset: menus keep their buttons clear of the Dynamic Island
     st.setProperty('--oy', Math.max(0, Math.floor((vh - fit.bh) / 2)) + 'px');
     $('stage').style.width = fit.bw + 'px'; $('stage').style.height = fit.bh + 'px';
-    LCR.resize(T, root.devicePixelRatio || 1);
+    // the space around #app: the overlay covers the whole screen and pads its content back into the app's box
+    var box = app.getBoundingClientRect();
+    st.setProperty('--appl', box.left + 'px'); st.setProperty('--appr', Math.max(0, root.innerWidth - box.right) + 'px');
+    st.setProperty('--appt', box.top + 'px'); st.setProperty('--appb', Math.max(0, root.innerHeight - box.bottom) + 'px');
+    var at = $('stage').getBoundingClientRect(); // the painted coast fills the screen around the board's box
+    LCR.resize(T, root.devicePixelRatio || 1, { w: root.innerWidth, h: root.innerHeight, ox: at.left, oy: at.top });
     checkOrientation();
   }
 
@@ -67,7 +72,7 @@
       if (n === 8) acc = 0;
     }
     LCA.setIntensity(G.phase === 'wave' && !ui.overlayOpen ? 1 : 0);
-    LCR.draw(G, ui, now);
+    if (!ui.covered) LCR.draw(G, ui, now); // a full-screen menu hides the board: don't paint it (nor build its terrain at start-up)
     UI.updateHud(G);
     root.requestAnimationFrame(frame);
   }

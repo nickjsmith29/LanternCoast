@@ -149,8 +149,8 @@
   var TOWER_DEFS = {
     harpoon: {
       name: 'Harpoon', cost: 50, water: false,
-      desc: 'Fast shots at one enemy',
-      blurb: 'Fires fast, accurate shots at whatever is in front',
+      desc: 'Fires quickly at one target at a time.',
+      blurb: 'It fires quick, accurate shots at whatever is in front',
       tip: 'A good all-rounder. Puffs shrug off some of the damage, but the level 3 Lance goes straight through armor.',
       levels: [
         { dmg: 14, rate: 1.4, range: 2.6 },
@@ -161,43 +161,43 @@
     },
     net: {
       name: 'Net', cost: 60, water: false,
-      desc: 'Slows a whole group',
-      blurb: 'Slows a whole group, giving your other towers more time to hit them',
+      desc: 'Slows down a whole group at once.',
+      blurb: 'It slows a whole group, so your other towers get more time to hit them',
       tip: 'Great against bunched-up Puffs and Wisps. Armor doesn\'t help against a net.',
       levels: [
         { dmg: 4, rate: 0.8, range: 2.2, splash: 0.8, slow: 0.45, slowT: 1.6 },
         { dmg: 4, rate: 0.8, range: 2.2, splash: 1.0, slow: 0.55, slowT: 2.0, cost: 60 },
-        { dmg: 10, rate: 0.8, range: 2.6, splash: 1.0, slow: 0.70, slowT: 2.0, cost: 100, name: 'Weighted Net', bd: 'Slows fog by 70%' }
+        { dmg: 10, rate: 0.8, range: 2.6, splash: 1.0, slow: 0.70, slowT: 2.0, cost: 100, name: 'Weighted Net', bd: 'A heavy net that drags fog almost to a stop' }
       ],
-      alt: { dmg: 22, rate: 0.8, range: 2.6, splash: 1.0, slow: 0.45, slowT: 2.0, cost: 100, name: 'Barbed Net', bd: '22 damage a throw, and slows fog by 45%' }
+      alt: { dmg: 22, rate: 0.8, range: 2.6, splash: 1.0, slow: 0.45, slowT: 2.0, cost: 100, name: 'Barbed Net', bd: 'It hurts much more, but slows a bit less' }
     },
     mortar: {
       name: 'Mortar', cost: 100, water: false,
-      desc: 'Slow to fire, big blast',
-      blurb: 'Big blasts that hit everything nearby and crack open armor and shells',
+      desc: 'It\'s slow to fire, but the blast is big.',
+      blurb: 'Its big blasts hit everything nearby and crack open armor and shells',
       tip: 'Best against crowds, Crawlers and Shellbacks. Wisps are too quick for it and take only half damage.',
       levels: [
         { dmg: 35, rate: 0.45, range: 3.6, minRange: 1.0, splash: 1.1 },
         { dmg: 60, rate: 0.45, range: 3.6, minRange: 1.0, splash: 1.1, cost: 90 },
         { dmg: 95, rate: 0.45, range: 3.6, minRange: 1.0, splash: 1.8, cost: 150, name: 'Big Shell', bd: 'A much wider blast' }
       ],
-      alt: { dmg: 40, rate: 1.3, range: 3.6, minRange: 1.0, splash: 1.1, cost: 150, name: 'Cluster Shells', bd: 'Fires three smaller shells, great against crowds' }
+      alt: { dmg: 40, rate: 1.3, range: 3.6, minRange: 1.0, splash: 1.1, cost: 150, name: 'Cluster Shells', bd: 'It fires smaller shells much more often' }
     },
     bell: {
       name: 'Bell Buoy', cost: 85, water: true,
-      desc: 'Hits all nearby fog and reveals Snuffers',
-      blurb: 'Floats on the water, hits all the fog around it and reveals hidden Snuffers',
+      desc: 'Hits all the fog nearby and finds Snuffers.',
+      blurb: 'It floats on the water, hits all the fog around it and reveals hidden Snuffers',
       tip: 'Place it in shallow water beside the sea lane. It catches Snuffers while your Burst recharges.',
       levels: [
         { dmg: 30, pulse: 1.1, range: 1.8 },
         { dmg: 46, pulse: 1.1, range: 2.0, cost: 80 },
-        { dmg: 68, pulse: 1.1, range: 2.0, cost: 130, stun: 0.6, name: 'Thunder Bell', bd: 'Rings hard enough to stun fog for 0.6 s' }
+        { dmg: 68, pulse: 1.1, range: 2.0, cost: 130, stun: 0.6, name: 'Thunder Bell', bd: 'It rings hard enough to stun fog for a moment' }
       ],
-      alt: { dmg: 38, pulse: 0.7, range: 2.2, cost: 130, name: 'Tolling Bell', bd: 'Rings every 0.7 s and keeps Snuffers in the light' }
+      alt: { dmg: 38, pulse: 0.7, range: 2.2, cost: 130, name: 'Tolling Bell', bd: 'It rings more often and keeps Snuffers lit up' }
     },
     lamppost: {
       name: 'Lamp Post', cost: 70, place: 'land', support: true,
-      desc: 'Nearby towers fire faster, stay lit and see hidden fog',
+      desc: 'Helps nearby towers fire faster and spot fog.',
       blurb: 'Towers near it fire 20% faster, and Snuffers can\'t hide from them or put them out. It doesn\'t attack',
       tip: 'Build your best towers around it. Each upgrade makes them fire even faster.',
       levels: [
@@ -209,8 +209,8 @@
     },
     foghorn: {
       name: 'Foghorn', cost: 120, place: 'land',
-      desc: 'Pushes fog back the way it came',
-      blurb: 'Pushes nearby fog back the way it came, giving your other towers more time',
+      desc: 'Pushes fog back the way it came.',
+      blurb: 'It pushes nearby fog back the way it came, so your other towers get more time',
       tip: 'Place it near your strongest towers. It can push the same enemy up to 3 times. Giants only slow down.',
       levels: [
         { dmg: 12, period: 3, range: 2.4, push: 2.6, bossSlow: 0.35 },
@@ -221,39 +221,39 @@
     },
     tidemill: {
       name: 'Tide Mill', cost: 60, place: 'sand', econ: true, maxPer: 2,
-      desc: 'Earns shells after every wave',
-      blurb: 'Earns you shells after every wave, but less while it\'s flooded at high tide',
+      desc: 'Earns you shells after every wave.',
+      blurb: 'It earns you shells after every wave, but less while it\'s flooded at high tide',
       tip: 'Build it early, on sand away from the fog\'s path. You can have two a night.',
       levels: [
         { range: 0, income: 30 },
         { range: 0, income: 45, cost: 55 },
-        { range: 0, income: 75, cost: 85, name: 'Grand Mill', bd: 'Earns the most shells' }
+        { range: 0, income: 75, cost: 85, name: 'Grand Mill', bd: 'It earns you the most shells' }
       ],
-      alt: { range: 2.0, income: 40, sluice: 0.3, cost: 85, name: 'Sluice', bd: 'Earns less, but slows nearby fog at high tide' }
+      alt: { range: 2.0, income: 40, sluice: 0.3, cost: 85, name: 'Sluice', bd: 'It earns less, but it helps you fight at high tide' }
     },
     kelp: {
       name: 'Kelp Snare', cost: 40, place: 'path',
-      desc: 'Goes on the fog\'s path and holds whatever steps in',
-      blurb: 'Goes right on the fog\'s path. When something steps in, it grabs the whole bunch and holds them still',
+      desc: 'Sits on the path and holds fog still.',
+      blurb: 'It goes right on the fog\'s path. When something steps in, it grabs the whole bunch and holds them still',
       tip: 'Put it where lots of your towers can reach. Snared fog takes 25% more damage. Giants only slow down.',
       levels: [
         { range: 0.5, snare: 3.5, recharge: 2.5, area: 1.3 },
         { range: 0.5, snare: 4.0, recharge: 2.5, area: 1.3, cost: 45 },
-        { range: 0.5, snare: 5.5, recharge: 2.2, area: 1.3, cost: 70, name: 'Deep Kelp', bd: 'Holds fog for 5.5 s' }
+        { range: 0.5, snare: 5.5, recharge: 2.2, area: 1.3, cost: 70, name: 'Deep Kelp', bd: 'It holds on to fog for longer' }
       ],
-      alt: { range: 0.5, snare: 4.0, recharge: 2.2, area: 1.3, sting: 30, cost: 70, name: 'Stinging Kelp', bd: 'Snared fog takes 30 damage a second' }
+      alt: { range: 0.5, snare: 4.0, recharge: 2.2, area: 1.3, sting: 30, cost: 70, name: 'Stinging Kelp', bd: 'It hurts whatever it\'s holding' }
     },
     crabpot: {
       name: 'Crab Pot', cost: 90, place: 'water', water: true,
-      desc: 'Grabs fog from the sea lane and crushes it',
-      blurb: 'Grabs fog from the sea lane, one at a time, and crushes it. Only works at high tide',
+      desc: 'Grabs fog from the sea lane and crushes it.',
+      blurb: 'It grabs fog from the sea lane, one at a time, and crushes it. It only works at high tide',
       tip: 'Build it beside the sea lane before the tide comes in. It does double damage to Shellback shells.',
       levels: [
         { dmg: 180, period: 1.9, range: 1.6 },
         { dmg: 290, period: 1.6, range: 1.6, cost: 80 },
-        { dmg: 430, period: 1.3, range: 1.7, cost: 120, name: 'King Crab', bd: 'One huge crush for 430 damage' }
+        { dmg: 430, period: 1.3, range: 1.7, cost: 120, name: 'King Crab', bd: 'One huge crab with one huge crush' }
       ],
-      alt: { dmg: 220, period: 0.65, range: 1.7, cost: 120, name: 'Twin Pots', bd: 'Grabs twice as often, for 220 damage each' }
+      alt: { dmg: 220, period: 0.65, range: 1.7, cost: 120, name: 'Twin Pots', bd: 'It grabs twice as often with a smaller crush' }
     }
   };
   // shop and unlock order
@@ -263,19 +263,19 @@
 
   var ENEMY_DEFS = {
     wisp: { name: 'Wisp', hp: 30, speed: 1.6, reward: 4, lives: 1, armor: 0, r: 0.3, size: 48, nimble: true,
-      desc: 'Small, quick and fragile. Comes in swarms.', tip: 'Use Harpoons and Nets. Mortars are too slow to hit them well.' },
+      desc: 'They\'re small, quick and fragile, and they come in swarms.', tip: 'Use Harpoons and Nets. Mortars are too slow to hit them well.' },
     puff: { name: 'Puff', hp: 110, speed: 0.75, reward: 9, lives: 2, armor: 0, r: 0.36, size: 48, fluffy: true,
-      desc: 'Slow, tough and fluffy. Costs 2 lives if it gets through.', tip: 'Harpoons sink into the fluff and do less damage. Use Nets, Mortars or a Burst.' },
+      desc: 'It\'s slow, tough and fluffy, and it costs you 2 lives if it gets through.', tip: 'Harpoons sink into the fluff and do less damage. Use Nets, Mortars or a Burst.' },
     crawler: { name: 'Crawler', hp: 60, speed: 1.1, reward: 7, lives: 1, armor: 6, r: 0.32, size: 48,
-      desc: 'Armored, so small hits barely scratch it.', tip: 'Mortars, Nets, your Burst and the Harpoon\'s level 3 Lance get through the armor.' },
+      desc: 'It wears armor, so small hits barely scratch it.', tip: 'Mortars, Nets, your Burst and the Harpoon\'s level 3 Lance get through the armor.' },
     snuffer: { name: 'Snuffer', hp: 45, speed: 1.3, reward: 8, lives: 1, armor: 0, r: 0.3, size: 48, hidden: true,
       desc: 'Hides in the dark, where towers can\'t see it, and snuffs out their lamps so they stop firing.', tip: 'Light it up with a Burst, a Bell Buoy or a Lamp Post.' },
     drifter: { name: 'Drifter', hp: 80, speed: 1.0, reward: 6, lives: 1, armor: 0, r: 0.34, size: 48, splits: 2,
-      desc: 'Pops into two Wisps.', tip: 'Have Nets or Bell Buoys ready to catch the Wisps.' },
+      desc: 'Pop one, and two Wisps come out.', tip: 'Have Nets or Bell Buoys ready to catch the Wisps.' },
     shellback: { name: 'Shellback', hp: 80, speed: 0.85, reward: 10, lives: 2, armor: 0, r: 0.36, size: 48, shell: 60,
       desc: 'Its shell takes the first 60 damage, and you can\'t slow it until the shell breaks.', tip: 'Mortars and Crab Pots do double damage to the shell. A Kelp Snare can still hold it.' },
     fogwhale: { name: 'Fog Whale', hp: 1500, speed: 0.45, reward: 80, lives: 10, armor: 2, r: 0.8, size: 128, boss: true,
-      desc: 'A giant. Costs 10 lives if it reaches the village.', tip: 'Hit it with every Burst you have. Nets, Foghorns and Kelp Snares slow it down.' }
+      desc: 'It\'s a giant, and it costs you 10 lives if it reaches the village.', tip: 'Hit it with every Burst you have. Nets, Foghorns and Kelp Snares slow it down.' }
     ,
     oldfog: { name: 'The Old Fog', hp: 4100, speed: 0.4, reward: 150, lives: 20, armor: 3, r: 0.95, size: 150, boss: true,
       desc: 'The fog that started it all. It changes as it weakens, and the tide turns mid-fight.', tip: 'Clear its fog banks with a Burst. The tide turns when it\'s down to half health, so be ready to move a tower.' }
@@ -314,7 +314,7 @@
         [['wisp', 10, 1.1]],
         [['wisp', 12, 1.0]],
         [['wisp', 15, 0.9]]] },
-    { n: 2, name: 'Puffs Drift In', sub: 'Slow, fluffy and hard to pop', towers: ['harpoon', 'net'], lens: false, tides: 'LLLLLL', shells: 130, hpGrow: 0.12, bonus: 1.0, cmul: 1.2,
+    { n: 2, name: 'Puffs Drift In', sub: 'Puffs are slow, fluffy and hard to pop', towers: ['harpoon', 'net'], lens: false, tides: 'LLLLLL', shells: 130, hpGrow: 0.12, bonus: 1.0, cmul: 1.2,
       newTower: 'net', newEnemy: 'puff',
       reward: { kind: 'tower', id: 'mortar' },
       waves: [null,
@@ -324,7 +324,7 @@
         [['wisp', 10, 0.9], ['puff', 4, 1.8]],
         [['wisp', 12, 0.8], ['puff', 5, 1.8]],
         [['wisp', 12, 0.8], ['puff', 6, 1.6]]] },
-    { n: 3, name: 'Armored Crawlers', sub: 'Shells that shrug off hits', towers: ['harpoon', 'net', 'mortar'], lens: false, tides: 'LLLLLL', shells: 130, hpGrow: 0.13, bonus: 1.0, cmul: 1.6,
+    { n: 3, name: 'Armored Crawlers', sub: 'Crawlers wear armor that shrugs off hits', towers: ['harpoon', 'net', 'mortar'], lens: false, tides: 'LLLLLL', shells: 130, hpGrow: 0.13, bonus: 1.0, cmul: 1.6,
       newTower: 'mortar', newEnemy: 'crawler',
       reward: { kind: 'mode', id: 'daily' },
       waves: [null,
@@ -334,7 +334,7 @@
         [['crawler', 5, 1.4], ['puff', 4, 1.9]],
         [['wisp', 12, 0.8], ['crawler', 6, 1.3], ['puff', 4, 1.8]],
         [['crawler', 8, 1.2], ['puff', 4, 1.8], ['wisp', 8, 0.7]]] },
-    { n: 4, name: 'First Tide', sub: 'The sea lane opens', towers: ['harpoon', 'net', 'mortar'], lens: true, tides: 'LLLHHHH', shells: 130, hpGrow: 0.14, bonus: 1.0, cmul: 1.3,
+    { n: 4, name: 'First Tide', sub: 'The tide comes in, and the sea lane opens', towers: ['harpoon', 'net', 'mortar'], lens: true, tides: 'LLLHHHH', shells: 130, hpGrow: 0.14, bonus: 1.0, cmul: 1.3,
       newTower: null, newEnemy: null,
       reward: { kind: 'lens' },
       waves: [null,
@@ -345,7 +345,7 @@
         [['puff', 6, 1.6], ['wisp', 10, 0.7]],
         [['crawler', 8, 1.2], ['puff', 4, 1.8]],
         [['wisp', 14, 0.6], ['puff', 5, 1.7], ['crawler', 3, 1.4]]] },
-    { n: 5, name: 'Snuffers in the Dark', sub: 'Fog you can\'t see', towers: ['harpoon', 'net', 'mortar', 'lamppost'], lens: true, tides: 'LLLHHLL', shells: 140, hpGrow: 0, hpGrow2: 0.0936, bonus: 1.0, cmul: 0.8, wm: [1, 1, 0.81, 0.5, 0.45, 1, 1],
+    { n: 5, name: 'Snuffers in the Dark', sub: 'Some of this fog hides where you can\'t see it', towers: ['harpoon', 'net', 'mortar', 'lamppost'], lens: true, tides: 'LLLHHLL', shells: 140, hpGrow: 0, hpGrow2: 0.0936, bonus: 1.0, cmul: 0.8, wm: [1, 1, 0.81, 0.5, 0.45, 1, 1],
       newTower: 'lamppost', newEnemy: 'snuffer', newFeature: 'lens',
       reward: { kind: 'tower', id: 'bell' },
       waves: [null,
@@ -356,7 +356,7 @@
         [['crawler', 6, 1.2], ['snuffer', 4, 1.3], ['puff', 3, 1.9]],
         [['wisp', 14, 0.6], ['snuffer', 5, 1.2], ['crawler', 4, 1.3]],
         [['puff', 6, 1.5], ['snuffer', 6, 1.1], ['crawler', 6, 1.1]]] },
-    { n: 6, name: 'Drifters', sub: 'Pop one, get two', towers: ['harpoon', 'net', 'mortar', 'lamppost', 'bell'], lens: true, tides: 'LLLHHHLL', shells: 150, hpGrow: 0.09, hpGrow2: 0.0346, bonus: 1.0, cmul: 0.7, wm: [1, 1, 1, 0.45, 0.45, 0.45, 1, 1],
+    { n: 6, name: 'Drifters', sub: 'Pop a Drifter and you get two Wisps', towers: ['harpoon', 'net', 'mortar', 'lamppost', 'bell'], lens: true, tides: 'LLLHHHLL', shells: 150, hpGrow: 0.09, hpGrow2: 0.0346, bonus: 1.0, cmul: 0.7, wm: [1, 1, 1, 0.45, 0.45, 0.45, 1, 1],
       newTower: 'bell', newEnemy: 'drifter',
       reward: { kind: 'tower', id: 'foghorn' },
       waves: [null,
@@ -368,7 +368,7 @@
         [['drifter', 7, 1.2], ['wisp', 10, 0.6]],
         [['drifter', 8, 1.1], ['crawler', 5, 1.2], ['snuffer', 4, 1.2]],
         [['drifter', 10, 1.0], ['puff', 5, 1.7], ['wisp', 8, 0.6]]] },
-    { n: 7, name: 'Busy Harbor', sub: 'A bit of everything', towers: ['harpoon', 'net', 'mortar', 'lamppost', 'bell', 'foghorn'], lens: true, tides: 'LLHHHLLL', shells: 160, hpGrow: 0.05, hpGrow2: 0.0717, bonus: 1.0, cmul: 0.9, wm: [1, 1, 0.45, 0.49, 0.45, 0.9, 1, 1],
+    { n: 7, name: 'Busy Harbor', sub: 'The harbor is busy with a bit of everything', towers: ['harpoon', 'net', 'mortar', 'lamppost', 'bell', 'foghorn'], lens: true, tides: 'LLHHHLLL', shells: 160, hpGrow: 0.05, hpGrow2: 0.0717, bonus: 1.0, cmul: 0.9, wm: [1, 1, 0.45, 0.49, 0.45, 0.9, 1, 1],
       newTower: 'foghorn', newEnemy: null,
       reward: { kind: 'tower', id: 'tidemill' },
       waves: [null,
@@ -392,7 +392,7 @@
         [['crawler', 10, 1.0], ['drifter', 6, 1.1]],
         [['puff', 8, 1.3], ['snuffer', 6, 1.0], ['wisp', 10, 0.5]],
         [['fogwhale', 1, 1], ['wisp', 10, 0.7], ['puff', 4, 1.6], ['snuffer', 4, 1.2]]] },
-    { n: 9, name: 'Shellbacks', sub: 'You can\'t slow what\'s in a shell', towers: ['harpoon', 'net', 'mortar', 'lamppost', 'bell', 'foghorn', 'tidemill', 'kelp'], lens: true, tides: 'LLHHHLLHH', shells: 170, hpGrow: 0.1, hpGrow2: 0.034, bonus: 1.0, cmul: 0.55, wm: [1, 1, 0.45, 0.76, 0.45, 0.81, 1, 1, 1],
+    { n: 9, name: 'Shellbacks', sub: 'You can\'t slow a Shellback until its shell breaks', towers: ['harpoon', 'net', 'mortar', 'lamppost', 'bell', 'foghorn', 'tidemill', 'kelp'], lens: true, tides: 'LLHHHLLHH', shells: 170, hpGrow: 0.1, hpGrow2: 0.034, bonus: 1.0, cmul: 0.55, wm: [1, 1, 0.45, 0.76, 0.45, 0.81, 1, 1, 1],
       newTower: 'kelp', newEnemy: 'shellback',
       reward: { kind: 'tower', id: 'crabpot' },
       waves: [null,
@@ -405,7 +405,7 @@
         [['shellback', 5, 1.4], ['puff', 6, 1.4], ['crawler', 6, 1.1]],
         [['shellback', 6, 1.3], ['drifter', 6, 1.1], ['snuffer', 5, 1.1]],
         [['shellback', 8, 1.2], ['crawler', 8, 1.0], ['puff', 5, 1.4]]] },
-    { n: 10, name: 'Spring Tide', sub: 'The tide turns every 2 waves', towers: ['harpoon', 'net', 'mortar', 'lamppost', 'bell', 'foghorn', 'tidemill', 'kelp', 'crabpot'], lens: true, tides: 'LLHHLLHHH', shells: 170, hpGrow: 0.08, hpGrow2: 0.047, bonus: 1.0, cmul: 1.0, wm: [0.45, 0.63, 0.45, 0.45, 0.91, 1, 1, 1, 1],
+    { n: 10, name: 'Spring Tide', sub: 'The tide turns every two waves', towers: ['harpoon', 'net', 'mortar', 'lamppost', 'bell', 'foghorn', 'tidemill', 'kelp', 'crabpot'], lens: true, tides: 'LLHHLLHHH', shells: 170, hpGrow: 0.08, hpGrow2: 0.047, bonus: 1.0, cmul: 1.0, wm: [0.45, 0.63, 0.45, 0.45, 0.91, 1, 1, 1, 1],
       newTower: 'crabpot', newEnemy: null,
       reward: { kind: 'lamp', id: 'moon' },
       waves: [null,
@@ -418,7 +418,7 @@
         [['drifter', 8, 1.0], ['puff', 6, 1.4], ['wisp', 12, 0.5]],
         [['shellback', 6, 1.2], ['snuffer', 6, 1.0], ['crawler', 8, 0.9]],
         [['puff', 8, 1.3], ['drifter', 8, 1.0], ['shellback', 6, 1.2], ['snuffer', 4, 1.0]]] },
-    { n: 11, name: 'Everything at Once', sub: 'Every kind of fog in one night', towers: ['harpoon', 'net', 'mortar', 'lamppost', 'bell', 'foghorn', 'tidemill', 'kelp', 'crabpot'], lens: true, tides: 'LLHHHLLLHH', shells: 180, hpGrow: 0.08, hpGrow2: 0.0307, bonus: 1.0, cmul: 0.55, wm: [1, 1, 0.45, 0.82, 0.74, 1, 1, 1, 1, 1],
+    { n: 11, name: 'Everything at Once', sub: 'Every kind of fog comes in one night', towers: ['harpoon', 'net', 'mortar', 'lamppost', 'bell', 'foghorn', 'tidemill', 'kelp', 'crabpot'], lens: true, tides: 'LLHHHLLLHH', shells: 180, hpGrow: 0.08, hpGrow2: 0.0307, bonus: 1.0, cmul: 0.55, wm: [1, 1, 0.45, 0.82, 0.74, 1, 1, 1, 1, 1],
       newTower: null, newEnemy: null,
       reward: { kind: 'node', id: 'k_bell' },
       waves: [null,
@@ -432,7 +432,7 @@
         [['shellback', 6, 1.2], ['puff', 8, 1.3], ['wisp', 14, 0.5]],
         [['crawler', 12, 0.8], ['snuffer', 8, 0.9], ['drifter', 8, 1.0], ['shellback', 4, 1.3]],
         [['fogwhale', 1, 1], ['shellback', 4, 1.4], ['drifter', 8, 1.0], ['snuffer', 6, 1.0], ['puff', 6, 1.4]]] },
-    { n: 12, name: 'The Long Night', sub: 'Fifteen waves, and everything you\'ve built', towers: ALL_TOWERS.slice(), lens: true, tides: null, shells: 130, hpGrow: 0.21, bonus: 1.0,
+    { n: 12, name: 'The Long Night', sub: 'You get fifteen waves and everything you\'ve built', towers: ALL_TOWERS.slice(), lens: true, tides: null, shells: 130, hpGrow: 0.21, bonus: 1.0,
       newTower: null, newEnemy: null, total: 15, classic: true, gapMul: 0.7,
       reward: { kind: 'storm' } }
   ];
@@ -445,11 +445,11 @@
     { kind: 'noBell' }, { kind: 'flawless' }, { kind: 'maxTowers', n: 10 }, { kind: 'noBell' }];
   NIGHTS.forEach(function (nt, i) { if (nt) nt.challenge = CHALLENGES[i]; });
   function challengeText(n) {
-    var c = NIGHTS[n] && NIGHTS[n].challenge, base = 'Win without losing a life', rw = ' or rewinding a wave', and = ', rewinding a wave or '; if (!c) return base + rw;
+    var c = NIGHTS[n] && NIGHTS[n].challenge, base = 'Win without losing a life or rewinding', and = ', and '; if (!c) return base;
     switch (c.kind) {
-      case 'maxTowers': return base + and + 'building more than ' + c.n + ' towers';
-      case 'noTower': return base + and + 'building a ' + TOWER_DEFS[c.type].name;
-      case 'noBell': return base + and + 'ringing the Storm Bell';
+      case 'maxTowers': return base + and + 'build ' + c.n + ' towers or fewer';
+      case 'noTower': return base + and + 'don\'t build a ' + TOWER_DEFS[c.type].name;
+      case 'noBell': return base + and + 'don\'t ring the Storm Bell';
     }
     return base;
   }
@@ -478,42 +478,42 @@
   NIGHTS.forEach(function (nt) { if (nt) nt.total = nt.total || (nt.waves.length - 1); });
 
   var DAILY_RULES = [
-    { id: 'spring', name: 'Spring Tide', desc: 'Tide turns every 2 waves' },
-    { id: 'thick', name: 'Thick Fog', desc: 'Extra Snuffers from wave 3' },
-    { id: 'swift', name: 'Swift Fog', desc: 'Fog moves 20% faster' },
-    { id: 'lean', name: 'Lean Harvest', desc: 'Start with 25% fewer shells' },
-    { id: 'bounty', name: 'Bountiful Sea', desc: 'Earn 30% more, but towers cost 20% more' },
+    { id: 'spring', name: 'Spring Tide', desc: 'The tide turns every two waves' },
+    { id: 'thick', name: 'Thick Fog', desc: 'Extra Snuffers show up from wave 3' },
+    { id: 'swift', name: 'Swift Fog', desc: 'The fog moves 20% faster' },
+    { id: 'lean', name: 'Lean Harvest', desc: 'You start with 25% fewer shells' },
+    { id: 'bounty', name: 'Bountiful Sea', desc: 'You earn 30% more, but towers cost 20% more' },
     { id: 'bright', name: 'Quick Lamp', desc: 'Your Burst recharges twice as fast' },
-    { id: 'heavy', name: 'Heavy Fog', desc: 'Fog is 25% tougher' },
-    { id: 'calm', name: 'Calm Night', desc: 'Earn 50% more after each wave' }
+    { id: 'heavy', name: 'Heavy Fog', desc: 'The fog is 25% tougher' },
+    { id: 'calm', name: 'Calm Night', desc: 'You earn 50% more after each wave' }
   ];
 
   // Village: rebuild a building with pearls, then set one of its two perks (changeable between nights)
   var UPGRADES = {
-    chapel: { name: 'Chapel', cost: 25, a: 'Bell Buoys cost 20% less', b: 'Storm Bell recharges 8 s faster' },
-    netloft: { name: 'Net Loft', cost: 15, a: '+30 starting shells', b: 'Move two towers per tide' },
-    lamp: { name: 'Lamplighters', cost: 20, a: 'Burst recharges 1 s faster', b: 'Lamp Posts give a 10% bigger boost' },
-    seawall: { name: 'Sea Wall', cost: 20, a: '+5 starting lives', b: 'Rewinding a wave gives 100 shells, not 50' },
+    chapel: { name: 'Chapel', cost: 25, a: 'Bell Buoys cost 20% less', b: 'Storm Bell recharges 8 seconds faster' },
+    netloft: { name: 'Net Loft', cost: 15, a: 'Start with 30 extra shells', b: 'Move two towers each tide' },
+    lamp: { name: 'Lamplighters', cost: 20, a: 'Burst recharges 1 second faster', b: 'Lamp Posts give a 10% bigger boost' },
+    seawall: { name: 'Sea Wall', cost: 20, a: 'Start with 5 extra lives', b: 'Rewinding a wave gives 100 shells, not 50' },
     shipwright: { name: 'Shipwright', cost: 30, a: 'Towers on docks and rocks reach 15% farther', b: 'Sell towers for 80% of their cost' }
   };
   // Keeper tree: permanent lighthouse upgrades bought with pearls, free respec
   var KEEPER_TREE = [
     { id: 'k_flash3', name: 'Third charge', cost: 60, desc: 'Hold 3 Bursts instead of 2' },
-    { id: 'k_recharge', name: 'Quick lamp', cost: 50, desc: 'Your Burst recharges 3 s faster' },
+    { id: 'k_recharge', name: 'Quick lamp', cost: 50, desc: 'Your Burst recharges 3 seconds faster' },
     { id: 'k_cone', name: 'Wide lens', cost: 40, desc: 'Your Burst covers a wider area' },
-    { id: 'k_burn', name: 'Long glow', cost: 50, desc: 'Hidden fog stays lit for 6 s' },
+    { id: 'k_burn', name: 'Long glow', cost: 50, desc: 'Hidden fog stays lit for 6 seconds' },
     { id: 'k_lens', name: 'Hot lens', cost: 50, desc: 'Your Burst hits 30% harder' },
-    { id: 'k_bell', name: 'Light clapper', cost: 60, desc: 'The Storm Bell recharges in 35 s' },
-    { id: 'k_stun', name: 'Heavy bell', cost: 40, desc: 'The Storm Bell stuns for 3.5 s' },
-    { id: 'k_keeper', name: 'Steady hand', cost: 40, desc: 'Auto-Burst (in the menu) hits at 60% power, up from 40%' }
+    { id: 'k_bell', name: 'Light clapper', cost: 60, desc: 'The Storm Bell recharges in 35 seconds' },
+    { id: 'k_stun', name: 'Heavy bell', cost: 40, desc: 'The Storm Bell stuns for 3.5 seconds' },
+    { id: 'k_keeper', name: 'Steady hand', cost: 40, desc: 'When Auto-Burst is on, it hits at 60% power instead of 40%' }
   ];
 
 
   // Lighthouse Lens tiers, bought in order with shells (cost x G.costMul)
   var LENS = [
-    { name: 'Lens I', cost: 90, dps: 12, half: 13, cool: 1.4, desc: 'Beam 12 hp/s, cools 40% faster' },
-    { name: 'Clockwork Keeper', cost: 160, dps: 12, half: 16, cool: 1.4, auto: true, autoPower: 0.6, desc: 'Wider cone (16 deg) and an auto beam when you let go: hunts the lead and hidden fog at 60% power' },
-    { name: 'Master Lens', cost: 300, dps: 16, half: 19, cool: 1.4, auto: true, autoPower: 0.8, desc: 'Cone 19 deg, beam 16 hp/s, auto beam at 80% power' }
+    { name: 'Lens I', cost: 90, dps: 12, half: 13, cool: 1.4, desc: 'The beam does 12 damage a second and cools 40% faster' },
+    { name: 'Clockwork Keeper', cost: 160, dps: 12, half: 16, cool: 1.4, auto: true, autoPower: 0.6, desc: 'A wider beam that keeps hunting at 60% power when you let go' },
+    { name: 'Master Lens', cost: 300, dps: 16, half: 19, cool: 1.4, auto: true, autoPower: 0.8, desc: 'An even wider, stronger beam that hunts at 80% power' }
   ];
   var BEAM_BASE = { dps: 8, half: 13 };
   // Storm Tide: fog HP multiplier starts at base and climbs per wave after STORM.from; fog moves a little faster
@@ -567,22 +567,22 @@
   }
   var NEW_NIGHTS = [
     // [n, map, name, sub, tides, mix, boss, cmul, hpGrow, hpGrow2, shells, pearls]
-    [13, 'kelp', 'Low Tide Landing', 'Kelp Cove: a new coast, a new lighthouse', 'LLLLLLL', ['wisp', 'puff', 'crawler'], false, 0.95, 0.10, 0.02, 160, 30],
+    [13, 'kelp', 'Low Tide Landing', 'Welcome to Kelp Cove, with a new lighthouse to guard', 'LLLLLLL', ['wisp', 'puff', 'crawler'], false, 0.95, 0.10, 0.02, 160, 30],
     [14, 'kelp', 'Two Doors', 'The fog switches sides every two waves', 'LLHHLLHH', ['wisp', 'crawler', 'puff', 'drifter'], false, 0.8, 0.10, 0.025, 160, 30],
     [15, 'kelp', 'Deep Shallows', 'High tide stays in, so use the water', 'LLHHHHHH', ['puff', 'drifter', 'wisp', 'shellback'], false, 0.8, 0.10, 0.025, 165, 30],
-    [16, 'kelp', 'Lights Out', 'Snuffers everywhere', 'LHLHLHLH', ['snuffer', 'wisp', 'crawler', 'drifter'], false, 1.0, 0.10, 0.025, 165, 30],
-    [17, 'kelp', 'Shell Garden', 'Shellbacks in the kelp', 'LLHHLLHH', ['shellback', 'puff', 'snuffer', 'crawler'], false, 0.95, 0.10, 0.03, 170, 30],
-    [18, 'kelp', 'Drift and Pop', 'Everything splits', 'LLLHHHLLHH', ['drifter', 'wisp', 'shellback', 'puff'], false, 0.75, 0.10, 0.03, 170, 30],
-    [19, 'kelp', 'Fog Bank', 'A little of everything, and plenty of it', 'LHHLLHHLLH', ['crawler', 'snuffer', 'shellback', 'drifter', 'puff'], false, 0.7, 0.10, 0.03, 175, 30],
-    [20, 'kelp', 'The Cove Whale', 'The giant comes up the cove', 'LLHHLLHHLL', ['shellback', 'drifter', 'snuffer', 'puff'], true, 0.65, 0.10, 0.03, 180, 40],
-    [21, 'ice', 'First Frost', 'Ice Pier: ice you can build on, until it thaws', 'LLLLLLL', ['wisp', 'puff', 'crawler'], false, 0.8, 0.10, 0.02, 160, 30],
+    [16, 'kelp', 'Lights Out', 'There are Snuffers everywhere', 'LHLHLHLH', ['snuffer', 'wisp', 'crawler', 'drifter'], false, 1.0, 0.10, 0.025, 165, 30],
+    [17, 'kelp', 'Shell Garden', 'Shellbacks are hiding in the kelp', 'LLHHLLHH', ['shellback', 'puff', 'snuffer', 'crawler'], false, 0.95, 0.10, 0.03, 170, 30],
+    [18, 'kelp', 'Drift and Pop', 'Everything splits tonight', 'LLLHHHLLHH', ['drifter', 'wisp', 'shellback', 'puff'], false, 0.75, 0.10, 0.03, 170, 30],
+    [19, 'kelp', 'Fog Bank', 'There\'s a little of everything, and plenty of it', 'LHHLLHHLLH', ['crawler', 'snuffer', 'shellback', 'drifter', 'puff'], false, 0.7, 0.10, 0.03, 175, 30],
+    [20, 'kelp', 'The Cove Whale', 'The giant is coming up the cove', 'LLHHLLHHLL', ['shellback', 'drifter', 'snuffer', 'puff'], true, 0.65, 0.10, 0.03, 180, 40],
+    [21, 'ice', 'First Frost', 'At Ice Pier you can build on the ice until it thaws', 'LLLLLLL', ['wisp', 'puff', 'crawler'], false, 0.8, 0.10, 0.02, 160, 30],
     [22, 'ice', 'The Thaw', 'High tide melts the pier', 'LLLHHHLL', ['wisp', 'crawler', 'puff', 'drifter'], false, 0.8, 0.10, 0.025, 160, 30],
-    [23, 'ice', 'Cracking Pier', 'Waves of shells on thin ice', 'LHLHLHLH', ['shellback', 'wisp', 'puff', 'crawler'], false, 0.8, 0.10, 0.025, 165, 30],
-    [24, 'ice', 'White Out', 'Snuffers in a blizzard', 'LLHHLLHH', ['snuffer', 'drifter', 'wisp', 'crawler'], false, 0.65, 0.10, 0.025, 165, 30],
-    [25, 'ice', 'Floes', 'Fog slides in bunches', 'LLHHHLLHH', ['puff', 'drifter', 'shellback', 'wisp'], false, 0.75, 0.10, 0.03, 170, 30],
-    [26, 'ice', 'Deep Freeze', 'Long low tides, sudden floods', 'LLLLHHHHH', ['crawler', 'shellback', 'snuffer', 'puff'], false, 0.95, 0.10, 0.03, 170, 30],
-    [27, 'ice', 'Midnight Pier', 'Every kind of fog on the ice', 'LHHLLHHLLH', ['drifter', 'snuffer', 'shellback', 'crawler', 'wisp'], false, 0.55, 0.10, 0.03, 175, 30],
-    [28, 'ice', 'The Frozen Whale', 'The last giant of the coast', 'LLHHLLHHLLHH', ['shellback', 'snuffer', 'drifter', 'crawler', 'puff'], true, 0.65, 0.10, 0.03, 180, 60]
+    [23, 'ice', 'Cracking Pier', 'Waves of shells are crossing the thin ice', 'LHLHLHLH', ['shellback', 'wisp', 'puff', 'crawler'], false, 0.8, 0.10, 0.025, 165, 30],
+    [24, 'ice', 'White Out', 'Snuffers are out in the blizzard', 'LLHHLLHH', ['snuffer', 'drifter', 'wisp', 'crawler'], false, 0.65, 0.10, 0.025, 165, 30],
+    [25, 'ice', 'Floes', 'The fog slides in by the bunch', 'LLHHHLLHH', ['puff', 'drifter', 'shellback', 'wisp'], false, 0.75, 0.10, 0.03, 170, 30],
+    [26, 'ice', 'Deep Freeze', 'Long low tides end in sudden floods', 'LLLLHHHHH', ['crawler', 'shellback', 'snuffer', 'puff'], false, 0.95, 0.10, 0.03, 170, 30],
+    [27, 'ice', 'Midnight Pier', 'Every kind of fog is out on the ice', 'LHHLLHHLLH', ['drifter', 'snuffer', 'shellback', 'crawler', 'wisp'], false, 0.55, 0.10, 0.03, 175, 30],
+    [28, 'ice', 'The Frozen Whale', 'The last giant of the coast is here', 'LLHHLLHHLLHH', ['shellback', 'snuffer', 'drifter', 'crawler', 'puff'], true, 0.65, 0.10, 0.03, 180, 60]
   ];
   NEW_NIGHTS.forEach(function (d) {
     NIGHTS[d[0]] = {
@@ -821,7 +821,7 @@
     tar: { name: 'Tarred nets', kind: 'boost', desc: 'Nets slow fog 15% more tonight' },
     fuse: { name: 'Long fuses', kind: 'boost', desc: 'Mortar blasts are wider tonight' },
     lamps: { name: 'Bright lamps', kind: 'boost', desc: 'Lamp Posts reach farther tonight' },
-    bellmetal: { name: 'Bell metal', kind: 'boost', desc: 'Storm Bell recharges 15 s faster tonight' },
+    bellmetal: { name: 'Bell metal', kind: 'boost', desc: 'Storm Bell recharges 15 seconds faster tonight' },
     thick: { name: 'Thick fog', kind: 'bargain', desc: '100 shells now, but 30% more fog for 2 waves' },
     swift: { name: 'Swift fog', kind: 'bargain', desc: 'Fog moves 15% faster tonight, but pays 25% more' },
     wrecker: { name: 'Wrecker\'s lantern', kind: 'bargain', desc: 'Get 150 shells, but lose 3 lives' }

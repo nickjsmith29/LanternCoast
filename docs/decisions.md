@@ -325,3 +325,32 @@ Lab after these changes (12 runs; newcomer / casual / skilled win rate): Night 4
 ## The lost fleet (story text)
 
 All story lines live in `src/story.js` (`LCStory`): one boat per night, brought home by the first win, so the tally comes from the save's won nights and the save format is unchanged. The UI only reads it. The Old Fog is listed in the Keeper's Log through `Camp.logFog()`, not `LC.ENEMY_ORDER`, which the sim and bots use.
+
+## Full-bleed coast
+
+The painted coast fills the whole screen; the 16x8 board keeps its tile size and place, and the controls float on the painting.
+
+- **Canvases.** `#scene` (created by render.js, fixed behind everything) holds the picture. `#cv` keeps exactly the board's box and only takes the taps, so ui.js, the smoke test and the tools still measure tiles from it. The share card uses `LCR.boardImage()`.
+- **Terrain.** `terrain.js` paints an extended map: margin cells repeat the edge cells, drifted a row or column further out so bays and headlands form, lanes run straight off, and pines, skerries and grass patches appear only outside the board. Hashes use board coordinates, so the board itself looks the same on every screen size.
+- **Fog.** It fades in over its first tile from a haze at the lane's entrance and walks on past the screen edge when it leaks.
+- **Docks.** A lone or pier-end dock is a small jetty on piles.
+- **Light.** Ambient night went from 0.6 to 0.5. The vignette also darkens the left and right edges under the buttons. The glow is now added straight onto the picture instead of through a screen-wide layer, which keeps the frame cost about where it was.
+- **CSS.** The overlay, pause, leak and dawn/dusk tints are fixed to the screen, not the board or `#app`.
+
+## HUD clarity pass (star goal, build ring, rule card, plain words)
+
+- **Third-star goal.** The full sentence shows only before wave 1, placed in the corner of the board that hides the least (lane first, then build spots). From wave 1 it is a round star beside the wave dots; tap it to read the goal. A lost goal is a dim outline star with a friendly line, never a strikethrough.
+- **Build ring** only offers towers that can stand on the tapped tile (too dear ones stay, dimmed, price in red), so it has at most six buttons and every button carries the tower's name. Near an edge the ring becomes a block of rows beside the tile. The wave preview, star goal, rule card and tip bubble step aside while it is open.
+- **Daily, Weekly and Storm rules** are a small card that closes on tap or at wave 1, replacing the long toast.
+- **Endless results** show waves survived, best run and pearls only. Daily dates read as "December 22"; stored keys are unchanged.
+- **Text.** Tower stats and upgrades are written out in words. A few `sim.js` strings changed (text only).
+
+## Night select is a painted coast map
+
+The list of night cards is gone (the owner dislikes stacked cards, and the genre's best use a world map). There are three coasts, one per screen, with a lantern on a winding road for every night.
+
+- `LCTerrain.paint()` draws a still painting of any map grid with the battle board's own painter, so the maps and the battles look like one world. It never touches the board's cache. Ice Pier gets a snowy palette in the painting only.
+- Each coast is a 22x10 grid in `src/screens.js`, stretched to fit the screen so the road stays clear of the title, buttons and card. The road may dip lower on the left than on the right, where the card stands.
+- Tapping a lantern selects it and tapping it again, or Play, starts it. The next night is selected on opening, so playing is still one tap.
+- One boat is moored for every night won, matching the story's boat count. Coasts you haven't reached are dark and foggy but can be looked at.
+- Paintings are cached per screen size; the neighbouring coasts are painted a moment after opening.
