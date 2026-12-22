@@ -578,11 +578,11 @@
         (function wait(n) { setTimeout(function () { if (!(App.G && App.G.offer && !App.ui.overlayOpen)) return; var bb = $('bubble'); if (bb && bb.classList.contains('show') && n < 40) return wait(n + 1); UI.showOffer(); }, n ? 400 : 450); })(0); break;
       case 'picked': LCA.play('upgrade'); break;
       case 'flash': LCA.play('tap'); break;
-      case 'lburst': LCA.play('lburst'); if (e.n >= 4) LCA.haptic('upgrade'); break;
-      case 'stormbell': LCA.play('boss'); LCA.haptic('life'); break;
+      case 'lburst': LCA.play('lburst'); LCA.haptic('medium'); break;
+      case 'stormbell': LCA.play('boss'); LCA.haptic('medium'); break;
       case 'charge': LCA.play('tap'); break;
       case 'boss': LCA.play('boss'); UI.toast('Here comes a Fog Whale!', 'warn', 3000); break;
-      case 'defeat': LCA.play('lose'); document.body.classList.add('dusk'); queueEnd(1000); break;
+      case 'defeat': LCA.play('lose'); LCA.haptic('lose'); document.body.classList.add('dusk'); queueEnd(1000); break;
       case 'victory': LCA.play('win'); LCA.haptic('win'); document.body.classList.add('dawn'); queueEnd(1900); break;
       case 'kill': onKill(e, G); break;
       case 'leak': var lf = $('leakfx'); lf.classList.add('on'); setTimeout(function () { lf.classList.remove('on'); }, 120); LCA.play('leak'); LCA.haptic('life'); break;
@@ -598,7 +598,7 @@
       case 'snare': LCA.play('snare'); break;
       case 'mill': LCA.play('mill'); break;
       case 'crack': LCA.play('crack'); break;
-      case 'upgrade': LCA.play('upgrade'); LCA.haptic('upgrade'); if (tut.key === 'upgrade') UI.hideBubble(); break;
+      case 'upgrade': LCA.play('upgrade'); LCA.haptic('build'); if (tut.key === 'upgrade') UI.hideBubble(); break;
       case 'sell': LCA.play('sell'); break;
       case 'rewind': LCA.play('rewind'); break;
     }
