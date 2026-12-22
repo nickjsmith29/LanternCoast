@@ -100,6 +100,8 @@ function summarize(runs) {
     cleared: mean(runs.map(r => r.cleared)),
     minutes: mean(runs.map(r => r.sessionMin)),
     rewound: runs.filter(r => r.rewindUsed).length / runs.length,
+    stars: mean(runs.map(r => r.stars || 0)),
+    star3: runs.filter(r => r.stars >= 3).length / runs.length,
     towers: mean(runs.map(r => r.finalTowers)),
     mill: mean(runs.map(r => r.millIncome || 0)),
     shares: shareVec(runs)

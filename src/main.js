@@ -1,7 +1,7 @@
 /* Lantern Coast - bootstrap, layout and main loop. */
 (function (root) {
   'use strict';
-  var LC = root.LC, LCR = root.LCR, LCArt = root.LCArt, UI = root.LCUI, App = root.App;
+  var LCA = root.LCA, LC = root.LC, LCR = root.LCR, LCArt = root.LCArt, UI = root.LCUI, App = root.App;
   var $ = function (id) { return document.getElementById(id); };
   var last = 0, acc = 0, STEP = 1 / 60;
 
@@ -29,6 +29,7 @@
       }
       if (n === 8) acc = 0;
     }
+    LCA.setIntensity(G.phase === 'wave' && !ui.overlayOpen ? 1 : 0);
     LCR.draw(G, ui, now);
     UI.updateHud(G);
     root.requestAnimationFrame(frame);
@@ -54,7 +55,7 @@
     UI.boot();
     root.addEventListener('resize', layout);
     root.addEventListener('orientationchange', function () { setTimeout(layout, 120); });
-    document.addEventListener('visibilitychange', function () { if (document.hidden) { App.ui.paused = true; UI.trackQuit(App.G, 'hidden'); } });
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) LCA.resume(); if (document.hidden) { LCA.suspend(); App.ui.paused = true; UI.trackQuit(App.G, 'hidden'); } });
     root.addEventListener('pagehide', function () { UI.trackQuit(App.G, 'hidden'); });
     root.requestAnimationFrame(function (ts) { last = ts / 1000; frame(ts); });
     loadFonts();

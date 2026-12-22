@@ -2,7 +2,8 @@
 (function (root) {
   'use strict';
   var ctx = null, master = null, unlocked = false, lastPlay = {};
-  var A = { muted: false };
+  var A = { muted: false, musicOn: true, hapticsOn: false };
+  var musicGain = null, mTimer = 0, mNext = 0, mStep = 0, mLevel = 0, mTarget = 0;
 
   function ensure() {
     if (!unlocked) return null;
@@ -16,7 +17,7 @@
     if (ctx.state === 'suspended') { try { ctx.resume(); } catch (e) { /* ignore */ } }
     return ctx;
   }
-  A.unlock = function () { unlocked = true; ensure(); };
+  A.unlock = function () { unlocked = true; ensure(); A.startMusic(); };
   A.setMuted = function (m) { A.muted = !!m; };
 
   function tone(freq, dur, type, vol, when, slideTo) {
@@ -46,6 +47,58 @@
     if (lastPlay[k] && n - lastPlay[k] < ms) return false;
     lastPlay[k] = n; return true;
   }
+
+  // ---- music: a calm synthesised night loop (no files, so it never blocks loading). It swells while a wave is running. ----
+  // Four slow chords on a pentatonic palette, a soft pad, a bell-like arpeggio and, during waves, a gentle pulse bass.
+  var CH = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]]; // Am F C G (midi)
+  var ARP = [0, 1, 2, 1, 2, 1, 0, 2];
+  function mf(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+  function mtone(freq, t, dur, type, vol) {
+    var o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + Math.min(0.6, dur * 0.3)); g.gain.linearRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(musicGain); o.start(t); o.stop(t + dur + 0.05);
+  }
+  function mSchedule() {
+    if (!ctx || !musicGain || !A.musicOn || ctx.state !== 'running') return;
+    var BEAT = 0.75, now = ctx.currentTime;
+    if (mNext < now) mNext = now + 0.1;
+    while (mNext < now + 1.5) {
+      var bar = Math.floor(mStep / 8), ch = CH[bar % 4], i = mStep % 8, t = mNext;
+      if (i === 0) { for (var k = 0; k < 3; k++) { mtone(mf(ch[k] + 12), t, BEAT * 8.4, 'sine', 0.05); } mtone(mf(ch[0] - 12), t, BEAT * 8, 'triangle', 0.07); }
+      if (i % 2 === 0 || mLevel > 0.5) mtone(mf(ch[ARP[i]] + 24), t, BEAT * 1.6, 'sine', 0.03 + 0.03 * mLevel);
+      if (mLevel > 0.3 && i % 2 === 0) mtone(mf(ch[0] - 12), t, BEAT * 0.9, 'triangle', 0.05 * mLevel);
+      mNext += BEAT; mStep++;
+    }
+    mLevel += (mTarget - mLevel) * 0.2;
+  }
+  A.startMusic = function () {
+    if (mTimer || !A.musicOn) return;
+    var c = ensure(); if (!c) return;
+    if (!musicGain) { musicGain = c.createGain(); musicGain.gain.value = 0.55; musicGain.connect(master); }
+    mTimer = setInterval(mSchedule, 400); mSchedule();
+  };
+  A.setMusic = function (on) {
+    A.musicOn = !!on;
+    if (on) A.startMusic();
+    else if (mTimer) { clearInterval(mTimer); mTimer = 0; }
+  };
+  A.setIntensity = function (x) { mTarget = x; };
+  A.musicState = function () { return { timer: !!mTimer, ctx: ctx ? ctx.state : 'none', level: mLevel, target: mTarget, step: mStep }; };
+  A.suspend = function () { try { if (ctx && ctx.state === 'running') ctx.suspend(); } catch (e) { /* ignore */ } };
+  A.resume = function () { try { if (unlocked && ctx && ctx.state === 'suspended') ctx.resume(); } catch (e) { /* ignore */ } };
+
+  // ---- haptics: Capacitor Haptics in the apps, the Vibration API on the web. Off by default on the web, on in the apps. ----
+  var PAT = { build: 12, upgrade: [10, 40, 10], life: 70, win: [20, 50, 20, 50, 70], tap: 6 };
+  A.haptic = function (kind) {
+    if (!A.hapticsOn) return;
+    try {
+      var H = root.Capacitor && root.Capacitor.Plugins && root.Capacitor.Plugins.Haptics;
+      if (H) { if (kind === 'life') H.notification({ type: 'ERROR' }); else if (kind === 'win') H.notification({ type: 'SUCCESS' }); else H.impact({ style: kind === 'upgrade' ? 'MEDIUM' : 'LIGHT' }); return; }
+      if (root.navigator && root.navigator.vibrate) root.navigator.vibrate(PAT[kind] || 10);
+    } catch (e) { /* ignore */ }
+  };
+  A.inApp = function () { return !!(root.Capacitor && root.Capacitor.isNativePlatform && root.Capacitor.isNativePlatform()); };
 
   A.play = function (name) {
     if (!unlocked || A.muted) return;

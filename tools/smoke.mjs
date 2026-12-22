@@ -72,13 +72,16 @@ check(await page.evaluate(() => App.G.towers.some((t) => t.level === 1)), 'upgra
 await click('#b-x');
 
 // start wave 1, drag beam, 2x
-await click('#b-next'); await sleep(1500);
+await click('#b-next'); await page.waitForFunction(() => App.G.waveT > 2.2, null, { timeout: 10000 }); await sleep(200);
+check(await page.evaluate(() => document.getElementById('bubble').classList.contains('show') && /shine the lighthouse/.test(document.getElementById('bubble-t').textContent) && App.G.enemies.some((e) => e.slipper)), 'Night 1 wave 1 prompts "shine the lighthouse" while a sturdy Wisp slips past');
+await shot(page, '04b-beam-prompt');
 await click('#b-fast');
 {
   const [bx, by] = await tileXY(6, 6);
   const [sx, sy] = await tileXY(4, 3);
   await page.mouse.move(bx, by); await page.mouse.down(); await page.mouse.move(sx, sy, { steps: 8 }); await sleep(400);
   await shot(page, '05-beam');
+  check(await page.evaluate(() => App.G.st.beam && !document.getElementById('bubble').classList.contains('show')), 'using the beam in wave 1 dismisses the prompt');
   await page.mouse.up();
 }
 await sleep(3500);
@@ -227,6 +230,67 @@ await sleep(900); await shot(page, '22-ios-tip');
 check(await page.evaluate(() => /Add to Home Screen/.test(document.querySelector('#overlay .addhome').innerText)), 'iOS Safari player sees the Add to Home Screen tip after the first win');
 const tip2 = await page.evaluate(() => { LCUI.startRun('night', 1); const G = App.G; G.wavesCleared = 8; G.wave = 8; G.lives = 20; G.phase = 'victory'; LCUI.showResults(); return !!document.querySelector('#overlay .addhome'); });
 check(!tip2, 'the tip is shown only once');
+
+// ---- Phase 1: one message at a time, Daily at night 3, star challenges
+await page.evaluate(() => { LCUI.startRun('night', 8, { quiet: true }); LCUI.closeOverlay(); App.ui.paused = false; });
+await page.evaluate(() => { LCUI.toast('Lens fitted', 'tide', 3000); LCUI.toast('Tide turns next wave: the fog will switch lanes', 'tide', 3600); LCUI.showBubble('New: Kelp Snare. Snares the bunch.', 'hint'); LCUI.toast('Drifter: pops into two', 'warn', 4600); });
+const visible = () => page.evaluate(() => document.querySelectorAll('#tops .pill').length + (document.getElementById('bubble').classList.contains('show') ? 1 : 0));
+check(await visible() === 1, 'Night 8 wave 4 prep: one message over the board, the rest wait');
+await page.evaluate(() => LCUI.showBubble('Hold and drag on the sea to aim the beam.', 'beam'));
+check(await visible() === 1 && await page.evaluate(() => document.getElementById('bubble').classList.contains('show')), 'a tutorial bubble replaces a tip that is showing');
+await page.evaluate(() => { LCUI.hideBubble(); });
+await sleep(300);
+check(await visible() <= 1, 'queued messages come one after another');
+await page.evaluate(() => { LCS.data.normalWins = 0; LCS.data.campaign.won = { 1: 1, 2: 1 }; });
+check(await page.evaluate(() => !LCUI.camp.daily()), 'Daily Tide is locked before Night 3');
+await page.evaluate(() => { LCS.data.campaign.won[3] = 1; });
+check(await page.evaluate(() => LCUI.camp.daily()), 'winning Night 3 unlocks the Daily Tide');
+check(await page.evaluate(() => [1,2,3,4,5,6,7,8,9,10,11,12].every((n) => LC.challengeText(n).length > 5)), 'every night has a star challenge text');
+const st = await page.evaluate(() => { LCUI.startRun('night', 1); const G = App.G; G.wavesCleared = 5; G.wave = 5; G.lives = 20; G.phase = 'victory'; G.st.built = 4; return LC.result(G); });
+check(st.stars === 3 && st.challengeMet, 'star 3 = the night challenge (5 towers or fewer on night 1)');
+const st2 = await page.evaluate(() => { const G = App.G; G.st.built = 9; G.lives = 20; return LC.result(G); });
+check(st2.stars === 2, 'star 2 = at most 2 lives lost; challenge missed gives 2 stars');
+const st3 = await page.evaluate(() => { const G = App.G; G.lives = 10; return LC.result(G).stars; });
+check(st3 === 1, 'losing more than 2 lives and missing the challenge gives 1 star');
+await page.evaluate(() => { LCUI.startRun('night', 1); const G = App.G; G.wavesCleared = 5; G.phase = 'victory'; LCUI.showResults(); });
+check(await page.evaluate(() => /Next: Night|Star challenge/.test(document.querySelector('#overlay .goal, #overlay .rv-head').innerText + document.getElementById('overlay').innerText)), 'end screen always names the next goal');
+
+// ---- Phase 1: music and haptics
+await page.evaluate(() => { LCS.data.musicOff = false; LCA.setMusic(true); });
+check(await page.evaluate(() => LCA.hapticsOn === false), 'haptics are off by default on the web');
+await page.mouse.click(5, 5); await page.evaluate(() => LCA.unlock()); await sleep(900);
+const ms = await page.evaluate(() => LCA.musicState());
+check(ms.timer && ms.ctx === 'running' && ms.step > 0, 'music loop runs after the first tap (' + JSON.stringify(ms) + ')');
+await page.evaluate(() => { LCUI.showMenu(); }); await click('#o-mus'); await sleep(100);
+check(await page.evaluate(() => LCS.data.musicOff === true && !LCA.musicState().timer), 'Music toggle stops the loop and is saved');
+await click('#o-mus');
+check(await page.evaluate(() => LCA.musicState().timer), 'Music toggle starts it again, sound effects stay separate');
+await click('#o-hap');
+check(await page.evaluate(() => LCS.data.haptics === true && LCA.hapticsOn), 'Haptics toggle turns haptics on');
+await click('#o-hap');
+await page.evaluate(() => { LCUI.closeOverlay(); });
+await shot(page, '23-menu');
+
+// ---- Phase 1: share card
+await page.evaluate(() => { LCS.data.campaign.won = { 1: 1 }; LCUI.startRun('night', 2); const G = App.G; G.wavesCleared = 6; G.wave = 6; G.lives = 19; G.phase = 'victory'; LCUI.showResults(); });
+await sleep(700);
+check(await page.evaluate(() => !!document.getElementById('rv-share')), 'the unlock reveal card has a Share button too');
+await page.evaluate(() => { LCS.data.campaign.won = { 1: 1, 2: 1 }; LCUI.startRun('night', 2); const G = App.G; G.wavesCleared = 6; G.wave = 6; G.lives = 19; G.phase = 'victory'; LCUI.showResults(); });
+await sleep(900);
+const cardSize = await page.evaluate(() => { const c = LCUI.shareCard(App.G, LC.result(App.G)); return [c.width, c.height]; });
+check(cardSize[0] === 1080 && cardSize[1] === 1350, 'share card is 1080x1350');
+check(await page.evaluate(() => !!document.getElementById('o-sharecard')), 'a night win has a Share button');
+await page.evaluate(() => { window.__shared = null; Object.defineProperty(navigator, 'canShare', { value: () => true, configurable: true }); Object.defineProperty(navigator, 'share', { value: (d) => { window.__shared = { files: (d.files || []).length, text: d.text }; return Promise.resolve(); }, configurable: true }); });
+await click('#o-sharecard'); await sleep(500);
+check(await page.evaluate(() => window.__shared && window.__shared.files === 1 && /Night 2/.test(window.__shared.text)), 'Share opens the native share sheet with the image');
+await page.evaluate(() => { Object.defineProperty(navigator, 'share', { value: undefined, configurable: true }); Object.defineProperty(navigator, 'canShare', { value: undefined, configurable: true }); });
+const dl = page.waitForEvent('download', { timeout: 5000 });
+await page.evaluate(() => { document.getElementById('o-sharecard').click(); });
+const dlf = await dl.catch(() => null);
+check(!!dlf && /lantern-coast\.png/.test(dlf.suggestedFilename()), 'without a share sheet, Share downloads the image');
+await page.evaluate(() => { LCUI.startRun('daily'); const G = App.G; G.wavesCleared = 4; G.phase = 'defeat'; LCUI.showResults(); });
+check(await page.evaluate(() => !!document.getElementById('o-sharecard')), 'every Daily result has a Share button');
+await shot(page, '24-results-share');
 
 check(errors.length === 0, 'no console/page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 await browser.close();

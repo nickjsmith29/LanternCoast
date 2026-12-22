@@ -156,3 +156,10 @@ Ablation, with vs without, win / lives left, normal (stressed 1.6x in brackets, 
 
 Full-run lab (8 runs) is unchanged from round 3 for newcomer 63%, casual 75/14.8, skilled 100/20, optimizer 100/20, Storm casual 13%, skilled 75%, optimizer 100%.
 Not reached: skilled still loses almost no lives on nights 9-10 (it sits at 20 until night 11), so Kelp and Crab Pot show no skilled margin; the casual-to-skilled gap is too wide for one difficulty setting to bite both. The Optimizer has no ablation run.
+
+## Phase 1 (first session and day 1)
+
+- Daily Tide now opens after Night 3 (was Night 10). Night 10's reward is the Moonlight lamp (a silver-blue beam colour), cosmetic only. Old saves keep Daily if they had Night 10 or a Long Night win.
+- Stars on nights 1-12: star 1 = win, star 2 = lose at most 2 lives, star 3 = that night's challenge (`CHALLENGES` in `src/sim.js`, shown on the night card). Storm Tide keeps the old rule (win, 15+ lives, no Second Tide). Old saves keep the best stars they already earned.
+- Campaign lab, 16 runs, after the change: win rates are identical to the "after" column above (sim balance did not change; the Night 1 sturdy Wisp only applies to the tutorial run). New columns `stars` and `star3` in `campaign.json`. Skilled bot averages 2.32 stars on nights 4-12 (target: under 2.6). The bots do not plan for challenges, so a player who does can reach 3 stars more often than the bots do; watch real star-3 rates in analytics (`night_end` carries stars) and tune challenges, not difficulty.
+- Night 1 tutorial: the first Wisp of wave 1 has 5x HP and 1.25x speed and the beam prompt appears 2 s into the wave, so the beam is used in the first 20 s.

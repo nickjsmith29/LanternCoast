@@ -317,3 +317,15 @@ img.sil{filter:brightness(0) opacity(.55)}
 .scmsg.bad{color:#ff9d9d}
 .addhome{margin-top:10px;padding:8px 10px;border-radius:12px;background:#1b2a4d;border:1px solid #3a4f86;color:#c7d3f2;font:600 12px/1.35 Nunito,sans-serif;text-align:left}
 .addhome b{display:block;color:#ffd98a;font:700 13px Fredoka,Nunito,sans-serif;margin-bottom:2px}
+
+/* Phase 1: star challenges, goals, daily streak */
+.nc .chl{font:700 11px/1.2 Nunito,sans-serif;color:#ffd98a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.goal{margin:8px 0 2px;font:700 13px/1.35 Nunito,sans-serif;color:#ffe9b0}
+.star-list{display:flex;flex-direction:column;gap:2px;align-items:flex-start;text-align:left}
+.star-list span{opacity:.55}.star-list span.ok{opacity:1;color:#ffd98a}
+.dcal{display:flex;align-items:center;justify-content:space-between;margin:0 2px 6px;font:700 12px/1 Nunito,sans-serif;color:#c7d3f2}
+.dcal b{color:#ffd98a}
+.dcal .dots{display:flex;gap:5px}
+.dcal .dots i{width:11px;height:11px;border-radius:50%;background:#27345a;border:1.5px solid #0A1226}
+.dcal .dots i.on{background:#ffd25a;box-shadow:0 0 6px rgba(255,210,90,.7)}
+.dcal .dots i.today{outline:2px solid #ffe9b0;outline-offset:1px}
