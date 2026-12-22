@@ -611,3 +611,7 @@ html,body{width:100%}
   .modal.sc>.sub{margin-bottom:6px}
   .scmsg{min-height:16px;margin:0 0 4px}
 }
+/* night cards: meta chips wrap instead of running under the reward */
+.nc .nmeta{flex-wrap:wrap;gap:3px 5px;min-width:0}
+.nc .nmeta .stm{margin-left:0}
+.nc .nmeta .ms{flex:0 0 auto}
