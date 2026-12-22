@@ -644,3 +644,4 @@ body.bub #pvg{visibility:hidden}
 #overlay{padding-left:calc(8px + var(--insl,0px));padding-right:calc(8px + var(--insr,0px))}
 #pvg{max-width:62%}
 #overlay.full{padding-left:var(--insl,0px);padding-right:var(--insr,0px)}
+body.tpo #pvg{visibility:hidden}

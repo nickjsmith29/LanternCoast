@@ -219,6 +219,7 @@
       $('lp').style.display = mode === 'l' ? 'flex' : 'none';
       cache.lkey = null;
     }
+    document.body.classList.toggle('tpo', mode !== 's'); // a tower or lens panel is open: the star-goal pill steps aside
     if (t && cache.panelRow !== t.id) { // landscape: the tower panel floats over the board in the corner that hides the least (not the tower, the lighthouse, the fog entrances or lane)
       cache.panelRow = t.id; placePanel($('tp'), t);
     }
