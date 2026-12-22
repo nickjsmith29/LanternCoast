@@ -282,7 +282,7 @@
       }
       // wet band hugging the shore (land side)
       g.lineJoin = 'round';
-      [[0.72, 0.08], [0.46, 0.12], [0.24, 0.18], [0.1, 0.22]].forEach(function (w) { g.strokeStyle = rgba(pal.wet, w[1]); g.lineWidth = T * w[0]; g.stroke(landPath); });
+      [[0.78, 0.035], [0.64, 0.04], [0.5, 0.05], [0.38, 0.06], [0.27, 0.07], [0.17, 0.08], [0.09, 0.09]].forEach(function (w) { g.strokeStyle = rgba(pal.wet, w[1]); g.lineWidth = T * w[0]; g.stroke(landPath); });
       if (ice) {
         // glassy ice sheet: cool gradient, long soft reflections, frozen cracks, snow drifts along the shore
         var ig = g.createLinearGradient(0, BH * 0.1, BW, BH * 0.55);
@@ -469,8 +469,7 @@
       g.restore();
       // packed sand / snow trail where the low lane crosses the beach
       g.save(); g.clip(landPath); g.lineJoin = 'round'; // soft shadow spilling onto the dry sand around the trail
-      g.strokeStyle = rgba(pal.trailLo, 0.2); g.lineWidth = T * 0.7; g.stroke(sEdge);
-      g.strokeStyle = rgba(pal.trailLo, 0.22); g.lineWidth = T * 0.36; g.stroke(sEdge);
+      [[0.8, 0.05], [0.66, 0.06], [0.52, 0.07], [0.4, 0.08], [0.28, 0.09], [0.18, 0.1]].forEach(function (w) { g.strokeStyle = rgba(pal.trailLo, w[1]); g.lineWidth = T * w[0]; g.stroke(sEdge); });
       g.restore();
       g.save(); g.clip(landPath); g.clip(sPoly);
       g.fillStyle = rgba(pal.trail, 1); g.fillRect(-10, -10, BW + 20, BH + 20);

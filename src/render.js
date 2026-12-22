@@ -512,8 +512,8 @@
     var fl = 1 + 0.03 * Math.sin(now * 3.1);
     var lp = LC.LAMP_POS;
     lightAt(lp.x * T, lp.y * T, T * 3.8 * fl, 1);
-    var moon = moonSpots(); // moonlit beach: lifts the sand out of the dark so the lane across it reads
-    for (i = 0; i < moon.length; i++) lightAt(moon[i][0] * T, moon[i][1] * T, T * 3.4, 0.33);
+    var moon = moonSpots(), moonA = LC.MAP.join('').indexOf('I') >= 0 ? 0.16 : 0.33; // the ice beach is already pale // moonlit beach: lifts the sand out of the dark so the lane across it reads
+    for (i = 0; i < moon.length; i++) lightAt(moon[i][0] * T, moon[i][1] * T, T * 3.4, moonA);
     for (i = 0; i < LC.HOUSES.length; i++) if ((G.lit || G.meta)[LC.HOUSE_BUILDINGS[i]]) lightAt((LC.HOUSES[i][0] + 0.5) * T, (LC.HOUSES[i][1] + 0.55) * T, T * 1.7, 0.85 * lflick(i + 11, now));
     for (i = 0; i < LC.LAMPS.length; i++) if (G.lampLit[i]) lightAt((LC.LAMPS[i][0] + 0.5) * T, (LC.LAMPS[i][1] + 0.3) * T, T * 2.0 * (0.97 + 0.03 * lflick(i, now)), 0.9 * lflick(i, now));
     for (i = 0; i < G.towers.length; i++) {
