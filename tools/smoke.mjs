@@ -183,16 +183,16 @@ await shot(page, '13b-keepers-log-entry');
 // unlock reveal card: win Night 3 for the first time
 await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3 }; LCUI.startRun('night', 3); const G = App.G; G.wavesCleared = 6; G.wave = 6; G.lives = 18; G.phase = 'victory'; LCUI.showResults(); });
 await sleep(900);
-check(await page.evaluate(() => !!document.getElementById('o-next') && /Next night/.test(document.getElementById('overlay').innerText)), 'a first win shows results with a Next night teaser before the reveal');
+check(await page.evaluate(() => !!document.getElementById('o-next') && /Tomorrow night/.test(document.getElementById('overlay').innerText)), 'a first win shows results with a Next night teaser before the reveal');
 await page.evaluate(() => document.getElementById('o-next').click()); await sleep(500);
 check(await page.evaluate(() => !!document.querySelector('#overlay .reveal') && /Daily and Weekly/.test(document.querySelector('.reveal').innerText)), 'Night 3 reveal card announces Daily and Weekly Tide');
 check(await page.evaluate(() => LCS.data.campaign.won[3] >= 1), 'night win is saved');
 await shot(page, '14-reveal-card');
 await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3, 3: 3 }; LCUI.startRun('night', 4); const G = App.G; var check0 = G.ab.bellOK; G.wavesCleared = 7; G.wave = 7; G.lives = 18; G.phase = 'victory'; LCUI.showResults(); window.__bellN4 = check0; });
 await sleep(700); await page.evaluate(() => document.getElementById('o-next').click()); await sleep(500);
-check(await page.evaluate(() => !window.__bellN4 && !!document.querySelector('#overlay .reveal') && /Storm Bell/.test(document.querySelector('.reveal').innerText) && /Try it next night/.test(document.querySelector('.reveal').innerText)), 'Night 4 has no Storm Bell, and winning it reveals the Storm Bell');
+check(await page.evaluate(() => !window.__bellN4 && !!document.querySelector('#overlay .reveal') && /Storm Bell/.test(document.querySelector('.reveal').innerText) && /Play Night 5/.test(document.querySelector('.reveal').innerText)), 'Night 4 has no Storm Bell, and winning it reveals the Storm Bell');
 await page.evaluate(() => { document.getElementById('rv-go').click(); }); await sleep(400);
-check(await page.evaluate(() => App.G.night === 5 && App.G.ab.bellOK), 'Try it next night starts night 5 with the Storm Bell');
+check(await page.evaluate(() => App.G.night === 5 && App.G.ab.bellOK), 'Play Night 5 starts night 5 with the Storm Bell');
 // a tower reveal
 await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3, 3: 3, 4: 3 }; LCUI.startRun('night', 5); const G = App.G; G.wavesCleared = 7; G.wave = 7; G.lives = 20; G.phase = 'victory'; LCUI.showResults(); });
 await sleep(900); await page.evaluate(() => document.getElementById('o-next').click()); await sleep(500); await shot(page, '14b-reveal-bell');
@@ -285,7 +285,7 @@ check(st3 === 1, 'losing more than 5 lives gives 1 star');
 const st4 = await page.evaluate(() => { const G = App.G; G.lives = 20; G.rewound = true; return LC.result(G).stars; });
 check(st4 === 2, 'a night won after Second Tide cannot give 3 stars');
 await page.evaluate(() => { LCUI.startRun('night', 1); const G = App.G; G.wavesCleared = 5; G.phase = 'victory'; LCUI.showResults(); });
-check(await page.evaluate(() => /Next night|Star challenge/.test(document.getElementById('overlay').innerText)), 'end screen always names the next goal');
+check(await page.evaluate(() => /Next night|For 3 stars/.test(document.getElementById('overlay').innerText)), 'end screen always names the next goal');
 
 // ---- Phase 1: music and haptics
 await page.evaluate(() => { LCS.data.musicOff = false; LCA.setMusic(true); });
@@ -345,7 +345,7 @@ txt = await winNight(28, upTo(27));
 check(await page.evaluate((t) => t.includes(LCStory.after(28)) && t.includes(LCStory.ENDING) && t.includes('28 of 28 boats home'), txt), 'Night 28 shows the ending with all boats home');
 await page.evaluate(() => { LCS.data.campaign.won = {}; LCS.data.tutorialDone = false; LCUI.startRun('night', 1); App.ui.placing = 'harpoon'; LCUI.tryPlace(11, 5); });
 await page.waitForFunction(() => document.getElementById('bubble').classList.contains('show'), null, { timeout: 8000 });
-check(await page.evaluate(() => /Press play/.test(document.getElementById('bubble-t').textContent)), 'a tower built during the story line skips on to the play tip');
+check(await page.evaluate(() => /press play/i.test(document.getElementById('bubble-t').textContent)), 'a tower built during the story line skips on to the play tip');
 
 // ---- core fun: preview chip and early call
 await page.evaluate(() => { LCS.data.seen = {}; LCUI.startRun('night', 7, { quiet: true }); LCUI.closeOverlay(); LCUI.hideBubble(); });
@@ -610,7 +610,7 @@ await page.evaluate(() => { LCUI.startRun('night', 1); });
     await page.setViewportSize({ width: w, height: h }); await sleep(150);
     let bad = [];
     for (let n = 8; n <= 28; n++) {
-      const r = await page.evaluate((n) => { LCS.data.campaign.won = {}; for (let i = 1; i < n; i++) LCS.data.campaign.won[i] = 3; LCS.data.loadout = null; window.__sr.call(LCUI, 'night', n); const g = document.getElementById('lo-go'); if (!g) return { none: 1 }; const r = g.getBoundingClientRect(); return { chips: document.querySelectorAll('.lofog .pvi').length, bottom: r.bottom, top: r.top, h: innerHeight, tide: /Tide turns/.test(document.querySelector('.lofog') ? document.querySelector('.lofog').textContent : '') }; }, n);
+      const r = await page.evaluate((n) => { LCS.data.campaign.won = {}; for (let i = 1; i < n; i++) LCS.data.campaign.won[i] = 3; LCS.data.loadout = null; window.__sr.call(LCUI, 'night', n); const g = document.getElementById('lo-go'); if (!g) return { none: 1 }; const r = g.getBoundingClientRect(); return { chips: document.querySelectorAll('.lofog .pvi').length, bottom: r.bottom, top: r.top, h: innerHeight, tide: /Tide turns|No tide tonight/.test(document.querySelector('.lofog') ? document.querySelector('.lofog').textContent : '') }; }, n);
       if (r.none || !r.chips || !r.tide || r.bottom > r.h + 0.5 || r.top < 0) bad.push(n + ':' + JSON.stringify(r));
       await page.evaluate(() => { const o = document.getElementById('overlay'); LCUI.closeOverlay && LCUI.closeOverlay(); });
     }
@@ -672,6 +672,19 @@ await page.evaluate(() => { LCUI.startRun('night', 1); });
     return bad.slice(0, 5);
   });
   check(r.length === 0, 'Slack water never adds a tide turn and holds the current tide ' + r.join(' '));
+}
+
+// ---- portraits: Pip on a first win, the villager on their unlock card
+{
+  const win = (n) => page.evaluate((n) => { const w = {}; for (let i = 1; i < n; i++) w[i] = 3; LCS.data.campaign.won = w; LCUI.startRun('night', n); const G = App.G; G.wavesCleared = G.total; G.wave = G.total; G.lives = 20; G.phase = 'victory'; LCUI.showResults(); }, n);
+  const loaded = (sel) => page.evaluate((sel) => { const i = document.querySelector(sel); return !!i && i.complete && i.naturalWidth > 0; }, sel);
+  const reveal = async () => { await page.evaluate(() => document.getElementById('o-next').click()); await sleep(500); };
+  await win(1); await sleep(500);
+  check(await loaded('#overlay .tale img.face'), 'a first win shows Pip beside the story line');
+  await reveal();
+  check(await loaded('#overlay .rv-quote img.face'), 'the Night 1 unlock shows Marnie beside her quote');
+  await win(2); await sleep(500); await reveal();
+  check(await page.evaluate(() => !!document.querySelector('#overlay .rv-quote p') && !document.querySelector('#overlay .rv-quote img')), 'a villager without art keeps the text-only quote');
 }
 
 await browser.close();

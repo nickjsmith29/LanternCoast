@@ -15,6 +15,9 @@ for (const f of fs.readdirSync(path.join(root, 'assets')).filter((f) => f.endsWi
     .trim();
   assets[f.replace(/\.svg$/, '')] = 'data:image/svg+xml;base64,' + Buffer.from(svg, 'utf8').toString('base64');
 }
+for (const f of fs.readdirSync(path.join(root, 'assets')).filter((f) => f.endsWith('.webp')).sort()) { // painted portraits
+  assets[f.replace(/\.webp$/, '')] = 'data:image/webp;base64,' + fs.readFileSync(path.join(root, 'assets', f)).toString('base64');
+}
 
 // Build-time settings (all optional):
 //   SITE_URL=https://example.com/   absolute URL of the hosted game, used for share-image tags

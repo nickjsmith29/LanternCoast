@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <title>Lantern Coast: a cozy tower defense game</title>
-<meta name="claude:search" content="Lantern Coast is a cozy night-time tower defense game set in a harbor village. You build towers, steer the lighthouse beam with your finger, and survive changing tides as cute fog sprites roll in from the sea. It plays like classic tower defense games, with short runs, upgrades and a daily challenge.">
+<meta name="claude:search" content="Lantern Coast is a cozy night-time tower defense game set in a harbor village. You build towers, tap to hit the fog with bursts of light from your lighthouse, and survive changing tides as cute fog sprites roll in from the sea. It plays like classic tower defense games, with short runs, upgrades and a daily challenge.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0A1226">
-<meta name="description" content="Lantern Coast is a cozy night-time tower defense game. Steer the lighthouse beam with your finger, build towers and survive the changing tides. Free to start, no ads.">
+<meta name="description" content="Lantern Coast is a cozy night-time tower defense game. Build towers, burst the fog with your lighthouse and survive the changing tides. Free to start, no ads.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="icon" type="image/png" sizes="64x64" href="favicon-64.png">
@@ -18,7 +18,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Lantern Coast">
 <meta property="og:title" content="Lantern Coast: a cozy tower defense game">
-<meta property="og:description" content="Steer the lighthouse beam, build towers and keep the harbor lit through every tide. Free to start, no ads.">
+<meta property="og:description" content="Build towers, burst the fog with your lighthouse and keep the harbor lit through every tide. Free to start, no ads.">
 <meta property="og:image" content="%SITE%share.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -26,7 +26,7 @@
 <meta property="og:url" content="%SITE%">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Lantern Coast: a cozy tower defense game">
-<meta name="twitter:description" content="Steer the lighthouse beam, build towers and keep the harbor lit through every tide. Free to start, no ads.">
+<meta name="twitter:description" content="Build towers, burst the fog with your lighthouse and keep the harbor lit through every tide. Free to start, no ads.">
 <meta name="twitter:image" content="%SITE%share.png">
 <!--STYLE--><link rel="stylesheet" href="src/style.css"><!--/STYLE-->
 </head>
@@ -71,7 +71,7 @@
       <div id="tp" style="display:none">
         <div id="tinfo"><span class="tw"><img class="ti" id="tp-ic" alt=""><img class="cap" id="tp-cap" alt="" hidden></span><div class="tx"><div class="tn" id="tp-n"></div><div class="ts" id="tp-s"></div><div class="tu" id="tp-u"></div></div></div>
         <button class="act" id="b-up"><img data-a="ui-upgrade" alt=""><span id="up-l">Upgrade</span><span class="co"><img data-a="ui-shell" alt=""><b id="up-c"></b></span></button>
-        <button class="act" id="b-haul"><img data-a="ui-haul" alt=""><span>Haul</span></button>
+        <button class="act" id="b-haul"><img data-a="ui-haul" alt=""><span>Move</span></button>
         <button class="act" id="b-sell"><img data-a="ui-sell" alt=""><span>Sell</span><span class="co"><img data-a="ui-shell" alt=""><b id="sell-c"></b></span></button>
         <button class="xb" id="b-x" aria-label="Close">&times;</button>
       </div>
@@ -79,7 +79,7 @@
   </footer>
   <div id="overlay"></div>
 </div>
-<div id="rotate" role="alert"><svg class="rot-ic" viewBox="0 0 96 96" width="110" height="110" aria-hidden="true"><rect x="32" y="12" width="32" height="56" rx="7" fill="none" stroke="#FFD98A" stroke-width="5"/><circle cx="48" cy="60" r="2.6" fill="#FFD98A"/><path d="M72 74a30 30 0 0 0 14-26" fill="none" stroke="#5FD6C2" stroke-width="5" stroke-linecap="round"/><path d="M86 62v-14h-14" fill="none" stroke="#5FD6C2" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg><h2>Turn your phone sideways</h2><p>Lantern Coast is played in landscape. The fog waits while you turn.</p></div>
+<div id="rotate" role="alert"><svg class="rot-ic" viewBox="0 0 96 96" width="110" height="110" aria-hidden="true"><rect x="32" y="12" width="32" height="56" rx="7" fill="none" stroke="#FFD98A" stroke-width="5"/><circle cx="48" cy="60" r="2.6" fill="#FFD98A"/><path d="M72 74a30 30 0 0 0 14-26" fill="none" stroke="#5FD6C2" stroke-width="5" stroke-linecap="round"/><path d="M86 62v-14h-14" fill="none" stroke="#5FD6C2" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg><h2>Turn your phone sideways</h2><p>The game plays sideways. The fog will wait while you turn.</p></div>
 <!--SCRIPTS-->
 <script src="src/sim.js"></script>
 <script src="src/store.js"></script>

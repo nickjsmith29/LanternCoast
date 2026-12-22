@@ -37,7 +37,7 @@
     if (msgBusy() || !msgQ.length || (App.ui && App.ui.overlayOpen)) return;
     msgQ.sort(function (a, b) { return b.pri - a.pri || a.t - b.t; });
     var m = msgQ.shift();
-    if (m.key === 'build' && App.G && App.G.towers.length) { m.text = 'Press play when ready.'; m.key = 'play'; } // built while the opening story line was up
+    if (m.key === 'build' && App.G && App.G.towers.length) { m.text = 'Ready? Press play to start the wave.'; m.key = 'play'; } // built while the opening story line was up
     if (m.bubble) showBubbleNow(m.text, m.key); else showPill(m.text, m.cls, m.ms);
   }
   function showPill(text, cls, ms) {
@@ -163,17 +163,17 @@
       case 'net': return 'Slow ' + Math.round(L.slow * 100) + '% \u00B7 Dmg ' + L.dmg + ' \u00B7 Rng ' + range;
       case 'mortar': return 'Dmg ' + L.dmg + ' \u00B7 splash ' + L.splash + ' \u00B7 Rng ' + range;
       case 'bell': return 'Pulse ' + L.dmg + ' dmg \u00B7 Rng ' + range + (L.stun ? ' \u00B7 stuns' : '');
-      case 'lamppost': return 'Neighbors fire ' + Math.round(L.buff * 100) + '% faster \u00B7 lights hidden fog within ' + L.range;
-      case 'foghorn': return 'Pushes fog back ' + L.push + ' tiles every ' + L.period + 's \u00B7 ' + L.dmg + ' dmg \u00B7 Rng ' + range;
+      case 'lamppost': return 'Nearby towers fire ' + Math.round(L.buff * 100) + '% faster \u00B7 lights up hidden fog';
+      case 'foghorn': return (L.push ? 'Pushes fog ' + L.push + ' tiles' : 'Slows fog by ' + Math.round(L.slow * 100) + '%') + ' every ' + L.period + 's \u00B7 ' + L.dmg + ' dmg';
       case 'tidemill': return '+' + L.income + ' shells after each wave' + (t.wet ? ' (flooded: ' + Math.round(L.income * 0.6) + ')' : '');
-      case 'kelp': return 'Snares the bunch for ' + L.snare + 's \u00B7 recharge ' + L.recharge + 's';
-      case 'crabpot': return 'Grabs and crushes ' + L.dmg + ' dmg every ' + L.period + 's \u00B7 sea lane only';
+      case 'kelp': return 'Holds a bunch for ' + L.snare + 's \u00B7 ready again in ' + L.recharge + 's';
+      case 'crabpot': return 'Crushes for ' + L.dmg + ' dmg every ' + L.period + 's \u00B7 sea lane only';
     }
     return '';
   }
   function nextDesc(t) {
-    if (t.level >= 2) return LC.lvl(t).name ? LC.lvl(t).name + ': ' + LC.lvl(t).bd : 'Max level';
-    if (t.level === 1 && LC.TOWER_DEFS[t.type].alt) return 'Final form, pick one: ' + LC.TOWER_DEFS[t.type].levels[2].name + ' or ' + LC.TOWER_DEFS[t.type].alt.name;
+    if (t.level >= 2) return LC.lvl(t).name ? LC.lvl(t).name + ', fully upgraded' : 'Fully upgraded';
+    if (t.level === 1 && LC.TOWER_DEFS[t.type].alt) return 'Next: ' + LC.TOWER_DEFS[t.type].levels[2].name + ' or ' + LC.TOWER_DEFS[t.type].alt.name;
     var n = LC.TOWER_DEFS[t.type].levels[t.level + 1], p = LC.TOWER_DEFS[t.type].levels[t.level], bits = [];
     if (n.dmg !== p.dmg) bits.push('dmg ' + n.dmg);
     if (n.rate !== p.rate) bits.push(n.rate + '/s');
@@ -188,7 +188,7 @@
     if (n.recharge !== p.recharge) bits.push('recharge ' + n.recharge + 's');
     if (n.period !== p.period && n.period) bits.push('every ' + n.period + 's');
     if (n.push !== p.push) bits.push('push ' + n.push);
-    return 'Next: ' + bits.join(', ');
+    return 'Next: ' + bits.slice(0, 3).join(', ');
   }
 
   // pick the board corner for a floating panel: fewest lane cells under it, never over the selected tower, the lighthouse or where the fog comes in
@@ -233,7 +233,7 @@
       $('tp-ic').src = LCArt.src('tower-' + t.type);
       var capEl = $('tp-cap'); capEl.hidden = t.level < 2; if (t.level >= 2) capEl.src = LCArt.src('cap-' + t.type + '-' + (t.branch === 1 ? 1 : 0));
       $('tp-n').innerHTML = def.name + '<em>Lv ' + (t.level + 1) + '</em>';
-      $('tp-s').textContent = t.wet && t.type !== 'tidemill' ? 'Waterlogged at high tide: fires 40% slower' : tstats(G, t) + (t.buff ? ' \u00B7 Lamp +' + Math.round(t.buff * 100) + '%' : '');
+      $('tp-s').textContent = t.wet && t.type !== 'tidemill' ? 'Waterlogged: fires 40% slower until the tide goes out' : tstats(G, t) + (t.buff ? ' \u00B7 Lamp +' + Math.round(t.buff * 100) + '%' : '');
       $('tp-u').textContent = nextDesc(t);
       $('sell-c').textContent = '+' + LC.sellValue(t);
       var uc = LC.upgradeCost(G, t);
@@ -408,7 +408,7 @@
   UI.callWave = function () {
     var G = App.G;
     if (!G || (G.phase !== 'prep' && !LC.canCallEarly(G)) || App.ui.paused) return;
-    if (G.phase === 'prep' && G.wave === 0 && !G.towers.length) { UI.toast('Build a tower first: tap a light on the coast', 'warn', 2200); return; }
+    if (G.phase === 'prep' && G.wave === 0 && !G.towers.length) { UI.toast('Build a tower first. Tap one of the little lights on the coast', 'warn', 2200); return; }
     if (LC.startWave(G)) {
       G._wl = G.lives; (G.waves[G.wave] || []).forEach(function (g) { LCS.data.seen['pv-' + g[0]] = true; }); cache.pvk = null;
       track('wave_start', { mode: runMode(G), night: G.night || 0, wave: G.wave, lives: G.lives, shells: G.shells, tide: G.tide });
@@ -425,14 +425,14 @@
   function reasonMsg(res) {
     switch (res.reason) {
       case 'shells': return 'Not enough shells';
-      case 'flooded': return 'Underwater at high tide';
-      case 'route': return 'The fog walks here';
-      case 'needwater': return 'Buoys go on shallow water';
+      case 'flooded': return 'That spot is underwater right now';
+      case 'route': return 'You can\'t block the fog\'s path';
+      case 'needwater': return 'This one goes in shallow water';
       case 'locked': return 'Not unlocked yet';
-      case 'cap': return 'Two Tide Mills per night';
-      case 'needpath': return 'Kelp grows on the fog\'s route';
-      case 'needsand': return 'Mills need dry sand';
-      case 'decor': return 'A lamp post is here';
+      case 'cap': return 'You can only build two Tide Mills a night';
+      case 'needpath': return 'Kelp goes on the fog\'s path';
+      case 'needsand': return 'Tide Mills go on dry sand';
+      case 'decor': return 'There\'s a street lamp here';
       default: return 'Can\'t build there';
     }
   }
@@ -443,7 +443,7 @@
       var ht = ui.hauling;
       if (LC.haul(G, ht, c, r)) { ui.hauling = null; ui.placing = null; ui.selected = ht; LCA.play('place'); LCA.haptic('build'); }
       else if (c >= 0 && r >= 0 && c < LC.COLS && r < LC.ROWS && G.grid[r][c] === ht) { ui.hauling = null; ui.placing = null; ui.selected = ht; }
-      else { UI.toast('Cannot haul there', 'warn', 1200); }
+      else { UI.toast('You can\'t move it there', 'warn', 1200); }
       return;
     }
     var type = ui.placing, res = LC.canPlace(G, type, c, r);
@@ -452,7 +452,7 @@
       if (!LCS.data.seen.firstTower) { LCS.data.seen.firstTower = true; LCS.save(); track('first_tower', { type: type, night: G.night || 0 }); }
       LCA.play('place'); LCA.haptic('build');
       ui.placing = null;
-      if (tut.on && tut.key === 'build') { UI.showBubble('Press play when ready.', 'play'); }
+      if (tut.on && tut.key === 'build') { UI.showBubble('Ready? Press play to start the wave.', 'play'); }
     } else if (res.reason === 'occupied') {
       ui.placing = null; ui.selected = G.grid[r][c]; LCA.play('tap');
     } else if (res.reason !== 'off') {
@@ -493,9 +493,9 @@
   var TUT = {
     1: ['Tap one of the little lights on the coast to build a tower.', 'build'],
     2: ['Tap your tower to upgrade it.', 'upgrade'],
-    3: ['Tap the sea for a Lantern Burst. It hurts fog and lights up hidden fog. Two charges, they come back.', 'beam'],
-    4: ['High tide! The fog takes the sea lane. Sand towers get waterlogged and fire slower.', 'tide'],
-    6: ['Snuffers hide in the dark. Burst light on them or ring the Bell to see them.', 'snuffer']
+    3: ['Tap the fog to hit it with a Lantern Burst. It lights up hidden fog too. You have two, and they recharge.', 'beam'],
+    4: ['High tide! The fog comes in by sea now, and towers on the sand fire slower.', 'tide'],
+    6: ['Snuffers hide in the dark. Use a Burst or ring the bell to light them up.', 'snuffer']
   };
   UI.showBubble = function (text, key) {
     var pri = key === 'tide' || key === 'hint' ? 2 : 3;
@@ -544,7 +544,7 @@
     }
     if (d.newFeature === 'lens' && !seen.bellHint) {
       seen.bellHint = true; LCS.save();
-      var bt = 'New: Storm Bell. Tap the bell to stun and reveal every fog on the board, and to relight towers a Snuffer put out. It recharges slowly.';
+      var bt = 'This is your Storm Bell. Tap it to stun all the fog, reveal what\'s hiding and relight dark towers. It takes a while to recharge.';
       UI.showBubble(bt, 'hint');
     }
   }
@@ -558,13 +558,13 @@
         LCA.play('clear');
         if (G.phase === 'prep') {
           UI.tutorialNext(e.w + 1);
-          if (LC.tideTurnsIn(G) === 1) UI.toast('Tide turns next wave: the fog will switch lanes', 'tide', 3600);
+          if (LC.tideTurnsIn(G) === 1) UI.toast('The tide turns next wave, and the fog will change its path', 'tide', 3600);
         }
         break;
       case 'tide':
         LCA.play('tide');
-        UI.toast(e.tide === 'high' ? 'High tide: sea lane open, sand towers waterlogged' : 'Low tide: the beach lane returns', 'tide', 3000);
-        if (e.tide === 'high' && G.night && !G.tutorial && !LCS.data.seen.tidehint) { LCS.data.seen.tidehint = true; LCS.save(); UI.showBubble('The tide is in. Towers standing on the sand are waterlogged: select one and tap Haul to move it to dry ground.', 'tide'); }
+        UI.toast(e.tide === 'high' ? 'High tide! The fog is coming in by sea' : 'Low tide! The fog is back on the beach', 'tide', 3000);
+        if (e.tide === 'high' && G.night && !G.tutorial && !LCS.data.seen.tidehint) { LCS.data.seen.tidehint = true; LCS.save(); UI.showBubble('Towers on the sand are waterlogged and fire slower. Tap one, then tap Move to take it somewhere dry.', 'tide'); }
         break;
       case 'first':
         var ed = LC.ENEMY_DEFS[e.type], lg = LCS.data.campaign.log.enemies;
@@ -581,13 +581,13 @@
       case 'lburst': LCA.play('lburst'); if (e.n >= 4) LCA.haptic('upgrade'); break;
       case 'stormbell': LCA.play('boss'); LCA.haptic('life'); break;
       case 'charge': LCA.play('tap'); break;
-      case 'boss': LCA.play('boss'); UI.toast('A Fog Whale approaches!', 'warn', 3000); break;
+      case 'boss': LCA.play('boss'); UI.toast('Here comes a Fog Whale!', 'warn', 3000); break;
       case 'defeat': LCA.play('lose'); document.body.classList.add('dusk'); queueEnd(1000); break;
       case 'victory': LCA.play('win'); LCA.haptic('win'); document.body.classList.add('dawn'); queueEnd(1900); break;
       case 'kill': onKill(e, G); break;
       case 'leak': var lf = $('leakfx'); lf.classList.add('on'); setTimeout(function () { lf.classList.remove('on'); }, 120); LCA.play('leak'); LCA.haptic('life'); break;
-      case 'douse': UI.toast('A Snuffer put out a tower\'s lamp! Burst light over it, or ring the Bell, to relight it', 'warn', 2600); LCA.play('douse'); break;
-      case 'sound': LCA.play('boss'); UI.toast('The Fog Whale breathes a fog bank! Burst the light on it to clear it', 'warn', 3200); break;
+      case 'douse': UI.toast('A Snuffer put out a tower! Use a Burst or ring the bell to relight it', 'warn', 2600); LCA.play('douse'); break;
+      case 'sound': LCA.play('boss'); UI.toast('The Fog Whale breathed out a fog bank! Clear it with a Burst', 'warn', 3200); break;
       case 'charge': LCA.play('ready'); break;
       case 'bellready': LCA.play('ready'); break;
       case 'shoot': LCA.play(e.type); break;
@@ -653,9 +653,9 @@
   UI.nextGoal = function () {
     var n, N;
     for (n = 1; n <= Camp.last(); n++) if (!Camp.won(n)) { N = LC.NIGHTS[n]; return 'Next: Night ' + n + ' \u00B7 ' + N.name; }
-    for (n = 1; n <= Camp.last(); n++) if (Camp.won(n) < 3) return 'Star challenge, Night ' + n + ': ' + LC.challengeText(n).replace(/^Win /, '').replace(/^./, function (c) { return c.toLowerCase(); });
-    if (Camp.daily() && !UI.dailyDone(0)) return 'Today\'s Daily Tide is waiting';
-    return Camp.daily() ? 'Daily Tide resets in ' + hoursLeft() : 'Replay a night for a better score';
+    for (n = 1; n <= Camp.last(); n++) if (Camp.won(n) < 3) return 'For 3 stars on Night ' + n + ': ' + LC.challengeText(n).replace(/^Win/, 'win');
+    if (Camp.daily() && !UI.dailyDone(0)) return 'Today\'s Daily Tide is ready to play';
+    return Camp.daily() ? 'Next Daily Tide in ' + hoursLeft() : 'Replay any night you like';
   };
 
   // ---------- share card: a 1080x1350 picture of the board with the result, via the share sheet where there is one ----------
@@ -720,16 +720,16 @@
     var d = LCS.data;
     if (d.seen.homeTip || !root.LCAn || root.LCAn.platform() !== 'ios' || root.LCAn.standalone()) return '';
     d.seen.homeTip = true; LCS.save();
-    return '<div class="addhome"><b>Keep your progress</b> Tap Share, then Add to Home Screen. Safari clears saved games after 7 days away unless the game is on your Home Screen. Menu &gt; Save code also backs it up.</div>';
+    return '<div class="addhome"><b>Keep your progress</b> Tap Share, then Add to Home Screen. Otherwise Safari may clear your save if you\'re away for 7 days. You can also back it up from the menu with a save code.</div>';
   };
 
   function showRewind() {
     var G = App.G, w = LC.rewindTarget(G);
     LCA.play('lose');
-    overlay('<div class="modal"><h2 class="bad">The fog reached the village</h2><p class="sub">Wave ' + G.wave + ' was too much. Turn back the tide once this run, and try again from wave ' + w + '.</p>' +
-      '<button class="btn" id="o-rw">' + ic('ui-rewind') + 'Second Tide: rewind to wave ' + w + '</button><button class="btn alt" id="o-end">End run</button></div>');
+    overlay('<div class="modal"><h2 class="bad">The fog reached the village</h2><p class="sub">Wave ' + G.wave + ' got the better of you. Once a night, you can turn back the tide and try again from wave ' + w + '.</p>' +
+      '<button class="btn" id="o-rw">' + ic('ui-rewind') + 'Rewind to wave ' + w + '</button><button class="btn alt" id="o-end">Give up</button></div>');
     on('#o-rw', function () {
-      if (LC.rewind(G)) { UI.closeOverlay(); App.ui.selected = null; App.ui.placing = null; LCR.clearFx(); UI.toast('Second Tide! Back to wave ' + (G.wave + 1), 'tide', 2800); UI.fillAfter(); }
+      if (LC.rewind(G)) { UI.closeOverlay(); App.ui.selected = null; App.ui.placing = null; LCR.clearFx(); UI.toast('The tide turns back. Wave '  + (G.wave + 1) + ' again', 'tide', 2800); UI.fillAfter(); }
     });
     on('#o-end', showResults);
   }
@@ -744,7 +744,7 @@
   function stormUnlocked() { return Camp.storm(); }
   function stormBtn() {
     var u = stormUnlocked(), d = LCS.data;
-    return '<button class="btn alt storm" id="o-storm"' + (u ? '' : ' disabled') + '><span>Storm Tide<small>' + (u ? 'The Long Night, tougher \u00B7 best ' + (d.stormStars || 0) + '/3 stars' : 'Win The Long Night to unlock') + '</small></span></button>';
+    return '<button class="btn alt storm" id="o-storm"' + (u ? '' : ' disabled') + '><span>Storm Tide<small>' + (u ? 'The Long Night, but tougher \u00B7 best ' + (d.stormStars || 0) + '/3 stars' : 'Win The Long Night to unlock') + '</small></span></button>';
   }
   function title(G) {
     if (G.endless) return 'Endless Long Night';
@@ -782,12 +782,12 @@
   }
 
   function resultGoal(G, r) {
-    if (G.daily) return 'Daily Tide resets in ' + hoursLeft() + (UI.streak() ? ' \u00B7 ' + UI.streak() + '-day streak' : '');
+    if (G.daily) return 'Next Daily Tide in ' + hoursLeft() + (UI.streak() ? ' \u00B7 ' + UI.streak() + '-day streak' : '');
     if (G.storm) return 'Best Storm Tide: ' + (LCS.data.stormStars || 0) + ' / 3 stars';
     var n = G.night || 12;
-    if (!r.won) return 'Win Night ' + n + ' to ' + (n === 12 ? 'unlock Storm Tide' : n < Camp.last() ? 'open Night ' + (n + 1) : 'finish the coast');
+    if (!r.won) return 'Win Night ' + n + ' to ' + (n === 12 ? 'unlock Storm Tide' : n < Camp.last() ? 'unlock Night ' + (n + 1) : 'finish the coast');
     var parts = [];
-    if (r.challenge && r.stars < 3) parts.push('Star challenge left: ' + LC.challengeText(n).replace(/^Win /, '').replace(/^./, function (c) { return c.toLowerCase(); }));
+    if (r.challenge && r.stars < 3) parts.push('For 3 stars: ' + LC.challengeText(n).replace(/^Win/, 'win'));
     if (!parts.length && n >= Camp.last()) parts.push(UI.nextGoal()); // earlier nights already tease the next one below
     return parts.join('<br>');
   }
@@ -801,22 +801,22 @@
     // the lost fleet: campaign nights only. A first win brings that night's boat home; replays keep the plain lines.
     var sn = !G.daily && !G.storm && !G.endless ? G.night : 0, tale = '';
     if (sn && r.won && G.firstWin) { // sits above the buttons: the left column has no room to spare on small phones
-      tale = '<div class="tale"><p class="sub story">' + Story.after(sn) + '</p><div class="boats">' + Story.tally(d.campaign.won) + '</div>' +
+      tale = '<div class="tale"><div class="teller">' + ic('who-pip', 'face') + '<div><p class="sub story">' + Story.after(sn) + '</p><div class="boats">' + Story.tally(d.campaign.won) + '</div></div></div>' +
         (sn === Story.FLEET ? '<p class="sub ending">' + Story.ENDING + '</p>' : '') + '</div>';
-    } else if (sn && !r.won && !Camp.won(sn)) html += '<p class="sub story">' + Story.LOSS + '</p>';
-    else html += '<p class="sub">' + (r.won ? (r.lost >= 10 ? 'The lanterns burn, but the harbor took a hit.' : 'The lanterns burn bright. The harbor is safe.') : 'The village survives to try again.') + '</p>';
-    if (G.endless) html = html.replace('The fog won this time', 'The fog finally won').replace('The village survives to try again.', 'You held out ' + r.waves + ' waves. Best: ' + (d.endlessBest || 0) + '.');
+    } else if (sn && !r.won && !Camp.won(sn)) html += '<div class="teller loss">' + ic('who-pip-worried', 'face') + '<p class="sub story">' + Story.LOSS + '</p></div>';
+    else html += '<p class="sub">' + (r.won ? (r.lost >= 10 ? 'The lanterns burn, but the harbor took a hit.' : 'The lanterns burn bright. The harbor is safe.') : 'The village is still standing. Try again.') + '</p>';
+    if (G.endless) html = html.replace('The fog won this time', 'The fog got through at last').replace('The village is still standing. Try again.', 'You held out ' + r.waves + ' waves. Best: ' + (d.endlessBest || 0) + '.');
     if (!G.daily && !G.endless) html += '<div class="stars">' + UI.starsHtml(r.stars) + '</div>';
     html += '<div class="stats"><span>Waves cleared</span><b>' + r.waves + ' / ' + G.total + '</b><span>Lives left</span><b>' + r.lives + '</b>';
     if (G.daily) html += '<span>Score</span><b>' + r.score + '</b><span>Best today</span><b>' + (d.dailyBest[G.daily.date] || 0) + (G.newBest ? ' new!' : '') + '</b>';
     else html += G.storm ? '<span>Best Storm stars</span><b>' + (d.stormStars || 0) + ' / 3</b>' : '<span>Best stars</span><b>' + Camp.won(G.night || 12) + ' / 3</b>';
     html += '<span class="pe">Pearls earned</span><b style="color:#bfeaff">+' + r.pearls + '</b></div>';
-    if (!G.daily && r.won && r.challenge) html += '<div class="dly star-list"><span class="ok">\u2605 Won</span><span class="' + (r.lost <= 5 ? 'ok' : '') + '">\u2605 Lost 5 lives or fewer (you lost ' + r.lost + ')</span><span class="' + (r.challengeMet ? 'ok' : '') + '">\u2605 ' + LC.challengeText(G.night) + '</span></div>';
-    else if (!G.daily && r.won) html += '<div class="dly">Stars: 1 for a win, 2 for losing 5 lives or fewer, 3 for losing none and skipping the Second Tide rewind</div>';
+    if (!G.daily && r.won && r.challenge) html += '<div class="dly star-list"><span class="ok">\u2605 Win the night</span><span class="' + (r.lost <= 5 ? 'ok' : '') + '">\u2605 Lose no more than 5 lives (you lost ' + r.lost + ')</span><span class="' + (r.challengeMet ? 'ok' : '') + '">\u2605 ' + LC.challengeText(G.night) + '</span></div>';
+    else if (!G.daily && r.won) html += '<div class="dly">One star for winning, two if you lose no more than 5 lives, three if you lose none and never rewind</div>';
     if (!r.won && !G.daily) {
       var worst = null, lk = G.leakBy || {};
       Object.keys(lk).forEach(function (k) { if (!worst || lk[k] > lk[worst]) worst = k; });
-      if (worst) html += '<div class="dly">Most fog through: <b>' + LC.ENEMY_DEFS[worst].name + '</b> (' + lk[worst] + ' lives). ' + LC.ENEMY_DEFS[worst].tip + '</div>';
+      if (worst) html += '<div class="dly">What got through most: <b>' + LC.ENEMY_DEFS[worst].name + '</b> (' + lk[worst] + ' lives). ' + LC.ENEMY_DEFS[worst].tip + '</div>';
     }
     var goal = resultGoal(G, r);
     if (goal) html += '<div class="goal">' + goal + '</div>';
@@ -828,7 +828,7 @@
     var nxt = (G.night && !G.daily && !G.storm && r.won && G.night < Camp.last()) ? G.night + 1 : 0;
     if (nxt) {
       var nn = LC.NIGHTS[nxt], ne = nn.newEnemy && LC.ENEMY_DEFS[nn.newEnemy];
-      html += '<div class="dly tmrw">Next night: ' + (ne ? '<span class="sil">' + ic('enemy-' + nn.newEnemy) + '</span> something new in the fog. ' + ne.desc.split('.')[0] + '.' : nn.sub + '.') + '</div>';
+      html += '<div class="dly tmrw">Tomorrow night: ' + (ne ? 'something new. <span class="sil">' + ic('enemy-' + nn.newEnemy) + '</span> ' + ne.desc.split('.')[0] + '.' : nn.sub + '.') + '</div>';
     }
     html += '</div><div class="rr">';
     if (nxt) html += '<button class="btn" id="o-next">Next night<small>Night ' + nxt + ' \u00B7 ' + LC.NIGHTS[nxt].name + '</small></button><button class="btn alt" id="o-again">Replay this night</button>';
@@ -836,7 +836,7 @@
     if (G.night === 12 && !G.daily && !G.storm && r.won) html += stormBtn();
     if (r.won || G.daily) html = html.replace(/<div class="rr">/, '<div class="rr"><button class="btn alt" id="o-sharecard">Share</button>');
     if (tale) html = html.replace('<div class="rr">', '<div class="rr">' + tale);
-    html += '<div class="row2"><button class="btn alt" id="o-nights">Nights</button><button class="btn alt" id="o-vil">Village</button></div></div></div>';
+    html += '<div class="row2"><button class="btn alt" id="o-nights">All nights</button><button class="btn alt" id="o-vil">Village</button></div></div></div>';
     overlay(html);
     on('#o-sharecard', function () { UI.share(G, r, $('o-sharecard')); });
     on('#o-again', function () { UI.startRun(G.endless ? 'endless' : G.daily ? (G.daily.weekly ? 'weekly' : 'daily') : G.storm ? 'storm' : 'night', G.night || 12); });
@@ -847,7 +847,7 @@
     on('#o-copy', function () {
       track('share', { kind: 'daily', method: 'copy' });
       var txt = LC.shareText(G), btn = $('o-copy'), ta = $('o-share'), done = false;
-      function fallback() { ta.style.display = 'block'; ta.value = txt; ta.focus(); ta.select(); try { ta.setSelectionRange(0, 9999); } catch (e) { /* ignore */ } btn.textContent = 'Select and copy below'; }
+      function fallback() { ta.style.display = 'block'; ta.value = txt; ta.focus(); ta.select(); try { ta.setSelectionRange(0, 9999); } catch (e) { /* ignore */ } btn.textContent = 'Copy the text below'; }
       try {
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(txt).then(function () { btn.textContent = 'Copied'; }, fallback); done = true;
@@ -877,23 +877,23 @@
     order.forEach(function (id) {
       var u = LC.UPGRADES[id], own = !!d.upgrades[id], can = d.pearls >= u.cost, pk = d.perks[id] === 'b' ? 'b' : 'a';
       var who = '';
-      Object.keys(Story.VILLAGERS).forEach(function (vn) { var v = Story.VILLAGERS[vn]; if (v.building === id && Camp.won(+vn)) who = '<div class="home">' + v.name + ' is home</div>'; });
+      Object.keys(Story.VILLAGERS).forEach(function (vn) { var v = Story.VILLAGERS[vn]; if (v.building === id && Camp.won(+vn)) who = '<div class="home">' + (v.art ? ic(v.art, 'face') : '') + v.name + ' is home</div>'; });
       html += '<div class="bld ' + (own ? 'own' : 'off') + '"><div class="hi">' + ic('bld-' + id) + '</div><div class="tx"><div class="tn">' + u.name + '</div>' + who;
       if (own) html += '<div class="perks"><button data-p="' + id + ':a" class="' + (pk === 'a' ? 'on' : '') + '">' + u.a + '</button><button data-p="' + id + ':b" class="' + (pk === 'b' ? 'on' : '') + '">' + u.b + '</button></div></div><div class="owned">Rebuilt</div>';
-      else html += '<div class="td">' + u.a + ' or ' + u.b.toLowerCase() + '</div></div><button data-b="' + id + '"' + (can ? '' : ' disabled') + '>' + ic('ui-pearl', 'pearl') + u.cost + '</button>';
+      else html += '<div class="td">' + u.a + ', or ' + (/^(Storm|Lamp)/.test(u.b) ? u.b : u.b.charAt(0).toLowerCase() + u.b.slice(1)) + '</div></div><button data-b="' + id + '"' + (can ? '' : ' disabled') + '>' + ic('ui-pearl', 'pearl') + u.cost + '</button>';
       html += '</div>';
     });
     if (next) {
       var nu = LC.UPGRADES[next], need = nu.cost - d.pearls;
-      html += '<div class="hint">Next: rebuild the ' + nu.name + '.' + (need > 0 ? ' ' + need + ' more pearls needed; earn them by clearing waves.' : '') + '</div>';
-    } else html += '<div class="hint">The whole village is rebuilt. Pick one perk per building; you can swap between nights.</div>';
-    html += '</div><div class="vr"><h3 class="kt">Keeper\'s lens</h3><div class="ktree">';
+      html += '<div class="hint">Next up: the ' + nu.name + '.' + (need > 0 ? ' ' + need + ' more pearls to go. You earn them by clearing waves.' : '') + '</div>';
+    } else html += '<div class="hint">The whole village is rebuilt! Choose one perk for each building. You can switch between nights.</div>';
+    html += '</div><div class="vr"><h3 class="kt">Your lighthouse</h3><div class="ktree">';
     LC.KEEPER_TREE.forEach(function (n) {
       var own = !!d.tree[n.id];
-      html += '<button class="kn ' + (own ? 'own' : '') + '" data-k="' + n.id + '"' + (!own && d.pearls < n.cost ? ' disabled' : '') + '>' + ic('lens-' + n.id.replace(/^k_/, ''), 'kni') + '<b>' + n.name + '</b><span>' + n.desc + '</span><i>' + (own ? 'Fitted' : ic('ui-pearl', 'pearl') + n.cost) + '</i></button>';
+      html += '<button class="kn ' + (own ? 'own' : '') + '" data-k="' + n.id + '"' + (!own && d.pearls < n.cost ? ' disabled' : '') + '>' + ic('lens-' + n.id.replace(/^k_/, ''), 'kni') + '<b>' + n.name + '</b><span>' + n.desc + '</span><i>' + (own ? 'Owned' : ic('ui-pearl', 'pearl') + n.cost) + '</i></button>';
     });
-    html += '</div><button class="btn dim" id="o-respec">Respec the lens (free refund)</button>';
-    html += '<div class="dly">Perks and lens upgrades apply from your next night.</div></div></div></div>';
+    html += '</div><button class="btn dim" id="o-respec">Undo upgrades and refund pearls</button>';
+    html += '<div class="dly">Changes start on your next night.</div></div></div></div>';
     overlay(html);
     Array.prototype.forEach.call($('overlay').querySelectorAll('button[data-b]'), function (b) {
       b.addEventListener('click', function (ev) {
@@ -927,12 +927,12 @@
     if (G.daily) html += '<p class="sub">Daily Tide ' + G.daily.date + '<br>' + G.daily.rules.map(function (x) { return '<span class="rule">' + LC.ruleName(x) + '</span>'; }).join('') + '</p>';
     else html += '<p class="sub">' + title(G) + ' \u00B7 paused</p>';
     html += '<button class="btn" id="o-res">Resume</button><button class="btn alt" id="o-rst">Restart</button>' +
-      '<button class="btn alt" id="o-nights">Night select</button>' +
+      '<button class="btn alt" id="o-nights">All nights</button>' +
       '<div class="row2"><button class="btn alt" id="o-vil">Village</button><button class="btn alt" id="o-log">Keeper\'s Log</button></div>' +
       '<div class="row2"><button class="btn dim" id="o-snd">Sound: ' + (LCA.muted ? 'off' : 'on') + '</button><button class="btn dim" id="o-mus">Music: ' + (LCS.data.musicOff ? 'off' : 'on') + '</button></div>' +
-      '<div class="row2"><button class="btn dim" id="o-hap">Haptics: ' + (LCA.hapticsOn ? 'on' : 'off') + '</button><button class="btn dim" id="o-an">Analytics: ' + (LCS.data.analyticsOff ? 'off' : 'on') + '</button></div>' +
-      (Camp.won(5) >= 1 ? '<div class="row2"><button class="btn dim" id="o-keep">Auto-Burst (Clockwork Keeper): ' + (LCS.data.keeper ? 'on' : 'off') + '</button></div>' : '') +
-      '<button class="btn dim" id="o-save">Save code<small>Back up or move your progress</small></button></div>';
+      '<div class="row2"><button class="btn dim" id="o-hap">Vibration: ' + (LCA.hapticsOn ? 'on' : 'off') + '</button><button class="btn dim" id="o-an">Analytics: ' + (LCS.data.analyticsOff ? 'off' : 'on') + '</button></div>' +
+      (Camp.won(5) >= 1 ? '<div class="row2"><button class="btn dim" id="o-keep">Auto-Burst: ' + (LCS.data.keeper ? 'on' : 'off') + '</button></div>' : '') +
+      '<button class="btn dim" id="o-save">Save code<small>Back up your progress or move it to another phone</small></button></div>';
     overlay(html);
     var armed = false;
     on('#o-res', function () { ui.paused = false; UI.closeOverlay(); });
@@ -946,8 +946,8 @@
     on('#o-an', function () { LCS.data.analyticsOff = !LCS.data.analyticsOff; LCS.save(); $('o-an').textContent = 'Analytics: ' + (LCS.data.analyticsOff ? 'off' : 'on'); });
     on('#o-save', function () { UI.showSaveCode(showMenu); });
     on('#o-mus', function () { LCS.data.musicOff = !LCS.data.musicOff; LCA.setMusic(!LCS.data.musicOff); LCS.save(); $('o-mus').textContent = 'Music: ' + (LCS.data.musicOff ? 'off' : 'on'); });
-    on('#o-keep', function () { LCS.data.keeper = !LCS.data.keeper; LCS.save(); $('o-keep').textContent = 'Auto-Burst (Clockwork Keeper): ' + (LCS.data.keeper ? 'on' : 'off'); });
-    on('#o-hap', function () { LCA.hapticsOn = !LCA.hapticsOn; LCS.data.haptics = LCA.hapticsOn; LCS.save(); $('o-hap').textContent = 'Haptics: ' + (LCA.hapticsOn ? 'on' : 'off'); LCA.haptic('build'); });
+    on('#o-keep', function () { LCS.data.keeper = !LCS.data.keeper; LCS.save(); $('o-keep').textContent = 'Auto-Burst: ' + (LCS.data.keeper ? 'on' : 'off'); });
+    on('#o-hap', function () { LCA.hapticsOn = !LCA.hapticsOn; LCS.data.haptics = LCA.hapticsOn; LCS.save(); $('o-hap').textContent = 'Vibration: ' + (LCA.hapticsOn ? 'on' : 'off'); LCA.haptic('build'); });
     on('#o-snd', function () { LCA.setMuted(!LCA.muted); LCS.data.muted = LCA.muted; LCS.save(); $('o-snd').textContent = 'Sound: ' + (LCA.muted ? 'off' : 'on'); });
   }
   UI.showMenu = showMenu;
@@ -990,10 +990,10 @@
     UI.closeRing(); ui.burstArmed = false;
     $('pvg').textContent = G.night && !daily && !storm && !endless ? '\u2605 ' + LC.challengeText(G.night) : ''; // the third-star goal, always in view
     if (opts.quiet) return;
-    if (endless) UI.toast('Endless Long Night: the waves never stop. How far can you go?\n' + Story.MODES.endless, 'tide two', 4800);
+    if (endless) UI.toast('The waves never stop. How long can you last?\n' + Story.MODES.endless, 'tide two', 4800);
     if (daily) track('daily_start', { date: daily.date }); else track('night_start', { mode: mode, night: night, tutorial: !!tutorial });
     if (daily) UI.toast((daily.weekly ? 'Weekly Tide: ' : 'Daily Tide: ') + daily.rules.map(function (x) { var d = LC.DAILY_RULES.filter(function (q) { return q.id === x; })[0]; return LC.ruleName(x) + ' (' + (d ? d.desc.toLowerCase() : '') + ')'; }).join(' \u00B7 '), 'tide', daily.weekly ? 9000 : 6500);
-    else if (storm) { var sr = LC.stormRule(night), sd = sr && LC.DAILY_RULES.filter(function (q) { return q.id === sr; })[0]; UI.toast('Storm Tide: faster fog that toughens late, 15 lives' + (sd ? ' \u00B7 ' + sd.name + ' (' + sd.desc.toLowerCase() + ')' : '') + '\n' + Story.MODES.storm, 'warn two', 6000); }
+    else if (storm) { var sr = LC.stormRule(night), sd = sr && LC.DAILY_RULES.filter(function (q) { return q.id === sr; })[0]; UI.toast('Storm Tide: the fog is faster and gets tougher, and you have 15 lives' + (sd ? ' \u00B7 ' + sd.name + ' (' + sd.desc.toLowerCase() + ')' : '') + '\n' + Story.MODES.storm, 'warn two', 6000); }
     else startHints(G);
     if (tutorial) tutorialFor(1);
   };
@@ -1085,7 +1085,7 @@
     var pick = lock ? [lock] : [];
     saved.forEach(function (t) { if (pick.length < LOADOUT) pick.push(t); });
     pool.forEach(function (t) { if (pick.length < LOADOUT && pick.indexOf(t) < 0) pick.push(t); });
-    var html = '<div class="modal br lo"><h2>Pick six towers</h2><p class="sub">' + (lock ? LC.TOWER_DEFS[lock].name + ' is new tonight and stays in. ' : '') + 'Change your mind any time before the night.</p>';
+    var html = '<div class="modal br lo"><h2>Pick six towers</h2><p class="sub">' + (lock ? LC.TOWER_DEFS[lock].name + ' is new, so it\'s coming along. ' : '') + 'You can pick again before every night.</p>';
     var fresh = {}, ndn = nightN && LC.NIGHTS[nightN], wv = function (o) { return o && (o.waves || (o.n >= 8 ? LC.WAVES : null)); };
     if (ndn && wv(ndn)) {
       var seenBefore = {}, tonight = [];
@@ -1094,10 +1094,10 @@
       html += '<div class="lofog">';
       tonight.forEach(function (t) { var isNew = !seenBefore[t]; if (isNew) (FOG_COUNTER[t] || []).forEach(function (x) { fresh[x] = t; }); html += '<span class="pvi' + (isNew ? ' nw' : '') + '" title="' + LC.ENEMY_DEFS[t].name + '">' + ic('enemy-' + t) + '<em>' + LC.ENEMY_DEFS[t].name + '</em></span>'; });
       var td = ndn.tides || 'LLLHHHLLLHHHLLL', turns = 0; for (var i2 = 1; i2 < td.length; i2++) if (td.charAt(i2) !== td.charAt(i2 - 1)) turns++;
-      html += '<small>Tide turns ' + turns + 'x</small></div>';
+      html += '<small>' + (turns ? 'Tide turns ' + (turns === 1 ? 'once' : turns + ' times') : 'No tide tonight') + '</small></div>';
     }
 html += '<div class="brs" id="lo">';
-    pool.forEach(function (t) { var D = LC.TOWER_DEFS[t]; html += '<button class="brb" data-t="' + t + '">' + ic('tower-' + t, 'ti') + '<b>' + D.name + '</b><span>' + (D.bd || D.desc || '') + '</span>' + (fresh[t] ? '<small class="cnt">Good vs ' + LC.ENEMY_DEFS[fresh[t]].name + '</small>' : '') + '</button>'; });
+    pool.forEach(function (t) { var D = LC.TOWER_DEFS[t]; html += '<button class="brb" data-t="' + t + '">' + ic('tower-' + t, 'ti') + '<b>' + D.name + '</b><span>' + (D.bd || D.desc || '') + '</span>' + (fresh[t] ? '<small class="cnt">Good against ' + LC.ENEMY_DEFS[fresh[t]].name + '</small>' : '') + '</button>'; });
     html += '</div><button class="btn" id="lo-go">Start</button></div>';
     overlay(html);
     function paint() {
@@ -1119,7 +1119,7 @@ html += '<div class="brs" id="lo">';
     paint();
   };
   UI.showBranch = function (t) {
-    var G = App.G, def = LC.TOWER_DEFS[t.type], cost = LC.upgradeCost(G, t), opts = [def.levels[2], def.alt], html = '<div class="modal br"><h2>Choose a final form</h2><p class="sub">' + def.name + ' \u00B7 ' + cost + ' shells. Both cost the same.</p><div class="brs">';
+    var G = App.G, def = LC.TOWER_DEFS[t.type], cost = LC.upgradeCost(G, t), opts = [def.levels[2], def.alt], html = '<div class="modal br"><h2>Choose the last upgrade</h2><p class="sub">' + def.name + ' \u00B7 ' + cost + ' shells either way.</p><div class="brs">';
     opts.forEach(function (o, i) {
       var bits = [];
       if (o.dmg) bits.push('dmg ' + o.dmg);
@@ -1128,7 +1128,7 @@ html += '<div class="brs" id="lo">';
       if (o.period) bits.push('every ' + o.period + 's');
       if (o.splash) bits.push('splash ' + o.splash);
       if (o.slow) bits.push('slow ' + Math.round(o.slow * 100) + '%');
-      if (o.buff) bits.push('+' + Math.round(o.buff * 100) + '% neighbors');
+      if (o.buff) bits.push('+' + Math.round(o.buff * 100) + '% nearby fire rate');
       if (o.income) bits.push('+' + o.income + ' shells');
       if (o.snare) bits.push('snare ' + o.snare + 's');
       if (o.push) bits.push('push ' + o.push);
@@ -1144,10 +1144,10 @@ html += '<div class="brs" id="lo">';
   // Flotsam: three cards washed up at each tide turn, keep one
   UI.showOffer = function () {
     var G = App.G, o = G.offer; if (!o) return;
-    var html = '<div class="modal br"><h2>The tide washes up\u2026</h2><p class="sub">Keep one. The tide turns now.</p><div class="brs">';
+    var html = '<div class="modal br"><h2>Something washed ashore</h2><p class="sub">Choose one to keep, then the tide turns.</p><div class="brs">';
     o.cards.forEach(function (c, i) {
-      var d = LC.FLOTSAM[c.id], desc = c.id === 'driftwood' && c.type ? 'A free ' + LC.TOWER_DEFS[c.type].name + ' (your next one)' : d.desc;
-      html += '<button class="brb ' + d.kind + '" data-i="' + i + '">' + ic(c.type ? 'tower-' + c.type : 'flot-' + c.id, 'ti') + '<b>' + d.name + '</b><span>' + desc + '</span><small>' + (d.kind === 'gift' ? 'Gift' : d.kind === 'boost' ? 'Lasts the night' : 'Bargain') + '</small></button>';
+      var d = LC.FLOTSAM[c.id], desc = c.id === 'driftwood' && c.type ? 'A free ' + LC.TOWER_DEFS[c.type].name + ', whenever you want it' : d.desc;
+      html += '<button class="brb ' + d.kind + '" data-i="' + i + '">' + ic(c.type ? 'tower-' + c.type : 'flot-' + c.id, 'ti') + '<b>' + d.name + '</b><span>' + desc + '</span><small>' + (d.kind === 'gift' ? 'Gift' : d.kind === 'boost' ? 'All night' : 'Bargain') + '</small></button>';
     });
     html += '</div></div>';
     overlay(html);
@@ -1165,7 +1165,7 @@ html += '<div class="brs" id="lo">';
     var G0 = App.G;
     if (G0 && G0.tutorial && G0.night === 1 && G0.wave === 1 && G0.phase === 'wave' && G0.waveT > 2 && !LCS.data.seen.beam1 && !App.ui.overlayOpen) {
       LCS.data.seen.beam1 = true; LCS.save();
-      UI.showBubble('Tap where fog bunches up: a burst of light hits everything there, harder the more it catches.', 'beam');
+      UI.showBubble('Tap where the fog bunches up to hit it with a burst of light. The more you catch, the harder it hits.', 'beam');
     }
     if (msgQ.length) pump();
   };
@@ -1187,9 +1187,9 @@ html += '<div class="brs" id="lo">';
     $('beamwrap').addEventListener('click', function () {
       var G = App.G, ui = App.ui; LCA.unlock();
       if (G.phase !== 'wave' && G.phase !== 'prep') return;
-      if (G.ab.charges < 1) { UI.toast('Burst is recharging', 'warn', 1200); return; }
+      if (G.ab.charges < 1) { UI.toast('Your Burst is still recharging', 'warn', 1200); return; }
       UI.closeRing(); ui.selected = null; ui.burstArmed = !ui.burstArmed; LCA.play('tap');
-      if (ui.burstArmed) UI.toast('Tap the board to burst the light', null, 1400);
+      if (ui.burstArmed) UI.toast('Now tap the fog', null, 1400);
     });
     $('b-next').addEventListener('click', function () { LCA.unlock(); UI.callWave(); });
     $('b-up').addEventListener('click', function () {
@@ -1200,7 +1200,7 @@ html += '<div class="brs" id="lo">';
     $('b-haul').addEventListener('click', function () {
       var t = App.ui.selected; if (!t || !LC.haulReady(App.G)) return;
       App.ui.hauling = t; App.ui.placing = t.type; App.ui.selected = null; App.ui.hover = null;
-      UI.toast('Haul: tap a free spot to move this tower (free, once per tide turn)', 'tide', 2400);
+      UI.toast('Tap a free spot to move this tower. It\'s free, once per tide', 'tide', 2400);
     });
     $('b-sell').addEventListener('click', function () {
       var G = App.G, t = App.ui.selected;
