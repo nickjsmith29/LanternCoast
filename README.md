@@ -51,5 +51,6 @@ LC_SIM=/tmp/my-sim.js node tools/playtest/lab.mjs --out playtest-out/ab   # A/B 
 ```
 
 Layout: `src/sim.js` (pure deterministic logic, Node-runnable), `src/render.js` (canvas), `src/ui.js` (HUD, overlays, input, tutorial), `src/screens.js` (night select, unlock reveal, Keeper's Log),
+`src/story.js` (every story line of the lost fleet: text and the boat count only),
 `src/audio.js` (WebAudio synth), `src/store.js` (localStorage with fallback), `src/main.js` (loop). Art lives in `assets/`.
 See `docs/decisions.md` for design choices.
