@@ -336,3 +336,11 @@ The painted coast fills the whole screen; the 16x8 board keeps its tile size and
 - **Docks.** A lone or pier-end dock is a small jetty on piles.
 - **Light.** Ambient night went from 0.6 to 0.5. The vignette also darkens the left and right edges under the buttons. The glow is now added straight onto the picture instead of through a screen-wide layer, which keeps the frame cost about where it was.
 - **CSS.** The overlay, pause, leak and dawn/dusk tints are fixed to the screen, not the board or `#app`.
+
+## HUD clarity pass (star goal, build ring, rule card, plain words)
+
+- **Third-star goal.** The full sentence shows only before wave 1, placed in the corner of the board that hides the least (lane first, then build spots). From wave 1 it is a round star beside the wave dots; tap it to read the goal. A lost goal is a dim outline star with a friendly line, never a strikethrough.
+- **Build ring** only offers towers that can stand on the tapped tile (too dear ones stay, dimmed, price in red), so it has at most six buttons and every button carries the tower's name. Near an edge the ring becomes a block of rows beside the tile. The wave preview, star goal, rule card and tip bubble step aside while it is open.
+- **Daily, Weekly and Storm rules** are a small card that closes on tap or at wave 1, replacing the long toast.
+- **Endless results** show waves survived, best run and pearls only. Daily dates read as "December 22"; stored keys are unchanged.
+- **Text.** Tower stats and upgrades are written out in words. A few `sim.js` strings changed (text only).
