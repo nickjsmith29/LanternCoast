@@ -55,7 +55,7 @@
     var ua = (root.navigator && root.navigator.userAgent) || '';
     return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && root.navigator.maxTouchPoints > 1) ? 'ios' : /Android/.test(ua) ? 'android' : 'desktop';
   }
-  function standalone() { return !!((root.matchMedia && root.matchMedia('(display-mode: standalone)').matches) || (root.navigator && root.navigator.standalone)); }
+  function standalone() { if (root.Capacitor) return true; return !!((root.matchMedia && root.matchMedia('(display-mode: standalone)').matches) || (root.navigator && root.navigator.standalone)); }
 
   if (root.addEventListener) {
     root.addEventListener('pagehide', function () { flush(true); });

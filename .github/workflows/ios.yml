@@ -1,0 +1,114 @@
+# Builds the iPhone app on a GitHub macOS machine (no Mac needed). Manual only: Actions tab > "iPhone app build" > Run workflow.
+# - Always: an unsigned simulator build, which proves the app compiles.
+# - Only when the four Apple secrets exist AND "Upload to TestFlight" is ticked: also signs the app and uploads it to TestFlight.
+# Steps for Nick are in docs/ios-release.md.
+name: iPhone app build
+on:
+  push: # TEMP-PROOF-RUN: remove before merge
+    branches: [claude/project-thread-grxkub]
+  workflow_dispatch:
+    inputs:
+      testflight:
+        description: 'Upload to TestFlight (needs the Apple secrets)'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: ios
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 40
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    defaults:
+      run:
+        working-directory: ios-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ios-app/package-lock.json
+      - name: Install Capacitor
+        run: npm ci
+      - name: Build the web game into the app
+        run: |
+          npm run build:web
+          npx cap sync ios
+      - name: Show Xcode and project
+        run: |
+          xcodebuild -version
+          xcodebuild -list -project ios/App/App.xcodeproj
+
+      - name: Unsigned simulator build (proves the app compiles)
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/sim \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO | tail -40
+          test -d build/sim/Build/Products/Release-iphonesimulator/App.app
+          echo "Simulator build OK"
+
+      - name: Decide whether to sign and upload
+        id: sign
+        run: |
+          if [ "${{ inputs.testflight }}" = "true" ] && [ -n "$ASC_KEY_ID" ] && [ -n "$ASC_ISSUER_ID" ] && [ -n "$ASC_KEY_P8" ] && [ -n "$APPLE_TEAM_ID" ]; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Skipping signing and TestFlight upload (tick 'Upload to TestFlight' and add the four Apple secrets to enable it)."
+          fi
+
+      - name: Sign and archive
+        if: steps.sign.outputs.go == 'true'
+        run: |
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/asc"
+          KEY="$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8"
+          printf '%s\n' "$ASC_KEY_P8" > "$KEY"
+          # Xcode talks to Apple with the API key and creates the distribution certificate and
+          # provisioning profile itself (Apple keeps the certificate "cloud managed"), so no Mac is needed.
+          xcodebuild archive \
+            -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/App.xcarchive \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CURRENT_PROJECT_VERSION="${{ github.run_number }}" | tail -40
+
+      - name: Export and upload to TestFlight
+        if: steps.sign.outputs.go == 'true'
+        run: |
+          set -o pipefail
+          KEY="$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8"
+          cat > build/ExportOptions.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>teamID</key><string>${APPLE_TEAM_ID}</string>
+            <key>uploadSymbols</key><true/>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive \
+            -archivePath build/App.xcarchive \
+            -exportOptionsPlist build/ExportOptions.plist \
+            -exportPath build/export \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" | tail -40
+          echo "Uploaded. The build shows up in TestFlight after Apple finishes processing it (usually 5 to 30 minutes)."
+
+      - name: Remove the key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/asc"
