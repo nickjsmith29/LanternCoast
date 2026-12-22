@@ -801,7 +801,7 @@
     // the lost fleet: campaign nights only. A first win brings that night's boat home; replays keep the plain lines.
     var sn = !G.daily && !G.storm && !G.endless ? G.night : 0, tale = '';
     if (sn && r.won && G.firstWin) { // sits above the buttons: the left column has no room to spare on small phones
-      tale = '<div class="tale"><div class="teller">' + ic('who-pip', 'face') + '<div><p class="sub story">' + Story.after(sn) + '</p><div class="boats">' + Story.tally(d.campaign.won) + '</div></div></div>' +
+      tale = '<div class="tale"><div class="teller">' + ic(sn === Story.FLEET ? 'who-nan' : 'who-pip', 'face') + '<div><p class="sub story">' + Story.after(sn) + '</p><div class="boats">' + Story.tally(d.campaign.won) + '</div></div></div>' +
         (sn === Story.FLEET ? '<p class="sub ending">' + Story.ENDING + '</p>' : '') + '</div>';
     } else if (sn && !r.won && !Camp.won(sn)) html += '<div class="teller loss">' + ic('who-pip-worried', 'face') + '<p class="sub story">' + Story.LOSS + '</p></div>';
     else html += '<p class="sub">' + (r.won ? (r.lost >= 10 ? 'The lanterns burn, but the harbor took a hit.' : 'The lanterns burn bright. The harbor is safe.') : 'The village is still standing. Try again.') + '</p>';

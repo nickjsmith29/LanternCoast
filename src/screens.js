@@ -195,7 +195,7 @@
       h += '</div><div class="log-detail">';
       if (!sel) h += '<p class="empty">Tap a picture to read about it.</p>';
       else if (!sel.ok) h += '<div class="ld-art"><span class="la unk">' + ic(sel.art, 'sil') + '<b>?</b></span></div><div class="ld-tx"><div class="tn">Undiscovered</div><div class="td">' + sel.hint + '</div></div>';
-      else h += '<div class="ld-art">' + ic(sel.art) + '</div><div class="ld-tx"><div class="tn">' + sel.name + '</div><div class="td">' + sel.desc + '</div>' + (sel.note ? '<div class="nan"><b>Nan\'s note</b> ' + sel.note + '</div>' : '') + '<div class="tip"><b>Tip</b> ' + sel.tip + '</div></div>';
+      else h += '<div class="ld-art">' + ic(sel.art) + '</div><div class="ld-tx"><div class="tn">' + sel.name + '</div><div class="td">' + sel.desc + '</div>' + (sel.note ? '<div class="nan">' + ic('who-nan', 'face') + '<div><b>Nan\'s note</b>' + sel.note + '</div></div>' : '') + '<div class="tip"><b>Tip</b> ' + sel.tip + '</div></div>';
       h += '</div></div>';
       UI.overlay(h, 'full');
       var body = document.querySelector('.log-body'); if (body && render.scroll) body.scrollTop = render.scroll;

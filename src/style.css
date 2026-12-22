@@ -671,7 +671,8 @@ body.tpo #pvg{visibility:hidden}
 .bld .home{display:flex;align-items:center;gap:6px}.bld .home .face{flex:0 0 auto;width:48px;height:48px;margin:-3px 0}
 @media (max-height:600px){.rv-quote{justify-content:flex-start}}
 @media (max-height:380px){.rv-quote .face{width:72px;height:72px}}
-.ld-tx .nan{margin-top:6px;font:700 12px/1.3 Nunito,sans-serif;font-style:italic;color:#ffe9b0}
+.ld-tx .nan .face{flex:0 0 auto;width:52px;height:52px}
+.ld-tx .nan{display:flex;align-items:center;gap:8px;text-align:left;margin-top:6px;font:700 12px/1.3 Nunito,sans-serif;font-style:italic;color:#ffe9b0}
 .ld-tx .nan b{display:block;font:700 11px/1.3 Fredoka,sans-serif;font-style:normal;color:#ffd98a}
 @media (max-height:600px){.reveal{padding-top:8px;padding-bottom:8px}.rv-quote{margin:2px 0 0}.rv-quote p{font-size:12.5px;line-height:1.2}.reveal .stars.sm{margin:0}.reveal .stars.sm svg{width:24px;height:24px}
   .reveal .rv-quote{margin:0}.reveal .rv-tag{margin-top:2px}.reveal h2{margin:0}.reveal .what{margin-bottom:0}.reveal .btn{margin-top:4px}}
