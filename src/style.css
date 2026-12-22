@@ -163,7 +163,7 @@ body.dusk #stage::after{content:"";position:absolute;inset:0;pointer-events:none
 /* full-screen overlays (night select, Keeper's Log) */
 #overlay.full{padding:0;align-items:stretch;justify-content:stretch;backdrop-filter:none;-webkit-backdrop-filter:none;
   background:radial-gradient(circle at 84% 7%,rgba(255,226,160,.22) 0,rgba(255,226,160,0) 90px),
-  radial-gradient(1.5px 1.5px at 12% 18%,#fff8 50%,transparent),radial-gradient(1.5px 1.5px at 38% 9%,#fff7 50%,transparent),radial-gradient(1px 1px at 61% 22%,#fff6 50%,transparent),radial-gradient(1.5px 1.5px at 76% 13%,#fff8 50%,transparent),radial-gradient(1px 1px at 22% 36%,#fff5 50%,transparent),radial-gradient(1px 1px at 90% 30%,#fff5 50%,transparent),
+  radial-gradient(1.5px 1.5px at 12% 78%,#fff8 50%,transparent),radial-gradient(1.5px 1.5px at 38% 9%,#fff7 50%,transparent),radial-gradient(1px 1px at 61% 22%,#fff6 50%,transparent),radial-gradient(1.5px 1.5px at 76% 13%,#fff8 50%,transparent),radial-gradient(1px 1px at 22% 36%,#fff5 50%,transparent),radial-gradient(1px 1px at 90% 30%,#fff5 50%,transparent),
   linear-gradient(#0f1f48,#08112b 55%,#060c1f)}
 .ns,.log{width:100%;height:100%;display:flex;flex-direction:column;min-height:0}
 .ns-top,.log-top{flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:12px 14px 8px}

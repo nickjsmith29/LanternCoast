@@ -285,7 +285,7 @@ check(st3 === 1, 'losing more than 5 lives gives 1 star');
 const st4 = await page.evaluate(() => { const G = App.G; G.lives = 20; G.rewound = true; return LC.result(G).stars; });
 check(st4 === 2, 'a night won after Second Tide cannot give 3 stars');
 await page.evaluate(() => { LCUI.startRun('night', 1); const G = App.G; G.wavesCleared = 5; G.phase = 'victory'; LCUI.showResults(); });
-check(await page.evaluate(() => /Next: Night|Star challenge/.test(document.querySelector('#overlay .goal, #overlay .rv-head').innerText + document.getElementById('overlay').innerText)), 'end screen always names the next goal');
+check(await page.evaluate(() => /Next night|Star challenge/.test(document.getElementById('overlay').innerText)), 'end screen always names the next goal');
 
 // ---- Phase 1: music and haptics
 await page.evaluate(() => { LCS.data.musicOff = false; LCA.setMusic(true); });
@@ -328,7 +328,7 @@ await shot(page, '24-results-share');
 const winNight = (n, won) => page.evaluate(([n, won]) => { LCS.data.campaign.won = won; LCUI.startRun('night', n, { loadout: ['harpoon', 'mortar', 'net', 'bell', 'lamppost', 'kelp'] }); const G = App.G; G.wavesCleared = G.total; G.wave = G.total; G.lives = 20; G.phase = 'victory'; LCUI.showResults(); return document.querySelector('.modal.res').textContent; }, [n, won]);
 const upTo = (k) => Object.fromEntries(Array.from({ length: k }, (_, i) => [i + 1, 1]));
 await page.evaluate((w) => { LCS.data.campaign.won = w; LCUI.showNights(); }, upTo(4));
-check(await page.evaluate(() => document.querySelector('.ns-top .boats').textContent === '4 of 28 boats home' && document.querySelector('.nc.next .nsb').textContent === LCStory.before(5) && document.querySelector('.nc[data-n="6"] .nsb').textContent === LC.NIGHTS[6].sub), 'night select shows the boat tally, and the story line on the next night only');
+check(await page.evaluate(() => document.querySelector('.ns-top .boats').textContent.endsWith('\u2605 \u00B7 4 of 28 boats home') && document.querySelector('.nc.next .nsb').textContent === LCStory.before(5) && document.querySelector('.nc[data-n="6"] .nsb').textContent === LC.NIGHTS[6].sub), 'night select shows the boat tally, and the story line on the next night only');
 let txt = await winNight(5, upTo(4));
 const first = await page.evaluate(() => LCStory.after(5));
 check(txt.includes(first) && txt.includes('5 of 28 boats home') && !txt.includes('lanterns burn'), 'a first win tells that boat coming home, with the tally counting it');

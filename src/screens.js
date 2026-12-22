@@ -55,7 +55,7 @@
     var d = LCS.data, next = Camp.next(), html = '', n, N, LAST = Camp.last(), curMap = '';
     var tot = Camp.stars();
     html += '<div class="ns"><div class="ns-top">' + (back ? '<button class="bk-btn" id="ns-back" aria-label="Back">&lsaquo;</button>' : '<span class="moon"></span>') +
-      '<div class="tt"><h1>Lantern Coast</h1><small>' + UI.nextGoal() + ' \u00B7 <b>' + tot + '</b>/' + (Camp.last() * 3) + '\u2605</small><small class="boats">' + Story.tally(d.campaign.won) + '</small></div>' +
+      '<div class="tt"><h1>Lantern Coast</h1><small>' + UI.nextGoal() + '</small><small class="boats"><b>' + tot + '</b>/' + (Camp.last() * 3) + '\u2605 \u00B7 ' + Story.tally(d.campaign.won) + '</small></div>' +
       '<div class="pearls sm">' + ic('ui-pearl', 'pearl') + '<span>' + d.pearls + '</span></div></div>';
     html += '<div class="ns-list" id="ns-list"><div class="trail" id="tr"></div><div class="trail lit" id="trl"></div>';
     for (n = 1; n <= LAST; n++) {
