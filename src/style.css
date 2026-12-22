@@ -910,3 +910,4 @@ body.boss #pv *,body.tpo #pv *{pointer-events:none}
   #bubble p{-webkit-line-clamp:2}
   body.bigon #bubble{margin-top:0}
 }
+@media (max-width:760px){#ns-card .cd-go.held #ns-play{font-size:14.5px;padding:0 4px}}
