@@ -177,7 +177,7 @@ body.dusk #stage::after{content:"";position:absolute;inset:0;pointer-events:none
 .ns-list::-webkit-scrollbar{display:none}
 .trail{position:absolute;left:40px;top:54px;width:4px;height:1078px;margin-left:-2px;border-radius:3px;background:repeating-linear-gradient(#2a4278 0 8px,transparent 8px 14px)}
 .trail.lit{background:linear-gradient(#ffd98a,#ffb547);box-shadow:0 0 10px rgba(255,200,100,.7)}
-.nc{position:relative;display:flex;align-items:center;gap:10px;width:100%;height:88px;margin:0 0 10px;padding:0 10px 0 8px;text-align:left;border-radius:18px;
+.nc{position:relative;display:flex;align-items:center;gap:10px;width:100%;height:auto;min-height:88px;box-sizing:border-box;margin:0 0 10px;padding:6px 10px 6px 8px;text-align:left;border-radius:18px;
   background:linear-gradient(#1f3670,#13214a);border:2.5px solid #0A1226;box-shadow:inset 0 0 0 1.5px #3b5aa0,0 4px 0 #0A1226;animation:cardin .4s backwards}
 .nc:nth-child(n+3){animation-delay:.04s}.nc:nth-child(n+5){animation-delay:.08s}.nc:nth-child(n+7){animation-delay:.12s}
 .nc:active{transform:translateY(2px)}
@@ -442,7 +442,7 @@ html,body{width:100%}
   .mode b{font-size:12.5px;align-self:end}.mode small{font-size:9.5px;align-self:start}
   .ns-foot .btn.sm{min-height:40px;padding:4px 6px;font-size:14px}
   .dcal{margin:0 2px 4px}
-  .nc{height:80px;margin-bottom:8px}
+  .nc{height:auto;min-height:80px;margin-bottom:8px}
   /* Keeper's Log: grid on the left, detail on the right */
   .log{display:grid;grid-template-columns:1fr minmax(250px,38%);grid-template-rows:auto 1fr}
   .log-top{grid-column:1/-1;padding:8px 12px 4px}
@@ -622,3 +622,25 @@ html,body{width:100%}
 #pvd,#pvg{align-self:flex-start;padding:4px 9px;border-radius:999px;background:rgba(5,10,30,.66);border:1.5px solid rgba(242,182,72,.4);box-shadow:0 2px 6px rgba(0,0,0,.4)}
 #pvg{font:700 11.5px/1.2 Nunito,sans-serif;color:#ffe9b0;text-shadow:none}
 #pvd:empty,#pvg:empty{display:none}
+
+/* ===== Live-build fixes ===== */
+.nc .chl{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal}
+.nc .rw em{white-space:normal;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+/* tips: a small card in the top right, never across the wave preview or the lane */
+#tops{align-items:flex-end}
+#tops .pill{align-self:center}
+#bubble{max-width:min(300px,40%);margin:0 6px 0 auto;padding:6px 10px 6px 6px;gap:8px;border-radius:16px}
+#bubble .av{flex-basis:30px;height:30px}#bubble .av img{width:60px;height:60px;left:-15px;top:-3px}
+#bubble p{font-size:12px;line-height:1.22;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+#bubble small{display:none}
+#bubble::after{display:none}
+body.bub #pvg{visibility:visible}
+#pv{max-width:56%}
+#pvg{max-width:340px}
+body.bub #pvg{visibility:hidden}
+#tp.lft,#tp.rgt{width:420px;max-width:calc(100% - 2 * (var(--rail) + 8px))}
+#tp.lft{left:calc(var(--rail) + 8px);right:auto}
+#tp.rgt{right:calc(var(--rail) + 8px);left:auto}
+#overlay{padding-left:calc(8px + var(--insl,0px));padding-right:calc(8px + var(--insr,0px))}
+#pvg{max-width:62%}
+#overlay.full{padding-left:var(--insl,0px);padding-right:var(--insr,0px)}

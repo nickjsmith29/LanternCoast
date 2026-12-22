@@ -18,7 +18,7 @@
     var raw = root.__lcInsets || { t: n(cs.paddingTop), r: n(cs.paddingRight), b: n(cs.paddingBottom), l: n(cs.paddingLeft) }; // __lcInsets: screenshot tools fake a notched phone
     // The notch and the home indicator are small and sit mid-edge, while the rails keep their buttons near the corners:
     // give back most of the inset so the board uses the screen (full-screen iPhone showed wide dark bands).
-    return { t: raw.t, r: Math.round(raw.r * 0.3), b: Math.round(raw.b * 0.3), l: Math.round(raw.l * 0.3) };
+    return { t: raw.t, r: Math.round(raw.r * 0.3), b: Math.round(raw.b * 0.3), l: Math.round(raw.l * 0.3), rawL: raw.l, rawR: raw.r };
   }
 
   // Landscape board: T = min(width / COLS, height / ROWS) once the two rails have taken their share.
@@ -32,6 +32,7 @@
     st.height = vh + 'px'; st.width = Math.min(vw, fit.bw + 2 * rail) + 'px';
     st.setProperty('--rail', rail + 'px'); st.setProperty('--bw', fit.bw + 'px'); st.setProperty('--bh', fit.bh + 'px');
     st.setProperty('--k', k.toFixed(3));
+    st.setProperty('--insl', Math.max(0, Math.round(ins.rawL * 0.72) - ins.l) + 'px'); st.setProperty('--insr', Math.max(0, Math.round(ins.rawR * 0.72) - ins.r) + 'px'); // the rest of the notch inset: menus keep their buttons clear of the Dynamic Island
     st.setProperty('--oy', Math.max(0, Math.floor((vh - fit.bh) / 2)) + 'px');
     $('stage').style.width = fit.bw + 'px'; $('stage').style.height = fit.bh + 'px';
     LCR.resize(T, root.devicePixelRatio || 1);

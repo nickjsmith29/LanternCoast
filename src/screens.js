@@ -12,9 +12,9 @@
         var def = LC.TOWER_DEFS[rw.id];
         return { art: 'tower-' + rw.id, name: def.name, line: def.blurb, tag: 'New tower', short: def.name };
       case 'lens':
-        return { art: 'ui-stormbell', name: 'Storm Bell', line: 'A button on the lighthouse: every fog on the board is stunned and revealed. It recharges slowly.', tag: 'New ability', short: 'Storm Bell' };
+        return { art: 'ui-stormbell', name: 'Storm Bell', line: 'A button beside the Burst: every fog on the board is stunned and revealed, and towers a Snuffer put out relight. It recharges slowly.', tag: 'New ability', short: 'Storm Bell' };
       case 'mode':
-        return { art: 'ui-daily', name: 'Daily and Weekly Tide', line: 'A fresh seeded challenge every day with two rule twists, and a bigger one every week with three. Both have results you can share.', tag: 'New modes', short: 'Daily + Weekly' };
+        return { art: 'ui-daily', name: 'Daily and Weekly Tide', line: 'A fresh seeded challenge every day with two rule twists, and a bigger one every week with three. Both have results you can share.', tag: 'New modes', short: 'Tide modes' };
       case 'pearls':
         return { art: null, name: '+' + rw.n + ' pearls', line: 'A haul of pearls washed ashore. Rebuild the village for permanent perks.', tag: 'Reward', short: '+' + rw.n + ' pearls' };
       case 'lamp':
@@ -55,7 +55,7 @@
     var d = LCS.data, next = Camp.next(), html = '', n, N, LAST = Camp.last(), curMap = '';
     var tot = Camp.stars();
     html += '<div class="ns"><div class="ns-top">' + (back ? '<button class="bk-btn" id="ns-back" aria-label="Back">&lsaquo;</button>' : '<span class="moon"></span>') +
-      '<div class="tt"><h1>Lantern Coast</h1><small>' + UI.nextGoal() + ' \u00B7 <b>' + tot + '</b>/36\u2605</small></div>' +
+      '<div class="tt"><h1>Lantern Coast</h1><small>' + UI.nextGoal() + ' \u00B7 <b>' + tot + '</b>/' + (Camp.last() * 3) + '\u2605</small></div>' +
       '<div class="pearls sm">' + ic('ui-pearl', 'pearl') + '<span>' + d.pearls + '</span></div></div>';
     html += '<div class="ns-list" id="ns-list"><div class="trail" id="tr"></div><div class="trail lit" id="trl"></div>';
     for (n = 1; n <= LAST; n++) {
@@ -84,8 +84,9 @@
       chip.addEventListener('click', function (ev) { ev.stopPropagation(); ev.preventDefault(); UI.startRun('storm', +chip.getAttribute('data-n')); });
     });
     var cards = list.querySelectorAll('.nc'), firstC = cards[0], lastC = cards[cards.length - 1], curC = list.querySelector('.nc[data-n="' + next + '"]');
-    $('tr').style.top = (firstC.offsetTop + 44) + 'px'; $('tr').style.height = (lastC.offsetTop - firstC.offsetTop) + 'px';
-    $('trl').style.top = (firstC.offsetTop + 44) + 'px'; $('trl').style.height = Math.max(0, (curC ? curC.offsetTop : lastC.offsetTop) - firstC.offsetTop) + 'px';
+    var mid = function (c) { return c.offsetTop + c.offsetHeight / 2; };
+    $('tr').style.top = mid(firstC) + 'px'; $('tr').style.height = (mid(lastC) - mid(firstC)) + 'px';
+    $('trl').style.top = mid(firstC) + 'px'; $('trl').style.height = Math.max(0, mid(curC || lastC) - mid(firstC)) + 'px';
     var card = list.querySelector('.nc[data-n="' + next + '"]');
     if (card) list.scrollTop = Math.max(0, card.offsetTop - list.clientHeight / 2 + card.offsetHeight / 2);
     var msgT = 0;

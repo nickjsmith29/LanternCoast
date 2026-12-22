@@ -923,14 +923,10 @@
     }
   }
 
-  // the build ring is open: dim the board, show the grid and mark the chosen tile; the tower under the finger of a ring button shows its range
+  // the build ring is open: dim the board (no grid) and mark the chosen tile; the tower under the finger of a ring button shows its range
   function drawRing(G, ui, now) {
     var T = L.T, rg = ui.ring, W = COLS * T, H = ROWS * T;
     ctx.fillStyle = 'rgba(5,10,30,0.28)'; ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 1; ctx.beginPath();
-    for (var c = 0; c <= COLS; c++) { ctx.moveTo(c * T + 0.5, 0); ctx.lineTo(c * T + 0.5, H); }
-    for (var r = 0; r <= ROWS; r++) { ctx.moveTo(0, r * T + 0.5); ctx.lineTo(W, r * T + 0.5); }
-    ctx.stroke();
     var x = rg.c * T + 1, y = rg.r * T + 1, w = T - 2, rad = T * 0.13, pulse = 0.5 + 0.5 * Math.sin(now * 4);
     ctx.save();
     ctx.shadowColor = 'rgba(255,181,71,0.6)'; ctx.shadowBlur = 14;
