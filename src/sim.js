@@ -505,7 +505,7 @@
     { id: 'k_lens', name: 'Hot lens', cost: 50, desc: 'Your Burst hits 30% harder' },
     { id: 'k_bell', name: 'Light clapper', cost: 60, desc: 'The Storm Bell recharges in 35 seconds' },
     { id: 'k_stun', name: 'Heavy bell', cost: 40, desc: 'The Storm Bell stuns for 3.5 seconds' },
-    { id: 'k_keeper', name: 'Steady hand', cost: 40, desc: 'Auto-Burst (in the menu) hits at 60% power, up from 40%' }
+    { id: 'k_keeper', name: 'Steady hand', cost: 40, desc: 'When Auto-Burst is on, it hits at 60% power instead of 40%' }
   ];
 
 

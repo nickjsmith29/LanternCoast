@@ -5,7 +5,7 @@
   // [before the night, after the first win]
   var LINES = [null,
     ['The fleet is lost in the fog. Keep the light on.', 'The Second Helping is home! Marnie Tuck lost the fish but kept her nets.'],
-    ['One boat home. Now the fog is sending something fluffier.', 'Bram Stone rows in on the Stubborn Goat with a quarry mortar. Nobody asks.'],
+    ['One boat is home. Now the fog is sending something fluffier.', 'Bram Stone rows in on the Stubborn Goat with a quarry mortar. Nobody asks.'],
     ['The fog has found some armor.', 'The mail boat Late Again is home with a tide almanac. It has a new tide for every day.'],
     ['High tide tonight, and the fog can swim.', 'Brother Tam brings the chapel bell home, and news: he saw Nan\'s lamp, far out, still lit.'],
     ['Something out there is stealing lamps.', 'Cobb came home in the dark, steering by the sound of a buoy. Pip pretends not to cry.'],

@@ -877,3 +877,36 @@ body.boss #pv *,body.tpo #pv *{pointer-events:none}
 @keyframes nsglow{0%,100%{box-shadow:inset 0 0 0 2px #fff6d2,0 0 0 2px var(--brass),0 0 12px 4px rgba(255,190,80,.6)}50%{box-shadow:inset 0 0 0 2px #fff6d2,0 0 0 4px var(--brass),0 0 28px 12px rgba(255,200,90,.85)}}
 @keyframes nsbob{50%{transform:translateY(-4px)}}
 @media (prefers-reduced-motion:reduce){.ns .nc .node,.ns .nc .pip,.ns-arrow.home{animation:none!important}.ns-coast{transition:none;transform:none!important}}
+
+/* ===== Review fixes ===== */
+/* night map card: the wave count beside the title, small print a size up, and the paused run's two buttons */
+#ns-card .cd-h{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:7px}
+#ns-card .cd-h b{font:700 15.5px/1.15 Fredoka,sans-serif;color:var(--warm);text-wrap:balance}
+.ns.narrow #ns-card .cd-h b{font-size:14px}
+#ns-card .cd-h .wv{font:700 11.5px/1.2 Nunito,sans-serif;font-style:normal;white-space:nowrap}
+#ns-card .nsb,.ns.narrow #ns-card .nsb{font-size:12.5px;line-height:1.2}
+#ns-card .chl,#ns-card .rw,#ns-card .td{font-size:11.5px;line-height:1.2}
+#ns-card .td{font-weight:700;color:#b9c8f0}
+#ns-card .td:empty,.ns.narrow #ns-card .td{display:none}
+#ns-card .cd-go.held #ns-play{flex:0 0 auto;min-height:44px;font-size:16px}
+#ns-card .cd-go.held .stm{min-height:30px;font-size:11.5px}
+@media (max-width:760px){
+  #ns-card .td{display:none}
+  #ns-card{gap:6px;padding-left:10px}
+  #ns-card .cd-go,#ns-card .cd-go.lock{flex-basis:66px}
+}
+/* small round buttons take a tap from at least 44px */
+#b-pause::after,#b-fast::after,#b-bell::after{content:"";position:absolute;border-radius:50%;inset:min(0px,calc((38px * var(--k) - 44px) / 2 - 2px))}
+.bk-btn{position:relative}
+.bk-btn::after{content:"";position:absolute;inset:-4px;border-radius:50%}
+/* long lists fade out at the foot, with room to scroll the last row clear */
+.log-body,.vil .vl,.vil .vr{padding-bottom:24px;-webkit-mask-image:linear-gradient(#000 calc(100% - 22px),transparent);mask-image:linear-gradient(#000 calc(100% - 22px),transparent)}
+/* three Storm rules: a wide, low card that leaves the dock and lane clear */
+#rules.three{padding:4px 11px 5px}
+#rules.three .rh{margin-bottom:1px}
+/* narrow phones: tips are a short, wide card at the very top */
+@media (max-width:700px){
+  #bubble,#bubble.low{box-sizing:border-box;width:330px;max-width:calc(100% - 16px);margin-top:calc(6px - var(--oy))}
+  #bubble p{-webkit-line-clamp:2}
+  body.bigon #bubble{margin-top:0}
+}

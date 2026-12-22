@@ -733,6 +733,33 @@ await page.evaluate(() => { LCUI.startRun('night', 1); });
   check(await loaded('#overlay .tale img.face') && await page.evaluate(() => document.querySelector('#overlay .tale img.face').src === LCArt.src('who-nan')), 'Night 28 shows Nan home at last');
 }
 
+// ---- leaving a run takes intent: the map opened from the pause menu resumes it, and anything else asks once first
+{
+  const play = () => page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3, 3: 3, 4: 3, 5: 1 }; LCUI.startRun('night', 5); LC.startWave(App.G); window.__g = App.G; });
+  const toMap = async () => { await click('#b-pause'); await sleep(350); await click('#o-nights'); await sleep(400); };
+  const same = () => page.evaluate(() => App.G === window.__g);
+  const back = () => page.evaluate(() => App.G === window.__g && !App.ui.overlayOpen && !App.ui.paused);
+  const tap = async (sel) => { await click(sel); await sleep(300); };
+  const said = () => page.evaluate(() => { const m = document.getElementById('ns-msg'); return !!m && m.classList.contains('show') && m.textContent === 'Tap again to leave tonight\'s run'; });
+  await play(); await toMap();
+  check(await page.evaluate(() => /^Night 5:/.test(document.querySelector('#ns-card b').textContent)), 'the map opens on the paused night, even with a later night to play');
+  check(await page.evaluate(() => document.getElementById('ns-play').textContent === 'Resume' && !!document.getElementById('ns-over')), 'the paused night\'s card offers Resume and Start over');
+  await tap('#ns-play'); check(await back(), 'Resume returns to the same run, unpaused');
+  await toMap(); await tap('.nc[data-n="5"]'); check(await back(), 'tapping the selected lantern of the paused night resumes it');
+  await toMap(); await tap('#ns-over'); check(await same() && await said(), 'Start over asks once first'); await tap('#ns-over');
+  check(await page.evaluate(() => App.G !== window.__g && App.G.night === 5 && App.G.wave === 0), 'the second tap starts the night over');
+  for (const [first, second, what] of [['.nc[data-n="3"]', '#ns-play', 'another night\'s Play'], ['.nc[data-n="3"]', '.nc[data-n="3"]', 'another night\'s lantern'], [null, '#m-daily', 'the Daily Tide'], [null, '#m-weekly', 'the Weekly Tide']]) {
+    await play(); await toMap(); if (first) await tap(first); await tap(second);
+    check(await same() && await said(), what + ' asks before leaving a run'); await tap(second);
+    check(await page.evaluate(() => App.G !== window.__g || !!document.getElementById('lo-go')), what + ' starts on the second tap');
+    await page.evaluate(() => LCUI.closeOverlay());
+  }
+  await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3, 3: 3, 4: 3 }; LCUI.startRun('night', 5); window.__g = App.G; });
+  await toMap(); await tap('.nc[data-n="3"]'); await tap('#ns-play');
+  check(await page.evaluate(() => App.G !== window.__g && App.G.night === 3), 'with no wave called yet, another night starts at once');
+  check(await page.evaluate(() => { LCS.data.campaign.won = { 1: 3 }; LCS.data.normalWins = 0; LCUI.showNights(); document.querySelector('.nc[data-n="1"]').click(); return !document.querySelector('#ns-card .stm'); }), 'no Storm button on a card while Storm Tide is locked');
+}
+
 await browser.close();
 console.log(fail ? 'SMOKE FAILED (' + fail + ')' : 'SMOKE PASSED', tag);
 process.exit(fail ? 1 : 0);

@@ -677,8 +677,10 @@
       layer.ovA.getContext('2d').drawImage(waveCanvas(0), 0, 0); layer.ovB.getContext('2d').drawImage(waveCanvas(1), 0, 0);
       return layer;
     }
-    out.low = buildLayer('low'); if (!env.still) out.high = buildLayer('high'); // a still painting only ever shows low tide
-    out.glints.forEach(function (q) { q.low = water(out.low, q.x, q.y); q.high = !!out.high && water(out.high, q.x, q.y); });
+    out.low = buildLayer('low');
+    out.glints.forEach(function (q) { q.low = water(out.low, q.x, q.y); q.high = false; });
+    // the high-tide painting waits for a quiet moment (or the tide), so the board comes up sooner
+    out.addHigh = function () { if (out.high) return; out.high = buildLayer('high'); out.glints.forEach(function (q) { q.high = water(out.high, q.x, q.y); }); };
     return out;
   }
 
@@ -1091,17 +1093,19 @@
   // the same in board tiles, for the current tide
   T_.wet = function (x, y) {
     var v = cache && cache.view; if (!v) return false;
-    var layer = root.App && root.App.G && root.App.G.tide === 'high' ? cache.high : cache.low;
+    var layer = root.App && root.App.G && root.App.G.tide === 'high' && cache.high || cache.low;
     var seen = layer.wet || (layer.wet = {}), i = Math.round(x * 8), j = Math.round(y * 8), k = i + ',' + j; // asked every frame: remember it by eighths of a tile
     return k in seen ? seen[k] : (seen[k] = water(layer, (i / 8 + v.X) * v.T, (j / 8 + v.Y) * v.T));
   };
 
+  function later(C) { setTimeout(function () { if (cache !== C) return; if (root.requestIdleCallback) root.requestIdleCallback(function () { if (cache === C) C.addHigh(); }, { timeout: 2000 }); else C.addHigh(); }, 1500); }
   // the painted area in cells: the board plus `pad` cells on each side; null before the first build
   T_.view = function () { return cache && cache.view; };
   T_.draw = function (ctx, G, now, env) {
     var L = env.L, anim = G.tideAnim || 0, pad = L.pad;
     var key = env.LC.curMap() + '|' + L.T + '|' + L.dpr + '|' + (env.spr['tile-path'] ? 1 : 0) + (env.spr['tile-rock'] ? 1 : 0) + '|' + pad.l + ',' + pad.r + ',' + pad.t + ',' + pad.b;
-    if (!cache || cache.key !== key) { var ext = extend(env, pad); ext.key = key; cache = build(ext); cache.view = { MAP: ext.LC.MAP, X: ext.X, Y: ext.Y, cols: ext.COLS, T: L.T }; }
+    if (!cache || cache.key !== key) { var ext = extend(env, pad); ext.key = key; cache = build(ext); cache.view = { MAP: ext.LC.MAP, X: ext.X, Y: ext.Y, cols: ext.COLS, T: L.T }; later(cache); }
+    if (!cache.high && (anim > 0 || G.tide === 'high')) cache.addHigh();
     var C = cache, T = L.T, ox = -pad.l * T, oy = -pad.t * T, bw = C.bw, bh = C.bh, rm = !!(root.App && root.App.ui && root.App.ui.reduceMotion);
     ctx.save(); ctx.translate(ox, oy);
     if (anim < 0.999) ctx.drawImage(C.low.base, 0, 0, bw, bh);
@@ -1112,7 +1116,7 @@
     if (wl > 0.01) { ctx.globalAlpha = aA * wl; ctx.drawImage(C.low.ovA, dx, 0, bw, C.low.fh); ctx.globalAlpha = aB * wl; ctx.drawImage(C.low.ovB, -dx, dy, bw, C.low.fh); }
     if (wh > 0.01) { ctx.globalAlpha = aA * wh; ctx.drawImage(C.high.ovA, dx, 0, bw, C.high.fh); ctx.globalAlpha = aB * wh; ctx.drawImage(C.high.ovB, -dx, dy, bw, C.high.fh); }
     function deck(k, a) { if (k && a > 0.001) { ctx.globalAlpha = a; ctx.drawImage(k.cv, k.x, k.y, k.w, k.h); } }
-    deck(C.low.deck, anim < 0.999 ? 1 : 0); deck(C.high.deck, wh);
+    deck(C.low.deck, anim < 0.999 ? 1 : 0); if (C.high) deck(C.high.deck, wh);
     ctx.globalAlpha = 1;
     // sparkles
     ctx.fillStyle = '#FFFFFF';

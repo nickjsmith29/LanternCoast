@@ -419,7 +419,7 @@
   function placeRules(el) {
     var st = box('stage'), pv = box('pv'), l = Math.max(box('b-pause').right, box('b-fast').right) + 6, r = box('stats').left - 6;
     if (pv.width && pv.top < 120) l = Math.max(l, pv.right + 8);
-    var w = Math.min(430, r - l), k = [w, l, r, st.top, st.left].join();
+    var w = Math.min(el.classList.contains('three') ? 520 : 430, r - l), k = [w, l, r, st.top, st.left].join();
     if (cache.atrules === k) return; cache.atrules = k;
     el.style.width = w + 'px'; el.style.left = Math.round(Math.max(l, Math.min(r - w, (l + r - w) / 2)) - st.left) + 'px'; el.style.top = Math.round(8 - st.top) + 'px';
   }
@@ -454,7 +454,9 @@
   // Daily, Weekly and Storm: tonight's rules on a small card until it is tapped or the first wave is called
   function ruleDef(id) { return LC.DAILY_RULES.filter(function (q) { return q.id === id; })[0]; }
   function showRules(title, rows, note) {
-    var el = $('rules');
+    var el = $('rules'), three = rows.length > 2;
+    if (three) note = '';
+    el.classList.toggle('three', three);
     el.innerHTML = '<b class="rh">' + title + '</b><div class="rcols">' + rows.map(function (x) { return '<span class="rr1"><b>' + x[0] + '</b>' + x[1] + '</span>'; }).join('') + '</div>' + (note ? '<i>' + note + '</i>' : '') + '<small>Tap to close</small>';
     el.hidden = false; cache.atrules = null;
   }
@@ -621,9 +623,20 @@
   var TUT = {
     1: ['Tap one of the little lights on the coast to build a tower.', 'build'],
     2: ['Tap your tower to upgrade it.', 'upgrade'],
-    3: ['Tap the fog to hit it with a Lantern Burst. It lights up hidden fog too. You have two, and they recharge.', 'beam'],
-    4: ['High tide! The fog comes in by sea now, and towers on the sand fire slower.', 'tide'],
-    6: ['Snuffers hide in the dark. Use a Burst or ring the bell to light them up.', 'snuffer']
+    3: ['Tap the fog to hit it with a Lantern Burst. You have two, and they recharge.', 'beam'],
+    4: ['High tide! Fog comes by sea, and towers on the sand fire slower.', 'tide'],
+    6: ['Snuffers hide in the dark. A Burst or the bell lights them up.', 'snuffer']
+  };
+  // what each new tower is for, short enough for the two-line tip
+  var NEW_TIP = {
+    net: 'It slows a whole group, so your towers get more hits in.',
+    mortar: 'Its big blasts crack open armor and shells.',
+    bell: 'It floats, hits all the fog around it and finds Snuffers.',
+    lamppost: 'It speeds up nearby towers and beats Snuffers.',
+    foghorn: 'It pushes fog back, so your towers get more time.',
+    tidemill: 'It earns shells each wave, but less while flooded.',
+    kelp: 'Put it on the path to hold a whole bunch of fog still.',
+    crabpot: 'It crushes fog in the sea lane at high tide.'
   };
   UI.showBubble = function (text, key) {
     var pri = key === 'tide' || key === 'hint' ? 2 : 3;
@@ -668,11 +681,11 @@
     if (d.newTower && d.newTower !== 'harpoon' && !seen['t-' + d.newTower]) {
       seen['t-' + d.newTower] = true; LCS.save();
       var def = LC.TOWER_DEFS[d.newTower];
-      UI.showBubble('This is the ' + def.name + '. ' + def.blurb + '.', 'hint');
+      UI.showBubble('This is the ' + def.name + '. ' + NEW_TIP[d.newTower], 'hint');
     }
     if (d.newFeature === 'lens' && !seen.bellHint) {
       seen.bellHint = true; LCS.save();
-      var bt = 'This is your Storm Bell. Tap it to stun all the fog, reveal what\'s hiding and relight dark towers. It takes a while to recharge.';
+      var bt = 'This is your Storm Bell. Tap it to stun the fog and relight dark towers.';
       UI.showBubble(bt, 'hint');
     }
   }
@@ -692,7 +705,7 @@
       case 'tide':
         LCA.play('tide');
         UI.toast(e.tide === 'high' ? 'High tide! The fog is coming in by sea' : 'Low tide! The fog is back on the beach', 'tide', 3000);
-        if (e.tide === 'high' && G.night && !G.tutorial && !LCS.data.seen.tidehint) { LCS.data.seen.tidehint = true; LCS.save(); UI.showBubble('Towers on the sand are waterlogged and fire slower. Tap one, then tap Move to take it somewhere dry.', 'tide'); }
+        if (e.tide === 'high' && G.night && !G.tutorial && !LCS.data.seen.tidehint) { LCS.data.seen.tidehint = true; LCS.save(); UI.showBubble('Towers on wet sand fire slower. Tap one, then Move, to get it dry.', 'tide'); }
         break;
       case 'first':
         var ed = LC.ENEMY_DEFS[e.type], lg = LCS.data.campaign.log.enemies;
@@ -743,10 +756,10 @@
   // ---------- overlays ----------
   function overlay(html, cls) {
     var o = $('overlay'); UI.closeRing(); App.ui.burstArmed = false; o.innerHTML = html; o.classList.add('show'); o.className = 'show' + (cls ? ' ' + cls : '');
-    App.ui.overlayOpen = true; document.body.classList.add('ovl'); // the hint bubble waits behind overlays
+    App.ui.overlayOpen = true; App.ui.covered = /\bfull\b/.test(cls || ''); document.body.classList.add('ovl'); // the hint bubble waits behind overlays
   }
   UI.closeOverlay = function () {
-    var o = $('overlay'); o.classList.remove('show'); o.className = ''; o.innerHTML = ''; App.ui.overlayOpen = false; document.body.classList.remove('ovl');
+    var o = $('overlay'); o.classList.remove('show'); o.className = ''; o.innerHTML = ''; App.ui.overlayOpen = App.ui.covered = false; document.body.classList.remove('ovl');
   };
   function on(sel, fn) { var el = $('overlay').querySelector(sel); if (el) el.addEventListener('click', function (ev) { ev.stopPropagation(); LCA.play('tap'); fn(ev); }); }
   UI.overlay = overlay; UI.on = on; UI.ic = ic;
@@ -878,7 +891,7 @@
   function stormUnlocked() { return Camp.storm(); }
   function stormBtn() {
     var u = stormUnlocked(), d = LCS.data;
-    return '<button class="btn alt storm" id="o-storm"' + (u ? '' : ' disabled') + '><span>Storm Tide<small>' + (u ? 'The Long Night, but tougher \u00B7 best ' + (d.stormStars || 0) + '/3 stars' : 'Win The Long Night to unlock') + '</small></span></button>';
+    return '<button class="btn alt storm" id="o-storm"' + (u ? '' : ' disabled') + '><span>Storm Tide<small>' + (u ? 'The Long Night, but tougher. ' + (d.stormStars ? 'Best ' + d.stormStars + '/3 stars' : 'You haven\'t earned a star here yet.') : 'Win Night 12 to unlock') + '</small></span></button>';
   }
   function title(G) {
     if (G.endless) return 'Endless Long Night';
@@ -918,9 +931,9 @@
   function resultGoal(G, r) {
     if (G.endless) return '';
     if (G.daily) return (G.daily.weekly ? 'A new Weekly Tide arrives on Monday.' : 'The next Daily Tide is ' + hoursLeft() + ' away.') + (UI.streak() ? ' You\'re on a ' + UI.streak() + '-day streak.' : '');
-    if (G.storm) return 'Your best Storm Tide so far is ' + (LCS.data.stormStars || 0) + ' of 3 stars.';
+    if (G.storm) return LCS.data.stormStars ? 'Your best Storm Tide so far is ' + LCS.data.stormStars + ' of 3 stars.' : 'You haven\'t earned a star here yet.';
     var n = G.night || 12;
-    if (!r.won) return 'Win Night ' + n + ' to ' + (n === 12 ? 'unlock Storm Tide.' : n < Camp.last() ? 'unlock Night ' + (n + 1) + '.' : 'finish the coast.');
+    if (!r.won) return Camp.won(n) ? '' : 'Win Night ' + n + ' to ' + (n === 12 ? 'unlock Storm Tide.' : n < Camp.last() ? 'unlock Night ' + (n + 1) + '.' : 'finish the coast.');
     var parts = [];
     if (n >= Camp.last()) parts.push(UI.nextGoal()); // earlier nights already tease the next one below
     return parts.join('<br>');
@@ -1136,7 +1149,7 @@
     if (daily) showRules(daily.weekly ? 'This week\'s twists' : 'Today\'s twists', daily.rules.map(function (x) { return [LC.ruleName(x), ruleDef(x).desc + '.']; }));
     else if (storm) {
       var sr = LC.stormRule(night), sd = sr && ruleDef(sr);
-      showRules('Storm Tide rules', [['Rough sea', 'The fog is faster and gets tougher as the night goes on.'], ['Short rope', 'You only have 15 lives.']].concat(sd ? [[sd.name, sd.desc + '.']] : []), Story.MODES.storm);
+      showRules('Storm Tide rules', [['Rough sea', 'The fog is faster and gets tougher as the night goes on.'], ['Fewer lives', 'You start with ' + G.lives + ' lives instead of ' + (G.lives + 5) + '.']].concat(sd ? [[sd.name, sd.desc + '.']] : []), Story.MODES.storm);
     }
     else startHints(G);
     if (tutorial) tutorialFor(1);
@@ -1264,7 +1277,7 @@ html += '<div class="brs" id="lo">';
   };
   UI.showBranch = function (t) {
     var G = App.G, def = LC.TOWER_DEFS[t.type], cost = LC.upgradeCost(G, t), opts = [def.levels[2], def.alt];
-    var html = '<div class="modal br"><h2>Choose the last upgrade</h2><p class="sub">Your ' + def.name + ' can go one of two ways. ' + (cost ? 'Either one costs ' + cost + ' shells.' : 'This one\'s free.') + '</p><div class="brs">';
+    var html = '<div class="modal br"><h2>Choose your final upgrade</h2><p class="sub">Your ' + def.name + ' can go one of two ways. ' + (cost ? 'Either one costs ' + cost + ' shells.' : 'This one\'s free.') + '</p><div class="brs">';
     opts.forEach(function (o, i) {
       var what = tstats(G, { type: t.type, level: 2, branch: i, c: t.c, r: t.r });
       html += '<button class="brb pick" data-i="' + i + '"' + (G.shells < cost ? ' disabled' : '') + '>' + '<span class="tw">' + ic('tower-' + t.type, 'ti') + ic('cap-' + t.type + '-' + i, 'cap') + '</span><b>' + o.name + '</b><span>' + o.bd + '</span><small>' + what + '</small></button>';
@@ -1300,7 +1313,7 @@ html += '<div class="brs" id="lo">';
     var G0 = App.G;
     if (G0 && G0.tutorial && G0.night === 1 && G0.wave === 1 && G0.phase === 'wave' && G0.waveT > 2 && !LCS.data.seen.beam1 && !App.ui.overlayOpen) {
       LCS.data.seen.beam1 = true; LCS.save();
-      UI.showBubble('Tap where the fog bunches up to hit it with a burst of light. The more you catch, the harder it hits.', 'beam');
+      UI.showBubble('Tap bunched-up fog to hit it with a burst of light.', 'beam');
     }
     if (msgQ.length) pump();
   };
@@ -1324,7 +1337,7 @@ html += '<div class="brs" id="lo">';
       if (G.phase !== 'wave' && G.phase !== 'prep') return;
       if (G.ab.charges < 1) { UI.toast('Your Burst is still recharging', 'warn', 1200); return; }
       UI.closeRing(); ui.selected = null; ui.burstArmed = !ui.burstArmed; LCA.play('tap');
-      if (ui.burstArmed) UI.toast('Now tap the fog', null, 1400);
+      if (ui.burstArmed) UI.toast('Now tap the fog you want to hit.', null, 1400);
     });
     $('b-next').addEventListener('click', function () { LCA.unlock(); UI.callWave(); });
     $('b-up').addEventListener('click', function () {
