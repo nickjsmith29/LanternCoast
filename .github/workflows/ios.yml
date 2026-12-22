@@ -4,8 +4,6 @@
 # Steps for Nick are in docs/ios-release.md.
 name: iPhone app build
 on:
-  push: # TEMP-PROOF-RUN: remove before merge
-    branches: [claude/project-thread-grxkub]
   workflow_dispatch:
     inputs:
       testflight:
