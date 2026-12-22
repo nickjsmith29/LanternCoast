@@ -149,7 +149,7 @@
   var TOWER_DEFS = {
     harpoon: {
       name: 'Harpoon', cost: 50, water: false,
-      desc: 'Fast shots at one enemy',
+      desc: 'Fires fast at one fog at a time',
       blurb: 'Fires fast, accurate shots at whatever is in front',
       tip: 'A good all-rounder. Puffs shrug off some of the damage, but the level 3 Lance goes straight through armor.',
       levels: [
@@ -161,19 +161,19 @@
     },
     net: {
       name: 'Net', cost: 60, water: false,
-      desc: 'Slows a whole group',
+      desc: 'Slows down a whole group',
       blurb: 'Slows a whole group, giving your other towers more time to hit them',
       tip: 'Great against bunched-up Puffs and Wisps. Armor doesn\'t help against a net.',
       levels: [
         { dmg: 4, rate: 0.8, range: 2.2, splash: 0.8, slow: 0.45, slowT: 1.6 },
         { dmg: 4, rate: 0.8, range: 2.2, splash: 1.0, slow: 0.55, slowT: 2.0, cost: 60 },
-        { dmg: 10, rate: 0.8, range: 2.6, splash: 1.0, slow: 0.70, slowT: 2.0, cost: 100, name: 'Weighted Net', bd: 'Slows fog by 70%' }
+        { dmg: 10, rate: 0.8, range: 2.6, splash: 1.0, slow: 0.70, slowT: 2.0, cost: 100, name: 'Weighted Net', bd: 'A heavy net that drags fog almost to a stop' }
       ],
-      alt: { dmg: 22, rate: 0.8, range: 2.6, splash: 1.0, slow: 0.45, slowT: 2.0, cost: 100, name: 'Barbed Net', bd: '22 damage a throw, and slows fog by 45%' }
+      alt: { dmg: 22, rate: 0.8, range: 2.6, splash: 1.0, slow: 0.45, slowT: 2.0, cost: 100, name: 'Barbed Net', bd: 'It hurts much more, but slows a bit less' }
     },
     mortar: {
       name: 'Mortar', cost: 100, water: false,
-      desc: 'Slow to fire, big blast',
+      desc: 'It\'s slow to fire, but the blast is big',
       blurb: 'Big blasts that hit everything nearby and crack open armor and shells',
       tip: 'Best against crowds, Crawlers and Shellbacks. Wisps are too quick for it and take only half damage.',
       levels: [
@@ -181,23 +181,23 @@
         { dmg: 60, rate: 0.45, range: 3.6, minRange: 1.0, splash: 1.1, cost: 90 },
         { dmg: 95, rate: 0.45, range: 3.6, minRange: 1.0, splash: 1.8, cost: 150, name: 'Big Shell', bd: 'A much wider blast' }
       ],
-      alt: { dmg: 40, rate: 1.3, range: 3.6, minRange: 1.0, splash: 1.1, cost: 150, name: 'Cluster Shells', bd: 'Fires three smaller shells, great against crowds' }
+      alt: { dmg: 40, rate: 1.3, range: 3.6, minRange: 1.0, splash: 1.1, cost: 150, name: 'Cluster Shells', bd: 'It fires smaller shells much more often' }
     },
     bell: {
       name: 'Bell Buoy', cost: 85, water: true,
-      desc: 'Hits all nearby fog and reveals Snuffers',
+      desc: 'Hits all the fog nearby and finds Snuffers',
       blurb: 'Floats on the water, hits all the fog around it and reveals hidden Snuffers',
       tip: 'Place it in shallow water beside the sea lane. It catches Snuffers while your Burst recharges.',
       levels: [
         { dmg: 30, pulse: 1.1, range: 1.8 },
         { dmg: 46, pulse: 1.1, range: 2.0, cost: 80 },
-        { dmg: 68, pulse: 1.1, range: 2.0, cost: 130, stun: 0.6, name: 'Thunder Bell', bd: 'Rings hard enough to stun fog for 0.6 s' }
+        { dmg: 68, pulse: 1.1, range: 2.0, cost: 130, stun: 0.6, name: 'Thunder Bell', bd: 'It rings hard enough to stun fog for a moment' }
       ],
-      alt: { dmg: 38, pulse: 0.7, range: 2.2, cost: 130, name: 'Tolling Bell', bd: 'Rings every 0.7 s and keeps Snuffers in the light' }
+      alt: { dmg: 38, pulse: 0.7, range: 2.2, cost: 130, name: 'Tolling Bell', bd: 'It rings more often and keeps Snuffers lit up' }
     },
     lamppost: {
       name: 'Lamp Post', cost: 70, place: 'land', support: true,
-      desc: 'Nearby towers fire faster, stay lit and see hidden fog',
+      desc: 'Helps nearby towers fire faster and spot fog',
       blurb: 'Towers near it fire 20% faster, and Snuffers can\'t hide from them or put them out. It doesn\'t attack',
       tip: 'Build your best towers around it. Each upgrade makes them fire even faster.',
       levels: [
@@ -221,27 +221,27 @@
     },
     tidemill: {
       name: 'Tide Mill', cost: 60, place: 'sand', econ: true, maxPer: 2,
-      desc: 'Earns shells after every wave',
+      desc: 'Earns you shells after every wave',
       blurb: 'Earns you shells after every wave, but less while it\'s flooded at high tide',
       tip: 'Build it early, on sand away from the fog\'s path. You can have two a night.',
       levels: [
         { range: 0, income: 30 },
         { range: 0, income: 45, cost: 55 },
-        { range: 0, income: 75, cost: 85, name: 'Grand Mill', bd: 'Earns the most shells' }
+        { range: 0, income: 75, cost: 85, name: 'Grand Mill', bd: 'It earns you the most shells' }
       ],
-      alt: { range: 2.0, income: 40, sluice: 0.3, cost: 85, name: 'Sluice', bd: 'Earns less, but slows nearby fog at high tide' }
+      alt: { range: 2.0, income: 40, sluice: 0.3, cost: 85, name: 'Sluice', bd: 'It earns less, but it helps you fight at high tide' }
     },
     kelp: {
       name: 'Kelp Snare', cost: 40, place: 'path',
-      desc: 'Goes on the fog\'s path and holds whatever steps in',
+      desc: 'Sits on the path and holds fog still',
       blurb: 'Goes right on the fog\'s path. When something steps in, it grabs the whole bunch and holds them still',
       tip: 'Put it where lots of your towers can reach. Snared fog takes 25% more damage. Giants only slow down.',
       levels: [
         { range: 0.5, snare: 3.5, recharge: 2.5, area: 1.3 },
         { range: 0.5, snare: 4.0, recharge: 2.5, area: 1.3, cost: 45 },
-        { range: 0.5, snare: 5.5, recharge: 2.2, area: 1.3, cost: 70, name: 'Deep Kelp', bd: 'Holds fog for 5.5 s' }
+        { range: 0.5, snare: 5.5, recharge: 2.2, area: 1.3, cost: 70, name: 'Deep Kelp', bd: 'It holds on to fog for longer' }
       ],
-      alt: { range: 0.5, snare: 4.0, recharge: 2.2, area: 1.3, sting: 30, cost: 70, name: 'Stinging Kelp', bd: 'Snared fog takes 30 damage a second' }
+      alt: { range: 0.5, snare: 4.0, recharge: 2.2, area: 1.3, sting: 30, cost: 70, name: 'Stinging Kelp', bd: 'It hurts whatever it\'s holding' }
     },
     crabpot: {
       name: 'Crab Pot', cost: 90, place: 'water', water: true,
@@ -251,9 +251,9 @@
       levels: [
         { dmg: 180, period: 1.9, range: 1.6 },
         { dmg: 290, period: 1.6, range: 1.6, cost: 80 },
-        { dmg: 430, period: 1.3, range: 1.7, cost: 120, name: 'King Crab', bd: 'One huge crush for 430 damage' }
+        { dmg: 430, period: 1.3, range: 1.7, cost: 120, name: 'King Crab', bd: 'One huge crab with one huge crush' }
       ],
-      alt: { dmg: 220, period: 0.65, range: 1.7, cost: 120, name: 'Twin Pots', bd: 'Grabs twice as often, for 220 damage each' }
+      alt: { dmg: 220, period: 0.65, range: 1.7, cost: 120, name: 'Twin Pots', bd: 'It grabs twice as often with a smaller crush' }
     }
   };
   // shop and unlock order
@@ -263,19 +263,19 @@
 
   var ENEMY_DEFS = {
     wisp: { name: 'Wisp', hp: 30, speed: 1.6, reward: 4, lives: 1, armor: 0, r: 0.3, size: 48, nimble: true,
-      desc: 'Small, quick and fragile. Comes in swarms.', tip: 'Use Harpoons and Nets. Mortars are too slow to hit them well.' },
+      desc: 'They\'re small, quick and fragile, and they come in swarms.', tip: 'Use Harpoons and Nets. Mortars are too slow to hit them well.' },
     puff: { name: 'Puff', hp: 110, speed: 0.75, reward: 9, lives: 2, armor: 0, r: 0.36, size: 48, fluffy: true,
-      desc: 'Slow, tough and fluffy. Costs 2 lives if it gets through.', tip: 'Harpoons sink into the fluff and do less damage. Use Nets, Mortars or a Burst.' },
+      desc: 'It\'s slow, tough and fluffy, and it costs you 2 lives if it gets through.', tip: 'Harpoons sink into the fluff and do less damage. Use Nets, Mortars or a Burst.' },
     crawler: { name: 'Crawler', hp: 60, speed: 1.1, reward: 7, lives: 1, armor: 6, r: 0.32, size: 48,
-      desc: 'Armored, so small hits barely scratch it.', tip: 'Mortars, Nets, your Burst and the Harpoon\'s level 3 Lance get through the armor.' },
+      desc: 'It wears armor, so small hits barely scratch it.', tip: 'Mortars, Nets, your Burst and the Harpoon\'s level 3 Lance get through the armor.' },
     snuffer: { name: 'Snuffer', hp: 45, speed: 1.3, reward: 8, lives: 1, armor: 0, r: 0.3, size: 48, hidden: true,
       desc: 'Hides in the dark, where towers can\'t see it, and snuffs out their lamps so they stop firing.', tip: 'Light it up with a Burst, a Bell Buoy or a Lamp Post.' },
     drifter: { name: 'Drifter', hp: 80, speed: 1.0, reward: 6, lives: 1, armor: 0, r: 0.34, size: 48, splits: 2,
-      desc: 'Pops into two Wisps.', tip: 'Have Nets or Bell Buoys ready to catch the Wisps.' },
+      desc: 'Pop one, and two Wisps come out.', tip: 'Have Nets or Bell Buoys ready to catch the Wisps.' },
     shellback: { name: 'Shellback', hp: 80, speed: 0.85, reward: 10, lives: 2, armor: 0, r: 0.36, size: 48, shell: 60,
       desc: 'Its shell takes the first 60 damage, and you can\'t slow it until the shell breaks.', tip: 'Mortars and Crab Pots do double damage to the shell. A Kelp Snare can still hold it.' },
     fogwhale: { name: 'Fog Whale', hp: 1500, speed: 0.45, reward: 80, lives: 10, armor: 2, r: 0.8, size: 128, boss: true,
-      desc: 'A giant. Costs 10 lives if it reaches the village.', tip: 'Hit it with every Burst you have. Nets, Foghorns and Kelp Snares slow it down.' }
+      desc: 'It\'s a giant, and it costs you 10 lives if it reaches the village.', tip: 'Hit it with every Burst you have. Nets, Foghorns and Kelp Snares slow it down.' }
     ,
     oldfog: { name: 'The Old Fog', hp: 4100, speed: 0.4, reward: 150, lives: 20, armor: 3, r: 0.95, size: 150, boss: true,
       desc: 'The fog that started it all. It changes as it weakens, and the tide turns mid-fight.', tip: 'Clear its fog banks with a Burst. The tide turns when it\'s down to half health, so be ready to move a tower.' }
@@ -478,42 +478,42 @@
   NIGHTS.forEach(function (nt) { if (nt) nt.total = nt.total || (nt.waves.length - 1); });
 
   var DAILY_RULES = [
-    { id: 'spring', name: 'Spring Tide', desc: 'Tide turns every 2 waves' },
-    { id: 'thick', name: 'Thick Fog', desc: 'Extra Snuffers from wave 3' },
-    { id: 'swift', name: 'Swift Fog', desc: 'Fog moves 20% faster' },
-    { id: 'lean', name: 'Lean Harvest', desc: 'Start with 25% fewer shells' },
-    { id: 'bounty', name: 'Bountiful Sea', desc: 'Earn 30% more, but towers cost 20% more' },
+    { id: 'spring', name: 'Spring Tide', desc: 'The tide turns every two waves' },
+    { id: 'thick', name: 'Thick Fog', desc: 'Extra Snuffers show up from wave 3' },
+    { id: 'swift', name: 'Swift Fog', desc: 'The fog moves 20% faster' },
+    { id: 'lean', name: 'Lean Harvest', desc: 'You start with 25% fewer shells' },
+    { id: 'bounty', name: 'Bountiful Sea', desc: 'You earn 30% more, but towers cost 20% more' },
     { id: 'bright', name: 'Quick Lamp', desc: 'Your Burst recharges twice as fast' },
-    { id: 'heavy', name: 'Heavy Fog', desc: 'Fog is 25% tougher' },
-    { id: 'calm', name: 'Calm Night', desc: 'Earn 50% more after each wave' }
+    { id: 'heavy', name: 'Heavy Fog', desc: 'The fog is 25% tougher' },
+    { id: 'calm', name: 'Calm Night', desc: 'You earn 50% more after each wave' }
   ];
 
   // Village: rebuild a building with pearls, then set one of its two perks (changeable between nights)
   var UPGRADES = {
-    chapel: { name: 'Chapel', cost: 25, a: 'Bell Buoys cost 20% less', b: 'Storm Bell recharges 8 s faster' },
-    netloft: { name: 'Net Loft', cost: 15, a: '+30 starting shells', b: 'Move two towers per tide' },
-    lamp: { name: 'Lamplighters', cost: 20, a: 'Burst recharges 1 s faster', b: 'Lamp Posts give a 10% bigger boost' },
-    seawall: { name: 'Sea Wall', cost: 20, a: '+5 starting lives', b: 'Rewinding a wave gives 100 shells, not 50' },
+    chapel: { name: 'Chapel', cost: 25, a: 'Bell Buoys cost 20% less', b: 'Storm Bell recharges 8 seconds faster' },
+    netloft: { name: 'Net Loft', cost: 15, a: 'Start with 30 extra shells', b: 'Move two towers each tide' },
+    lamp: { name: 'Lamplighters', cost: 20, a: 'Burst recharges 1 second faster', b: 'Lamp Posts give a 10% bigger boost' },
+    seawall: { name: 'Sea Wall', cost: 20, a: 'Start with 5 extra lives', b: 'Rewinding a wave gives 100 shells, not 50' },
     shipwright: { name: 'Shipwright', cost: 30, a: 'Towers on docks and rocks reach 15% farther', b: 'Sell towers for 80% of their cost' }
   };
   // Keeper tree: permanent lighthouse upgrades bought with pearls, free respec
   var KEEPER_TREE = [
     { id: 'k_flash3', name: 'Third charge', cost: 60, desc: 'Hold 3 Bursts instead of 2' },
-    { id: 'k_recharge', name: 'Quick lamp', cost: 50, desc: 'Your Burst recharges 3 s faster' },
+    { id: 'k_recharge', name: 'Quick lamp', cost: 50, desc: 'Your Burst recharges 3 seconds faster' },
     { id: 'k_cone', name: 'Wide lens', cost: 40, desc: 'Your Burst covers a wider area' },
-    { id: 'k_burn', name: 'Long glow', cost: 50, desc: 'Hidden fog stays lit for 6 s' },
+    { id: 'k_burn', name: 'Long glow', cost: 50, desc: 'Hidden fog stays lit for 6 seconds' },
     { id: 'k_lens', name: 'Hot lens', cost: 50, desc: 'Your Burst hits 30% harder' },
-    { id: 'k_bell', name: 'Light clapper', cost: 60, desc: 'The Storm Bell recharges in 35 s' },
-    { id: 'k_stun', name: 'Heavy bell', cost: 40, desc: 'The Storm Bell stuns for 3.5 s' },
+    { id: 'k_bell', name: 'Light clapper', cost: 60, desc: 'The Storm Bell recharges in 35 seconds' },
+    { id: 'k_stun', name: 'Heavy bell', cost: 40, desc: 'The Storm Bell stuns for 3.5 seconds' },
     { id: 'k_keeper', name: 'Steady hand', cost: 40, desc: 'Auto-Burst (in the menu) hits at 60% power, up from 40%' }
   ];
 
 
   // Lighthouse Lens tiers, bought in order with shells (cost x G.costMul)
   var LENS = [
-    { name: 'Lens I', cost: 90, dps: 12, half: 13, cool: 1.4, desc: 'Beam 12 hp/s, cools 40% faster' },
-    { name: 'Clockwork Keeper', cost: 160, dps: 12, half: 16, cool: 1.4, auto: true, autoPower: 0.6, desc: 'Wider cone (16 deg) and an auto beam when you let go: hunts the lead and hidden fog at 60% power' },
-    { name: 'Master Lens', cost: 300, dps: 16, half: 19, cool: 1.4, auto: true, autoPower: 0.8, desc: 'Cone 19 deg, beam 16 hp/s, auto beam at 80% power' }
+    { name: 'Lens I', cost: 90, dps: 12, half: 13, cool: 1.4, desc: 'The beam does 12 damage a second and cools 40% faster' },
+    { name: 'Clockwork Keeper', cost: 160, dps: 12, half: 16, cool: 1.4, auto: true, autoPower: 0.6, desc: 'A wider beam that keeps hunting at 60% power when you let go' },
+    { name: 'Master Lens', cost: 300, dps: 16, half: 19, cool: 1.4, auto: true, autoPower: 0.8, desc: 'An even wider, stronger beam that hunts at 80% power' }
   ];
   var BEAM_BASE = { dps: 8, half: 13 };
   // Storm Tide: fog HP multiplier starts at base and climbs per wave after STORM.from; fog moves a little faster
@@ -821,7 +821,7 @@
     tar: { name: 'Tarred nets', kind: 'boost', desc: 'Nets slow fog 15% more tonight' },
     fuse: { name: 'Long fuses', kind: 'boost', desc: 'Mortar blasts are wider tonight' },
     lamps: { name: 'Bright lamps', kind: 'boost', desc: 'Lamp Posts reach farther tonight' },
-    bellmetal: { name: 'Bell metal', kind: 'boost', desc: 'Storm Bell recharges 15 s faster tonight' },
+    bellmetal: { name: 'Bell metal', kind: 'boost', desc: 'Storm Bell recharges 15 seconds faster tonight' },
     thick: { name: 'Thick fog', kind: 'bargain', desc: '100 shells now, but 30% more fog for 2 waves' },
     swift: { name: 'Swift fog', kind: 'bargain', desc: 'Fog moves 15% faster tonight, but pays 25% more' },
     wrecker: { name: 'Wrecker\'s lantern', kind: 'bargain', desc: 'Get 150 shells, but lose 3 lives' }

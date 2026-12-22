@@ -325,3 +325,11 @@ Lab after these changes (12 runs; newcomer / casual / skilled win rate): Night 4
 ## The lost fleet (story text)
 
 All story lines live in `src/story.js` (`LCStory`): one boat per night, brought home by the first win, so the tally comes from the save's won nights and the save format is unchanged. The UI only reads it. The Old Fog is listed in the Keeper's Log through `Camp.logFog()`, not `LC.ENEMY_ORDER`, which the sim and bots use.
+
+## HUD clarity pass (star goal, build ring, rule card, plain words)
+
+- **Third-star goal.** The full sentence shows only before wave 1, placed in the corner of the board that hides the least (lane first, then build spots). From wave 1 it is a round star beside the wave dots; tap it to read the goal. A lost goal is a dim outline star with a friendly line, never a strikethrough.
+- **Build ring** only offers towers that can stand on the tapped tile (too dear ones stay, dimmed, price in red), so it has at most six buttons and every button carries the tower's name. Near an edge the ring becomes a block of rows beside the tile. The wave preview, star goal, rule card and tip bubble step aside while it is open.
+- **Daily, Weekly and Storm rules** are a small card that closes on tap or at wave 1, replacing the long toast.
+- **Endless results** show waves survived, best run and pearls only. Daily dates read as "December 22"; stored keys are unchanged.
+- **Text.** Tower stats and upgrades are written out in words. A few `sim.js` strings changed (text only).

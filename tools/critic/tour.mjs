@@ -104,6 +104,19 @@ if (want('panels')) {
   await start(p, 'night', 12); await build(p, 12, 2); await calm(p);
   await p.evaluate(() => { const G = App.G; G.wave = G.total - 1; G.phase = 'prep'; LC.startWave(G); }); await run(p, 60, 'G.enemies.some(function(e){return e.d.boss&&e.x>1&&e.x<15&&!e.dead})'); await p.evaluate(() => { App.G.lives = 20; }); await run(p, 4); await sleep(600); await calm(p); await shot(p, 'boss');
   for (const m of ['storm', 'daily', 'weekly', 'endless']) { await start(p, m, 12); await sleep(900); await shot(p, 'mode-' + m); }
+  // the third-star goal through a night: sentence, folded star, its toast, and lost
+  await start(p, 'night', 5); await calm(p); await sleep(3600); await calm(p); await shot(p, 'star-sentence');
+  await build(p, 4, 1); await p.evaluate(() => LC.startWave(App.G)); await run(p, 4); await sleep(500); await calm(p); await shot(p, 'star-folded');
+  await p.locator('#pvstar').click(); await sleep(350); await shot(p, 'star-tapped');
+  await p.evaluate(() => { LCUI.messagesReset(); App.G.lives -= 1; }); await sleep(200); await shot(p, 'star-lost');
+  await p.locator('#pvstar').click(); await sleep(350); await shot(p, 'star-lost-tapped');
+  // the fullest ring there is (six towers on sand; Endless has no loadout limit), in the middle and in the corners, rich and poor
+  await start(p, 'endless'); await calm(p);
+  const sand = (g) => p.evaluate((g) => { let b = null; for (let r = 0; r < LC.ROWS; r++) for (let c = 0; c < LC.COLS; c++) { const k = LC.TOWER_ORDER.filter((t) => LC.cellAllows(App.G, t, c, r)).length, d = Math.hypot(c - g[0], r - g[1]); if (k && (!b || k > b[3] || (k === b[3] && d < b[2]))) b = [c, r, d, k]; } return b; }, g);
+  for (const [nm, g] of [['mid', [8, 3]], ['left', [0, 2]], ['right', [15, 4]], ['low', [7, 7]]]) { const s = await sand(g); await p.evaluate(([c, r]) => { LCUI.messagesReset(); App.G.shells = 400; LCUI.openRing(c, r); }, s); await sleep(450); await shot(p, 'ring-six-' + nm); }
+  await p.evaluate(() => { App.G.shells = 65; }); await sleep(250); await shot(p, 'ring-six-poor');
+  await p.locator('#ring .rb.no').first().dispatchEvent('click'); await sleep(300); await shot(p, 'ring-too-dear');
+  await p.evaluate(() => { LCUI.closeRing(); LCUI.startRun('daily'); const b = document.getElementById('lo-go'); if (b) b.click(); }); await sleep(500); await p.locator('#b-pause').click({ force: true }); await sleep(450); await shot(p, 'pause-daily');
   await p.context().close();
 }
 if (want('results')) {
@@ -121,6 +134,7 @@ if (want('results')) {
   await start(p, 'night', 5); await p.evaluate(() => { const G = App.G; LC.startWave(G); G.lives = 0; G.phase = 'defeat'; }); await finish(p, false, 20); await sleep(700); await shot(p, 'loss-replay');
   await start(p, 'daily'); await finish(p, true, 3); await sleep(900); await shot(p, 'daily-win');
   await start(p, 'endless'); await finish(p, false, 20); await sleep(900); await shot(p, 'endless-over');
+  await start(p, 'endless'); await p.evaluate(() => { App.G.wavesCleared = 1; }); await finish(p, false, 20); await sleep(900); await shot(p, 'endless-best');
   await p.context().close();
 }
 if (want('menus')) {

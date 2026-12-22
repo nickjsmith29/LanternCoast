@@ -38,13 +38,16 @@ const tileXY = async (c, r) => { const g = await geom(); return [g.x + (c + 0.5)
 // build ring: tap a tile for real, then a ring button
 const ringTileOpen = (c, r) => page.evaluate(([c, r]) => !!App.ui.ring && App.ui.ring.c === c && App.ui.ring.r === r, [c, r]);
 const openRing = async (c, r) => { await page.evaluate(() => LCUI.closeRing()); const [px, py] = await tileXY(c, r); await page.mouse.click(px, py); await sleep(150); return ringTileOpen(c, r); };
-const ringBtn = async (type) => { const el = page.locator('#ring .rb[data-type="' + type + '"]'); const b = await el.boundingBox(); if (!b) return false; await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await sleep(150); return true; };
+const ringBtn = async (type) => { const el = page.locator('#ring .rb[data-type="' + type + '"]'); if (!await el.count()) return false; const b = await el.boundingBox(); if (!b) return false; await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await sleep(150); return true; };
 const openAnyRing = async () => {
   await page.evaluate(() => LCUI.closeRing());
   const t = await page.evaluate(() => { const G = App.G; let best = null; for (let r = 0; r < LC.ROWS; r++) for (let c = 0; c < LC.COLS; c++) if (!G.grid[r][c] && LC.TOWER_ORDER.some((t) => LC.hasTower(G, t) && LC.cellAllows(G, t, c, r))) { const d = Math.abs(c - 8) + Math.abs(r - 4); if (!best || d < best[2]) best = [c, r, d]; } return best; });
   return t && await openRing(t[0], t[1]);
 };
 const ringN = () => page.evaluate(() => document.querySelectorAll('#ring .rb').length);
+// the ring offers exactly tonight's towers that can stand on the tapped tile (poor or not)
+const ringFitsTile = () => page.evaluate(() => { const G = App.G, g = App.ui.ring; if (!g) return false; const want = LC.TOWER_ORDER.filter((t) => LC.hasTower(G, t) && LC.cellAllows(G, t, g.c, g.r)); return want.length > 0 && [...document.querySelectorAll('#ring .rb')].map((b) => b.getAttribute('data-type')).join() === want.join(); });
+const openRingFor = async (type) => { const t = await page.evaluate((type) => { for (let r = 0; r < LC.ROWS; r++) for (let c = 2; c < LC.COLS; c++) if (LC.cellAllows(App.G, type, c, r)) return [c, r]; return null; }, type); return t && await openRing(t[0], t[1]); };
 const click = async (sel) => { await page.locator(sel).scrollIntoViewIfNeeded().catch(() => {}); const b = await page.locator(sel).boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); };
 
 // layout checks
@@ -113,13 +116,13 @@ await shot(page, '07-after-wave1');
 // ---- Night 6: five towers (shop scrolls), lens unlocked, new tower hint
 await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3, 3: 2, 4: 3, 5: 1 }; LCS.data.seen['t-bell'] = false; LCUI.startRun('night', 6); });
 await sleep(500);
-check(await openAnyRing() && await ringN() === 5, 'night 6 ring has 5 towers');
+check(await openAnyRing() && await ringFitsTile(), 'night 6 ring shows only the towers that can go on that tile');
 check(await page.evaluate(() => { const q = document.getElementById('stage').getBoundingClientRect(); return [...document.querySelectorAll('#ring .rb')].every((c) => { const r = c.getBoundingClientRect(); return r.left >= q.left - 1 && r.right <= q.right + 1 && r.top >= q.top - 1 && r.bottom <= q.bottom + 1; }); }), 'ring buttons sit inside the board');
 check(await page.evaluate(() => document.getElementById('bubble').classList.contains('show')), 'new-tower hint bubble shown on its first night');
 await shot(page, '07c-night6-shop');
-check(await page.evaluate(() => document.querySelectorAll('#ring .nw').length === 1), 'the night\'s new tower is flagged NEW on its first run');
+check(await openRingFor('bell') && await page.evaluate(() => document.querySelectorAll('#ring .nw').length === 1), 'the night\'s new tower is flagged NEW on its first run');
 await page.evaluate(() => { LCS.data.campaign.won[6] = 1; LCUI.startRun('night', 6); }); await sleep(400);
-check(await openAnyRing() && await page.evaluate(() => document.querySelectorAll('#ring .nw').length === 0), 'no NEW flag on a night that was already won');
+check(await openRingFor('bell') && await page.evaluate(() => document.querySelectorAll('#ring .nw').length === 0), 'no NEW flag on a night that was already won');
 await page.evaluate(() => { delete LCS.data.campaign.won[6]; LCUI.startRun('night', 6); }); await sleep(400);
 await page.evaluate(() => { LCUI.hideBubble(); App.G.shells += 600; });
 check(await page.evaluate(() => !document.getElementById('b-bell').classList.contains('hide') && App.G.ab.bellOK && LC.bellReady(App.G)), 'Storm Bell button is shown and ready from Night 4 on');
@@ -132,7 +135,7 @@ await shot(page, '07b-bell');
 // ---- The Long Night: all nine towers, place each new kind through real clicks
 await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3, 3: 2, 4: 3, 5: 1, 6: 1, 7: 1, 8: 1, 9: 1, 10: 1, 11: 1 }; LCS.data.loadout = ['harpoon', 'mortar', 'lamppost', 'crabpot', 'tidemill', 'kelp']; LCUI.startRun('night', 12); App.G.shells = 2000; LCUI.hideBubble(); });
 await sleep(400);
-check(await openAnyRing() && await ringN() === 6, 'night 12 ring shows the six picked towers');
+check(await openAnyRing() && await ringFitsTile(), 'night 12 ring shows the picked towers that fit the tile');
 await shot(page, '07d-shop-two-rows');
 const placeVia = async (type, c, r) => {
   await openRing(c, r); if (!await ringBtn(type)) return false; await sleep(100);
@@ -221,7 +224,7 @@ check(await page.evaluate(() => !document.querySelector('.lc[data-i="oldfog"]').
 await page.evaluate(() => LCUI.showNights());
 await page.evaluate(() => { document.querySelector('#overlay .nc[data-n="12"]').click(); }); await sleep(400);
 await page.evaluate(() => { const b = document.getElementById('lo-go'); if (b) b.click(); }); await sleep(300);
-check(await page.evaluate(() => App.G.night === 12) && await openAnyRing() && await ringN() === 6, 'old save can play The Long Night with a six-tower pick');
+check(await page.evaluate(() => App.G.night === 12 && App.G.towerSet.length === 6) && await openAnyRing() && await ringFitsTile(), 'old save can play The Long Night with a six-tower pick');
 
 // ---- Phase 0: analytics events, save format, save code, iOS tip
 check(await page.evaluate(() => LCS.data.v === 2 && /^[0-9a-f]{24}$/.test(LCS.data.installId)), 'old save migrated to format 2 with an install id');
@@ -648,7 +651,36 @@ await page.evaluate(() => { LCUI.startRun('night', 1); });
   const bk = await page.evaluate(() => { LCUI.startRun('night', 8, { quiet: true }); LCUI.closeOverlay(); const G = App.G; G.wave = 2; G.phase = 'wave'; G.banks.push({ x: 4, y: 4, r: 1, until: 99 }); G.lives = 0; G.phase = 'defeat'; return 1; });
   void bk;
   const goal = await page.evaluate(() => { LCUI.startRun('night', 2, { quiet: true }); LCUI.closeOverlay(); const G = App.G; const a = LC.goalAlive(G); G.lives -= 1; return [a, LC.goalAlive(G)]; });
-  check(goal[0] === true && goal[1] === false, 'the goal line dims once a life is lost');
+  check(goal[0] === true && goal[1] === false, 'the goal is lost once a life is lost');
+}
+
+// ---- star goal, named ring, rule card, endless results
+{
+  await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3, 3: 3, 4: 3 }; LCUI.startRun('night', 5); LCUI.messagesReset(); LCUI.hideBubble(); }); await sleep(300);
+  const star = () => page.evaluate(() => ({ full: getComputedStyle(document.getElementById('pvg')).visibility === 'visible', star: !document.getElementById('pvstar').hidden, lost: document.getElementById('pvstar').classList.contains('lost') }));
+  let s = await star();
+  check(s.full && !s.star, 'before wave 1 the whole third-star sentence shows (' + JSON.stringify(s) + ')');
+  await page.evaluate(() => { const G = App.G; G.shells = 400; App.ui.placing = 'harpoon'; LCUI.tryPlace(11, 5); App.ui.placing = null; LCUI.callWave(); }); await sleep(300);
+  s = await star();
+  check(!s.full && s.star && !s.lost, 'at wave 1 it folds into a star (' + JSON.stringify(s) + ')');
+  const before = await page.evaluate(() => { LCUI.messagesReset(); return App.G.ab.charges; });
+  await click('#pvstar'); await sleep(200);
+  check(await page.evaluate((b) => /^For your third star: win/.test(document.querySelector('#tops .pill').textContent) && App.G.ab.charges === b && !App.ui.ring, before), 'tapping the star says the goal, and casts and builds nothing');
+  await page.evaluate(() => { LCUI.messagesReset(); App.G.lives -= 1; }); await sleep(200);
+  await click('#pvstar'); await sleep(200);
+  check((await star()).lost && await page.evaluate(() => /missed the third star/.test(document.querySelector('#tops .pill').textContent)), 'a lost goal dims the star and says so kindly');
+  await page.evaluate(() => { LCUI.messagesReset(); LCUI.startRun('endless'); }); await sleep(200);
+  check(await openRingFor('tidemill') && await ringN() === 6 && await page.evaluate(() => [...document.querySelectorAll('#ring .rn')].every((e) => e.textContent && parseFloat(getComputedStyle(e).fontSize) >= 10.5)), 'every ring button names its tower');
+  check(await page.evaluate(() => { const bs = [...document.querySelectorAll('#ring .rb')].map((b) => { const a = b.getBoundingClientRect(), t = b.querySelector('.rt').getBoundingClientRect(); return [Math.min(a.left, t.left), a.top, Math.max(a.right, t.right), t.bottom]; }); return bs.every((a, i) => bs.every((b, j) => i >= j || a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1])); }), 'ring buttons and their names never overlap');
+  await page.evaluate(() => { const g = App.ui.ring; App.G.tide = 'high'; App.G.shells += 1; void g; }); await sleep(200);
+  check(await page.evaluate(() => !App.ui.ring) || await ringFitsTile(), 'an open ring follows the tide');
+  await page.evaluate(() => { LCUI.closeRing(); LCUI.startRun('weekly'); }); await sleep(300);
+  check(await page.evaluate(() => !document.getElementById('rules').hidden && document.querySelectorAll('#rules .rr1').length === 3 && /This week's twists/.test(document.getElementById('rules').textContent)), 'Weekly Tide lists its three rules on a card');
+  await click('#rules'); await sleep(100);
+  check(await page.evaluate(() => document.getElementById('rules').hidden && !App.ui.ring), 'tapping the rule card only closes it');
+  await page.evaluate(() => { LCS.data.endlessBest = 4; LCUI.startRun('endless'); const G = App.G; G.wavesCleared = 1; G.lives = 0; G.phase = 'defeat'; LCUI.showResults(); });
+  const res = await page.evaluate(() => document.querySelector('.modal.res').textContent);
+  check(/Waves survived1/.test(res) && /held out for 1 wave\./.test(res) && !/9999|Best stars|unlock/.test(res), 'Endless results count waves survived, with no stars or unlock goal');
 }
 
 // ---- Slack water never adds a tide turn and never raises the offer count (Nights 4 to 28, every wave it could be picked)
