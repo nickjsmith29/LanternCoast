@@ -48,6 +48,6 @@ Without the four secrets, or without the tick box, the workflow still builds the
 ## Notes for whoever maintains it
 
 - `ios-app/` holds the Capacitor project. `npm run sync` (Node 24) rebuilds the game into `ios-app/www` and copies it into the Xcode project. The workflow does this on every run.
-- Landscape only, status bar and home indicator hidden, the game uses the whole screen including the notch area through its safe-area padding.
+- Landscape only, status bar hidden, the game uses the whole screen including the notch area through its safe-area padding.
 - Haptics use the Capacitor Haptics plugin through the game's existing vibration setting (Menu, Vibration, on by default in the app). Light on placing and upgrading, medium on a Lantern Burst or the Storm Bell, softer notifications on a win or a loss.
 - The icon and launch logo come from `node tools/ios-assets.mjs`.
