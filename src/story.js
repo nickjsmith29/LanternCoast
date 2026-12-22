@@ -36,10 +36,10 @@
   // villagers who speak on the unlock card of the night they come home; building = the Village building they belong to
   var VILLAGERS = {
     1: { name: 'Marnie Tuck', building: 'netloft', art: 'who-marnie', quote: 'Lost the fish, kept the nets. Priorities.' },
-    2: { name: 'Bram Stone', building: 'seawall', quote: 'I brought the loud thing.' },
-    4: { name: 'Brother Tam', building: 'chapel', quote: 'I rang all night. Did nobody hear? Well. Now you will.' },
-    5: { name: 'Cobb', building: 'lamp', quote: 'Something blew out my lamp. Rude.' },
-    6: { name: 'Odette Keel', building: 'shipwright', quote: 'It only leaks when it\'s in the water.' }
+    2: { name: 'Bram Stone', building: 'seawall', art: 'who-bram', quote: 'I brought the loud thing.' },
+    4: { name: 'Brother Tam', building: 'chapel', art: 'who-tam', quote: 'I rang all night. Did nobody hear? Well. Now you will.' },
+    5: { name: 'Cobb', building: 'lamp', art: 'who-cobb', quote: 'Something blew out my lamp. Rude.' },
+    6: { name: 'Odette Keel', building: 'shipwright', art: 'who-odette', quote: 'It only leaks when it\'s in the water.' }
   };
   // Nan Wick's notes on the fog, for the Keeper's Log
   var NOTES = {

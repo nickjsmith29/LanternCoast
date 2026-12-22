@@ -683,8 +683,12 @@ await page.evaluate(() => { LCUI.startRun('night', 1); });
   check(await loaded('#overlay .tale img.face'), 'a first win shows Pip beside the story line');
   await reveal();
   check(await loaded('#overlay .rv-quote img.face'), 'the Night 1 unlock shows Marnie beside her quote');
-  await win(2); await sleep(500); await reveal();
-  check(await page.evaluate(() => !!document.querySelector('#overlay .rv-quote p') && !document.querySelector('#overlay .rv-quote img')), 'a villager without art keeps the text-only quote');
+  for (const [n, who] of [[2, 'Bram'], [4, 'Tam'], [5, 'Cobb'], [6, 'Odette']]) {
+    await win(n); await sleep(300); await reveal();
+    check(await loaded('#overlay .rv-quote img.face'), 'the Night ' + n + ' unlock shows ' + who + ' beside the quote');
+  }
+  await win(28); await sleep(500);
+  check(await loaded('#overlay .tale img.face') && await page.evaluate(() => document.querySelector('#overlay .tale img.face').src === LCArt.src('who-nan')), 'Night 28 shows Nan home at last');
 }
 
 await browser.close();
