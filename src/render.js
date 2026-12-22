@@ -209,11 +209,51 @@
   };
   R.addText = function (x, y, txt, color, size) {
     if (texts.length > 40) texts.shift();
-    texts.push({ x: x, y: y, txt: txt, color: color, t: 0, max: 1.0, size: size || 15 });
+    var t = { x: x, y: y, txt: txt, color: color, t: 0, max: 1.0, size: size || 15, rise: 0.8 };
+    texts.push(t);
+    if (/^x\d/.test(txt)) texts.forEach(function (q) { if (q.sum != null) duck(q, t); }); // the pop count sits above, the shells below
+    return t;
   };
+  function textY(t) { return t.y - t.t / t.max * t.rise; }
+  function duck(shells, pop) { if (Math.abs(shells.x - pop.x) < 2 && Math.abs(textY(shells) - textY(pop)) < 0.9) shells.y += textY(pop) + 0.9 - textY(shells); }
+  // kills that land close together add up in one rising number beside the group
+  function reward(e) {
+    var i, q;
+    for (i = texts.length - 1; i >= 0; i--) {
+      q = texts[i];
+      if (q.sum != null && lastNow - q.last < 0.4 && lastNow - q.first < 1.2 && Math.hypot(q.x - e.x, q.gy - e.y) < 3) break;
+    }
+    if (i < 0) {
+      q = R.addText(e.x, e.y + 0.1, '', '#FFC1A8', e.boss ? 20 : 14);
+      q.sum = 0; q.n = 0; q.first = lastNow; q.gy = e.y; q.rise = 0.55;
+    }
+    q.n++; q.sum += e.reward; q.last = lastNow; q.txt = '+' + q.sum;
+    q.x += (e.x - q.x) / q.n; q.t = Math.min(q.t, 0.12);
+    if (q.n > 1) q.size = Math.max(q.size, Math.min(20, 15 + q.n));
+    texts.forEach(function (p) { if (/^x\d/.test(p.txt)) duck(q, p); });
+  }
+  // "-1" where the fog got away: on its road by the screen's edge, inside the safe area, clear of the buttons and the street lamps
+  function leakText(e) {
+    var a = LC.ROUTE.low, b = LC.ROUTE.high;
+    function endOf(R2) { return R2.pts[R2.pts.length - 1]; }
+    function off(R2) { return Math.hypot(endOf(R2).x - e.x, endOf(R2).y - e.y); }
+    var R2 = off(a) <= off(b) ? a : b, p = endOf(R2), d = R2.d1, T = L.T, app = document.getElementById('app').getBoundingClientRect();
+    var k = d.dx > 0.5 ? (app.right - 24 - L.ox) / T - p.x : d.dx < -0.5 ? p.x - (app.left + 24 - L.ox) / T : (Math.min(app.bottom, L.sh) - 18 - L.oy + L.cy) / T - p.y;
+    var els = [].slice.call(document.querySelectorAll('#app button, #stats, #bonus')).map(function (el) { return el.getBoundingClientRect(); }).filter(function (r) { return r.width > 0; });
+    function clear(x, y) {
+      var sx = L.ox + x * T, sy = L.oy - L.cy + y * T;
+      return !els.some(function (r) { return sx + 18 > r.left && sx - 18 < r.right && sy + 14 > r.top && sy - 24 < r.bottom; }) &&
+        !LC.LAMPS.some(function (l) { return Math.abs(x - l[0] - 0.5) < 0.6 && y > l[1] - 0.3 && y < l[1] + 1.3; });
+    }
+    var x = p.x + d.dx * k, y = p.y + d.dy * k;
+    for (; k > -2 && !clear(x, y); k -= 0.2) { x = p.x + d.dx * k; y = p.y + d.dy * k; }
+    var q = texts.filter(function (t) { return t.lost && Math.abs(t.x - x) < 1 && Math.abs(t.y - y) < 1; })[0];
+    if (!q) { q = R.addText(x, y, '', '#FF6B6B', 20); q.lost = 0; q.rise = 0.3; q.max = 1.4; }
+    q.lost += e.n; q.txt = '-' + q.lost; q.t = 0;
+  }
   R.addFx = function (kind, x, y, r, dur, extra) { if (fxs.length > 60) fxs.shift(); var f = { kind: kind, x: x, y: y, r: r, t: 0, dur: dur || 0.4 }; if (extra) for (var k in extra) f[k] = extra[k]; fxs.push(f); };
 
-  R.clearFx = function () { parts.length = 0; fxs.length = 0; texts.length = 0; blobs.length = 0; lights.length = 0; zones.length = 0; shakeV = 0; };
+  R.clearFx = function () { ghosts.length = 0; watched.length = 0; parts.length = 0; fxs.length = 0; texts.length = 0; blobs.length = 0; lights.length = 0; zones.length = 0; shakeV = 0; };
 
   function deathFx(e) {
     var big = e.boss || e.type === 'fogwhale' || e.type === 'oldfog', i, a, sp;
@@ -254,7 +294,7 @@
           a = Math.random() * 6.283; var sp = rnd(0.6, e.boss ? 3.5 : 1.6);
           R.addPart(e.x, e.y, Math.cos(a) * sp, Math.sin(a) * sp, rnd(0.3, 0.55), rnd(0.04, 0.09), e.boss ? '#CDB8FF' : '#BFF3FF', true);
         }
-        R.addText(e.x, e.y - 0.3, '+' + e.reward, '#FFC1A8', e.boss ? 20 : 14);
+        reward(e);
         break;
       case 'shoot': kick(e.t); muzzleFx(e.type, e.t); break;
       case 'hit': addZone(e.x, e.y, 0.6, '#FFF6D8'); break;
@@ -303,7 +343,7 @@
         break;
       case 'crack': for (i = 0; i < cnt(8); i++) { a = Math.random() * 6.283; R.addPart(e.x, e.y, Math.cos(a) * 2, Math.sin(a) * 2, 0.45, 0.07, '#D8E6FF', false); } break;
       case 'split': for (i = 0; i < cnt(8); i++) { a = i / 8 * 6.283; R.addPart(e.x, e.y, Math.cos(a) * 1.6, Math.sin(a) * 1.6, 0.4, 0.06, '#BFF3FF', true); } R.addFx('ring', e.x, e.y, 0.7, 0.4); break;
-      case 'leak': R.addText(Math.max(0.6, Math.min(COLS - 0.6, e.x)), Math.max(0.8, Math.min(ROWS - 0.6, e.y)) - 0.5, '-' + e.n, '#FF6B6B', 20); break;
+      case 'leak': leakText(e); break;
       case 'clear': R.addText(COLS / 2, ROWS * 0.5, 'Wave ' + e.w + ' cleared!  +' + e.bonus, '#FFE9B0', 18); break;
       case 'snuff': break;
     }
@@ -334,12 +374,13 @@
         var cells = R2.cells;
         for (var k in cells) {
           var c = k % COLS, r = (k / COLS) | 0, ch = LC.MAP[r].charAt(c);
-          if (ch !== 'W' && ch !== 'D') continue;
+          if ((ch !== 'W' && ch !== 'D') || !LCTerrain.wet(c + 0.5, r + 0.5)) continue;
           ctx.save(); ctx.beginPath(); ctx.rect(c * T, r * T, T, T); ctx.clip();
           ctx.fillStyle = 'rgba(255,255,255,' + (0.1 * A).toFixed(3) + ')';
           for (i = 0; i < 3; i++) {
             var oy = ((now * 0.9 + i / 3) % 1) * T * 1.4 - T * 0.2;
-            ctx.fillRect(c * T + T * (0.22 + i * 0.26), r * T + oy, Math.max(2, T * 0.06), T * 0.32);
+            var bx = 0.22 + i * 0.26;
+            if (LCTerrain.wet(c + bx, r + oy / T) && LCTerrain.wet(c + bx, r + oy / T + 0.32)) ctx.fillRect(c * T + T * bx, r * T + oy, Math.max(2, T * 0.06), T * 0.32);
           }
           ctx.restore();
         }
@@ -603,6 +644,7 @@
       if (ph > 0.28) continue;
       var k = ph / 0.28, cell = c.water[Math.floor(hs(i * 17 + cyc * 3.1) * c.water.length)];
       var sx = (cell[0] + 0.15 + hs(cyc + i * 9) * 0.7) * T, sy = (cell[1] + 0.2 + hs(cyc * 2 + i) * 0.6) * T, a = Math.sin(k * Math.PI), s = T * (0.05 + 0.09 * a);
+      if (!LCTerrain.wet(sx / T, sy / T)) continue;
       ctx.globalAlpha = a * 0.85;
       ctx.fillRect(sx - s, sy - 0.7, s * 2, 1.4); ctx.fillRect(sx - 0.7, sy - s, 1.4, s * 2);
     }
@@ -642,13 +684,38 @@
     }
   }
 
-  // the coast now shows where the fog comes from and where it leaves: it gathers out of the haze over its first tile of travel
-  // and thins away over the last stretch of the lane
+  // Fog that reaches the lighthouse road's end has left as far as the rules go; a picture of it walks on at the same pace until
+  // it is off the screen.
+  var ghosts = [], watched = [], watchedG = null;
+  function carryOn(G, dt) {
+    var i, e, g, k, p;
+    if (G !== watchedG) { watchedG = G; ghosts.length = 0; watched.length = 0; }
+    for (i = 0; i < watched.length; i++) {
+      e = watched[i];
+      if (!e.dead || e.s < e.R.len || e.hp <= 0) continue;
+      g = {}; for (k in e) g[k] = e[k];
+      g.stun = g.snare = g.slowT = g.flash = 0; g.beamSlow = false; g.v = e._v || e.d.speed * G.speedMul;
+      ghosts.push(g);
+    }
+    watched = G.enemies.slice();
+    for (i = 0; i < watched.length; i++) { // the pace each one is really making
+      e = watched[i];
+      if (e._gt != null && G.t > e._gt && e.s > e._gs) e._v = (e.s - e._gs) / (G.t - e._gt);
+      e._gs = e.s; e._gt = G.t;
+    }
+    var x0 = -L.ox / L.T - 1.5, x1 = (L.sw - L.ox) / L.T + 1.5, y1 = (L.sh - L.oy + L.cy) / L.T + 1.5;
+    for (i = ghosts.length - 1; i >= 0; i--) {
+      g = ghosts[i]; g.s += g.v * dt; p = g.R.pts[g.R.pts.length - 1]; k = g.s - g.R.len;
+      g.x = p.x + g.R.d1.dx * k; g.y = p.y + g.R.d1.dy * k;
+      if (g.x < x0 || g.x > x1 || g.y > y1) ghosts.splice(i, 1);
+    }
+  }
+  // it gathers out of the haze over its first tile of travel
   function enemyAlpha(G, e) {
     var a = !e.hidden || e.revealUntil > G.t ? 1 : 0.5;
     if (e._s0 == null) e._s0 = e.s;
     if (e._s0 < 2) a *= Math.max(0.05, Math.min(1, 0.1 + 0.9 * (e.s - e._s0)));
-    return a * Math.max(0.3, Math.min(1, 0.3 + (e.R.len - e.s)));
+    return a;
   }
   function drawHaze(G, now) { // a soft bank of sea fog where the lane comes in
     var T = L.T, p = LC.ROUTE[G.tide].pts[0], d = LC.ROUTE[G.tide].d0, i;
@@ -692,7 +759,7 @@
   }
 
   function drawEnemies(G, now) {
-    var T = L.T, i, e, es = G.enemies.slice().sort(function (a, b) { return a.y - b.y; });
+    var T = L.T, i, e, es = G.enemies.concat(ghosts).sort(function (a, b) { return a.y - b.y; });
     for (i = 0; i < es.length; i++) {
       e = es[i];
       if (e.flash > (e._lf || 0) + 0.4) onHit(e, now);
@@ -903,7 +970,7 @@
       ctx.globalAlpha = Math.min(1, (1 - kk) * 2);
       ctx.font = '700 ' + tx.size + 'px Fredoka, Nunito, sans-serif';
       ctx.lineWidth = 4; ctx.strokeStyle = '#0A1226'; ctx.lineJoin = 'round';
-      var ty = (tx.y - kk * 0.8) * T;
+      var ty = (tx.y - kk * tx.rise) * T;
       ctx.strokeText(tx.txt, tx.x * T, ty); ctx.fillStyle = tx.color; ctx.fillText(tx.txt, tx.x * T, ty);
     }
     ctx.globalAlpha = 1;
@@ -988,6 +1055,27 @@
     }
   }
 
+  // where a burst would catch the most fog: try each one as the centre, then settle on the middle of those it would catch
+  var mark = null;
+  function burstSpot(G, now) {
+    var rad = G.fl ? G.fl.r : 1.3, es = G.enemies.filter(function (e) { return !e.dead && e.x > 0 && e.x < COLS && e.y > 0 && e.y < ROWS; });
+    if (!mark || mark.G !== G) mark = { G: G, x: 5.6, y: 5, t: now, set: false };
+    function within(x, y) { return es.filter(function (e) { return Math.hypot(e.x - x, e.y - y) <= rad; }); }
+    var best = null, score = 0;
+    es.forEach(function (e) {
+      var near = within(e.x, e.y), s = near.length - 0.02 * Math.min(20, Math.hypot(e.x - mark.x, e.y - mark.y)); // a tie stays where the marker is
+      if (s <= score) return;
+      var x = 0, y = 0; near.forEach(function (q) { x += q.x / near.length; y += q.y / near.length; });
+      score = s; best = within(x, y).length >= near.length ? { x: x, y: y } : { x: e.x, y: e.y };
+    });
+    if (best) {
+      var k = mark.set ? 1 - Math.exp(-Math.max(0, now - mark.t) * 9) : 1;
+      mark.x += (best.x - mark.x) * k; mark.y += (best.y - mark.y) * k; mark.set = true;
+    }
+    mark.t = now;
+    return mark;
+  }
+
   function drawHints(G, ui, now) {
     var T = L.T, pulse = 0.5 + 0.5 * Math.sin(now * 5);
     if (ui.hint === 'tower') {
@@ -1003,10 +1091,8 @@
       ctx.fillStyle = 'rgba(255,240,180,0.12)'; ctx.fill();
     }
     if (ui.hint === 'beam') {
-      // the marker sits on the clump of fog the tutorial sends (the lead six), at the burst's true size
-      var lead = G.enemies.slice().sort(function (a, b) { return b.s - a.s; }).slice(0, 6), mx = 5.6, my = 5;
-      if (lead.length >= 3) { mx = 0; my = 0; lead.forEach(function (q) { mx += q.x / lead.length; my += q.y / lead.length; }); }
-      var cx = mx * T, cy = my * T, k = (now * 0.8) % 1;
+      // the marker sits on the thickest clump of fog, at the burst's true size
+      var m = burstSpot(G, now), cx = m.x * T, cy = m.y * T, k = (now * 0.8) % 1;
       ctx.strokeStyle = 'rgba(255,240,180,0.55)'; ctx.lineWidth = 2; ctx.setLineDash([T * 0.18, T * 0.12]);
       ctx.beginPath(); ctx.arc(cx, cy, (G.fl ? G.fl.r : 1.3) * T, 0, 6.283); ctx.stroke(); ctx.setLineDash([]);
       ctx.strokeStyle = 'rgba(255,240,180,' + (1 - k).toFixed(2) + ')'; ctx.lineWidth = 3;
@@ -1043,6 +1129,7 @@
     else if (ui.hint === 'build') drawPlacing(G, { placing: 'harpoon', hover: null, subtle: true }, now); // Night 1: show where the first tower can go
     drawBeam(G, now); if (PF) PF('drawBeam');
     drawHaze(G, now);
+    carryOn(G, ui.paused || ui.overlayOpen ? 0 : dt * (ui.speed || 1));
     drawEnemies(G, now); if (PF) PF('drawEnemies');
     drawBanks(G, now); if (PF) PF('drawBanks');
     drawProjs(G, now); if (PF) PF('drawProjs');

@@ -206,25 +206,34 @@
     var lh = L.F.pt(C.light), props = C.houses.map(function (h) { var p = L.F.pt(h); return { x: p.x, y: p.y, h: g.T * 1.2 }; }).concat([{ x: lh.x, y: lh.y, h: g.T * 1.8 }]);
     var T = g.T, taken = [], out = [], n;
     function wet(x, y) { var row = L.rows[Math.floor(y / T)]; var ch = row && row.charAt(Math.floor(x / T)); return ch === 'W' || ch === 'D'; }
+    function spotsFor(k) { // open water for a boat drawn k times its usual size
     var spots = [], x, y;
-    for (y = g.t + 62; y < g.h - 10; y += 9) for (x = g.l + 4; x < g.w - g.r - 4; x += 9) {
-      if (!wet(x, y) || !wet(x - T * 0.55, y) || !wet(x + T * 0.55, y) || !wet(x, y + T * 0.2) || !wet(x, y - T * 0.45)) continue;
+    for (y = g.t + 58; y < g.h - 10; y += 7) for (x = g.l + 4; x < g.w - g.r - 4; x += 7) {
+      if (!wet(x, y) || !wet(x - T * 0.55 * k, y) || !wet(x + T * 0.55 * k, y) || !wet(x, y + T * 0.2 * k) || !wet(x, y - T * 0.45 * k)) continue;
       if (y > (x > g.cardX - 30 ? g.y1r : g.y1) + 26) continue;
       if ((x < g.l + 54 || x > g.w - g.r - 54) && Math.abs(y - (g.y0 + g.y1) / 2) < 44) continue; // the arrows
+      if (y - T * 1.1 * k < g.t + 56 && (x - T * 0.7 * k < g.l + 215 || x + T * 0.7 * k > g.w - g.r - 230)) continue; // the coast's name and the star and pearl chips
       if (L.road.some(function (q) { return Math.abs(q.x - x) < T * 0.95 && Math.abs(q.y - y) < T * 0.85; })) continue;
       if (L.F.nodes.some(function (q) { return Math.hypot(q.x - x, q.y - y) < 52; })) continue;
       if (pip && Math.hypot(pip.x - 26 - x, pip.y - 30 - y) < 48) continue;
       if (props.some(function (q) { return Math.abs(q.x - x) < T * 1.2 && y - q.y < T * 0.9 && q.y - y < q.h; })) continue; // not on a house or the lighthouse
       spots.push([x, y]);
     }
+    return spots;
+    }
+    var sizes = [1, 0.78, 0.62], pools = [];
     for (n = 0; n < C.at.length; n++) {
       if (!won(C.first + n)) continue;
       var q = L.F.nodes[n], best = null, bd = 1e9;
-      spots.forEach(function (s) {
-        var d = Math.hypot(s[0] - q.x, (s[1] - q.y) * 1.3) + rnd(s[0] * 3 + s[1]) * 60;
-        if (d < bd && !taken.some(function (t) { return Math.abs(t[0] - s[0]) < T * 1.5 && Math.abs(t[1] - s[1]) < T; })) { bd = d; best = s; }
+      var size = 1;
+      sizes.some(function (k, i) { // smaller, tighter moorings once the open water runs short
+        (pools[i] = pools[i] || spotsFor(k)).forEach(function (s) {
+          var d = Math.hypot(s[0] - q.x, (s[1] - q.y) * 1.3) + rnd(s[0] * 3 + s[1]) * 60;
+          if (d < bd && !taken.some(function (t) { return Math.abs(t[0] - s[0]) < T * 0.75 * (k + t[2]) && Math.abs(t[1] - s[1]) < T * 0.5 * (k + t[2]); })) { bd = d; best = s; size = k; }
+        });
+        return !!best;
       });
-      if (best) { taken.push(best); out.push({ x: best[0], y: best[1], k: C.first + n }); }
+      if (best) { taken.push([best[0], best[1], size]); out.push({ x: best[0], y: best[1], size: size, k: C.first + n }); }
     }
     return out.sort(function (a, b) { return a.y - b.y; });
   }
@@ -262,7 +271,7 @@
       }
     }
     var boats = st.reached ? moorings(C, L, g, st.won, F.nodes[st.next - C.first]) : [];
-    boats.forEach(function (b) { boat(c, b.x, b.y, T * (0.8 + rnd(b.k + 5) * 0.22), rnd(b.k) < 0.5 ? -1 : 1, b.k); });
+    boats.forEach(function (b) { boat(c, b.x, b.y, T * (0.8 + rnd(b.k + 5) * 0.22) * b.size, rnd(b.k) < 0.5 ? -1 : 1, b.k); });
     // night: a blue dusk with holes cut where the lamps are
     var night = mk(W / 2, H / 2), n = night.getContext('2d');
     n.scale(0.5, 0.5);

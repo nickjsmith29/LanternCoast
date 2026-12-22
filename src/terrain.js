@@ -103,6 +103,12 @@
     return p;
   }
 
+  // a soft-edged stroke: the line itself is drawn far off the canvas and only its blurred shadow lands, so there are no steps
+  function softStroke(g, path, width, blur, color, BW, dpr) {
+    g.save(); g.lineJoin = 'round'; g.lineCap = 'round'; g.lineWidth = width; g.strokeStyle = '#000';
+    g.shadowColor = color; g.shadowBlur = blur * dpr; g.shadowOffsetX = 3 * BW * dpr; g.translate(-3 * BW, 0); g.stroke(path); g.restore();
+  }
+
   // rock sprite with its grass backdrop and baked shadow keyed out (the terrain paints its own ground under it)
   function keyRock(src) {
     var c = mkc(src.width, src.height), x = c.getContext('2d');
@@ -178,6 +184,7 @@
       var base = mkc(BW * dpr, BH * dpr), g = base.getContext('2d');
       g.scale(dpr, dpr);
       var rg = mulberry(seed ^ 0x51ed), c, r, i;
+      var overgrown = kelp && tide === 'low'; // its stub from off screen to the water would read as a second way in
       function kd(c, r) { return K.at(c, r); }
       function isLand(c, r) { return K.land(c, r); }
       function isGrass(c, r) {
@@ -188,7 +195,7 @@
       function laneCell(c, r) {
         var k = r * COLS + c, kk = kd(c, r);
         if (c < 0 || r < 0 || c >= COLS || r >= ROWS) { c = c < 0 ? 0 : c >= COLS ? COLS - 1 : c; r = r < 0 ? 0 : r >= ROWS ? ROWS - 1 : r; k = r * COLS + c; kk = kd(c, r); }
-        if (kk === 'G') return !!(low[k] || high[k]);
+        if (kk === 'G') return !!(low[k] || (!overgrown && high[k]));
         if (kk === 'S' || kk === 'I') return !!low[k];
         return false;
       }
@@ -294,7 +301,8 @@
       }
       // wet band hugging the shore (land side)
       g.lineJoin = 'round';
-      [[0.78, 0.035], [0.64, 0.04], [0.5, 0.05], [0.38, 0.06], [0.27, 0.07], [0.17, 0.08], [0.09, 0.09]].forEach(function (w) { g.strokeStyle = rgba(pal.wet, w[1]); g.lineWidth = T * w[0]; g.stroke(landPath); });
+      softStroke(g, landPath, T * 0.4, T * 0.34, rgba(pal.wet, 0.3), BW, dpr);
+      softStroke(g, landPath, T * 0.1, T * 0.12, rgba(pal.wet, 0.28), BW, dpr);
       if (ice) {
         // glassy ice sheet: cool gradient, long soft reflections, frozen cracks, snow drifts along the shore
         var ig = g.createLinearGradient(0, Y0 + H0 * 0.1, BW, Y0 + H0 * 0.55);
@@ -414,12 +422,12 @@
       }
 
       // bushes, shrubs and reeds, kept off the path
-      var bq = mulberry(seed ^ 0xb05e), allS = RS.low.concat(RS.high);
+      var bq = mulberry(seed ^ 0xb05e), allS = overgrown ? RS.low : RS.low.concat(RS.high);
       function nearRoad(x, y, d) { for (var q = 0; q < allS.length; q += 2) if (Math.abs(allS[q].x - x) < d && Math.abs(allS[q].y - y) < d && Math.hypot(allS[q].x - x, allS[q].y - y) < d) return true; return false; }
       for (r = 0; r < ROWS; r++) for (c = 0; c < COLS; c++) {
         if (kd(c, r) !== 'G') continue;
         var chh = LC.MAP[r].charAt(c); if (chh === 'H' || chh === 'L') continue;
-        if (offBoard(c, r)) trees(g, c, r, isLand, nearRoad, X, Y, env.H0, T, pal, seed, kelp);
+        if (offBoard(c, r)) trees(g, c, r, isLand, nearRoad, X, Y, env.H0, T, pal, seed, kelp, env.vis);
         var water = !isLand(c, r - 1) || !isLand(c - 1, r) || !isLand(c + 1, r);
         if (water && kd(c, r - 1) !== 'G' && (r - 1 < 0 || !isLand(c, r - 1)) && bq() < 0.7) {
           var rx2 = (c + 0.15 + bq() * 0.7) * T, ry2 = r * T + T * 0.12;
@@ -427,7 +435,18 @@
         }
         if (bq() < 0.2) {
           var bx4 = (c + (bq() < 0.5 ? 0.14 : 0.86)) * T, by4 = (r + 0.2 + bq() * 0.65) * T;
-          if (!nearRoad(bx4, by4, T * 0.62)) bush(g, bx4, by4, T * (0.1 + bq() * 0.06), pal, bq, kelp);
+          if (!nearRoad(bx4, by4, T * 0.62) && !(offBoard(c, r) && cut(env.vis, T, bx4 / T - 0.3, by4 / T - 0.3, bx4 / T + 0.3, by4 / T + 0.25))) bush(g, bx4, by4, T * (0.1 + bq() * 0.06), pal, bq, kelp);
+        }
+      }
+
+      if (overgrown) { // grass, tufts and the odd shrub where the high-tide way runs
+        var og = mulberry(seed ^ 0x0fe7);
+        for (i = 0; i < RS.high.length; i += 3) {
+          var oq = RS.high[i], oc = Math.floor(oq.x / T), orr = Math.floor(oq.y / T);
+          if (kd(oc, orr) !== 'G' || low[orr * COLS + oc]) continue;
+          var ox2 = oq.x + (og() - 0.5) * T * 0.8, oy2 = oq.y + (og() - 0.5) * T * 0.8;
+          if (!isLand(Math.floor(ox2 / T), Math.floor(oy2 / T)) || nearRoad(ox2, oy2, T * 0.55)) continue;
+          if (og() < 0.3) bush(g, ox2, oy2, T * (0.11 + og() * 0.08), pal, og, kelp); else tuft(g, ox2, oy2, T * (0.12 + og() * 0.1), og, pal, 0.9);
         }
       }
 
@@ -437,9 +456,9 @@
         var sm = RS[rn], ty = [], i, j;
         for (i = 0; i < sm.length; i++) {
           var qc = Math.floor(sm[i].x / T), qr = Math.floor(sm[i].y / T), kq = kd(qc, qr);
-          ty[i] = kq === 'G' ? 1 : (kq === 'S' || kq === 'I') && (rn === 'low' || ice) ? 2 : 0; // on the ice map the high-tide lane shows on the tidal flats too, so its dry stub reads as a causeway into the sea
+          ty[i] = kq === 'G' ? (overgrown && rn === 'high' && !low[qr * COLS + qc] ? 0 : 1) : (kq === 'S' || kq === 'I') && (rn === 'low' || ice) ? 2 : 0; // on the ice map the high-tide lane shows on the tidal flats too, so its dry stub reads as a causeway into the sea
         }
-        cline.addPath(polyPath(sm, 0));
+        if (!(overgrown && rn === 'high')) cline.addPath(polyPath(sm, 0));
         for (i = 0; i < sm.length;) {
           if (!ty[i]) { i++; continue; }
           j = i; while (j + 1 < sm.length && ty[j + 1] === ty[i]) j++;
@@ -451,8 +470,8 @@
       });
       var worn = rgba(pal.earth, 1);
       // worn earth / damp ground hugging the path
-      g.save(); g.clip(landPath); g.lineJoin = 'round'; g.lineCap = 'round';
-      [[1.5, 0.07], [1.25, 0.09], [1.05, 0.11]].forEach(function (w) { g.strokeStyle = rgba(pal.earth, w[1]); g.lineWidth = T * w[0]; g.stroke(cline); });
+      g.save(); g.clip(landPath);
+      softStroke(g, cline, T * 1.0, T * 0.6, rgba(pal.earth, 0.3), BW, dpr);
       g.restore();
       // shadow under the path
       g.save(); g.clip(landPath);
@@ -603,7 +622,15 @@
           } else g.drawImage(rockSpr, c * T, r * T, T, T);
         } else if (K.dock[ii]) dockCells.push([c, r]);
       }
-      var decks = dockCells.length ? drawBoardwalk(g, dockCells, K, T, dpr, COLS, ROWS, isLand, seed, kelp, X, Y) : null;
+      // on their own layer, so they stand above the breathing foam
+      var deck = null;
+      if (dockCells.length) {
+        var xs = dockCells.map(function (q) { return q[0]; }), ys = dockCells.map(function (q) { return q[1]; });
+        var dx0 = (Math.min.apply(null, xs) - 1) * T, dy0 = (Math.min.apply(null, ys) - 1) * T, dw = (Math.max.apply(null, xs) + 2) * T - dx0, dh = (Math.max.apply(null, ys) + 2) * T - dy0;
+        deck = { cv: mkc(dw * dpr, dh * dpr), x: dx0, y: dy0, w: dw, h: dh };
+        var dg2 = deck.cv.getContext('2d'); dg2.scale(dpr, dpr); dg2.translate(-dx0, -dy0);
+        drawBoardwalk(dg2, dockCells, K, T, dpr, COLS, ROWS, isLand, seed, kelp, X, Y, waterPath);
+      }
 
       // ----- foam layers (full resolution, cropped to the rows that touch water, drawn with breathing alpha) -----
       var maxWR = 0;
@@ -642,14 +669,16 @@
           f.moveTo(w.x - w.len / 2, w.y); f.quadraticCurveTo(w.x, w.y - w.amp * 2, w.x + w.len / 2, w.y);
         });
         f.stroke();
+        f.globalCompositeOperation = 'destination-out'; f.globalAlpha = 1; f.strokeStyle = '#000'; f.lineJoin = 'round'; f.lineWidth = T * 0.32; // room for the overlay's drift
+        f.fill(landPath); f.stroke(landPath);
         return wc;
       }
-      var layer = { base: base, ovA: foamCanvas(false), ovB: foamCanvas(true), fh: FH, kind: kind };
+      var layer = { base: base, ovA: foamCanvas(false), ovB: foamCanvas(true), fh: FH, kind: kind, land: landPath, deck: deck };
       layer.ovA.getContext('2d').drawImage(waveCanvas(0), 0, 0); layer.ovB.getContext('2d').drawImage(waveCanvas(1), 0, 0);
-      if (decks) [layer.ovA, layer.ovB].forEach(function (fc) { var f = fc.getContext('2d'); f.globalCompositeOperation = 'destination-out'; f.globalAlpha = 1; f.fill(decks); }); // no foam or ripples across the planks
       return layer;
     }
     out.low = buildLayer('low'); if (!env.still) out.high = buildLayer('high'); // a still painting only ever shows low tide
+    out.glints.forEach(function (q) { q.low = water(out.low, q.x, q.y); q.high = !!out.high && water(out.high, q.x, q.y); });
     return out;
   }
 
@@ -682,7 +711,8 @@
       }
       routes[name] = { pts: pts, cells: cells };
     });
-    var rows = [];
+    var rows = [], L = env.L, T = L.T;
+    var vis = { x0: X - L.ox / T, y0: Y - (L.oy - L.cy) / T }; vis.x1 = vis.x0 + L.sw / T; vis.y1 = vis.y0 + L.sh / T; // the screen, in cells
     for (var r = 0; r < ROWS; r++) {
       var line = '';
       for (var c = 0; c < COLS; c++) {
@@ -699,7 +729,7 @@
           var h = hash3(seed, bc, br), patch = hash3(seed + 1, bc >> 1, br >> 1), far = Math.max(dx, dy);
           if (ch === 'W' || ch === 'D') {
             if (ch === 'W' && far >= 3 && patch > 0.7) ch = 'D';
-            if (far >= 2 ? h < 0.07 : h < 0.04) ch = 'R';
+            if ((far >= 2 ? h < 0.07 : h < 0.04) && !cut(vis, T, c, r + 0.1, c + 1, r + 0.95)) ch = 'R';
           } else if ((ch === 'S' || ch === 'I') && patch < 0.24 && h < 0.8) ch = 'G';
         }
         line += ch;
@@ -707,10 +737,15 @@
       rows.push(line);
     }
     var lc = { MAP: rows, ROUTE: routes, curMap: LC.curMap };
-    return { L: env.L, LC: lc, COLS: COLS, ROWS: ROWS, W0: W, H0: H, X: X, Y: Y, BW: COLS * env.L.T, BH: ROWS * env.L.T, spr: env.spr };
+    return { L: env.L, LC: lc, COLS: COLS, ROWS: ROWS, W0: W, H0: H, X: X, Y: Y, BW: COLS * env.L.T, BH: ROWS * env.L.T, spr: env.spr, vis: vis };
+  }
+  // would the screen's edge slice through this box (in cells)? wholly on or wholly off the screen is fine
+  function cut(v, T, x0, y0, x1, y1) {
+    if (!v || x1 <= v.x0 || x0 >= v.x1 || y1 <= v.y0 || y0 >= v.y1) return false;
+    return x0 < v.x0 || x1 > v.x1 || y0 < v.y0 || y1 > v.y1;
   }
   // stands of pine and leafy trees on the grass beyond the board
-  function trees(g, c, r, isLand, nearRoad, X, Y, H, T, pal, seed, kelp) {
+  function trees(g, c, r, isLand, nearRoad, X, Y, H, T, pal, seed, kelp, vis) {
     var rnd = mulberry((hash3(seed + 51, c - X, r - Y) * 4294967296) | 0);
     if (!isLand(c, r - 1) || !isLand(c - 1, r) || !isLand(c + 1, r) || rnd() > 0.5) return;
     var list = [], n = 1 + ((rnd() * 3) | 0), i;
@@ -718,6 +753,7 @@
     list.sort(function (a, b) { return a.y - b.y; });
     list.forEach(function (q) {
       if (nearRoad(q.x, q.y, T * 0.75) || (r >= Y + H && q.y - q.h < (Y + H) * T - T * 0.1 && c >= X - 1 && c <= X + 16)) return;
+      if (cut(vis, T, (q.x - q.h * 0.55) / T, (q.y - q.h) / T, (q.x + q.h * 0.55) / T, (q.y + q.h * 0.14) / T)) return;
       if (!q.pine) { bush(g, q.x, q.y - q.h * 0.2, q.h * 0.36, pal, rnd, kelp); return; }
       var w = q.h * 0.34, dark = mix(pal.grassLo, [8, 24, 34], 0.45), lite = mix(pal.grassLo, pal.grass, 0.55);
       g.fillStyle = 'rgba(6,18,22,0.34)'; g.beginPath(); g.ellipse(q.x + w * 0.35, q.y, w * 1.1, w * 0.34, 0, 0, 6.283); g.fill();
@@ -836,7 +872,7 @@
     p.lineTo(x0, y0 + tl); if (tl) p.arcTo(x0, y0, x0 + tl, y0, tl); p.closePath();
   }
   // a dock cell on its own, or at the end of a pier: a small moored jetty platform on round piles. [left, right, up, down] = sides joined to more deck.
-  function jetty(g, c, r, joins, T, dpr, tones, rnd) {
+  function jetty(g, c, r, joins, T, dpr, tones, rnd, water) {
     var x = c * T, y = r * T, i, k;
     var x0 = x + T * (joins[0] ? -0.03 : 0.07 + rnd() * 0.03), x1 = x + T * (joins[1] ? 1.03 : 0.93 - rnd() * 0.03);
     var y0 = y + T * (joins[2] ? -0.03 : 0.17 + rnd() * 0.03), y1 = y + T * (joins[3] ? 1.03 : 0.77 + rnd() * 0.03);
@@ -844,7 +880,8 @@
     var pr = T * 0.085, piles = [];
     if (!joins[0]) { if (!joins[2]) piles.push([x0 + pr * 0.6, y0 + pr * 0.5]); if (!joins[3]) piles.push([x0 + pr * 0.6, y1 - pr * 0.6]); }
     if (!joins[1]) { if (!joins[2]) piles.push([x1 - pr * 0.6, y0 + pr * 0.5]); if (!joins[3]) piles.push([x1 - pr * 0.6, y1 - pr * 0.6]); }
-    g.save(); g.translate(x + T / 2, y + T / 2); g.rotate(tilt); g.translate(-x - T / 2, -y - T / 2);
+    function turn() { g.translate(x + T / 2, y + T / 2); g.rotate(tilt); g.translate(-x - T / 2, -y - T / 2); }
+    g.save(); g.clip(water, 'evenodd'); turn(); // what stands under the deck only shows over water
     // soft shadow and broken reflection on the water
     var sg = g.createRadialGradient(x + T / 2, y1 + T * 0.04, T * 0.1, x + T / 2, y1 + T * 0.04, T * 0.56);
     sg.addColorStop(0, 'rgba(3,8,26,0.62)'); sg.addColorStop(1, 'rgba(3,8,26,0)');
@@ -861,6 +898,8 @@
       g.strokeStyle = 'rgba(210,240,255,0.22)'; g.lineWidth = Math.max(1, T * 0.022); g.beginPath(); g.ellipse(p[0], bot + T * 0.015, pr * 2.1, pr * 0.9, 0, 0, 3.14); g.stroke();
     });
     if (front.length > 1) { g.strokeStyle = '#3b2414'; g.lineWidth = Math.max(1.4, T * 0.04); g.beginPath(); g.moveTo(front[0][0], y1 + T * 0.03); g.lineTo(front[1][0], y1 + T * 0.13); g.stroke(); }
+    g.restore();
+    g.save(); turn();
     // side face of the deck, then the planks with ragged ends
     g.fillStyle = '#3a220f'; g.fillRect(x0 + T * 0.02, y1 - T * 0.06, x1 - x0 - T * 0.04, T * 0.13);
     g.fillStyle = 'rgba(150,100,56,0.55)'; g.fillRect(x0 + T * 0.03, y1, x1 - x0 - T * 0.06, T * 0.025);
@@ -904,7 +943,7 @@
     }
     g.restore();
   }
-  function drawBoardwalk(g, cells, K, T, dpr, COLS, ROWS, isLand, seed, kelp, X, Y) {
+  function drawBoardwalk(g, cells, K, T, dpr, COLS, ROWS, isLand, seed, kelp, X, Y, water) {
     var set = {}; cells.forEach(function (q) { set[q[1] * COLS + q[0]] = true; });
     function isd(c, r) { return c < 0 || r < 0 || c >= COLS || r >= ROWS || !!set[r * COLS + c]; }
     function conn(c, r) { return isd(c, r) || isLand(c, r); }
@@ -930,9 +969,9 @@
       }
       items.push({ c: c, r: r, vert: vert, inset: inset });
     });
-    function platforms() { ends.forEach(function (q) { jetty(g, q[0], q[1], q[2], T, dpr, tones, mulberry((hash3(seed + 61, q[0] - X, q[1] - Y) * 4294967296) | 0)); }); }
+    function platforms() { ends.forEach(function (q) { jetty(g, q[0], q[1], q[2], T, dpr, tones, mulberry((hash3(seed + 61, q[0] - X, q[1] - Y) * 4294967296) | 0), water); }); }
     // shadow on the water
-    g.save(); g.shadowColor = 'rgba(3,8,26,0.7)'; g.shadowBlur = T * 0.26 * dpr; g.shadowOffsetY = T * 0.09 * dpr; g.fillStyle = '#2a170c'; g.fill(body); g.restore();
+    g.save(); g.clip(water, 'evenodd'); g.shadowColor = 'rgba(3,8,26,0.7)'; g.shadowBlur = T * 0.26 * dpr; g.shadowOffsetY = T * 0.09 * dpr; g.fillStyle = '#2a170c'; g.fill(body); g.restore();
     g.fillStyle = '#3a2010'; g.fill(body);
     g.save(); g.clip(body);
     items.forEach(function (it) {
@@ -986,8 +1025,6 @@
       }
     });
     platforms();
-    ends.forEach(function (q) { body.rect((q[0] + 0.1) * T, (q[1] + 0.2) * T, T * 0.8, T * 0.6); });
-    return body;
   }
 
   // ---------- small decorations ----------
@@ -1046,15 +1083,25 @@
     g.moveTo(x, y - r * 2); g.quadraticCurveTo(x, y, x + r * 2, y); g.quadraticCurveTo(x, y, x, y + r * 2); g.quadraticCurveTo(x, y, x - r * 2, y); g.quadraticCurveTo(x, y, x, y - r * 2); g.fill();
   }
 
+  var probe = null; // is this spot (css px of the painted area) water in this layer, by the painted shoreline?
+  function water(layer, x, y) { probe = probe || mkc(1, 1).getContext('2d'); return !probe.isPointInPath(layer.land, x, y); }
+
   // ---------- public API ----------
   T_.invalidate = function () { cache = null; };
+  // the same in board tiles, for the current tide
+  T_.wet = function (x, y) {
+    var v = cache && cache.view; if (!v) return false;
+    var layer = root.App && root.App.G && root.App.G.tide === 'high' ? cache.high : cache.low;
+    var seen = layer.wet || (layer.wet = {}), i = Math.round(x * 8), j = Math.round(y * 8), k = i + ',' + j; // asked every frame: remember it by eighths of a tile
+    return k in seen ? seen[k] : (seen[k] = water(layer, (i / 8 + v.X) * v.T, (j / 8 + v.Y) * v.T));
+  };
 
   // the painted area in cells: the board plus `pad` cells on each side; null before the first build
   T_.view = function () { return cache && cache.view; };
   T_.draw = function (ctx, G, now, env) {
     var L = env.L, anim = G.tideAnim || 0, pad = L.pad;
     var key = env.LC.curMap() + '|' + L.T + '|' + L.dpr + '|' + (env.spr['tile-path'] ? 1 : 0) + (env.spr['tile-rock'] ? 1 : 0) + '|' + pad.l + ',' + pad.r + ',' + pad.t + ',' + pad.b;
-    if (!cache || cache.key !== key) { var ext = extend(env, pad); ext.key = key; cache = build(ext); cache.view = { MAP: ext.LC.MAP, X: ext.X, Y: ext.Y, cols: ext.COLS }; }
+    if (!cache || cache.key !== key) { var ext = extend(env, pad); ext.key = key; cache = build(ext); cache.view = { MAP: ext.LC.MAP, X: ext.X, Y: ext.Y, cols: ext.COLS, T: L.T }; }
     var C = cache, T = L.T, ox = -pad.l * T, oy = -pad.t * T, bw = C.bw, bh = C.bh, rm = !!(root.App && root.App.ui && root.App.ui.reduceMotion);
     ctx.save(); ctx.translate(ox, oy);
     if (anim < 0.999) ctx.drawImage(C.low.base, 0, 0, bw, bh);
@@ -1064,14 +1111,17 @@
     var wl = 1 - Math.min(1, anim), wh = Math.min(1, anim), sw = Math.sin(t * 0.45), dx = Math.round(sw * T * 0.07 * L.dpr) / L.dpr, dy = Math.round(sw * T * 0.02 * L.dpr) / L.dpr;
     if (wl > 0.01) { ctx.globalAlpha = aA * wl; ctx.drawImage(C.low.ovA, dx, 0, bw, C.low.fh); ctx.globalAlpha = aB * wl; ctx.drawImage(C.low.ovB, -dx, dy, bw, C.low.fh); }
     if (wh > 0.01) { ctx.globalAlpha = aA * wh; ctx.drawImage(C.high.ovA, dx, 0, bw, C.high.fh); ctx.globalAlpha = aB * wh; ctx.drawImage(C.high.ovB, -dx, dy, bw, C.high.fh); }
+    function deck(k, a) { if (k && a > 0.001) { ctx.globalAlpha = a; ctx.drawImage(k.cv, k.x, k.y, k.w, k.h); } }
+    deck(C.low.deck, anim < 0.999 ? 1 : 0); deck(C.high.deck, wh);
     ctx.globalAlpha = 1;
     // sparkles
     ctx.fillStyle = '#FFFFFF';
     var gl = C.glints, s = Math.max(1.2, T * 0.04), i;
     for (i = 0; i < gl.length; i++) {
       var q = gl[i], tw = 0.5 + 0.5 * Math.sin(t * q.sp + q.ph); if (tw < 0.6) continue;
-      var kq = C.low.kind[q.r * C.view.cols + q.c];
-      ctx.globalAlpha = (tw - 0.6) * 1.1 * ((kq === 'W' || kq === 'D') ? 1 : wh);
+      var a = (tw - 0.6) * 1.1 * ((q.low ? wl : 0) + (q.high ? wh : 0));
+      if (a <= 0) continue;
+      ctx.globalAlpha = Math.min(1, a);
       ctx.fillRect(q.x - s / 2, q.y - s / 2, s, s);
     }
     ctx.globalAlpha = 1; ctx.restore();
@@ -1100,51 +1150,61 @@
     g.scale(dpr, dpr);
     g.drawImage(L.base, 0, 0, art.bw, art.bh);
     g.globalAlpha = 0.75; g.drawImage(L.ovA, 0, 0, art.bw, L.fh); g.globalAlpha = 0.5; g.drawImage(L.ovB, 0, 0, art.bw, L.fh); g.globalAlpha = 1;
-    pierWalk(g, routeSamples(pts, T), T, function (x, y) {
-      var cc = Math.floor(x / T), rr = Math.floor(y / T), ch = rows[Math.max(0, Math.min(ROWS - 1, rr))].charAt(Math.max(0, Math.min(COLS - 1, cc)));
-      return ch === 'W' || ch === 'D';
-    });
+    if (L.deck) g.drawImage(L.deck.cv, L.deck.x, L.deck.y, L.deck.w, L.deck.h);
+    footbridges(g, routeSamples(pts, T), T, function (x, y) { return water(L, x, y); });
     return c;
   };
-  // the road where it crosses water: planks laid across the curve on round piles, a rope rail along each side
-  function pierWalk(g, sm, T, wet) {
-    var hw = T * 0.31, i = 0, j, k;
-    function run(a, b) {
-      function side(o2, dy) { g.beginPath(); for (k = a; k <= b; k++) { var q = sm[k], x = q.x + q.nx * o2, y = q.y + q.ny * o2 + dy; if (k === a) g.moveTo(x, y); else g.lineTo(x, y); } }
-      g.lineCap = 'butt'; g.lineJoin = 'round';
-      g.strokeStyle = 'rgba(3,8,26,0.4)'; g.lineWidth = hw * 2.1; side(0, T * 0.14); g.stroke();
-      var last = -1e9;
-      for (k = a; k <= b; k++) if (sm[k].s * T - last >= T * 0.62) { // piles
-        last = sm[k].s * T;
-        [-1, 1].forEach(function (s) { var q = sm[k], x = q.x + q.nx * hw * s, y = q.y + q.ny * hw * s; g.fillStyle = '#2b190c'; g.fillRect(x - T * 0.07, y, T * 0.14, T * 0.2); g.strokeStyle = 'rgba(232,248,255,0.6)'; g.lineWidth = Math.max(1, T * 0.03); g.beginPath(); g.ellipse(x, y + T * 0.2, T * 0.11, T * 0.05, 0, -0.4, 3.5); g.stroke(); });
+  // the road where it crosses water: a low plank footbridge along the curve, as wide as the road, its ends narrowing and fading
+  // into the road on each bank. Stretches of water with only a spit between them share one bridge.
+  function footbridges(g, sm, T, wet) {
+    var runs = [], i, j, TAPER = 0.55;
+    for (i = 0; i < sm.length; i++) {
+      if (!wet(sm[i].x, sm[i].y)) continue;
+      for (j = i; j + 1 < sm.length && wet(sm[j + 1].x, sm[j + 1].y); j++);
+      var last = runs[runs.length - 1];
+      if (last && sm[i].s - sm[last[1]].s < 1.1) last[1] = j; else runs.push([i, j]);
+      i = j;
+    }
+    runs.forEach(function (run) {
+      if (sm[run[1]].s - sm[run[0]].s < 0.15) return;
+      var s0 = sm[run[0]].s - TAPER, s1 = sm[run[1]].s + TAPER, a = run[0], b = run[1], k, q;
+      while (a > 0 && sm[a].s > s0) a--;
+      while (b < sm.length - 1 && sm[b].s < s1) b++;
+      function ease(u) { return Math.max(0, Math.min(1, Math.min(u - s0, s1 - u) / (TAPER * 1.4))); } // 0 at the tips, 1 on the span
+      function half(u) { return T * (0.2 + 0.09 * ease(u)); }
+      function edge(side, grow, dy) { for (var n = 0; n <= b - a; n++) { var k2 = side > 0 ? a + n : b - n, p = sm[k2], h = (half(p.s) + grow) * side, x = p.x + p.nx * h, y = p.y + p.ny * h + dy; if (n || side < 0) g.lineTo(x, y); else g.moveTo(x, y); } }
+      g.save(); g.lineJoin = 'round'; g.lineCap = 'round';
+      g.fillStyle = 'rgba(3,8,26,0.28)'; g.beginPath(); edge(1, 0, T * 0.11); edge(-1, 0, T * 0.11); g.fill();
+      // the deck in short slices that fade out toward both tips, with fine seams between the planks
+      function at(p, side) { return [p.x + p.nx * half(p.s) * side, p.y + p.ny * half(p.s) * side]; }
+      var next = s0, n = 0;
+      for (k = a; k < b; k++) {
+        q = sm[k];
+        var r = sm[k + 1], p0 = at(q, 1), p1 = at(r, 1), p2 = at(r, -1), p3 = at(q, -1), al = Math.min(1, 0.15 + ease(q.s + 0.05));
+        if (q.s < s0 || q.s > s1) continue;
+        if (q.s >= next) { next = q.s + 0.24; n++; }
+        g.globalAlpha = al; g.fillStyle = ['#ad8a63', '#a48058', '#b5936b'][(hash3(9, n, 3) * 3) | 0]; g.strokeStyle = g.fillStyle; g.lineWidth = 0.6;
+        g.beginPath(); g.moveTo(p0[0], p0[1]); g.lineTo(p1[0], p1[1]); g.lineTo(p2[0], p2[1]); g.lineTo(p3[0], p3[1]); g.closePath(); g.fill(); g.stroke();
+        if (next === q.s + 0.24) { g.strokeStyle = 'rgba(62,40,22,0.5)'; g.lineWidth = Math.max(1, T * 0.025); g.beginPath(); g.moveTo(p0[0], p0[1]); g.lineTo(p3[0], p3[1]); g.stroke(); }
       }
-      g.strokeStyle = '#241407'; g.lineWidth = hw * 2 + T * 0.07; side(0, 0); g.stroke();
-      var tones = ['#c2925c', '#ad7f4b', '#d0a269', '#a27646'], next = sm[a].s * T, n = 0;
-      for (k = a; k <= b; k++) {
-        if (sm[k].s * T < next) continue;
-        next = sm[k].s * T + T * 0.19; n++;
-        var q2 = sm[k], w = hw * (0.96 + hash3(5, n, k) * 0.08);
-        g.save(); g.translate(q2.x, q2.y); g.rotate(Math.atan2(q2.ny, q2.nx));
-        g.fillStyle = tones[(hash3(9, n, 3) * 4) | 0]; g.fillRect(-w, -T * 0.07, w * 2, T * 0.14);
-        g.fillStyle = 'rgba(255,230,180,0.28)'; g.fillRect(-w, -T * 0.07, w * 2, T * 0.035);
-        g.fillStyle = 'rgba(30,18,8,0.55)'; g.fillRect(-w * 0.82, -T * 0.015, T * 0.035, T * 0.035); g.fillRect(w * 0.76, -T * 0.015, T * 0.035, T * 0.035);
-        g.restore();
-      }
-      [-1, 1].forEach(function (s) {
-        g.strokeStyle = 'rgba(222,198,148,0.9)'; g.lineWidth = Math.max(1, T * 0.028); side(hw * 1.02 * s, -T * 0.11); g.stroke();
-        var l2 = -1e9;
-        for (k = a; k <= b; k++) if (sm[k].s * T - l2 >= T * 0.62) {
-          l2 = sm[k].s * T; var q = sm[k], x = q.x + q.nx * hw * 1.02 * s, y = q.y + q.ny * hw * 1.02 * s;
-          g.fillStyle = '#3c2413'; g.fillRect(x - T * 0.045, y - T * 0.14, T * 0.09, T * 0.16); g.fillStyle = '#c4945c'; g.beginPath(); g.arc(x, y - T * 0.14, T * 0.055, 0, 6.283); g.fill();
+      g.globalAlpha = 1;
+      [-1, 1].forEach(function (side) { // a low kerb beam with a few short posts, only out over the water
+        var on = false;
+        g.strokeStyle = '#6a5038'; g.lineWidth = Math.max(1.2, T * 0.05); g.beginPath();
+        for (k = a; k <= b; k++) {
+          q = sm[k]; if (ease(q.s) < 0.6) continue;
+          var x = q.x + q.nx * half(q.s) * side, y = q.y + q.ny * half(q.s) * side;
+          if (on) g.lineTo(x, y); else g.moveTo(x, y); on = true;
+        }
+        g.stroke();
+        var at = s0 + TAPER;
+        for (k = a; k <= b; k++) {
+          q = sm[k]; if (q.s < at || q.s > s1 - TAPER) continue; at = q.s + 0.8;
+          g.fillStyle = '#d3ae7e'; g.beginPath(); g.arc(q.x + q.nx * half(q.s) * side, q.y + q.ny * half(q.s) * side - T * 0.02, T * 0.04, 0, 6.283); g.fill();
         }
       });
-    }
-    while (i < sm.length) {
-      if (!wet(sm[i].x, sm[i].y)) { i++; continue; }
-      for (j = i; j + 1 < sm.length && wet(sm[j + 1].x, sm[j + 1].y); j++);
-      if (j - i > 3) run(Math.max(0, i - 2), Math.min(sm.length - 1, j + 2));
-      i = j + 1;
-    }
+      g.restore();
+    });
   }
 
   root.LCTerrain = T_;
