@@ -5,8 +5,11 @@
   var data = {
     pearls: 0, upgrades: {}, stars: 0, tutorialDone: false, muted: false, seen: {}, dailyBest: {}, dailyOverall: 0, runs: 0, normalWins: 0, stormStars: 0, stormWins: 0,
     // Night campaign: won[n] = best stars (1-3) for a night that was beaten; log = Keeper's Log discoveries
-    campaign: { won: {}, log: { enemies: {}, towers: {} }, v: 1 }
+    campaign: { won: {}, log: { enemies: {}, towers: {} }, v: 1 },
+    // save format 2 (Phase 0): anonymous install id for analytics, analytics opt-out, one-time tips seen
+    v: 2, installId: '', analyticsOff: false
   };
+  var SAVE_V = 2;
   function load() {
     var had = false;
     try {
@@ -28,9 +31,71 @@
       c.migrated = true;
     }
   }
+  function newId() {
+    var a = '';
+    try { var u = new Uint8Array(12); root.crypto.getRandomValues(u); for (var i = 0; i < u.length; i++) a += (u[i] < 16 ? '0' : '') + u[i].toString(16); } catch (e) { /* fall through */ }
+    while (a.length < 24) a += Math.floor(Math.random() * 16).toString(16);
+    return a;
+  }
   function save() {
     try { if (root.localStorage) root.localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { /* ignore */ }
   }
   load();
-  root.LCS = { data: data, save: save };
+  // Save format migration. Old saves are never reset: a v1 save just gains the new fields.
+  if (!data.installId) data.installId = newId();
+  data.v = SAVE_V;
+
+  // ---- save code: export / import the whole save as one short text (works across browsers) ----
+  var PREFIX = 'LC1.';
+  function b64enc(str) {
+    var bytes = unescape(encodeURIComponent(str)), out = root.btoa(bytes);
+    return out.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function b64dec(s) {
+    s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    return decodeURIComponent(escape(root.atob(s)));
+  }
+  function sum(str) { // FNV-1a, 32 bit, to catch typos and cut-off pastes
+    var h = 0x811c9dc5;
+    for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = (h * 0x01000193) >>> 0; }
+    return ('00000000' + h.toString(16)).slice(-8);
+  }
+  function exportCode() {
+    var o = {}; for (var k in data) if (k !== 'installId') o[k] = data[k];
+    var body = b64enc(JSON.stringify(o));
+    return PREFIX + body + '.' + sum(body);
+  }
+  // returns { ok: true } after replacing the save, or { ok: false, error }
+  function importCode(code) {
+    try {
+      code = String(code || '').replace(/\s+/g, '');
+      if (code.indexOf(PREFIX) !== 0) return { ok: false, error: 'That is not a Lantern Coast save code.' };
+      var rest = code.slice(PREFIX.length), dot = rest.lastIndexOf('.');
+      if (dot < 1) return { ok: false, error: 'The code looks cut off. Copy the whole thing.' };
+      var body = rest.slice(0, dot);
+      if (sum(body) !== rest.slice(dot + 1)) return { ok: false, error: 'The code has a typo or is cut off. Copy it again.' };
+      var o = JSON.parse(b64dec(body));
+      if (!o || typeof o !== 'object' || !o.campaign || typeof o.campaign !== 'object' || typeof o.pearls !== 'number') return { ok: false, error: 'That code does not hold a valid save.' };
+      var keep = data.installId, k;
+      for (k in data) delete data[k];
+      for (k in o) data[k] = o[k];
+      data.installId = keep || newId();
+      data.v = SAVE_V;
+      var c = data.campaign;
+      if (!c.won) c.won = {}; if (!c.log) c.log = { enemies: {}, towers: {} };
+      if (!c.log.enemies) c.log.enemies = {}; if (!c.log.towers) c.log.towers = {};
+      save();
+      return { ok: true };
+    } catch (e) { return { ok: false, error: 'That code could not be read.' }; }
+  }
+  // Ask the browser not to evict our storage (Chrome/Firefox grant it from engagement; Safari ignores it unless installed).
+  function requestPersist() {
+    try {
+      if (root.navigator && root.navigator.storage && root.navigator.storage.persist) {
+        return root.navigator.storage.persisted().then(function (p) { return p ? true : root.navigator.storage.persist(); }).catch(function () { return false; });
+      }
+    } catch (e) { /* ignore */ }
+    return Promise.resolve(false);
+  }
+  root.LCS = { data: data, save: save, exportCode: exportCode, importCode: importCode, requestPersist: requestPersist };
 })(typeof window !== 'undefined' ? window : globalThis);

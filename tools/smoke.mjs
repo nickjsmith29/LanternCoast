@@ -190,6 +190,44 @@ await shot(page, '20-night-select-old-save');
 await page.evaluate(() => { document.querySelector('#overlay .nc[data-n="12"]').click(); }); await sleep(400);
 check(await page.evaluate(() => App.G.night === 12 && document.querySelectorAll('#shop .card').length === 9), 'old save can play The Long Night with every tower');
 
+// ---- Phase 0: analytics events, save format, save code, iOS tip
+check(await page.evaluate(() => LCS.data.v === 2 && /^[0-9a-f]{24}$/.test(LCS.data.installId)), 'old save migrated to format 2 with an install id');
+const seen = await page.evaluate(() => [...new Set(LCAn.recent.map((e) => e.e))]);
+check(['app_open', 'night_start'].every((n) => seen.includes(n)), 'analytics events fire after the reload (' + seen.join(',') + ')');
+await page.evaluate(() => { LCS.data.seen = {}; LCUI.startRun('night', 2); App.G.wave = 3; LCUI.startRun('night', 3); });
+check(await page.evaluate(() => LCAn.recent.some((e) => e.e === 'quit_mid_night' && e.p.night === 2 && e.p.wave === 3)), 'leaving a run mid-night fires quit_mid_night');
+await page.evaluate(() => { LCS.data.campaign.won = {}; LCUI.startRun('night', 2); const G = App.G; App.ui.placing = 'harpoon'; LCUI.tryPlace(4, 9); G.shells += 50; LCUI.callWave(); G.wavesCleared = 15; G.wave = 15; G.lives = 18; G.phase = 'victory'; LCUI.showResults(); });
+const seen2 = await page.evaluate(() => LCAn.recent.map((e) => e.e));
+check(['first_tower', 'wave_start', 'night_end', 'unlock_seen'].every((n) => seen2.includes(n)), 'first_tower, wave_start, night_end and unlock_seen fire (' + [...new Set(seen2)].join(',') + ')');
+const ne = await page.evaluate(() => LCAn.recent.filter((e) => e.e === 'night_end').pop().p);
+check(ne.won === true && ne.stars >= 1 && typeof ne.secs === 'number' && ne.towers && ne.towers.harpoon === 1, 'night_end carries won, stars, duration and tower counts');
+await page.evaluate(() => { LCUI.startRun('daily'); const G = App.G; G.wavesCleared = 4; G.phase = 'defeat'; LCUI.showResults(); });
+const dly = await page.evaluate(() => LCAn.recent.map((e) => e.e));
+check(dly.includes('daily_start') && dly.includes('daily_end'), 'daily_start and daily_end fire');
+await page.evaluate(() => { LCUI.showResults(); document.getElementById('o-copy').click(); });
+check(await page.evaluate(() => LCAn.recent.some((e) => e.e === 'share')), 'share fires when a Daily result is copied');
+await page.evaluate(() => { LCS.data.analyticsOff = true; });
+const cnt = await page.evaluate(() => { const n = LCAn.recent.length; LCAn.track('app_open', {}); return LCAn.recent.length - n; });
+check(cnt === 0, 'analytics off: nothing is recorded');
+await page.evaluate(() => { LCS.data.analyticsOff = false; });
+await page.evaluate(() => { LCUI.showMenu(); });
+check(await page.evaluate(() => /Analytics: on/.test(document.getElementById('o-an').textContent)), 'menu has an Analytics toggle');
+await click('#o-an');
+check(await page.evaluate(() => LCS.data.analyticsOff === true && /Analytics: off/.test(document.getElementById('o-an').textContent)), 'the Analytics toggle turns events off and persists it');
+await click('#o-an');
+await click('#o-save'); await sleep(150);
+await shot(page, '21-save-code');
+check(await page.evaluate(() => /^LC1\./.test(document.getElementById('sc-out').value)), 'Save code screen shows an exportable code');
+await page.evaluate(() => { LCS.data.pearls = 5; });
+const rt = await page.evaluate(() => { const c = LCS.exportCode(); LCS.data.pearls = 999; return [LCS.importCode(c).ok, LCS.data.pearls]; });
+check(rt[0] && rt[1] === 5, 'export then import restores the saved values');
+// iOS Safari tip once, after the first win
+await page.evaluate(() => { LCAn.platform = () => 'ios'; LCAn.standalone = () => false; LCS.data.seen = {}; LCS.data.campaign.won = {}; LCUI.startRun('night', 1); const G = App.G; G.wavesCleared = 8; G.wave = 8; G.lives = 20; G.phase = 'victory'; LCUI.showResults(); });
+await sleep(900); await shot(page, '22-ios-tip');
+check(await page.evaluate(() => /Add to Home Screen/.test(document.querySelector('#overlay .addhome').innerText)), 'iOS Safari player sees the Add to Home Screen tip after the first win');
+const tip2 = await page.evaluate(() => { LCUI.startRun('night', 1); const G = App.G; G.wavesCleared = 8; G.wave = 8; G.lives = 20; G.phase = 'victory'; LCUI.showResults(); return !!document.querySelector('#overlay .addhome'); });
+check(!tip2, 'the tip is shown only once');
+
 check(errors.length === 0, 'no console/page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 await browser.close();
 console.log(fail ? 'SMOKE FAILED (' + fail + ')' : 'SMOKE PASSED', tag);

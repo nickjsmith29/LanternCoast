@@ -310,3 +310,10 @@ img.sil{filter:brightness(0) opacity(.55)}
 .log-detail .empty{margin:auto;color:#8fa2cf;font:700 13px Nunito,sans-serif}
 @media (prefers-reduced-motion:reduce){.rv-art .rays,.rv-art .halo,.btn.glow,.nc.next,.card .nw{animation:none}.rv-art .art{animation:none}.rv-art .sparks{display:none}}
 @media (max-height:760px){.rv-art{height:150px}.rv-art .art{width:112px;height:112px}.rv-art .rays{width:230px;height:230px}.reveal .what{font-size:13.5px}.stars.sm svg{width:28px;height:28px}}
+
+/* Phase 0: save code screen, home-screen tip */
+.modal.sc textarea.share{display:block;width:100%;box-sizing:border-box;min-height:64px;margin:0 0 8px;font:600 12px/1.3 ui-monospace,Menlo,monospace;word-break:break-all;resize:none}
+.scmsg{min-height:18px;margin:0 0 8px;font:700 13px/1.3 Nunito,sans-serif;color:#9fe0b0}
+.scmsg.bad{color:#ff9d9d}
+.addhome{margin-top:10px;padding:8px 10px;border-radius:12px;background:#1b2a4d;border:1px solid #3a4f86;color:#c7d3f2;font:600 12px/1.35 Nunito,sans-serif;text-align:left}
+.addhome b{display:block;color:#ffd98a;font:700 13px Fredoka,Nunito,sans-serif;margin-bottom:2px}
