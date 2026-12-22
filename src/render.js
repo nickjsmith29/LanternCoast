@@ -489,6 +489,18 @@
     }
     return vigC;
   }
+  var moonKey = null, moonPts = [];
+  function moonSpots() { // every second sand cell, in tile units (cached per map)
+    var key = LC.MAP.join('');
+    if (key !== moonKey) {
+      moonKey = key; moonPts = [];
+      for (var r = 0; r < ROWS; r++) for (var c = 0; c < COLS; c++) {
+        var ch = LC.terrain(c, r);
+        if ((ch === 'S' || ch === 'I') && (c + r) % 2 === 0) moonPts.push([c + 0.5, r + 0.5]);
+      }
+    }
+    return moonPts;
+  }
   function drawNight(G, now) {
     var T = L.T, i;
     nctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -500,6 +512,8 @@
     var fl = 1 + 0.03 * Math.sin(now * 3.1);
     var lp = LC.LAMP_POS;
     lightAt(lp.x * T, lp.y * T, T * 3.8 * fl, 1);
+    var moon = moonSpots(); // moonlit beach: lifts the sand out of the dark so the lane across it reads
+    for (i = 0; i < moon.length; i++) lightAt(moon[i][0] * T, moon[i][1] * T, T * 2.3, 0.4);
     for (i = 0; i < LC.HOUSES.length; i++) if ((G.lit || G.meta)[LC.HOUSE_BUILDINGS[i]]) lightAt((LC.HOUSES[i][0] + 0.5) * T, (LC.HOUSES[i][1] + 0.55) * T, T * 1.7, 0.85 * lflick(i + 11, now));
     for (i = 0; i < LC.LAMPS.length; i++) if (G.lampLit[i]) lightAt((LC.LAMPS[i][0] + 0.5) * T, (LC.LAMPS[i][1] + 0.3) * T, T * 2.0 * (0.97 + 0.03 * lflick(i, now)), 0.9 * lflick(i, now));
     for (i = 0; i < G.towers.length; i++) {
@@ -869,11 +883,20 @@
     }
     for (var r = 0; r < ROWS; r++) for (var c = 0; c < COLS; c++) {
       var ok = LC.cellAllows(G, type, c, r);
-      if (ok) { // soft rounded glow plus a gentle outline: the only place the cell grid ever shows
-        rrect(c * T + 3, r * T + 3, T - 6, T - 6, T * 0.24);
-        ctx.fillStyle = 'rgba(255,233,150,' + (0.16 + 0.16 * pulse).toFixed(3) + ')'; ctx.fill();
-        ctx.strokeStyle = 'rgba(255,240,180,' + (0.55 + 0.3 * pulse).toFixed(3) + ')'; ctx.lineWidth = 2; ctx.stroke();
+      if (!ok) continue;
+      var cx = c * T + T / 2, cy = r * T + T / 2;
+      if (ui.subtle) { // the painted coast stays the hero: a small pulsing lantern mote marks each spot, no tile boxes
+        var ph = 0.5 + 0.5 * Math.sin(now * 3 + (c + r) * 0.7);
+        var gr = ctx.createRadialGradient(cx, cy, 0, cx, cy, T * 0.34);
+        gr.addColorStop(0, 'rgba(255,238,170,' + (0.5 + 0.3 * ph).toFixed(3) + ')'); gr.addColorStop(1, 'rgba(255,220,130,0)');
+        ctx.fillStyle = gr; ctx.fillRect(cx - T * 0.34, cy - T * 0.34, T * 0.68, T * 0.68);
+        ctx.fillStyle = 'rgba(255,250,225,' + (0.75 + 0.2 * ph).toFixed(3) + ')'; ctx.beginPath(); ctx.arc(cx, cy, T * 0.065, 0, 6.283); ctx.fill();
+        continue;
       }
+      // placing a tower: a soft rounded glow plus a thin outline, the only time the cell grid shows
+      rrect(c * T + 5, r * T + 5, T - 10, T - 10, T * 0.26);
+      ctx.fillStyle = 'rgba(255,236,170,' + (0.05 + 0.07 * pulse).toFixed(3) + ')'; ctx.fill();
+      ctx.strokeStyle = 'rgba(255,240,190,' + (0.38 + 0.25 * pulse).toFixed(3) + ')'; ctx.lineWidth = 1.5; ctx.stroke();
     }
     if (type === 'kelp') { // kelp: gold ring where both tides' routes cross, red dot where sand floods at high tide
       for (r = 0; r < ROWS; r++) for (c = 0; c < COLS; c++) {
@@ -977,7 +1000,7 @@
     drawFireflies(G, ui, now); if (PF) PF('drawFireflies');
     if (ui.placing) drawPlacing(G, ui, now);
     else if (ui.ring) drawRing(G, ui, now);
-    else if (ui.hint === 'build') drawPlacing(G, { placing: 'harpoon', hover: null }, now); // Night 1: show where the first tower can go
+    else if (ui.hint === 'build') drawPlacing(G, { placing: 'harpoon', hover: null, subtle: true }, now); // Night 1: show where the first tower can go
     drawBeam(G, now); if (PF) PF('drawBeam');
     drawEnemies(G, now); if (PF) PF('drawEnemies');
     drawBanks(G, now); if (PF) PF('drawBanks');

@@ -106,7 +106,9 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
 .btn:not(.alt):not(.dim) img{filter:brightness(.22) sepia(.6)}
 
 /* Round 1 playtest changes */
-#bubble.low{margin-top:auto;margin-bottom:8px;pointer-events:none}
+#bubble.low{pointer-events:none;padding:5px 14px 5px 6px;gap:8px;border-radius:999px;box-shadow:0 4px 12px rgba(0,0,0,.45)}
+#bubble.low .av{flex-basis:34px;height:34px}#bubble.low .av img{width:68px;height:68px;left:-17px;top:-3px}
+#bubble.low p{font-size:13px;line-height:1.2}
 #bubble.low small{display:none}
 #bubble.low::after{display:none}
 
