@@ -12,6 +12,7 @@
   var tut = { on: false, key: null };
   var down = null;
   var endTimer = 0;
+  var READY = 'Ready? Tap Start and the fog will come.';
 
   function ic(name, cls) { return '<img ' + (cls ? 'class="' + cls + '" ' : '') + 'src="' + LCArt.src(name) + '" alt="">'; }
   function setText(el, v, key) { if (cache[key] !== v) { cache[key] = v; el.textContent = v; } }
@@ -37,7 +38,7 @@
     if (msgBusy() || !msgQ.length || (App.ui && App.ui.overlayOpen)) return;
     msgQ.sort(function (a, b) { return b.pri - a.pri || a.t - b.t; });
     var m = msgQ.shift();
-    if (m.key === 'build' && App.G && App.G.towers.length) { m.text = 'Ready? Press play to start the wave.'; m.key = 'play'; } // built while the opening story line was up
+    if (m.key === 'build' && App.G && App.G.towers.length) { m.text = READY; m.key = 'play'; } // built while the opening story line was up
     if (m.bubble) showBubbleNow(m.text, m.key); else showPill(m.text, m.cls, m.ms);
   }
   function showPill(text, cls, ms) {
@@ -59,8 +60,10 @@
   };
   UI.messagesReset = function () { msgQ.length = 0; clearPill(); };
   UI.pumpMessages = pump;
+  var bigT = 0;
   UI.big = function (text) {
     var b = $('big'); b.textContent = text; b.classList.remove('go'); void b.offsetWidth; b.classList.add('go');
+    document.body.classList.add('bigon'); clearTimeout(bigT); bigT = setTimeout(function () { document.body.classList.remove('bigon'); }, 1600); // toasts step down while it shows
   };
 
   // ---------- build ring ----------
@@ -111,6 +114,7 @@
   UI.openRing = function (c, r, again) {
     var G = App.G, ui = App.ui, types = ringFits(G, c, r), T = LCR.L.T, cv = $('cv');
     if (!types.length) { UI.closeRing(); return; }
+    hideRules();
     ui.selected = null; ui.placing = null; ui.lensOpen = false; ui.hauling = null; ui.burstArmed = false;
     var nt = G.nightDef && G.nightDef.newTower, firstTime = G.night && !Camp.won(G.night); // NEW only until the night has been won once
     var W = cv.clientWidth, H = cv.clientHeight, cx = (c + 0.5) * T, cy = (r + 0.5) * T - (LCR.L.cy || 0);
@@ -154,57 +158,106 @@
   function tiles(x) { return num(x) + (num(x) === '1' ? ' tile' : ' tiles'); }
   function secs(x) { return num(x) + (num(x) === '1' ? ' second' : ' seconds'); }
   function pct(x) { return Math.round(x * 100) + '%'; }
-  // what a tower does, in words; also used for the two cards of the last upgrade
+  // what a tower does, in full sentences (how far it reaches is the circle on the board)
   function tstats(G, t) {
-    var L = LC.lvl(t), reach = 'reaches ' + tiles(LC.towerRange(G, t));
+    var L = LC.lvl(t);
     switch (t.type) {
-      case 'harpoon': return L.dmg + ' damage, ' + num(L.rate) + ' shots a second, ' + reach + (L.pierce ? ', goes through armor' : '');
-      case 'net': return 'Slows fog by ' + pct(L.slow) + ', ' + L.dmg + ' damage, ' + reach;
-      case 'mortar': return L.dmg + ' damage in a ' + num(L.splash) + '-tile blast, ' + reach;
-      case 'bell': return 'Rings for ' + L.dmg + ' damage every ' + secs(L.pulse) + ', ' + reach + (L.stun ? ', stuns' : '');
-      case 'lamppost': return 'Towers nearby fire ' + pct(L.buff) + ' faster and see hidden fog' + (L.lit ? '. Lit fog takes ' + pct(L.lit) + ' more damage' : '');
-      case 'foghorn': return (L.push ? 'Pushes fog back ' + tiles(L.push) : 'Slows fog by ' + pct(L.slow)) + ' every ' + secs(L.period) + ', ' + L.dmg + ' damage';
-      case 'tidemill': return 'Earns ' + L.income + ' shells after each wave' + (t.wet ? ', only ' + Math.round(L.income * 0.6) + ' while it\'s flooded' : L.sluice ? ' and slows fog at high tide' : '');
-      case 'kelp': return 'Holds a bunch still for ' + secs(L.snare) + ', resets in ' + secs(L.recharge) + (L.sting ? ', stings for ' + L.sting + ' a second' : '');
-      case 'crabpot': return 'Crushes one fog from the sea lane for ' + L.dmg + ' damage every ' + secs(L.period);
+      case 'harpoon': return L.pierce ? 'Each bolt does ' + L.dmg + ' damage through armor, and it fires ' + num(L.rate) + ' times a second.' : 'Each shot does ' + L.dmg + ' damage, and it fires ' + num(L.rate) + ' times a second.';
+      case 'net': return 'Each net does ' + L.dmg + ' damage and slows the fog by ' + pct(L.slow) + '.';
+      case 'mortar': return 'Each blast does ' + L.dmg + ' damage to everything close by.';
+      case 'bell': return 'Every ' + secs(L.pulse) + ' it does ' + L.dmg + ' damage to all the fog around it' + (L.stun ? ' and stuns it.' : '.');
+      case 'lamppost': return L.lit ? 'Nearby towers fire ' + pct(L.buff) + ' faster, and fog in its light takes ' + pct(L.lit) + ' more damage.' : 'Nearby towers fire ' + pct(L.buff) + ' faster and can see hidden fog.';
+      case 'foghorn': return 'Every ' + secs(L.period) + ' it does ' + L.dmg + ' damage and ' + (L.push ? 'pushes the fog back.' : 'slows the fog by ' + pct(L.slow) + '.');
+      case 'tidemill': return t.wet ? 'It\'s flooded, so it only earns ' + Math.round(L.income * 0.6) + ' shells a wave for now.' : 'It earns you ' + L.income + ' shells after every wave' + (L.sluice ? ' and slows fog at high tide.' : '.');
+      case 'kelp': return L.sting ? 'It holds fog for ' + secs(L.snare) + ' and stings it for ' + L.sting + ' damage a second.' : 'It holds a bunch of fog still for ' + secs(L.snare) + ', then rests for ' + num(L.recharge) + '.';
+      case 'crabpot': return 'Every ' + secs(L.period) + ' it crushes one fog from the sea lane for ' + L.dmg + ' damage.';
     }
     return '';
   }
   function nextDesc(t) {
     var def = LC.TOWER_DEFS[t.type];
-    if (t.level >= 2) return LC.lvl(t).name ? 'It\'s now a ' + LC.lvl(t).name + ', fully upgraded' : 'It\'s fully upgraded';
-    if (t.level === 1 && def.alt) return 'Next, pick ' + def.levels[2].name + ' or ' + def.alt.name;
+    if (t.level >= 2) return LC.lvl(t).name ? 'It\'s a ' + LC.lvl(t).name + ' now, so it\'s fully upgraded.' : 'It\'s fully upgraded.';
+    if (t.level === 1 && def.alt) { var two = def.levels[2].name + ' or ' + def.alt.name; return (two.length > 22 ? 'Next, choose ' : 'Next, you can choose ') + two + '.'; }
     var n = def.levels[t.level + 1], p = def.levels[t.level], bits = [];
-    if (n.dmg !== p.dmg) bits.push(n.dmg + ' damage');
-    if (n.rate !== p.rate) bits.push(num(n.rate) + ' shots a second');
-    if (n.range !== p.range && n.range > 1.4) bits.push('reaches ' + tiles(n.range));
-    if (n.slow !== p.slow) bits.push('slows by ' + pct(n.slow));
-    if (n.splash !== p.splash) bits.push('a bigger blast');
-    if (n.buff !== p.buff) bits.push('towers nearby fire ' + pct(n.buff) + ' faster');
-    if (n.income !== p.income) bits.push('earns ' + n.income + ' shells a wave');
-    if (n.snare !== p.snare) bits.push('holds for ' + secs(n.snare));
-    if (n.recharge !== p.recharge) bits.push('resets in ' + secs(n.recharge));
-    if (n.period !== p.period && n.period) bits.push('every ' + secs(n.period));
-    if (n.push !== p.push) bits.push('pushes ' + tiles(n.push));
-    return 'Next level: ' + bits.slice(0, 3).join(', ');
+    function add(on, exact, short) { if (on) bits.push(bits.length ? short : exact); } // one number, then plain words, so it stays on one line
+    add(n.dmg !== p.dmg, 'does ' + n.dmg + ' damage', 'hits harder');
+    add(n.rate !== p.rate, 'fires ' + num(n.rate) + ' times a second', 'fires faster');
+    add(n.slow !== p.slow, 'slows fog by ' + pct(n.slow), 'slows more');
+    add(n.buff !== p.buff, 'speeds towers up by ' + pct(n.buff), 'speeds towers up more');
+    add(n.income !== p.income, 'earns ' + n.income + ' shells a wave', 'earns more');
+    add(n.snare !== p.snare, 'holds fog for ' + secs(n.snare), 'holds longer');
+    add(n.range !== p.range && n.range > 1.4, 'reaches farther', 'reaches farther');
+    add(n.splash !== p.splash, 'has a bigger blast', 'has a bigger blast');
+    add(n.recharge !== p.recharge, 'rests for only ' + secs(n.recharge), 'rests less');
+    add(n.period !== p.period && n.period, 'works every ' + secs(n.period), 'works more often');
+    add(n.push !== p.push, 'pushes fog ' + tiles(n.push), 'pushes farther');
+    return 'Upgraded, it ' + bits.slice(0, 2).join(' and ') + '.';
   }
 
-  // pick the board corner for a floating panel: fewest lane cells under it, never over the selected tower, the lighthouse or where the fog comes in
-  function placePanel(el, t) {
-    var T = LCR.L.T, W = LC.COLS, H = LC.ROWS, pw = Math.min(W - 2, 480 / T), ph = 70 / T, best = null;
-    var ents = [LC.ROUTE.low.pts[0], LC.ROUTE.high.pts[0]], lamp = LC.LAMP_POS;
-    ['top', 'bot'].forEach(function (v) { ['lft', 'rgt'].forEach(function (h) {
-      var x0 = h === 'lft' ? 0 : W - pw, y0 = v === 'top' ? 0 : H - ph, x1 = x0 + pw, y1 = y0 + ph, sc = 0, c, r;
-      for (r = Math.floor(y0); r < Math.ceil(y1); r++) for (c = Math.floor(x0); c < Math.ceil(x1); c++) {
-        var k = r * W + c; if (LC.ROUTE.low.cells[k]) sc += 1; if (LC.ROUTE.high.cells[k]) sc += 1;
+  // ---------- advice about a kind of fog: only ever names towers that can be built tonight ----------
+  function listOr(a, and) { return a.length > 1 ? a.slice(0, -1).join(', ') + (and ? ' and ' : ' or ') + a[a.length - 1] : a[0] || ''; }
+  function fogAdvice(type, G) {
+    function have(list) { return list.filter(function (q) { return LC.hasTower(G, q[0]); }).map(function (q) { return q[1]; }); }
+    var h;
+    switch (type) {
+      case 'wisp': h = have([['harpoon', 'Harpoons'], ['net', 'Nets']]); return 'They\'re quick, so ' + (h.length ? listOr(h, true) + ' work best.' : 'catch them with a Burst.');
+      case 'puff': h = have([['net', 'Nets'], ['mortar', 'Mortars']]).concat('a Burst'); return (LC.hasTower(G, 'harpoon') ? 'Harpoons barely hurt them, so ' : 'They\'re tough, so ') + 'try ' + listOr(h) + '.';
+      case 'crawler': h = have([['mortar', 'Mortars'], ['net', 'Nets']]).concat('a Burst'); return 'Their armor shrugs off small hits, so try ' + listOr(h) + '.';
+      case 'snuffer': h = ['a Burst'].concat(have([['bell', 'a Bell Buoy'], ['lamppost', 'a Lamp Post']])); return 'They hide in the dark, so light them up with ' + listOr(h) + '.';
+      case 'drifter': h = have([['net', 'Nets'], ['bell', 'Bell Buoys']]); return 'Each one splits into two Wisps, so have ' + (h.length ? listOr(h) : 'a Burst') + ' ready.';
+      case 'shellback': h = have([['mortar', 'Mortars'], ['crabpot', 'Crab Pots']]); return h.length ? listOr(h, true) + ' break their shells twice as fast.' : 'You can\'t slow them until their shell breaks, so keep hitting.';
+      case 'fogwhale': h = have([['net', 'Nets'], ['foghorn', 'Foghorns'], ['kelp', 'Kelp Snares']]); return 'Hit it with every Burst you have' + (h.length ? ', and slow it with ' + listOr(h) : '') + '.';
+      case 'oldfog': return 'Clear its fog banks with a Burst, and be ready to move a tower when the tide turns.';
+    }
+    return LC.ENEMY_DEFS[type].tip;
+  }
+  function fogIntro(type, G) {
+    var n = LC.ENEMY_DEFS[type].name;
+    return (type === 'oldfog' ? 'This is the Old Fog. ' : type === 'fogwhale' ? 'This is the ' + n + '. ' : 'These are ' + n + 's. ') + fogAdvice(type, G);
+  }
+
+  // The tower panel sits as high as the screen allows, between the left buttons and the stats plaque, and slides sideways to
+  // hide the least. It only drops to the bottom when there is no room up top that leaves the chosen tower and the lighthouse clear.
+  function box(id) { return $(id).getBoundingClientRect(); }
+  function placePanel(el, G, t) {
+    var app = box('app'), st = box('stage'), T = LCR.L.T, ox = st.left, oy = st.top - (LCR.L.cy || 0);
+    var topL = Math.max(box('b-pause').right, box('b-fast').right) + 6, topR = box('stats').left - 6;
+    var botL = Math.max(box('beamwrap').right, box('b-bell').right) + 6, botR = box('b-next').left - 6;
+    el.style.right = 'auto'; el.style.bottom = 'auto';
+    function cellBox(x, y, rx, up, dn) { return { x0: ox + (x - rx) * T, x1: ox + (x + rx) * T, y0: oy + (y - up) * T, y1: oy + (y + dn) * T }; }
+    var keep = [cellBox(t.x, t.y, 0.5, 0.5, 0.5), cellBox(LC.LAMP_POS.x, LC.LAMP_POS.y, 1, 1.1, 1)];
+    var soft = [], k, c;
+    for (k = 0; k < LC.COLS * LC.ROWS; k++) {
+      var cc = k % LC.COLS, cr = Math.floor(k / LC.COLS), v = LC.ROUTE.low.cells[k] ? 100 : LC.ROUTE.high.cells[k] ? (G.tide === 'high' ? 60 : 4) : 0;
+      if (G.grid[cr][cc]) v += 25; else if (!v && ringFits(G, cc, cr).length) v = 2;
+      if (v) { c = cellBox(cc + 0.5, cr + 0.5, 0.5, 0.5, 0.5); c.v = v; soft.push(c); }
+    }
+    // every width at which the words still fit in two lines; a narrow one can slip in beside a tower or the path
+    var room = Math.floor(topR - topL), sizes = [], w, h, i;
+    function size(px) { el.classList.toggle('slim', px < ($('b-haul').classList.contains('hide') ? 420 : 510)); el.style.width = px + 'px'; return el.offsetHeight; }
+    for (w = 300; w <= Math.min(room, 500); w += 10) { h = size(w); if (h <= 64) sizes.push({ w: w, h: h }); }
+    if (!sizes.length) sizes.push({ w: room, h: size(room) });
+    function search(y, z, l, r, best) {
+      var mid = (l + r - z.w) / 2, span = r - l - z.w;
+      function area(x, q) { return Math.max(0, Math.min(x + z.w, q.x1) - Math.max(x, q.x0)) * Math.max(0, Math.min(y + z.h, q.y1) - Math.max(y, q.y0)); }
+      for (var j = 0, n = Math.ceil(span / 3); span >= 0 && j <= n; j++) {
+        var x = l + Math.min(span, j * 3);
+        if (keep.some(function (q) { return area(x, q) > 0.5; })) continue;
+        var sc = Math.abs(x - mid) / 1000 + Math.abs(z.w - 420) / 500 + (y < app.top + 8 ? 0.2 : 0);
+        soft.forEach(function (q) { var a = area(x, q); if (a > 0.5) sc += q.v * (0.5 + a / (T * T)); });
+        if (!best || sc < best.sc) best = { sc: sc, x: x, y: y, z: z };
       }
-      function near(x, y, m) { return x > x0 - m && x < x1 + m && y > y0 - m && y < y1 + m; }
-      if (near(t.x, t.y, 0.9)) sc += 100;
-      if (near(lamp.x, lamp.y, 1.6)) sc += 60;
-      ents.forEach(function (e) { if (e && near(e.x, e.y, 1.8)) sc += 50; });
-      if (!best || sc < best.sc) best = { sc: sc, v: v, h: h };
-    }); });
-    el.classList.remove('top', 'bot', 'lft', 'rgt'); el.classList.add(best.v, best.h);
+      return best;
+    }
+    var at = null, low = false;
+    for (i = 0; i < sizes.length; i++) at = search(app.top + 2, sizes[i], topL, topR, search(app.top + 8, sizes[i], topL, topR, at));
+    if (!at) { for (i = 0; i < sizes.length; i++) at = search(app.bottom - sizes[i].h - 6, sizes[i], botL, botR, at); low = !!at; }
+    at = at || { x: topL, y: app.top + 2, z: sizes[sizes.length - 1] };
+    w = at.z.w; h = size(w);
+    el.classList.remove('top', 'bot', 'lft', 'rgt'); el.classList.add(low ? 'bot' : 'top', at.x + w / 2 < app.left + app.width / 2 ? 'lft' : 'rgt');
+    el.style.left = Math.round(at.x - app.left) + 'px'; el.style.top = Math.round(at.y - app.top) + 'px';
+    var under = low ? '' : Math.round(at.y + h + 4 - st.top) + 'px'; // toasts and tips step below it
+    $('tops').style.top = under;
   }
   function updatePanel(G) {
     var ui = App.ui, t = ui.selected;
@@ -214,14 +267,12 @@
     if (cache.panelMode !== mode) {
       cache.panelMode = mode;
       cache.panelRow = null;
+      $('tops').style.top = '';
       $('tp').style.display = mode === 't' ? 'flex' : 'none';
       $('lp').style.display = mode === 'l' ? 'flex' : 'none';
       cache.lkey = null;
     }
     document.body.classList.toggle('tpo', mode !== 's'); // a tower or lens panel is open: the star-goal pill steps aside
-    if (t && cache.panelRow !== t.id) { // landscape: the tower panel floats over the board in the corner that hides the least (not the tower, the lighthouse, the fog entrances or lane)
-      cache.panelRow = t.id; placePanel($('tp'), t);
-    }
     if (showL) { updateLens(G); return; }
     if (!showT) { updateRing(G); return; }
     var key = t.id + ':' + t.level + ':' + (t.wet ? 1 : 0) + ':' + Math.round((t.buff || 0) * 100);
@@ -231,7 +282,7 @@
       $('tp-ic').src = LCArt.src('tower-' + t.type);
       var capEl = $('tp-cap'); capEl.hidden = t.level < 2; if (t.level >= 2) capEl.src = LCArt.src('cap-' + t.type + '-' + (t.branch === 1 ? 1 : 0));
       $('tp-n').innerHTML = def.name + '<em>Level ' + (t.level + 1) + '</em>';
-      $('tp-s').textContent = t.wet && t.type !== 'tidemill' ? 'It\'s waterlogged, so it fires 40% slower until the tide goes out' : tstats(G, t) + (t.buff ? ', ' + pct(t.buff) + ' quicker by lamplight' : '');
+      $('tp-s').textContent = (t.wet && t.type !== 'tidemill' ? 'It\'s waterlogged, so it fires 40% slower until the tide goes out.' : tstats(G, t)) + (t.buff ? ' It fires ' + pct(t.buff) + ' faster near a lamp.' : '');
       $('tp-u').textContent = nextDesc(t);
       $('sell-c').textContent = '+' + LC.sellValue(t);
       var uc = LC.upgradeCost(G, t);
@@ -245,6 +296,8 @@
     var dis = uc2 === null || G.shells < uc2;
     if (cache.upDis !== dis) { cache.upDis = dis; $('b-up').disabled = dis; }
     setCls($('b-up'), 'pulse', tut.on && tut.key === 'upgrade' && !dis, 'upPulse');
+    var pk = [key, t.id, t.x, t.y, hr, G.tide, G.towers.length, root.innerWidth, root.innerHeight, LCR.L.T].join();
+    if (cache.panelRow !== pk) { cache.panelRow = pk; placePanel($('tp'), G, t); }
   }
 
   // ---------- lighthouse lens ----------
@@ -291,8 +344,13 @@
     var high = G.tide === 'high';
     setText($('v-tide'), high ? 'High' : 'Low', 'tide');
     if (cache.tideIc !== high) { cache.tideIc = high; $('i-tide').src = LCArt.src(high ? 'ui-tide-high' : 'ui-tide-low'); }
-    var turns = LC.tideTurnsIn(G);
-    setText($('v-turns'), turns === null ? '\u2013' : String(turns), 'turns');
+    var turns = LC.tideTurnsIn(G), tkey = G.seed + ':' + G.night + ':' + G.total + ':' + G.wave;
+    if (cache.turnsFor !== tkey) { // a night with no tide turns at all has no tide row
+      cache.turnsFor = tkey; var t0 = LC.tideFor(G, 1), any = false;
+      for (var tw = 2; tw <= Math.min(G.total, 30); tw++) if (LC.tideFor(G, tw) !== t0) any = true;
+      $('c-tide').classList.toggle('hide', !any);
+    }
+    setText($('v-turns'), turns === null ? '' : String(turns), 'turns');
     if (cache.tideLbl !== (high ? 'H' : 'L') + turns) { cache.tideLbl = (high ? 'H' : 'L') + turns; $('c-tide').setAttribute('aria-label', 'Tide ' + (high ? 'high' : 'low') + (turns === null ? ', steady' : ', flips in ' + turns + (turns === 1 ? ' wave' : ' waves'))); }
     setCls($('c-tide'), 'soon', turns === 1, 'soon');
     setCls($('b-fast'), 'on', ui.speed === 2, 'fastOn');
@@ -355,7 +413,15 @@
     if (cache.star !== star) { cache.star = star; st.hidden = !star; }
     setCls(st, 'lost', star && !alive, 'pvlost');
     if (full) placeClear($('pvg'), G, 'goal');
-    else if (!$('rules').hidden) placeClear($('rules'), G, 'rules');
+    else if (!$('rules').hidden) placeRules($('rules'));
+  }
+  // tonight's rules sit in the open sea at the top, right of the wave preview and left of the stats
+  function placeRules(el) {
+    var st = box('stage'), pv = box('pv'), l = Math.max(box('b-pause').right, box('b-fast').right) + 6, r = box('stats').left - 6;
+    if (pv.width && pv.top < 120) l = Math.max(l, pv.right + 8);
+    var w = Math.min(430, r - l), k = [w, l, r, st.top, st.left].join();
+    if (cache.atrules === k) return; cache.atrules = k;
+    el.style.width = w + 'px'; el.style.left = Math.round(Math.max(l, Math.min(r - w, (l + r - w) / 2)) - st.left) + 'px'; el.style.top = Math.round(8 - st.top) + 'px';
   }
   // put a floating card where it hides the least: not the lane, not the build spots, not the wave preview
   function placeClear(el, G, key) {
@@ -389,7 +455,7 @@
   function ruleDef(id) { return LC.DAILY_RULES.filter(function (q) { return q.id === id; })[0]; }
   function showRules(title, rows, note) {
     var el = $('rules');
-    el.innerHTML = '<b class="rh">' + title + '</b>' + rows.map(function (x) { return '<span class="rr1"><b>' + x[0] + '</b> ' + x[1] + '</span>'; }).join('') + (note ? '<i>' + note + '</i>' : '') + '<small>Tap to close</small>';
+    el.innerHTML = '<b class="rh">' + title + '</b><div class="rcols">' + rows.map(function (x) { return '<span class="rr1"><b>' + x[0] + '</b>' + x[1] + '</span>'; }).join('') + '</div>' + (note ? '<i>' + note + '</i>' : '') + '<small>Tap to close</small>';
     el.hidden = false; cache.atrules = null;
   }
   function hideRules() { $('rules').hidden = true; }
@@ -401,6 +467,12 @@
     var c = combo; combo = null; if (!c || App.G !== G) return;
     comboQuiet = performance.now() + 1100;
     var y = Math.max((LCR.L.crop || 0) + 0.9, c.y - 1.1), x = Math.max(1.2, Math.min(LC.COLS - 1.2, c.x));
+    var minY = 0.9 - Math.floor(box('stage').top / LCR.L.T), spots = [], dy, dx; // the open sea above the board counts too
+    for (dy = 1.1; dy <= 3.6; dy += 0.5) for (dx = 0; dx <= 2; dx += 1) spots.push([c.x + dx, c.y - dy], [c.x - dx, c.y - dy]);
+    spots.some(function (p) {
+      if (p[0] < 1.2 || p[0] > LC.COLS - 1.2 || p[1] < minY || G.towers.some(function (t) { return Math.abs(t.x - p[0]) < 1.6 && Math.abs(t.y - 0.15 - p[1]) < 0.95; })) return false;
+      x = p[0]; y = p[1]; return true;
+    });
     LCR.addText(x, y, c.n >= 6 ? 'x' + c.n + ' pop!' : 'x' + c.n, '#FFE9A8', 22); LCA.play('combo'); LCA.haptic('upgrade'); if (c.n >= 6) G.shake = Math.max(G.shake, 0.35);
   }
   function onKill(e, G) {
@@ -419,10 +491,10 @@
     $('wpf').style.width = (G.phase === 'wave' ? Math.round(f * 100) : 0) + '%';
     var boss = null, i, alive = 0;
     for (i = 0; i < G.enemies.length; i++) { var q = G.enemies[i]; if (q.dead) continue; alive++; if (q.d.boss) boss = q; }
-    $('bossbar').classList.toggle('on', !!boss);
+    $('bossbar').classList.toggle('on', !!boss); document.body.classList.toggle('boss', !!boss);
     if (boss) setText($('bbn'), boss.d.name, 'bbn');
     if (boss) $('bbf').style.width = Math.max(0, Math.round(100 * boss.hp / boss.maxhp)) + '%';
-    if (G.phase === 'wave' && !G.queue.length && alive === 1 && !boss && !G._last && G.wave < G.total + 1 && G.waveN > 3) { G._last = G.wave; UI.big('Last one'); }
+    if (G.phase === 'wave' && !G.queue.length && alive === 1 && !boss && !G._last && G.wave < G.total + 1 && G.waveN > 3) { G._last = G.wave; UI.big('Only one left!'); }
     if (G._last && G._last !== G.wave) G._last = 0;
   }
   // small chips for the Flotsam cards still working this night
@@ -445,7 +517,7 @@
     });
     $('pvc').innerHTML = html;
     var dots = '';
-    for (var w2 = 1; w2 <= G.total; w2++) {
+    for (var w2 = 1; w2 <= G.total && nx <= G.total; w2++) {
       var boss = (G.waves[w2] || []).some(function (q) { return LC.ENEMY_DEFS[q[0]].boss; });
       dots += '<i class="' + (LC.tideFor(G, w2) === 'high' ? 'h ' : '') + (boss ? 'b ' : '') + (w2 < nx ? 'c ' : '') + (w2 === nx ? 'n' : '') + '"></i>';
     }
@@ -456,7 +528,7 @@
       var el = ev.target.closest ? ev.target.closest('.pvi') : null; if (!el) return;
       var t = el.getAttribute('data-e'), ed = LC.ENEMY_DEFS[t];
       LCS.data.seen['pv-' + t] = true; LCS.save(); cache.pvk = null;
-      UI.toast(ed.name + ': ' + ed.tip, 'warn', 4600);
+      UI.toast(fogIntro(t, App.G), 'warn', 4600);
     });
   }
 
@@ -508,7 +580,7 @@
       if (!LCS.data.seen.firstTower) { LCS.data.seen.firstTower = true; LCS.save(); track('first_tower', { type: type, night: G.night || 0 }); }
       LCA.play('place'); LCA.haptic('build');
       ui.placing = null;
-      if (tut.on && tut.key === 'build') { UI.showBubble('Ready? Press play to start the wave.', 'play'); }
+      if (tut.on && tut.key === 'build') { UI.showBubble(READY, 'play'); }
     } else if (res.reason === 'occupied') {
       ui.placing = null; ui.selected = G.grid[r][c]; LCA.play('tap');
     } else if (res.reason !== 'off') {
@@ -596,7 +668,7 @@
     if (d.newTower && d.newTower !== 'harpoon' && !seen['t-' + d.newTower]) {
       seen['t-' + d.newTower] = true; LCS.save();
       var def = LC.TOWER_DEFS[d.newTower];
-      UI.showBubble('Meet the ' + def.name + '. ' + def.blurb + '.', 'hint');
+      UI.showBubble('This is the ' + def.name + '. ' + def.blurb + '.', 'hint');
     }
     if (d.newFeature === 'lens' && !seen.bellHint) {
       seen.bellHint = true; LCS.save();
@@ -626,7 +698,7 @@
         var ed = LC.ENEMY_DEFS[e.type], lg = LCS.data.campaign.log.enemies;
         if (!lg[e.type]) {
           lg[e.type] = true; LCS.save();
-          if (!ed.boss) UI.toast(ed.name + ': ' + ed.tip, 'warn', 4600);
+          if (!ed.boss) UI.toast(fogIntro(e.type, G), 'warn', 4600);
         }
         break;
       case 'wave': if (e.bank) { UI.big('A fog bank rolls in'); LCA.play('boss'); } break;
@@ -715,7 +787,7 @@
   UI.nextGoal = function () {
     var n, N;
     for (n = 1; n <= Camp.last(); n++) if (!Camp.won(n)) { N = LC.NIGHTS[n]; return 'Next: Night ' + n + ' \u00B7 ' + N.name; }
-    for (n = 1; n <= Camp.last(); n++) if (Camp.won(n) < 3) return 'For 3 stars on Night ' + n + ': ' + LC.challengeText(n).replace(/^Win/, 'win');
+    for (n = 1; n <= Camp.last(); n++) if (Camp.won(n) < 3) return 'For 3 stars on Night ' + n + ': ' + LC.challengeText(n).replace(/^Win/, 'win') + '.';
     if (Camp.daily() && !UI.dailyDone(0)) return 'Today\'s Daily Tide is ready to play';
     return Camp.daily() ? 'Next Daily Tide in ' + hoursLeft() : 'Replay any night you like';
   };
@@ -848,7 +920,7 @@
     if (G.daily) return (G.daily.weekly ? 'A new Weekly Tide arrives on Monday.' : 'The next Daily Tide is ' + hoursLeft() + ' away.') + (UI.streak() ? ' You\'re on a ' + UI.streak() + '-day streak.' : '');
     if (G.storm) return 'Your best Storm Tide so far is ' + (LCS.data.stormStars || 0) + ' of 3 stars.';
     var n = G.night || 12;
-    if (!r.won) return 'Win Night ' + n + ' to ' + (n === 12 ? 'unlock Storm Tide' : n < Camp.last() ? 'unlock Night ' + (n + 1) : 'finish the coast');
+    if (!r.won) return 'Win Night ' + n + ' to ' + (n === 12 ? 'unlock Storm Tide.' : n < Camp.last() ? 'unlock Night ' + (n + 1) + '.' : 'finish the coast.');
     var parts = [];
     if (n >= Camp.last()) parts.push(UI.nextGoal()); // earlier nights already tease the next one below
     return parts.join('<br>');
@@ -872,18 +944,18 @@
     }
     if (G.endless) html = html.replace('The fog won this time', 'The fog got through at last');
     if (!G.daily && !G.endless) html += '<div class="stars">' + UI.starsHtml(r.stars) + '</div>';
-    html += '<div class="stats">' + (G.endless ? '<span>Waves survived</span><b>' + r.waves + '</b><span>Best run</span><b>' + (d.endlessBest || 0) + (G.newBest ? ' <em>new best!</em>' : '') + '</b>' : '<span>Waves cleared</span><b>' + r.waves + ' / ' + G.total + '</b><span>Lives left</span><b>' + r.lives + '</b>');
+    html += '<div class="stats' + (G.newBest ? ' nb' : '') + '">' + (G.endless ? '<span>Waves survived</span><b>' + r.waves + '</b><span>Best run</span><b>' + (d.endlessBest || 0) + (G.newBest ? ' <em>new best!</em>' : '') + '</b>' : '<span>Waves cleared</span><b>' + r.waves + ' / ' + G.total + '</b><span>Lives left</span><b>' + r.lives + '</b>');
     if (G.daily) html += '<span>Score</span><b>' + r.score + '</b><span>Best ' + (G.daily.weekly ? 'this week' : 'today') + '</span><b>' + (d.dailyBest[G.daily.date] || 0) + (G.newBest ? ' <em>new best!</em>' : '') + '</b>';
     else if (!G.endless) html += G.storm ? '<span>Best Storm stars</span><b>' + (d.stormStars || 0) + ' / 3</b>' : '<span>Best stars</span><b>' + Camp.won(G.night || 12) + ' / 3</b>';
     html += '<span class="pe">Pearls earned</span><b style="color:#bfeaff">+' + r.pearls + '</b></div>';
-    if (!G.daily && r.won && r.challenge) html += '<div class="dly star-list">' + [[true, 'Win the night'], [r.lost <= 5, 'Lose no more than 5 lives (you lost ' + r.lost + ')'], [r.challengeMet, LC.challengeText(G.night)]].map(function (s) { return '<span class="' + (s[0] ? 'ok' : '') + '">' + (s[0] ? '\u2605 ' : '\u2606 ') + s[1] + '</span>'; }).join('') + '</div>';
+    if (!G.daily && r.won && r.challenge) html += '<div class="dly star-list">' + [[true, 'Win the night.'], [r.lost <= 5, 'Lose no more than 5 lives (you lost ' + r.lost + ').'], [r.challengeMet, LC.challengeText(G.night) + '.']].map(function (s) { return '<span class="' + (s[0] ? 'ok' : '') + '">' + (s[0] ? '\u2605 ' : '\u2606 ') + s[1] + '</span>'; }).join('') + '</div>';
     else if (!G.daily && r.won) html += '<div class="dly">One star for winning, two if you lose no more than 5 lives, three if you lose none and never rewind</div>';
     if (!r.won && !G.daily) {
       var worst = null, lk = G.leakBy || {};
       Object.keys(lk).forEach(function (k) { if (!worst || lk[k] > lk[worst]) worst = k; });
       if (worst) {
         var wd = LC.ENEMY_DEFS[worst], who = wd.boss ? (worst === 'oldfog' ? wd.name : 'The ' + wd.name) : wd.name + 's';
-        html += '<div class="dly"><b>' + who + '</b> did the most damage and cost you ' + lk[worst] + (lk[worst] === 1 ? ' life. ' : ' lives. ') + wd.tip + '</div>';
+        html += '<div class="dly"><b>' + who + '</b> cost you the most, ' + lk[worst] + (lk[worst] === 1 ? ' life. ' : ' lives. ') + fogAdvice(worst, G) + '</div>';
       }
     }
     var goal = resultGoal(G, r);
@@ -894,8 +966,8 @@
     if (r.won && !G.daily) html += UI.homeTipHtml();
     var nxt = (G.night && !G.daily && !G.storm && r.won && G.night < Camp.last()) ? G.night + 1 : 0;
     if (nxt) {
-      var nn = LC.NIGHTS[nxt], ne = nn.newEnemy && LC.ENEMY_DEFS[nn.newEnemy];
-      html += '<div class="dly tmrw">Tomorrow night: ' + (ne ? 'something new. <span class="sil">' + ic('enemy-' + nn.newEnemy) + '</span> ' + ne.desc.split('.')[0] + '.' : nn.sub + '.') + '</div>';
+      var ne = LC.NIGHTS[nxt].newEnemy;
+      html += '<div class="dly tmrw">' + (ne ? ic('enemy-' + ne, 'new-fog') : '') + '<span>' + Story.tomorrow(nxt) + '</span></div>';
     }
     // one gold button on top, then the others in rows
     var share = r.won || G.daily ? '<button class="btn alt" id="o-sharecard">Share</button>' : '';
@@ -1056,7 +1128,7 @@
     UI.closeOverlay(); UI.messagesReset(); UI.hideBubble(); $('tops').querySelectorAll('.pill').forEach(function (n) { n.remove(); });
     cache = {}; tut.on = tutorial; tut.key = null;
     UI.closeRing(); ui.burstArmed = false;
-    $('pvg').textContent = hasGoal(G) ? '\u2605 ' + LC.challengeText(G.night) : ''; // the third-star goal
+    $('pvg').textContent = hasGoal(G) ? '\u2605 ' + LC.challengeText(G.night) + '.' : ''; // the third-star goal
     hideRules();
     if (opts.quiet) return;
     if (endless) UI.toast('The waves never stop. How long can you last?\n' + Story.MODES.endless, 'tide two', 4800);
@@ -1166,7 +1238,7 @@
       html += '<div class="lofog">';
       tonight.forEach(function (t) { var isNew = !seenBefore[t]; if (isNew) (FOG_COUNTER[t] || []).forEach(function (x) { fresh[x] = t; }); html += '<span class="pvi' + (isNew ? ' nw' : '') + '" title="' + LC.ENEMY_DEFS[t].name + '">' + ic('enemy-' + t) + '<em>' + LC.ENEMY_DEFS[t].name + '</em></span>'; });
       var td = ndn.tides || 'LLLHHHLLLHHHLLL', turns = 0; for (var i2 = 1; i2 < td.length; i2++) if (td.charAt(i2) !== td.charAt(i2 - 1)) turns++;
-      html += '<small>' + (turns ? 'Tide turns ' + (turns === 1 ? 'once' : turns + ' times') : 'No tide tonight') + '</small></div>';
+      html += '<small>' + (turns ? 'The tide turns ' + (turns === 1 ? 'once' : turns === 2 ? 'twice' : turns + ' times') + ' tonight.' : 'The tide doesn\'t turn tonight.') + '</small></div>';
     }
 html += '<div class="brs" id="lo">';
     pool.forEach(function (t) { var D = LC.TOWER_DEFS[t]; html += '<button class="brb" data-t="' + t + '">' + ic('tower-' + t, 'ti') + '<b>' + D.name + '</b><span>' + (D.bd || D.desc || '') + '</span>' + (fresh[t] ? '<small class="cnt">Good against ' + LC.ENEMY_DEFS[fresh[t]].name + '</small>' : '') + '</button>'; });
