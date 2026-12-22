@@ -18,76 +18,78 @@ const anyLead = G => {
   return best;
 };
 
+// Ability policy: Beam Flash (tap a bearing, 2 charges, 2.5 s) and Storm Bell (stun and reveal everything, 50 s cooldown).
+// Called every persona.tickEvery seconds of sim time during a wave.
+const prog = e => e.s / e.R.len;
+function aimAt(e, G, lookahead) {
+  const sp = e.d.speed * G.speedMul * 0.9;
+  return lampAngle(e.x + e.dx * sp * lookahead, e.y + e.dy * sp * lookahead);
+}
 export function beamTick(G, st, rng, mode) {
-  const b = G.beam;
-  if (mode === 'none') { LC.setBeam(G, false); return; }
+  if (mode === 'none') return;
   const live = liveEnemies(G);
+  if (!live.length) return;
+  const ab = G.ab, flashing = G.t < ab.end, boss = live.find(e => e.d.boss);
+  const hiddenSn = live.some(e => e.hidden && e.revealUntil <= G.t);
+  const lead = live.reduce((m, e) => (!m || e.s > m.s ? e : m), null);
+  const nowLead = anyLead(G);
 
+  // everyone who plays reacts to a whale's fog bank (and skilled players relight doused towers) with a flash
+  const bank = G.banks.length ? G.banks[0] : null;
+  if (bank && !flashing && ab.charges >= 1 && (mode === 'skilled' || mode === 'perfect' || rng() < 0.5)) { LC.castFlash(G, lampAngle(bank.x, bank.y) + (mode === 'perfect' ? 0 : (rng() - 0.5) * 0.1)); return; }
+  if ((mode === 'skilled' || mode === 'perfect') && !flashing && ab.charges >= 1) {
+    const dark = G.towers.find(t => t.doused > G.t);
+    if (dark && ab.charges >= 2) { LC.castFlash(G, lampAngle(dark.x, dark.y)); return; }
+  }
   if (mode === 'skilled' || mode === 'perfect') {
-    // Aims at the most dangerous enemy (furthest along, snuffers/bosses first), leads the
-    // target a little and keeps heat below 0.86 so the beam never overheats.
-    if (b.over || !live.length) { LC.setBeam(G, false); return; }
-    if (st.cool && b.heat < 0.4) st.cool = false;
-    if (b.heat > 0.86) st.cool = true;
-    if (st.cool) { LC.setBeam(G, false); return; }
+    // Picks the most dangerous fog (furthest along, snuffers and giants first), leads it a second, re-steers while burning.
     let best = null, bs = -1;
     for (const e of live) {
-      const sc = e.s / e.R.len + (e.type === 'snuffer' ? 0.35 : 0) + (e.d.boss ? 0.2 : 0);
+      const sc = prog(e) + (e.type === 'snuffer' ? 0.35 : 0) + (e.d.boss ? 0.2 : 0);
       if (sc > bs) { bs = sc; best = e; }
     }
-    const sp = best.d.speed * G.speedMul * 0.9;
-    const px = best.x + best.dx * sp * 0.15, py = best.y + best.dy * sp * 0.15;
     const noise = mode === 'perfect' ? 0 : gauss(rng) * 0.03;
-    LC.setBeam(G, true, lampAngle(px, py) + noise);
+    if (flashing) { LC.setBeam(G, true, aimAt(best, G, 0.6) + noise); }
+    else if (ab.charges >= 1 && (prog(best) > 0.2 || best.d.boss || hiddenSn) && (ab.charges >= 2 || prog(best) > 0.45 || best.d.boss || hiddenSn)) {
+      LC.castFlash(G, aimAt(best, G, 1.0) + noise);
+    }
+    if (G.ab.bellOK && ab.bell <= 0) {
+      const crowd = live.filter(e => prog(e) > 0.55).length;
+      if ((boss && prog(boss) > 0.4) || crowd >= 3 || (hiddenSn && prog(lead) > 0.4) || prog(lead) > 0.88) LC.castBell(G);
+    }
     return;
   }
 
   if (mode === 'casual') {
-    // Bursts of 1.5 s every 5 s at the lead enemy (like the harness casual, it points at the lane even when
-    // a snuffer is hidden), mild aim error.
-    const bm = st.bm || (st.bm = { until: 0, next: 0 });
-    const lead = anyLead(G);
-    if (b.over || !lead) { LC.setBeam(G, false); return; }
-    // everybody holds the beam on the giant Fog Whale, easing off before it overheats
-    const boss = live.find(e => e.d.boss);
-    if (boss) {
-      if (b.heat > 0.85) bm.cool = true; else if (b.heat < 0.4) bm.cool = false;
-      if (bm.cool) { LC.setBeam(G, false); return; }
-      LC.setBeam(G, true, lampAngle(boss.x, boss.y) + (rng() - 0.5) * 0.2); return;
+    // A flash about every 6 s at the lead (it points at the lane even when a snuffer is hidden), mild aim error, no re-steering.
+    const bm = st.bm || (st.bm = { next: 0 });
+    if (!flashing && ab.charges >= 1 && G.t >= bm.next && nowLead) {
+      const tgt = boss || nowLead;
+      LC.castFlash(G, aimAt(tgt, G, 1.0) + (rng() - 0.5) * 0.25);
+      bm.next = G.t + 4 + rng() * 4;
     }
-    if (G.t < bm.until) { LC.setBeam(G, true, lampAngle(lead.x, lead.y) + (rng() - 0.5) * 0.3); return; }
-    if (G.t >= bm.next) { bm.until = G.t + 1.5; bm.next = G.t + 5; LC.setBeam(G, true, lampAngle(lead.x, lead.y) + (rng() - 0.5) * 0.3); return; }
-    LC.setBeam(G, false);
+    if (G.ab.bellOK && ab.bell <= 0 && prog(lead) > 0.8 && rng() < 0.5 * 0.5) LC.castBell(G);
     return;
   }
 
   if (mode === 'newcomer') {
-    // Short (1 s) bursts, only once something is >50% along the route, aimed at where the
-    // lead was one tick ago (reaction delay) with large noise (sigma 0.3 rad vs 0.23 rad cone).
-    const bm = st.bm || (st.bm = { until: 0, next: 0, lives: G.lives, prev: null });
-    // Real players do notice faded Snuffers (the lamps go out): about half of them get a flick of the beam.
-    const nt = bm.notice || (bm.notice = {});
-    let lead = null;
-    for (const e of G.enemies) {
-      if (e.dead) continue;
-      let seen = LC.isTargetable(G, e);
-      if (!seen && e.type === 'snuffer') { if (nt[e.id] === undefined) nt[e.id] = rng() < 0.5; seen = nt[e.id]; }
-      if (seen && (!lead || e.s > lead.s)) lead = e;
+    // Taps late (lead past halfway), aims at where the lead was a moment ago with big noise, remembers the bell only in a panic.
+    const bm = st.bm || (st.bm = { next: 0, lives: G.lives, prev: null, notice: {} });
+    let seen = null;
+    for (const e of live) {
+      let ok = LC.isTargetable(G, e);
+      if (!ok && e.type === 'snuffer') { if (bm.notice[e.id] === undefined) bm.notice[e.id] = rng() < 0.5; ok = bm.notice[e.id]; }
+      if (ok && (!seen || e.s > seen.s)) seen = e;
     }
     const panic = G.lives < bm.lives; bm.lives = G.lives;
-    const aimPt = bm.prev || lead;
-    bm.prev = lead ? { x: lead.x, y: lead.y } : null;
-    if (b.over || !lead) { LC.setBeam(G, false); return; }
-    // the giant Fog Whale is hard to miss: hold the beam on it (same aim noise and delay), easing off before it overheats
-    if (lead.d.boss && lead.s / lead.R.len > 0.2) {
-      if (b.heat > 0.85) bm.cool = true; else if (b.heat < 0.4) bm.cool = false;
-      if (!bm.cool) { LC.setBeam(G, true, lampAngle(aimPt.x, aimPt.y) + gauss(rng) * 0.3); return; }
-      LC.setBeam(G, false); return;
+    const aimPt = bm.prev || seen;
+    bm.prev = seen ? { x: seen.x, y: seen.y } : null;
+    if (!seen) return;
+    if (!flashing && ab.charges >= 1 && G.t >= bm.next && (prog(seen) > 0.5 || panic || seen.d.boss)) {
+      LC.castFlash(G, lampAngle(aimPt.x, aimPt.y) + gauss(rng) * 0.25);
+      bm.next = G.t + 3 + rng() * 3;
     }
-    if (panic && G.t >= bm.next) { bm.until = G.t + 2; bm.next = G.t + 4; }
-    else if (lead.s / lead.R.len > 0.5 && G.t >= bm.next) { bm.until = G.t + 1; bm.next = G.t + 4 + rng() * 3; }
-    if (G.t < bm.until) LC.setBeam(G, true, lampAngle(aimPt.x, aimPt.y) + gauss(rng) * 0.3);
-    else LC.setBeam(G, false);
+    if (G.ab.bellOK && ab.bell <= 0 && (panic || (boss && prog(boss) > 0.5)) && rng() < 0.5) LC.castBell(G);
   }
 }
 
@@ -111,8 +113,30 @@ const highSoon = G => { // high tide now or on the next wave, and some high tide
   return G.tide === 'high' || LC.tideFor(G, Math.min(G.total, G.wave + 1)) === 'high';
 };
 
+// Haul: once per tide turn, move the tower that sees the least of the coming wave's lane to the cell that sees the most.
+function covCount(cx, cy, range, route) {
+  let n = 0;
+  for (const k in route.cells) { const c = k % LC.COLS, r = (k / LC.COLS) | 0; if ((c + 0.5 - cx) ** 2 + (r + 0.5 - cy) ** 2 <= range * range) n++; }
+  return n;
+}
+function haulStep(G) {
+  if (!LC.haulReady(G) || G.wave < 1) return;
+  const lane = LC.ROUTE[LC.tideFor(G, Math.min(G.total, G.wave + 1)) === 'high' ? 'high' : 'low'];
+  let worst = null, ws = 1e9;
+  for (const t of G.towers) {
+    if (t.type === 'lamppost' || t.type === 'tidemill' || t.type === 'kelp' || t.type === 'crabpot') continue;
+    const s = covCount(t.x, t.y, LC.towerRange(G, t), lane);
+    if (s < ws) { ws = s; worst = t; }
+  }
+  if (!worst) return;
+  const rng2 = LC.towerRange(G, worst), cand = [];
+  for (let r = 0; r < LC.ROWS; r++) for (let c = 0; c < LC.COLS; c++) cand.push({ c, r, s: covCount(c + 0.5, r + 0.5, rng2, lane) });
+  cand.sort((x, y) => y.s - x.s);
+  for (const k of cand) { if (k.s < ws + 3) break; if (LC.haul(G, worst, k.c, k.r)) return; }
+}
 export function build(G, st, act, rng, cfg) {
   if (cfg.hold) return;
+  if (cfg.upgrade !== 'newcomer' && G.phase === 'prep') haulStep(G);
   const inPrep = G.phase === 'prep';
   const allowed = cfg.allowed.filter(t => LC.hasTower(G, t));
   const camp = !!G.nightDef;

@@ -7,7 +7,7 @@
   var ASSETS = ['tile-deep-water', 'tile-shallow-water', 'tile-sand', 'tile-sand-flooded', 'tile-path', 'tile-grass', 'tile-rock', 'tile-dock',
     'decor-house', 'decor-lamp', 'tower-harpoon', 'tower-net', 'tower-mortar', 'tower-bell', 'tower-lighthouse',
     'tower-lamppost', 'tower-foghorn', 'tower-tidemill', 'tower-kelp', 'tower-crabpot',
-    'enemy-wisp', 'enemy-puff', 'enemy-crawler', 'enemy-snuffer', 'enemy-fogwhale', 'enemy-drifter', 'enemy-shellback',
+    'enemy-wisp', 'enemy-puff', 'enemy-crawler', 'enemy-snuffer', 'enemy-fogwhale', 'enemy-oldfog', 'enemy-drifter', 'enemy-shellback',
     'fx-harpoon', 'fx-net', 'fx-burst', 'fx-bell-ring', 'fx-flare', 'fx-beam',
     'ui-beam', 'ui-daily', 'ui-fast', 'ui-lives', 'ui-pause', 'ui-play', 'ui-rewind', 'ui-sell', 'ui-shell', 'ui-tide-high', 'ui-tide-low', 'ui-upgrade', 'ui-wave'];
 
@@ -84,6 +84,7 @@
     s['tower-lighthouse'] = raster('tower-lighthouse', P * 2, P * 2);
     ['enemy-wisp', 'enemy-puff', 'enemy-crawler', 'enemy-snuffer', 'enemy-drifter', 'enemy-shellback'].forEach(function (n) { s[n] = raster(n, P * 0.75, P * 0.75); });
     s['enemy-fogwhale'] = raster('enemy-fogwhale', P * 2, P * 1.5);
+    s['enemy-oldfog'] = raster('enemy-oldfog', P * 2.4, P * 1.8);
     s['fx-harpoon'] = raster('fx-harpoon', P * 0.25, P * 0.625);
     s['fx-net'] = raster('fx-net', P * 0.75, P * 0.75);
     s['fx-burst'] = raster('fx-burst', P * 1.5, P * 1.5);
@@ -146,6 +147,7 @@
       case 'burst': R.addFx('burst', e.x, e.y, e.r, 0.45); break;
       case 'net': R.addFx('net', e.x, e.y, e.r, 0.5); break;
       case 'bell': R.addFx('ring', e.t.x, e.t.y, e.range, 0.7); break;
+      case 'stormbell': R.addFx('ring', LC.LAMP_POS.x, LC.LAMP_POS.y, 9, 1.0); R.addFx('ring', LC.LAMP_POS.x, LC.LAMP_POS.y, 6, 0.7); break;
       case 'place':
         R.addFx('ring', e.t.x, e.t.y, 0.7, 0.4);
         for (i = 0; i < 8; i++) { a = i / 8 * 6.283; R.addPart(e.t.x, e.t.y + 0.2, Math.cos(a) * 1.2, Math.sin(a) * 0.6, 0.4, 0.06, '#FFE9B0', true); }
@@ -269,7 +271,7 @@
     var rec = t.fireT && now ? Math.max(0, 1 - (G.t - t.fireT) * 6) : 0;
     sc += rec * 0.06 + t.flash * 0.1;
     ctx.save();
-    ctx.globalAlpha = alpha;
+    ctx.globalAlpha = t.doused > G.t ? alpha * 0.45 : alpha;
     ctx.translate(x + T / 2, y + T);
     ctx.scale(sc, sc * (1 + (t.type === 'bell' ? Math.sin(now * 2.4 + t.id) * 0.012 : 0)));
     ctx.drawImage(Art.spr[wet ? name + '-wet' : name], -T / 2, -T, T, T);
@@ -409,7 +411,27 @@
 
   function enemyAlpha(G, e) {
     if (!e.hidden) return 1;
-    return e.revealUntil > G.t ? 1 : 0.35;
+    return e.revealUntil > G.t ? 1 : 0.5;
+  }
+
+  // doused towers: a dark ring and a small smoke wisp; fog banks: soft pale puffs
+  function drawBanks(G, now) {
+    var T = L.T, i, b, k;
+    for (i = 0; i < G.towers.length; i++) {
+      var t = G.towers[i];
+      if (!(t.doused > G.t)) continue;
+      ctx.fillStyle = 'rgba(5,8,22,0.55)'; ctx.beginPath(); ctx.arc(t.x * T, (t.y - 0.1) * T, T * 0.46, 0, 6.283); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,235,170,' + (0.4 + 0.3 * Math.sin(now * 6)).toFixed(2) + ')'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(t.x * T, (t.y - 0.1) * T, T * 0.5, 0, 6.283 * Math.max(0.05, Math.min(1, (t.doused - G.t) / 5))); ctx.stroke();
+    }
+    for (i = 0; i < G.banks.length; i++) {
+      b = G.banks[i];
+      for (k = 0; k < 7; k++) {
+        var a = now * 0.6 + k * 0.9, rr = b.r * (0.35 + 0.45 * ((k * 37) % 10) / 10);
+        ctx.fillStyle = 'rgba(226,236,255,' + (0.28 + 0.12 * Math.sin(now * 2 + k)).toFixed(2) + ')';
+        ctx.beginPath(); ctx.arc((b.x + Math.cos(a) * rr * 0.6) * T, (b.y + Math.sin(a) * rr * 0.6) * T, T * (0.5 + 0.12 * (k % 3)), 0, 6.283); ctx.fill();
+      }
+    }
   }
 
   function drawEnemies(G, now) {
@@ -592,6 +614,14 @@
         ctx.strokeRect(c * T + 3, r * T + 3, T - 6, T - 6);
       }
     }
+    if (type === 'kelp') { // kelp: gold ring where both tides' routes cross, red dot where sand floods at high tide
+      for (r = 0; r < ROWS; r++) for (c = 0; c < COLS; c++) {
+        if (!LC.cellAllows(G, 'kelp', c, r)) continue;
+        var both = LC.ROUTE.low.cells[r * COLS + c] && LC.ROUTE.high.cells[r * COLS + c];
+        if (both) { ctx.strokeStyle = 'rgba(255,214,90,0.95)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(c * T + T / 2, r * T + T / 2, T * 0.3, 0, 6.283); ctx.stroke(); }
+        else if (LC.terrain(c, r) === 'S') { ctx.fillStyle = 'rgba(255,90,90,0.9)'; ctx.beginPath(); ctx.arc(c * T + T * 0.8, r * T + T * 0.2, T * 0.09, 0, 6.283); ctx.fill(); }
+      }
+    }
     var h = ui.hover;
     if (h && h.c >= 0 && h.c < COLS && h.r >= 0 && h.r < ROWS) {
       var res = LC.canPlace(G, type, h.c, h.r), ok2 = res.ok;
@@ -644,6 +674,7 @@
     if (ui.placing) drawPlacing(G, ui, now);
     drawBeam(G, now);
     drawEnemies(G, now);
+    drawBanks(G, now);
     drawProjs(G, now);
     drawFx(ui.paused ? 0 : dt);
     if (ui.selected) {

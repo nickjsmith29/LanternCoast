@@ -9,7 +9,9 @@ export function runGame(persona, runIdx, opts = {}) {
   const daily = persona.daily ? LC.dailyInfo(persona.daily) : null;
   let towers = persona.towers;
   if (opts.night) { towers = LC.NIGHTS[opts.night].towers; if (opts.ban) towers = towers.filter(t => !opts.ban.includes(t)); }
-  const G = LC.newGame({ seed, meta: persona.meta, daily, storm: !!persona.storm, noEvents: true, night: opts.night || 0, towers });
+  const G = LC.newGame({ seed, meta: persona.meta, daily, storm: !!persona.storm, noEvents: true, night: opts.night || 0, towers, keeper: !!opts.keeper });
+  if (opts.hp) G.hpMul *= opts.hp;
+  if (opts.bell) G.ab.bellOK = true;
   const st = { idx: 0, upg: 0, run: runIdx, safe: false, lastMid: 0, beamSt: {} };
   const act = makeAct(G);
   const cfgFor = () => (opts.noLens ? Object.assign({}, persona.cfg(st), { lens: 'none' }) : persona.cfg(st));
@@ -54,13 +56,16 @@ export function runGame(persona, runIdx, opts = {}) {
     const past = new Set(), kills0 = G.kills;
     st.lastMid = G.t; st.beamSt = {};
     const tick = () => {
-      beamTick(G, st.beamSt, rng, persona.beam);
+      if (!opts.noCast) beamTick(G, st.beamSt, rng, persona.beam);
+      if ((opts.rush || persona.rush) && LC.canCallEarly(G) && G.lives > 4) LC.startWave(G);
       if (persona.midBuild && G.t - st.lastMid >= 3 && G.shells >= 50) {
         st.lastMid = G.t;
         build(G, st, act, rng, Object.assign({}, cfgFor(), { maxActions: 3 }));
       }
     };
+    let firstShot = null;
     driveWave(G, tick, persona.tickEvery, g => {
+      if (firstShot === null && (g.projs.length || g.kills > kills0)) firstShot = g.waveT;
       let any = false;
       for (const e of g.enemies) {
         if (e.dead) continue;
@@ -71,8 +76,6 @@ export function runGame(persona, runIdx, opts = {}) {
       }
       if (!any) dead += cfg.dt;
       if (g.beam.on) beamOn += cfg.dt;
-      if (g.beam.over && !wasOver) overheats++;
-      wasOver = g.beam.over;
       return false;
     });
 
@@ -80,7 +83,7 @@ export function runGame(persona, runIdx, opts = {}) {
     entry.defeated = G.phase === 'defeat';
     entry.tension = entry.livesLost > 0 ? 1 : tension;   // a leak means it reached 100%
     entry.past75 = past.size;
-    entry.dur = G.waveT;
+    entry.dur = G.waveT; entry.firstShot = firstShot;
     entry.deadFrac = G.waveT ? dead / G.waveT : 0;
     entry.beamOn = beamOn; entry.overheats = overheats;
     entry.kills = G.kills - kills0;
@@ -116,6 +119,7 @@ export function runGame(persona, runIdx, opts = {}) {
   run.finalShells = G.shells; run.lens = G.lens;
   run.mix = G.towers.reduce((m, t) => (m[t.type] = (m[t.type] || 0) + 1, m), {});
   run.byType = Object.assign({}, act.byType); run.millIncome = G.millIncome; run.night = opts.night || 0; run.total = G.total;
+  run.abShare = G.dmgT ? G.dmgAb / G.dmgT : 0; run.casts = G.st.casts; run.bells = G.st.bells; run.earlyCalls = G.st.early; run.lost = G.st.lives0 - G.lives;
   run.leaks = G.leaks; run.kills = G.kills; run.rewound = !!run.rewind;
   if (st.optLog) run.optPlans = st.optLog;
   if (opts.keep) run.G = G; // diagnostics: the final game state

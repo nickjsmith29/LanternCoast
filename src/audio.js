@@ -64,6 +64,7 @@
     var BEAT = 0.75, now = ctx.currentTime;
     if (mNext < now) mNext = now + 0.1;
     while (mNext < now + 1.5) {
+      if (A.drums && (mStep % 2 === 0)) { tone(70, 0.18, 'sine', 0.22, mNext - now, 40); if (mStep % 4 === 2) noise(0.12, 0.08, 900, mNext - now, 400); }
       var bar = Math.floor(mStep / 8), ch = CH[bar % 4], i = mStep % 8, t = mNext;
       if (i === 0) { for (var k = 0; k < 3; k++) { mtone(mf(ch[k] + 12), t, BEAT * 8.4, 'sine', 0.05); } mtone(mf(ch[0] - 12), t, BEAT * 8, 'triangle', 0.07); }
       if (i % 2 === 0 || mLevel > 0.5) mtone(mf(ch[ARP[i]] + 24), t, BEAT * 1.6, 'sine', 0.03 + 0.03 * mLevel);
@@ -111,7 +112,11 @@
       case 'mortar': if (throttle('m', 100)) { tone(140, 0.2, 'sine', 0.25, 0, 60); noise(0.1, 0.1, 300); } break;
       case 'burst': if (throttle('b', 60)) { noise(0.3, 0.22, 600, 0, 120); tone(90, 0.25, 'sine', 0.2, 0, 40); } break;
       case 'bell': if (throttle('bl', 120)) { tone(880, 0.9, 'sine', 0.13); tone(1320, 0.6, 'sine', 0.06); } break;
-      case 'kill': if (throttle('k', 40)) tone(500 + Math.random() * 300, 0.09, 'sine', 0.14, 0, 1100); break;
+      case 'kill': if (throttle('k', 40)) { var ks = A.streak | 0; tone(480 + Math.min(ks, 12) * 45 + Math.random() * 120, 0.09, 'sine', 0.14, 0, 1100 + ks * 40); } break;
+      case 'combo': tone(660, 0.12, 'triangle', 0.2); tone(880, 0.14, 'triangle', 0.2, 0.07); tone(1175, 0.2, 'triangle', 0.18, 0.14); break;
+      case 'flash': noise(0.3, 0.1, 2600, 0, 5200); tone(300, 0.3, 'sine', 0.12, 0, 900); break;
+      case 'stormbell': tone(523, 1.4, 'sine', 0.2); tone(784, 1.2, 'sine', 0.12); tone(1046, 1.0, 'sine', 0.08, 0.05); noise(0.5, 0.1, 500, 0, 2400); break;
+      case 'ready': tone(988, 0.22, 'sine', 0.1); tone(1319, 0.3, 'sine', 0.08, 0.08); break;
       case 'leak': tone(110, 0.3, 'sine', 0.4, 0, 45); noise(0.2, 0.15, 200); break;
       case 'tide': noise(1.4, 0.2, 300, 0, 1400); break;
       case 'wave': tone(262, 0.2, 'triangle', 0.18); tone(392, 0.3, 'triangle', 0.18, 0.15); break;
