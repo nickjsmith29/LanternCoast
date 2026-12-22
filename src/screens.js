@@ -20,7 +20,7 @@
       case 'lamp':
         return { art: 'ui-moonlamp', name: 'Moonlight Lamp', line: 'Your lighthouse now shines silver-blue. It\'s just for looks, and it\'s yours to keep.', tag: 'New look', short: 'Moonlight lamp' };
       case 'node':
-        return { art: 'lens-' + (rw.id === 'k_bell' ? 'bell' : 'lens'), name: LC.KEEPER_TREE.filter(function (k) { return k.id === rw.id; })[0].name, line: 'A free upgrade for your lighthouse: ' + LC.KEEPER_TREE.filter(function (k) { return k.id === rw.id; })[0].desc + '. It\'s yours for good.', tag: 'Keeper upgrade', short: 'Keeper upgrade' };
+        return { art: 'lens-' + (rw.id === 'k_bell' ? 'bell' : 'lens'), name: LC.KEEPER_TREE.filter(function (k) { return k.id === rw.id; })[0].name, line: 'Here\'s a free upgrade. ' + (rw.id === 'k_bell' ? 'Your Storm Bell now recharges in 35 seconds, for good.' : LC.KEEPER_TREE.filter(function (k) { return k.id === rw.id; })[0].desc + ', and it\'s yours for good.'), tag: 'Keeper upgrade', short: 'Keeper upgrade' };
       case 'storm':
         return { art: 'ui-storm', name: 'Storm Tide', line: 'The Long Night again, but the fog is faster and gets tougher toward the end. For keepers who want a real fight.', tag: 'New mode', short: 'Storm Tide' };
     }

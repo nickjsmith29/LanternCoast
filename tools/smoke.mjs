@@ -358,7 +358,7 @@ txt = await winNight(28, upTo(27));
 check(await page.evaluate((t) => t.includes(LCStory.after(28)) && t.includes(LCStory.ENDING) && t.includes('28 of 28 boats home'), txt), 'Night 28 shows the ending with all boats home');
 await page.evaluate(() => { LCS.data.campaign.won = {}; LCS.data.tutorialDone = false; LCUI.startRun('night', 1); App.ui.placing = 'harpoon'; LCUI.tryPlace(11, 5); });
 await page.waitForFunction(() => document.getElementById('bubble').classList.contains('show'), null, { timeout: 8000 });
-check(await page.evaluate(() => /press play/i.test(document.getElementById('bubble-t').textContent)), 'a tower built during the story line skips on to the play tip');
+check(await page.evaluate(() => /Tap Start and the fog will come/.test(document.getElementById('bubble-t').textContent)), 'a tower built during the story line skips on to the play tip');
 
 // ---- core fun: preview chip and early call
 await page.evaluate(() => { LCS.data.seen = {}; LCUI.startRun('night', 7, { quiet: true }); LCUI.closeOverlay(); LCUI.hideBubble(); });
@@ -623,7 +623,7 @@ await page.evaluate(() => { LCUI.startRun('night', 1); });
     await page.setViewportSize({ width: w, height: h }); await sleep(150);
     let bad = [];
     for (let n = 8; n <= 28; n++) {
-      const r = await page.evaluate((n) => { LCS.data.campaign.won = {}; for (let i = 1; i < n; i++) LCS.data.campaign.won[i] = 3; LCS.data.loadout = null; window.__sr.call(LCUI, 'night', n); const g = document.getElementById('lo-go'); if (!g) return { none: 1 }; const r = g.getBoundingClientRect(); return { chips: document.querySelectorAll('.lofog .pvi').length, bottom: r.bottom, top: r.top, h: innerHeight, tide: /Tide turns|No tide tonight/.test(document.querySelector('.lofog') ? document.querySelector('.lofog').textContent : '') }; }, n);
+      const r = await page.evaluate((n) => { LCS.data.campaign.won = {}; for (let i = 1; i < n; i++) LCS.data.campaign.won[i] = 3; LCS.data.loadout = null; window.__sr.call(LCUI, 'night', n); const g = document.getElementById('lo-go'); if (!g) return { none: 1 }; const r = g.getBoundingClientRect(); return { chips: document.querySelectorAll('.lofog .pvi').length, bottom: r.bottom, top: r.top, h: innerHeight, tide: /The tide turns [^.]* tonight|The tide doesn.t turn tonight/.test(document.querySelector('.lofog') ? document.querySelector('.lofog').textContent : '') }; }, n);
       if (r.none || !r.chips || !r.tide || r.bottom > r.h + 0.5 || r.top < 0) bad.push(n + ':' + JSON.stringify(r));
       await page.evaluate(() => { const o = document.getElementById('overlay'); LCUI.closeOverlay && LCUI.closeOverlay(); });
     }
