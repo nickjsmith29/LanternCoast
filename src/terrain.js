@@ -190,7 +190,7 @@
         if (kk === 'S' || kk === 'I') return !!low[k];
         return false;
       }
-      var landLoops = outlines(env, isLand, 0.125, 2, seed + 11), landPath = toPath(landLoops);
+      var landLoops = wobble(outlines(env, isLand, 0.22, 3, seed + 11), env.L.T, seed), landPath = toPath(landLoops);
       var grassLoops = wobble(outlines(env, isGrass, 0.3, 3, seed + 23), env.L.T, seed), grassPath = toPath(grassLoops);
       var roadLoops = outlines(env, laneCell, 0.022, 2, seed + 37), roadPath = toPath(roadLoops);
       var waterPath = new Path2D(); waterPath.rect(-60, -60, BW + 120, BH + 120); waterPath.addPath(landPath);

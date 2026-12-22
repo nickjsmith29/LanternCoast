@@ -181,7 +181,7 @@ await shot(page, '13b-keepers-log-entry');
 // unlock reveal card: win Night 3 for the first time
 await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3 }; LCUI.startRun('night', 3); const G = App.G; G.wavesCleared = 6; G.wave = 6; G.lives = 18; G.phase = 'victory'; LCUI.showResults(); });
 await sleep(900);
-check(await page.evaluate(() => !!document.getElementById('o-next') && /Tomorrow night/.test(document.getElementById('overlay').innerText)), 'a first win shows results with a Tomorrow night teaser before the reveal');
+check(await page.evaluate(() => !!document.getElementById('o-next') && /Next night/.test(document.getElementById('overlay').innerText)), 'a first win shows results with a Next night teaser before the reveal');
 await page.evaluate(() => document.getElementById('o-next').click()); await sleep(500);
 check(await page.evaluate(() => !!document.querySelector('#overlay .reveal') && /Daily and Weekly/.test(document.querySelector('.reveal').innerText)), 'Night 3 reveal card announces Daily and Weekly Tide');
 check(await page.evaluate(() => LCS.data.campaign.won[3] >= 1), 'night win is saved');

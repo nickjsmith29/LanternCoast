@@ -923,14 +923,10 @@
     }
   }
 
-  // the build ring is open: dim the board, show the grid and mark the chosen tile; the tower under the finger of a ring button shows its range
+  // the build ring is open: dim the board (no grid) and mark the chosen tile; the tower under the finger of a ring button shows its range
   function drawRing(G, ui, now) {
     var T = L.T, rg = ui.ring, W = COLS * T, H = ROWS * T;
     ctx.fillStyle = 'rgba(5,10,30,0.28)'; ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 1; ctx.beginPath();
-    for (var c = 0; c <= COLS; c++) { ctx.moveTo(c * T + 0.5, 0); ctx.lineTo(c * T + 0.5, H); }
-    for (var r = 0; r <= ROWS; r++) { ctx.moveTo(0, r * T + 0.5); ctx.lineTo(W, r * T + 0.5); }
-    ctx.stroke();
     var x = rg.c * T + 1, y = rg.r * T + 1, w = T - 2, rad = T * 0.13, pulse = 0.5 + 0.5 * Math.sin(now * 4);
     ctx.save();
     ctx.shadowColor = 'rgba(255,181,71,0.6)'; ctx.shadowBlur = 14;
@@ -1012,8 +1008,10 @@
       var s = ui.selected;
       if (LC.towerRange(G, s) > 0.8) rangeCircle(s.x, s.y, LC.towerRange(G, s));
       var pl = 0.5 + 0.5 * Math.sin(now * 5);
-      ctx.strokeStyle = 'rgba(255,225,120,' + (0.6 + 0.4 * pl).toFixed(2) + ')'; ctx.lineWidth = 3;
-      ctx.strokeRect(s.c * T + 2, s.r * T + 2, T - 4, T - 4);
+      var gx = s.c * T + T / 2, gy = s.r * T + T / 2, gg = ctx.createRadialGradient(gx, gy, T * 0.15, gx, gy, T * 0.7); // soft round glow, no box
+      gg.addColorStop(0, 'rgba(255,225,120,' + (0.28 + 0.14 * pl).toFixed(2) + ')'); gg.addColorStop(1, 'rgba(255,225,120,0)');
+      ctx.fillStyle = gg; ctx.fillRect(gx - T * 0.75, gy - T * 0.75, T * 1.5, T * 1.5);
+      ctx.strokeStyle = 'rgba(255,230,150,' + (0.55 + 0.35 * pl).toFixed(2) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(gx, gy, T * 0.52, 0, 6.283); ctx.stroke();
     }
     if (ui.hint) drawHints(G, ui, now);
     if (PF) PF('selected+hints');

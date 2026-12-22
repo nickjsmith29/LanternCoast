@@ -151,7 +151,7 @@
       name: 'Harpoon', cost: 50, water: false,
       desc: 'Fast single target',
       blurb: 'Fast, accurate shots at the lead fog',
-      tip: 'Reliable all-rounder. Upgraded Harpoons pierce armor; Puffs shrug off half of each hit.',
+      tip: 'A dependable all-rounder. Level 3 Lance bolts pierce armor. Puffs take only 65% from plain Harpoon hits.',
       levels: [
         { dmg: 14, rate: 1.4, range: 2.6 },
         { dmg: 24, rate: 1.6, range: 2.6, cost: 60 },
@@ -173,9 +173,9 @@
     },
     mortar: {
       name: 'Mortar', cost: 100, water: false,
-      desc: 'Slow splash; fast Wisps graze it',
+      desc: 'Slow shells, big blast',
       blurb: 'Heavy blasts that hit every fog in a circle, cracking armor and Shellback shells',
-      tip: 'Best against crowds, Crawlers and Shellbacks. Fast Wisps slip out of the blast.',
+      tip: 'Best against crowds, Crawlers and Shellbacks. Wisps are too quick: they take only half damage from a blast.',
       levels: [
         { dmg: 35, rate: 0.45, range: 3.6, minRange: 1.0, splash: 1.1 },
         { dmg: 60, rate: 0.45, range: 3.6, minRange: 1.0, splash: 1.1, cost: 90 },
@@ -187,7 +187,7 @@
       name: 'Bell Buoy', cost: 85, water: true,
       desc: 'Pulses; reveals hidden',
       blurb: 'A water tower that pulses damage and reveals hidden Snuffers all by itself',
-      tip: 'Sits on shallow water beside the sea lane. The answer to Snuffers when the beam is busy.',
+      tip: 'Sits on shallow water beside the sea lane. The answer to Snuffers when your Burst is recharging.',
       levels: [
         { dmg: 30, pulse: 1.1, range: 1.8 },
         { dmg: 46, pulse: 1.1, range: 2.0, cost: 80 },
@@ -197,9 +197,9 @@
     },
     lamppost: {
       name: 'Lamp Post', cost: 70, place: 'land', support: true,
-      desc: 'No attack. Towers within 2 tiles fire faster, cannot be doused, and see hidden fog',
-      blurb: 'Does no damage, but every tower within 2 tiles fires up to 36% faster, cannot be doused, and hidden fog nearby is lit up',
-      tip: 'Pack towers around it. Lit neighbors reveal Snuffers and shrug off dousing.',
+      desc: 'No attack. Towers within 2 tiles fire faster, cannot be put out, and see hidden fog',
+      blurb: 'Does no damage, but every tower within 2 tiles fires 20% faster (more when upgraded), cannot be put out by Snuffers, and hidden fog nearby is lit up',
+      tip: 'Pack towers around it. Towers beside it reveal Snuffers and cannot be put out.',
       levels: [
         { range: 1.5, buff: 0.20 },
         { range: 1.5, buff: 0.28, cost: 60 },
@@ -222,8 +222,8 @@
     tidemill: {
       name: 'Tide Mill', cost: 60, place: 'sand', econ: true, maxPer: 2,
       desc: 'No attack. Pays shells after every wave',
-      blurb: 'Grinds out shells after every wave: towers now, or income later? Waterlogged mills pay 60%',
-      tip: 'Build early on sand away from the route. It pays 60% while flooded at high tide.',
+      blurb: 'Earns shells after every wave. Pays only 60% while flooded at high tide',
+      tip: 'Build it early, on sand away from the route. You can have two per night.',
       levels: [
         { range: 0, income: 30 },
         { range: 0, income: 45, cost: 55 },
@@ -235,7 +235,7 @@
       name: 'Kelp Snare', cost: 40, place: 'path',
       desc: 'Sits on the route and snares the bunch that steps in',
       blurb: 'The only tower built ON the route: it snares the first fog that steps on it and the bunch around it, holding them in your fire',
-      tip: 'Put it where many towers reach, near the end of the route. Snared fog takes 25% more damage. Shared route tiles work at both tides; giants are only slowed.',
+      tip: 'Put it where many towers reach, near the end of the route. Snared fog takes 25% more damage. Route tiles used by both tides work all night; giants are only slowed.',
       levels: [
         { range: 0.5, snare: 3.5, recharge: 2.5, area: 1.3 },
         { range: 0.5, snare: 4.0, recharge: 2.5, area: 1.3, cost: 45 },
@@ -265,20 +265,20 @@
     wisp: { name: 'Wisp', hp: 30, speed: 1.6, reward: 4, lives: 1, armor: 0, r: 0.3, size: 48, nimble: true,
       desc: 'Small, quick and fragile. Comes in swarms.', tip: 'Harpoons and Nets handle them. Mortar shells are too slow to hit them well.' },
     puff: { name: 'Puff', hp: 110, speed: 0.75, reward: 9, lives: 2, armor: 0, r: 0.36, size: 48, fluffy: true,
-      desc: 'Slow, tough and fluffy. Costs 2 lives if it gets through.', tip: 'Fluffy: plain Harpoon hits only do 65%. Use Nets, Mortars or the beam.' },
+      desc: 'Slow, tough and fluffy. Costs 2 lives if it gets through.', tip: 'Fluffy: plain Harpoon hits only do 65%. Use Nets, Mortars or a Burst.' },
     crawler: { name: 'Crawler', hp: 60, speed: 1.1, reward: 7, lives: 1, armor: 6, r: 0.32, size: 48,
-      desc: 'Armored. Each hit loses 6 damage.', tip: 'Mortars, Nets, the beam and Lv 3 Harpoons get through the armor.' },
+      desc: 'Armored. Each hit loses 6 damage.', tip: 'Mortars, Nets, the Burst and Lv 3 Harpoons get through the armor.' },
     snuffer: { name: 'Snuffer', hp: 45, speed: 1.3, reward: 8, lives: 1, armor: 0, r: 0.3, size: 48, hidden: true,
-      desc: 'Hides in the dark and snuffs out lamps. Towers cannot target it.', tip: 'Light it up: the beam, a Bell Buoy or a Lamp Post reveals it.' },
+      desc: 'Hides in the dark. Snuffs out a tower\'s lamp so it stops firing until relit. Towers cannot target it until it is lit.', tip: 'Light it up: a Burst, a Bell Buoy or a Lamp Post reveals it.' },
     drifter: { name: 'Drifter', hp: 80, speed: 1.0, reward: 6, lives: 1, armor: 0, r: 0.34, size: 48, splits: 2,
       desc: 'A medium fog that splits into 2 Wisps when it pops.', tip: 'Finish the Wisps with splash: Nets and Bell Buoys. A Mortar hit on a Drifter just makes more Wisps.' },
     shellback: { name: 'Shellback', hp: 80, speed: 0.85, reward: 10, lives: 2, armor: 0, r: 0.36, size: 48, shell: 60,
       desc: 'A shell soaks the first 60 damage and shrugs off slows while it holds.', tip: 'Mortars and Crab Pots crack shells at double. A Kelp Snare holds it still.' },
     fogwhale: { name: 'Fog Whale', hp: 1500, speed: 0.45, reward: 80, lives: 10, armor: 2, r: 0.8, size: 128, boss: true,
-      desc: 'A giant. Costs 10 lives if it reaches the village.', tip: 'Flash it again and again. Foghorns and Kelp only slow it; Nets help.' }
+      desc: 'A giant. Costs 10 lives if it reaches the village.', tip: 'Burst it again and again. Foghorns and Kelp only slow it; Nets help.' }
     ,
     oldfog: { name: 'The Old Fog', hp: 4100, speed: 0.4, reward: 150, lives: 20, armor: 3, r: 0.95, size: 150, boss: true,
-      desc: 'The fog that started it all. Three phases, and the tide turns mid-fight.', tip: 'Flash the beam to clear its fog banks. At half health the tide turns: move your towers with Haul.' }
+      desc: 'The fog that started it all. Three phases, and the tide turns mid-fight.', tip: 'Burst the fog banks to clear them. At half health the tide turns: move your towers with Haul.' }
   };
   var ENEMY_ORDER = ['wisp', 'puff', 'crawler', 'snuffer', 'drifter', 'shellback', 'fogwhale'];
 
@@ -445,11 +445,11 @@
     { kind: 'noBell' }, { kind: 'flawless' }, { kind: 'maxTowers', n: 10 }, { kind: 'noBell' }];
   NIGHTS.forEach(function (nt, i) { if (nt) nt.challenge = CHALLENGES[i]; });
   function challengeText(n) {
-    var c = NIGHTS[n] && NIGHTS[n].challenge, base = 'Win without losing a life or using Second Tide'; if (!c) return base;
+    var c = NIGHTS[n] && NIGHTS[n].challenge, base = 'Win without losing a life or using the Second Tide rewind'; if (!c) return base;
     switch (c.kind) {
-      case 'maxTowers': return base + ', with ' + c.n + ' towers built or fewer';
-      case 'noTower': return base + ', without building a ' + TOWER_DEFS[c.type].name;
-      case 'noBell': return base + ', without ringing the Storm Bell';
+      case 'maxTowers': return base + ', and build no more than ' + c.n + ' towers';
+      case 'noTower': return base + ', and never build a ' + TOWER_DEFS[c.type].name;
+      case 'noBell': return base + ', and never ring the Storm Bell';
     }
     return base;
   }
@@ -483,7 +483,7 @@
     { id: 'swift', name: 'Swift Fog', desc: 'Enemies 20% faster' },
     { id: 'lean', name: 'Lean Harvest', desc: 'Start with 75% shells' },
     { id: 'bounty', name: 'Bountiful Sea', desc: '+30% rewards, towers cost 20% more' },
-    { id: 'bright', name: 'Bright Beam', desc: 'Beam cools twice as fast' },
+    { id: 'bright', name: 'Quick Lamp', desc: 'Lantern Burst recharges twice as fast' },
     { id: 'heavy', name: 'Heavy Fog', desc: 'Enemies have 25% more HP' },
     { id: 'calm', name: 'Calm Night', desc: '+50% wave bonus' }
   ];
@@ -505,7 +505,7 @@
     { id: 'k_lens', name: 'Hot lens', cost: 50, desc: 'Burst hits 30% harder' },
     { id: 'k_bell', name: 'Light clapper', cost: 60, desc: 'Storm Bell recharges in 35 s' },
     { id: 'k_stun', name: 'Heavy bell', cost: 40, desc: 'Storm Bell stuns 3.5 s' },
-    { id: 'k_keeper', name: 'Steady hand', cost: 40, desc: 'Clockwork Keeper casts at 60% power' }
+    { id: 'k_keeper', name: 'Steady hand', cost: 40, desc: 'The Clockwork Keeper (Menu switch) bursts on its own at 60% power, not 40%' }
   ];
 
 
@@ -691,7 +691,7 @@
       nextId: 1, countdown: 0, countdownOn: false, countdownHold: false,
       beam: { want: false, on: false, auto: false, autoOn: true, angle: -Math.PI / 2, heat: 0, over: false },
       ab: { max: FLASH.charges + (meta.k_flash3 ? 1 : 0), bellCd: BELL.cooldown - (meta.k_bell ? 15 : 0) - (meta.chapelB ? 8 : 0), charges: FLASH.charges + (meta.k_flash3 ? 1 : 0), rech: 0, end: 0, power: 1, bell: 0, bellOK: nightDef && !nightDef.endless ? nightDef.n >= 5 : true, keeper: !!opts.keeper },
-      fl: { dur: FLASH.dur + (meta.k_burn ? 1 : 0), half: 4, dps: FLASH.dps * (meta.k_lens ? 1.3 : 1), r: SPOT.r + (meta.k_cone ? 0.3 : 0), lit: SPOT.lit + (meta.k_burn ? 2 : 0), dmg: SPOT.dmg * (meta.k_lens ? 1.3 : 1), recharge: FLASH.recharge - (meta.k_recharge ? 3 : 0) - (meta.lampA ? 1 : 0), stun: BELL.stun + (meta.k_stun ? 1 : 0) }, leakBy: {}, shifts: null, offer: null, fSeen: {}, offers: 0, freeTower: null, whet: 0, boost: {}, thickUntil: 0, attempt: opts.attempt || 0, haul: meta.netloftB ? 2 : 1, banks: [], rtScale: 1, dmgT: 0, dmgAb: 0, waveN: 0, waveK0: 0,
+      fl: { dur: FLASH.dur + (meta.k_burn ? 1 : 0), half: 4, dps: FLASH.dps * (meta.k_lens ? 1.3 : 1), r: SPOT.r + (meta.k_cone ? 0.3 : 0), lit: SPOT.lit + (meta.k_burn ? 2 : 0), dmg: SPOT.dmg * (meta.k_lens ? 1.3 : 1), recharge: (FLASH.recharge - (meta.k_recharge ? 3 : 0) - (meta.lampA ? 1 : 0)) * (rules.bright ? 0.5 : 1), stun: BELL.stun + (meta.k_stun ? 1 : 0) }, leakBy: {}, shifts: null, offer: null, fSeen: {}, offers: 0, freeTower: null, whet: 0, boost: {}, thickUntil: 0, attempt: opts.attempt || 0, haul: meta.netloftB ? 2 : 1, banks: [], rtScale: 1, dmgT: 0, dmgAb: 0, waveN: 0, waveK0: 0,
       waves: buildWaves(daily, nightDef), snaps: [], rewound: false, wavesCleared: 0,
       leaks: 0, kills: 0, lampLit: LAMPS.map(function () { return true; }),
       clearedFlags: [], noEvents: !!opts.noEvents, waveT: 0,
