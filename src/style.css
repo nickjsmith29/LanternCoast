@@ -138,6 +138,7 @@ body.dusk #stage::after{content:"";position:absolute;inset:0;pointer-events:none
 #pvd i.n{opacity:1;box-shadow:0 0 0 2px rgba(255,240,180,.9)}
 
 .btn small{display:block;margin-top:2px;font:700 11px/1 Nunito,sans-serif;opacity:.8}
+.btn#o-see{flex-direction:column;gap:0}
 .btn.storm{background:linear-gradient(#5a6fb0,#35417a)}
 .btn.storm[disabled]{background:linear-gradient(#2b3858,#202b46)}
 .rule.storm{border-color:#8fa8ff;background:rgba(120,150,255,.18);color:#d3deff}
@@ -359,7 +360,7 @@ html,body{width:100%}
   .modal.res:has(.addhome) .stats{padding-top:4px;padding-bottom:4px;gap:3px 8px}
   .modal.res:has(.addhome) .dly,.modal.res .addhome{margin-top:4px}
   .modal.res .rr .btn{margin:0;min-height:44px}
-  .modal.res .rr #o-next,.modal.res .rr>#o-again{min-height:52px;font-size:18px}
+  .modal.res .rr #o-next,.modal.res .rr #o-see,.modal.res .rr>#o-again{min-height:52px;font-size:18px}
   .modal.res .rr .row2 .btn{font-size:14.5px;padding:5px 4px;white-space:nowrap}
   .modal.res .addhome,.reveal .addhome{padding:6px 10px}.modal.res .addhome b,.reveal .addhome b{display:inline;margin-right:5px}
   /* village: perks side by side */
@@ -587,7 +588,7 @@ html,body{width:100%}
   .modal.res{padding-top:8px;padding-bottom:10px}
   .modal.res .rr{gap:7px}
   .modal.res .rr .btn,.modal.res .rr #o-storm{min-height:40px}
-  .modal.res .rr #o-next,.modal.res .rr>#o-again{min-height:46px}
+  .modal.res .rr #o-next,.modal.res .rr #o-see,.modal.res .rr>#o-again{min-height:46px}
   .modal.res:has(.addhome) h2{font-size:19px}.modal.res:has(.addhome) .stars{margin:0 0 2px}.modal.res:has(.addhome) .stars svg{width:22px;height:22px}
   .reveal{gap:6px;padding:8px 14px 10px}
   .rv-head{padding-bottom:4px}.reveal .stars.sm svg{width:24px;height:24px}
@@ -847,7 +848,23 @@ body.boss #pv *,body.tpo #pv *{pointer-events:none}
 #ns-card .rw.got{color:var(--warm)}
 #ns-card .rw img{width:20px;height:20px;object-fit:contain}
 #ns-card .rw .pearl{width:14px;height:14px}
-#ns-card .rw .q{width:18px;height:18px;border-radius:6px;background:rgba(5,10,30,.6);border:1px solid #3b5aa0;font:700 12px/18px Fredoka,sans-serif;font-style:normal;text-align:center;color:#cfd9ff}
+/* an unwon reward: its own shape in deep navy, rimmed in brass */
+.sil{display:block;flex:0 0 auto;width:30px;height:30px;filter:drop-shadow(1px 0 0 #ffd98a) drop-shadow(-1px 0 0 #ffd98a) drop-shadow(0 1px 0 #ffd98a) drop-shadow(0 -1px 0 #ffd98a) drop-shadow(0 0 4px rgba(255,205,110,.55))}
+.sil i{display:block;width:100%;height:100%;background:linear-gradient(160deg,#27386e,#0b1230 70%);-webkit-mask:center/contain no-repeat;mask:center/contain no-repeat}
+.sil.shellful{filter:drop-shadow(0 0 4px rgba(255,205,110,.55))}.sil.shellful img{display:block;width:100%;height:100%}
+#ns-card .rw .sil.shellful{width:34px;height:34px}#ns-card .rw .sil.shellful img{width:100%;height:100%}
+#ns-card .rw .sil{margin:0 3px 0 1px}
+.ns .nc .tz{position:absolute;right:-13px;bottom:-9px;width:26px;height:26px;box-sizing:border-box;padding:3.5px;border-radius:50%;background:radial-gradient(circle at 50% 40%,#8ea2da,#465a97);border:2px solid #0A1226;box-shadow:0 0 0 1.5px var(--brass),0 3px 6px rgba(0,0,0,.6);pointer-events:none}
+.ns .nc .tz.l{right:auto;left:-13px}
+.ns .nc .tz .sil{width:100%;height:100%;filter:drop-shadow(0 0 1px #ffe7a3)}
+/* the Old Fog out on the water: a big soft shape in his own bank of mist */
+.ns-oldfog{position:absolute;pointer-events:none}
+.ns-oldfog .of-drift{position:absolute;inset:0;animation:ofdrift 9s ease-in-out infinite}
+.ns-oldfog img{position:absolute;left:14%;top:0;width:72%;height:100%;object-fit:contain;filter:drop-shadow(0 0 9px rgba(190,205,255,.75))}
+.ns-oldfog .of-mist{position:absolute;left:-12%;right:-12%;top:8%;bottom:2%;border-radius:50%;background:radial-gradient(ellipse at 50% 55%,rgba(190,203,245,.6),rgba(160,176,230,.3) 45%,rgba(150,166,220,0) 70%)}
+.ns-oldfog .of-mist.low{left:-4%;right:-20%;top:56%;bottom:-16%;background:radial-gradient(ellipse at 50% 50%,rgba(208,219,250,.72),rgba(180,194,238,.35) 45%,rgba(160,176,230,0) 70%);animation:ofmist 7s ease-in-out infinite}
+@keyframes ofdrift{0%,100%{transform:translate(-3px,0)}50%{transform:translate(4px,-4px)}}
+@keyframes ofmist{0%,100%{transform:translateX(-6%)}50%{transform:translateX(5%)}}
 #ns-card .cd-go{flex:0 0 78px;display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:6px}
 #ns-play{flex:0 1 58px;min-height:46px;border-radius:15px;border:2.5px solid #0A1226;background:linear-gradient(#ffe7a8,#f1a93e);box-shadow:inset 0 0 0 1.5px #fff1c8,0 3px 0 #8a5416;font:700 21px/1 Fredoka,sans-serif;color:#3a2306}
 #ns-play:active{transform:translateY(2px)}
@@ -876,7 +893,7 @@ body.boss #pv *,body.tpo #pv *{pointer-events:none}
 .ns-arrow.prev{transform-origin:left center}.ns-arrow.nxt{transform-origin:right center}
 @keyframes nsglow{0%,100%{box-shadow:inset 0 0 0 2px #fff6d2,0 0 0 2px var(--brass),0 0 12px 4px rgba(255,190,80,.6)}50%{box-shadow:inset 0 0 0 2px #fff6d2,0 0 0 4px var(--brass),0 0 28px 12px rgba(255,200,90,.85)}}
 @keyframes nsbob{50%{transform:translateY(-4px)}}
-@media (prefers-reduced-motion:reduce){.ns .nc .node,.ns .nc .pip,.ns-arrow.home{animation:none!important}.ns-coast{transition:none;transform:none!important}}
+@media (prefers-reduced-motion:reduce){.ns-oldfog .of-drift,.ns-oldfog .of-mist.low{animation:none!important}.ns .nc .node,.ns .nc .pip,.ns-arrow.home{animation:none!important}.ns-coast{transition:none;transform:none!important}}
 
 /* ===== Review fixes ===== */
 /* night map card: the wave count beside the title, small print a size up, and the paused run's two buttons */
@@ -911,3 +928,26 @@ body.boss #pv *,body.tpo #pv *{pointer-events:none}
   body.bigon #bubble{margin-top:0}
 }
 @media (max-width:760px){#ns-card .cd-go.held #ns-play{font-size:14.5px;padding:0 4px}}
+
+/* the map scene after a first win (src/mapscene.js) */
+.ns.mx .ns-coast,.ns.mx .nc,.ns.mx .node,.ns.mx .ms svg,.ns.mx .pip,.ns.mx .chip,.ns.mx #ns-card,.ns.mx .ns-bar,.ns.mx .ns-arrow{transition:none}
+.mx-layer{position:absolute;inset:0;pointer-events:none}
+.mx-layer>*{position:absolute;left:0;top:0;z-index:0;pointer-events:none}
+.mx-layer>.mx-art{width:100%;height:100%}
+.mx-layer.over>*{z-index:1;transform-origin:50% 50%;will-change:transform,opacity}
+.mx-layer.over>.mx-beam{transform-origin:0 50%}
+.mx-layer.over>.mx-beam.core{mix-blend-mode:screen}
+.mx-layer.over>.mx-art{width:100%;height:100%}
+.mx-bank>canvas{position:absolute;left:0;top:0}
+.ns .nc.mx-unlit .node{background:var(--enamel);box-shadow:inset 0 0 0 2px var(--brass),0 0 14px 4px rgba(255,190,80,.45),0 4px 8px rgba(0,0,0,.5);animation:none}
+.ns .nc.next.mx-unlit b{color:#fff1c8}
+.mx-flash{position:absolute;left:-9px;top:-9px;right:-9px;bottom:-9px;border-radius:50%;background:radial-gradient(circle,#fff 0 34%,rgba(255,236,170,.95) 50%,rgba(255,196,90,0) 72%);opacity:0;pointer-events:none;z-index:1}
+.ns .nc b{position:relative;z-index:2}
+.ns .nc .mx-lk{position:absolute;right:-6px;bottom:-5px;width:16px;height:16px;z-index:3}
+.ns.mx .nc .pip{z-index:4}
+.mx-standin{position:absolute;z-index:1;width:90px;height:72px;margin:-36px 0 0 -45px;pointer-events:none}
+.mx-standin img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 4px 3px rgba(0,0,0,.6))}
+.mx-ch{display:inline-block}
+.mx-catch{position:absolute;inset:0;z-index:20}
+.ns.mx-fade{animation:mxfade .4s ease-out}
+@keyframes mxfade{from{opacity:0}}

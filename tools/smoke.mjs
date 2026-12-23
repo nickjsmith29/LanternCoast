@@ -203,9 +203,11 @@ check(await page.evaluate(() => LCS.data.campaign.won[3] >= 1), 'night win is sa
 await shot(page, '14-reveal-card');
 await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3, 3: 3 }; LCUI.startRun('night', 4); const G = App.G; var check0 = G.ab.bellOK; G.wavesCleared = 7; G.wave = 7; G.lives = 18; G.phase = 'victory'; LCUI.showResults(); window.__bellN4 = check0; });
 await sleep(700); await page.evaluate(() => document.getElementById('o-next').click()); await sleep(500);
-check(await page.evaluate(() => !window.__bellN4 && !!document.querySelector('#overlay .reveal') && /Storm Bell/.test(document.querySelector('.reveal').innerText) && /Play Night 5/.test(document.querySelector('.reveal').innerText)), 'Night 4 has no Storm Bell, and winning it reveals the Storm Bell');
+check(await page.evaluate(() => !window.__bellN4 && !!document.querySelector('#overlay .reveal') && /Storm Bell/.test(document.querySelector('.reveal').innerText) && /On to Night 5/.test(document.querySelector('.reveal').innerText)), 'Night 4 has no Storm Bell, and winning it reveals the Storm Bell');
 await page.evaluate(() => { document.getElementById('rv-go').click(); }); await sleep(400);
-check(await page.evaluate(() => App.G.night === 5 && App.G.ab.bellOK), 'Play Night 5 starts night 5 with the Storm Bell');
+check(await page.evaluate(() => !!LCUI.mapScene.active && !!document.querySelector('#overlay .ns') && /^Night 5:/.test(document.querySelector('#ns-card b').textContent)), 'On to Night 5 opens the map and plays the scene, with Night 5 selected');
+await page.evaluate(() => { LCUI.mapScene.skip(); document.getElementById('ns-play').click(); }); await sleep(400);
+check(await page.evaluate(() => App.G.night === 5 && App.G.ab.bellOK), 'Play then starts night 5 with the Storm Bell');
 // a tower reveal
 await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3, 3: 3, 4: 3 }; LCUI.startRun('night', 5); const G = App.G; G.wavesCleared = 7; G.wave = 7; G.lives = 20; G.phase = 'victory'; LCUI.showResults(); });
 await sleep(900); await page.evaluate(() => document.getElementById('o-next').click()); await sleep(500); await shot(page, '14b-reveal-bell');
@@ -549,7 +551,7 @@ check(errors.length === 0, 'no console/page errors' + (errors.length ? ': ' + er
       return new Promise((res) => setTimeout(() => {
         const go = () => document.getElementById('rv-go') || document.getElementById('o-next');
         const b1 = document.getElementById('o-next'); if (b1) b1.click();
-        setTimeout(() => { const b = document.getElementById('rv-go') || document.getElementById('o-next'); if (b) b.click(); setTimeout(() => { const lo = document.getElementById('lo-go'); if (lo) lo.click(); setTimeout(() => res(App.G.night), 150); }, 150); }, 200);
+        setTimeout(() => { const b = document.getElementById('rv-go') || document.getElementById('o-next'); if (b) b.click(); if (document.querySelector('#overlay .ns')) { LCUI.mapScene.skip(); document.getElementById('ns-play').click(); } setTimeout(() => { const lo = document.getElementById('lo-go'); if (lo) lo.click(); setTimeout(() => res(App.G.night), 150); }, 150); }, 200);
       }, 250));
     }, n);
     if (next !== n + 1) wrong.push(n + '->' + next);
@@ -714,6 +716,96 @@ await page.evaluate(() => { LCUI.startRun('night', 1); });
     return bad.slice(0, 5);
   });
   check(r.length === 0, 'Slack water never adds a tide turn and holds the current tide ' + r.join(' '));
+}
+
+// ---- the map scene: once after a first campaign win, one tap skips it, and it leaves the plain map behind
+{
+  await page.evaluate(() => { LCUI.closeOverlay(); LCS.data.seen = { tidehint: true, homeTip: true }; LCS.data.stormWon = {}; });
+  const win = (n, opts) => page.evaluate(([n, o]) => {
+    LCS.data.campaign.won = Object.fromEntries(Array.from({ length: o.replay ? n : n - 1 }, (_, i) => [i + 1, 3])); LCS.data.loadout = null;
+    LCUI.startRun(o.mode || 'night', n); const G = App.G; G.wavesCleared = G.total || 5; G.wave = G.total || 5; G.lives = o.lose ? 0 : 18; G.phase = o.lose ? 'defeat' : 'victory'; LCUI.showResults();
+  }, [n, opts || {}]);
+  const press = (id) => page.evaluate((id) => document.getElementById(id).click(), id);
+  const playing = () => page.evaluate(() => LCUI.mapScene.active);
+  // the map as it stands: its markup (the painted canvases apart) and the pixels of the coast on screen
+  const snap = () => page.evaluate(() => { const el = document.querySelector('#overlay .ns').cloneNode(true); el.querySelectorAll('canvas').forEach((c) => c.remove()); return [el.outerHTML, document.querySelector('.ns-coast.on canvas.ns-art').toDataURL()]; });
+  const same = async () => { const a = await snap(); await page.evaluate(() => LCUI.showNights()); const b = await snap(); return !(await playing()) && a[0] === b[0] && a[1] === b[1]; };
+  const toMap = async () => { await press('o-next'); await sleep(250); await press('rv-go'); };
+  const tapAt = async (x, y) => { if (W < 1000) await page.touchscreen.tap(x, y); else await page.mouse.click(x, y); };
+
+  await win(4); await toMap();
+  check(await playing() && await page.evaluate(() => document.querySelector('.ns-top .boats').textContent === '3 of 28 boats are home' && LCUI.mapScene.duration === 3200), 'the scene opens on the old boat count');
+  await page.waitForFunction(() => !LCUI.mapScene.active, null, { timeout: 9000 }); await sleep(500);
+  check(await page.evaluate(() => !document.querySelector('.mx-layer, .mx-catch, .mx-flash, .ns.mx') && document.querySelector('.ns-top .boats').textContent === '4 of 28 boats are home'), 'it plays to the end and clears itself away');
+  check(await same(), 'the played scene ends in the same map as opening it plainly, and does not play a second time');
+
+  // the second tap of a double tap on the button that opens the map must not skip the scene
+  await win(4); await press('o-next'); await sleep(250);
+  const go = await page.locator('#rv-go').boundingBox(), at = [go.x + go.width / 2, go.y + go.height / 2];
+  await tapAt(...at); await sleep(200); await tapAt(...at); await sleep(150);
+  check(await playing(), 'a double tap on "On to Night 5" does not skip the scene');
+  await page.evaluate(() => LCUI.mapScene.skip()); await sleep(500);
+
+  await win(4); await press('o-nights'); await sleep(900);
+  check(await playing(), '"All nights" on the results plays it too');
+  const spot = await page.evaluate(() => { const r = document.querySelector('#ns-card').getBoundingClientRect(); return { x: innerWidth - 70, y: innerHeight - 40, w: r.width }; });
+  await page.evaluate(() => { window.__g = App.G; });
+  await tapAt(spot.x, spot.y); await sleep(500);
+  check(!(await playing()) && await page.evaluate(() => App.G === window.__g && !!document.querySelector('#overlay .ns') && !document.querySelector('.mx-catch')), 'one tap skips to the finished map without pressing what is underneath');
+  check(await same(), 'a skipped scene ends in the same map as opening it plainly');
+  await press('ns-play'); await sleep(300);
+  check(await page.evaluate(() => App.G.night === 5 && !App.ui.overlayOpen), 'Play then starts the next night');
+
+  for (const [n, o, what] of [[4, { replay: true }, 'a replay'], [4, { lose: true }, 'a loss'], [12, { mode: 'storm', replay: true }, 'a Storm win'], [4, { mode: 'daily' }, 'the Daily Tide'], [4, { mode: 'weekly' }, 'the Weekly Tide'], [4, { mode: 'endless', lose: true }, 'Endless']]) {
+    await win(n, o); await press('o-nights'); await sleep(100);
+    check(!(await playing()), what + ' does not play the scene');
+  }
+  // a waiting scene stays in the save until the map has shown it: other runs and a reload keep it
+  const waiting = () => page.evaluate(() => JSON.parse(localStorage.getItem('lantern-coast-v1')).pendingScene || 0);
+  await win(4); await press('o-again'); await sleep(200);
+  await page.evaluate(() => { LCUI.startRun('daily'); LCUI.startRun('storm', 12); });
+  check(await waiting() === 4, 'Play again, the Daily Tide and Storm Tide keep a scene that is waiting');
+  await page.reload(); await page.waitForFunction(() => window.App && window.App.G, null, { timeout: 15000 }); await wrapLoadout(); await sleep(500);
+  check(await playing() && await waiting() === 0, 'after a reload the map plays it, once');
+  await page.evaluate(() => LCUI.mapScene.skip()); await sleep(500);
+  await win(4); await press('o-again'); await sleep(100);
+  await page.evaluate(() => { LCS.data.campaign.won[5] = 0; LCUI.startRun('night', 5); const G = App.G; G.wavesCleared = G.total; G.wave = G.total; G.lives = 18; G.phase = 'victory'; LCUI.showResults(); });
+  check(await waiting() === 5, 'a newer first win replaces it');
+  await page.evaluate(() => { const c = LCS.exportCode(); delete LCS.data.pendingScene; LCS.importCode(c); });
+  check(await waiting() === 5, 'a save code carries it');
+  await win(4); await page.evaluate(() => { LCUI.showNights(() => LCUI.closeOverlay()); });
+  check(!(await playing()), 'the map opened from the pause menu never plays it');
+
+  await win(12); await toMap();
+  check(await playing() && await page.evaluate(() => LCUI.mapScene.kind === 'cross' && LCUI.mapScene.duration > 5500), 'Night 12 plays the crossing');
+  await page.evaluate(() => { for (let t = 0; t <= 6300; t += 150) LCUI.mapScene.seek(t); LCUI.mapScene.seek(1000); LCUI.mapScene.seek(4600); LCUI.mapScene.skip(); }); await sleep(500);
+  check(await page.evaluate(() => document.getElementById('ns-name').textContent === 'Kelp Cove' && document.querySelector('.ns-coast.on').dataset.c === '1' && /^Night 13:/.test(document.querySelector('#ns-card b').textContent) && !!document.querySelector('.nc.next[data-n="13"] .pip') && !document.querySelector('.ns-oldfog.mx-standin')), 'it crosses to Kelp Cove with Night 13 ready');
+  check(await same(), 'the crossing ends in the same map as opening it plainly');
+
+  await win(28);
+  check(await page.evaluate(() => /^See the coast/.test(document.getElementById('o-see').textContent) && document.getElementById('o-again').classList.contains('alt')), 'the last night\'s results lead to the map, with Play again second');
+  await press('o-see'); await sleep(100);
+  check(await page.evaluate(() => !!document.querySelector('#overlay .ns-top').closest('[inert]') || document.querySelector('#overlay .ns-top').hasAttribute('inert')), 'the map is inert while the scene plays');
+  check(await playing() && await page.evaluate(() => LCUI.mapScene.kind === 'finale'), 'Night 28 plays the homecoming');
+  await page.evaluate(() => { for (let t = 0; t <= 5200; t += 200) LCUI.mapScene.seek(t); LCUI.mapScene.play(); });
+  await page.waitForFunction(() => !LCUI.mapScene.active, null, { timeout: 12000 }); await sleep(500);
+  check(await page.evaluate(() => document.querySelector('.ns-top .boats').textContent === '28 of 28 boats are home' && document.querySelector('#ns-card .nsb').textContent === LCStory.ALL_HOME), 'it ends with every boat home and a card that fits');
+  check(await same(), 'the homecoming ends in the same map as opening it plainly');
+
+  await win(4); await press('o-nights'); await sleep(300);
+  await page.setViewportSize({ width: W - 60, height: H }); await sleep(500);
+  check(!(await playing()) && await page.evaluate(() => !!document.querySelector('#overlay .ns') && !document.querySelector('.mx-layer, .mx-catch, .ns.mx')), 'resizing mid-scene ends it cleanly');
+  await page.setViewportSize({ width: W, height: H }); await sleep(500);
+
+  await win(4);
+  await page.evaluate(() => { delete LCS.data.campaign.won[2]; }); await press('o-next'); await sleep(250);
+  check(await page.evaluate(() => document.getElementById('rv-go').textContent === 'On to Night 2'), 'with a gap in the save the unlock button names the real next night');
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await win(4); await press('o-nights'); await sleep(700);
+  check(!(await playing()) && await page.evaluate(() => !document.querySelector('.mx-layer, .mx-catch, .ns.mx-fade') && /^Night 5:/.test(document.querySelector('#ns-card b').textContent)), 'with reduced motion there is no scene, only the finished map');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.evaluate(() => LCUI.closeOverlay());
 }
 
 // ---- portraits: Pip on a first win, the villager on their unlock card

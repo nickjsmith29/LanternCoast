@@ -179,7 +179,10 @@
       }
     })();
 
+    // a layer is painted in stages, so a still painting can be spread over several idle moments
     function buildLayer(tide) {
+      var stages = [], result = null;
+      var HW, gEdge, sEdge, gPoly, sPoly, allPoly, cline, sline, tone, deck = null;
       var K = tide === 'high' ? Kh : Kl, kind = K.kind;
       var base = mkc(BW * dpr, BH * dpr), g = base.getContext('2d');
       g.scale(dpr, dpr);
@@ -204,6 +207,7 @@
       var roadLoops = outlines(env, laneCell, 0.022, 2, seed + 37), roadPath = toPath(roadLoops);
       var waterPath = new Path2D(); waterPath.rect(-60, -60, BW + 120, BH + 120); waterPath.addPath(landPath);
 
+      stages.push(function () {
       // ----- water: depth field upscaled smoothly -----
       var dm = mkc(COLS, ROWS), dg = dm.getContext('2d'), id = dg.createImageData(COLS, ROWS);
       for (r = 0; r < ROWS; r++) for (c = 0; c < COLS; c++) {
@@ -258,23 +262,32 @@
           }
         }
       }
+      return base;
+      });
+      stages.push(function () {
       // shallow shelf glow + contact shadow on the water side
       g.save(); g.clip(waterPath, 'evenodd'); g.lineJoin = 'round';
       [[1.1, 0.07], [0.7, 0.09], [0.4, 0.1]].forEach(function (w) { g.strokeStyle = 'rgba(150,230,225,' + w[1] + ')'; g.lineWidth = T * w[0]; g.stroke(landPath); });
       g.restore();
+      return base;
+      });
+      stages.push(function () {
       g.save(); g.clip(waterPath, 'evenodd');
       g.shadowColor = 'rgba(4,10,34,0.6)'; g.shadowBlur = T * 0.34 * dpr; g.shadowOffsetY = T * 0.05 * dpr;
       g.fillStyle = '#04102a'; g.fill(landPath);
       g.restore();
 
+      return base;
+      });
+      stages.push(function () {
       // ----- land -----
       g.save(); g.clip(landPath);
       var lgr = g.createLinearGradient(0, Y0, 0, Y0 + H0 * 0.5);
       lgr.addColorStop(0, rgba(pal.landHi, 1)); lgr.addColorStop(1, rgba(pal.land, 1));
       g.fillStyle = rgba(pal.land, 1); g.fillRect(-10, -10, BW + 20, BH + 20);
       g.globalAlpha = 0.5; g.fillStyle = lgr; g.fillRect(-10, -10, BW + 20, Y0 + H0 * 0.5 + 10); g.globalAlpha = 1;
-      function tone(pred, cols, nb) {
-        for (var rr = 0; rr < ROWS; rr++) for (var cc = 0; cc < COLS; cc++) {
+      tone = function (pred, cols, nb, from, to) {
+        for (var rr = from || 0; rr < (to || ROWS); rr++) for (var cc = 0; cc < COLS; cc++) {
           if (!pred(cc, rr)) continue;
           for (var q = 0; q < nb; q++) {
             var bx = (cc + rg()) * T, by = (rr + rg()) * T, br = T * (0.6 + rg() * 0.8), col = cols[(rg() * cols.length) | 0], a = 0.07 + rg() * 0.08;
@@ -283,7 +296,7 @@
             g.fillStyle = gg; g.fillRect(bx - br, by - br, br * 2, br * 2);
           }
         }
-      }
+      };
       var sandy = function (c, r) { var k = kd(c, r); return k === 'S' || k === 'I'; };
       tone(sandy, [pal.landHi, pal.landLo, pal.landLo, pal.landHi], 3);
       // sand ripples / specks
@@ -299,10 +312,20 @@
           }
         }
       }
+      g.restore();
+      return base;
+      });
+      stages.push(function () {
+      g.save(); g.clip(landPath);
       // wet band hugging the shore (land side)
       g.lineJoin = 'round';
       softStroke(g, landPath, T * 0.4, T * 0.34, rgba(pal.wet, 0.3), BW, dpr);
       softStroke(g, landPath, T * 0.1, T * 0.12, rgba(pal.wet, 0.28), BW, dpr);
+      g.restore();
+      return base;
+      });
+      stages.push(function () {
+      g.save(); g.clip(landPath);
       if (ice) {
         // glassy ice sheet: cool gradient, long soft reflections, frozen cracks, snow drifts along the shore
         var ig = g.createLinearGradient(0, Y0 + H0 * 0.1, BW, Y0 + H0 * 0.55);
@@ -352,15 +375,39 @@
       }
       g.restore();
 
+      return base;
+      });
+      stages.push(function () {
       // ----- grass region -----
       g.save(); g.clip(landPath);
       // soft shadow cast on the sand by the grass lip
       g.save(); g.shadowColor = 'rgba(30,24,10,0.45)'; g.shadowBlur = T * 0.2 * dpr; g.shadowOffsetY = T * 0.04 * dpr; g.fillStyle = rgba(pal.grassLo, 1); g.fill(grassPath); g.restore();
+      g.restore();
+      return base;
+      });
+      stages.push(function () {
+      g.save(); g.clip(landPath);
       g.save(); g.clip(grassPath);
       var ggr = g.createLinearGradient(0, Y0, 0, Y0 + H0);
       ggr.addColorStop(0, rgba(pal.grass, 1)); ggr.addColorStop(1, rgba(mix(pal.grass, pal.grassLo, 0.45), 1));
       g.fillStyle = ggr; g.fillRect(-10, -10, BW + 20, BH + 20);
-      tone(function (c, r) { return isGrass(c, r); }, [pal.grassHi, pal.grassLo, pal.grassLo, pal.grassHi, pal.grass], 4);
+      g.restore(); g.restore();
+      return base;
+      });
+      stages.push(function () {
+      g.save(); g.clip(landPath); g.save(); g.clip(grassPath);
+      tone(isGrass, [pal.grassHi, pal.grassLo, pal.grassLo, pal.grassHi, pal.grass], 4, 0, ROWS >> 1);
+      g.restore(); g.restore();
+      return base;
+      });
+      stages.push(function () {
+      g.save(); g.clip(landPath); g.save(); g.clip(grassPath);
+      tone(isGrass, [pal.grassHi, pal.grassLo, pal.grassLo, pal.grassHi, pal.grass], 4, ROWS >> 1, ROWS);
+      g.restore(); g.restore();
+      return base;
+      });
+      stages.push(function () {
+      g.save(); g.clip(landPath); g.save(); g.clip(grassPath);
       var gr2 = mulberry(seed ^ 0x77aa);
       for (i = 0; i < Math.round(26 * area); i++) {
         var px1 = gr2() * BW, py1 = Y0 + H0 * 0.35 + gr2() * (BH - Y0 - H0 * 0.35), pr1 = T * (1.1 + gr2() * 1.5), light = gr2() < 0.5, ec = light ? pal.grassHi : pal.grassLo;
@@ -375,6 +422,9 @@
       g.restore();
       g.restore();
 
+      return base;
+      });
+      stages.push(function () {
       // grass tufts sprouting over the sand edge
       g.save(); g.clip(landPath);
       grassLoops.forEach(function (pts) {
@@ -395,6 +445,9 @@
       [[0.5, 0.12], [0.26, 0.2], [0.1, 0.28]].forEach(function (w) { g.strokeStyle = rgba(pal.wetG, w[1]); g.lineWidth = T * w[0]; g.stroke(landPath); });
       g.restore();
 
+      return base;
+      });
+      stages.push(function () {
       // ----- decorations (low contrast) -----
       for (r = 0; r < ROWS; r++) for (c = 0; c < COLS; c++) {
         var ck = kd(c, r), bk = baseKind(c, r), sunk = (ck === 'W') && (LC.MAP[r].charAt(c) === 'S' || LC.MAP[r].charAt(c) === 'I');
@@ -450,8 +503,11 @@
         }
       }
 
+      return base;
+      });
+      stages.push(function () {
       // ----- lanes: a winding cobbled storybook path along the route centrelines -----
-      var HW = T * 0.36, gEdge = new Path2D(), sEdge = new Path2D(), gPoly = new Path2D(), sPoly = new Path2D(), allPoly = new Path2D(), cline = new Path2D(), sline = new Path2D();
+      HW = T * 0.36; gEdge = new Path2D(); sEdge = new Path2D(); gPoly = new Path2D(); sPoly = new Path2D(); allPoly = new Path2D(); cline = new Path2D(); sline = new Path2D();
       ['low', 'high'].forEach(function (rn, ri) {
         var sm = RS[rn], ty = [], i, j;
         for (i = 0; i < sm.length; i++) {
@@ -473,16 +529,31 @@
       g.save(); g.clip(landPath);
       softStroke(g, cline, T * 1.0, T * 0.6, rgba(pal.earth, 0.3), BW, dpr);
       g.restore();
+      return base;
+      });
+      stages.push(function () {
       // shadow under the path
       g.save(); g.clip(landPath);
       g.shadowColor = 'rgba(4,8,24,0.55)'; g.shadowBlur = T * 0.16 * dpr; g.shadowOffsetY = T * 0.05 * dpr;
       g.fillStyle = '#2c3052'; g.fill(allPoly);
       g.restore();
+      return base;
+      });
+      stages.push(function () {
       // cobbles on grass
       g.save(); g.clip(landPath); g.clip(gPoly);
       g.fillStyle = rgba(pal.mortar, 1); g.fillRect(-10, -10, BW + 20, BH + 20);
-      for (r = -1; r <= ROWS; r++) for (c = -1; c <= COLS; c++) {
-        if (!laneCell(c, r)) continue;
+      g.restore();
+      return base;
+      });
+      var PARTS = 8; // the stones a few cells at a time: much the slowest of the painting
+      Array.apply(null, Array(PARTS)).forEach(function (_, part) {
+      stages.push(function () {
+      var lane = [], n;
+      for (r = -1; r <= ROWS; r++) for (c = -1; c <= COLS; c++) if (laneCell(c, r)) lane.push([c, r]);
+      g.save(); g.clip(landPath); g.clip(gPoly);
+      for (n = Math.round(lane.length * part / PARTS); n < Math.round(lane.length * (part + 1) / PARTS); n++) {
+        c = lane[n][0]; r = lane[n][1];
         var sr = mulberry((hash3(seed + 77, c - X, r - Y) * 4294967296) | 0), sz = T / 3.9, ix, iy;
         for (iy = -1; iy < 6; iy++) for (ix = -1; ix < 6; ix++) {
           var sx = c * T + (ix + 0.5 + (sr() - 0.5) * 0.7) * sz, sy = r * T + (iy + 0.5 + (sr() - 0.5) * 0.7) * sz;
@@ -490,6 +561,12 @@
           stone(g, sx, sy, rr3, sr, pal.stones);
         }
       }
+      g.restore();
+      return base;
+      });
+      });
+      stages.push(function () {
+      g.save(); g.clip(landPath); g.clip(gPoly);
       // patchy tone across the stones
       for (r = 0; r < ROWS; r++) for (c = 0; c < COLS; c++) {
         if (!laneCell(c, r)) continue;
@@ -499,6 +576,9 @@
         g.fillStyle = rgr; g.fillRect(bx2 - rr2, by2 - rr2, rr2 * 2, rr2 * 2);
       }
       g.restore();
+      return base;
+      });
+      stages.push(function () {
       // packed sand / snow trail where the low lane crosses the beach
       g.save(); g.clip(landPath); g.lineJoin = 'round'; // soft shadow spilling onto the dry sand around the trail
       [[0.8, 0.05], [0.66, 0.06], [0.52, 0.07], [0.4, 0.08], [0.28, 0.09], [0.18, 0.1]].forEach(function (w) { g.strokeStyle = rgba(pal.trailLo, w[1]); g.lineWidth = T * w[0]; g.stroke(sEdge); });
@@ -540,6 +620,9 @@
         for (i = 0; i < 4; i++) stone(g, (c + 0.1 + pr() * 0.8) * T, (r + 0.1 + pr() * 0.8) * T, T * (0.03 + pr() * 0.03), pr, pal.pebbles);
       }
       g.restore();
+      return base;
+      });
+      stages.push(function () {
       // worn rim: inner shade, lighter curb, and ground creeping over the edge
       g.save(); g.clip(landPath); g.clip(allPoly); g.lineJoin = 'round';
       g.save(); g.clip(gPoly);
@@ -560,6 +643,9 @@
       g.save(); g.clip(sPoly); g.strokeStyle = rgba(pal.landHi, 0.6); g.lineWidth = T * 0.1; g.stroke(sEdge); g.restore();
       g.setLineDash([]);
       g.restore();
+      return base;
+      });
+      stages.push(function () {
       // where the sand track meets the cobbles: sand dust drifts over the first stones, stones and mortar creep onto the sand
       g.save(); g.clip(landPath); g.clip(allPoly);
       ['low', 'high'].forEach(function (rn) {
@@ -606,6 +692,9 @@
       g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = T * 0.04; g.stroke(landPath);
       g.restore();
 
+      return base;
+      });
+      stages.push(function () {
       // ----- rocks and docks on top, with contact shadows -----
       var dockCells = [];
       for (r = 0; r < ROWS; r++) for (c = 0; c < COLS; c++) {
@@ -623,7 +712,7 @@
         } else if (K.dock[ii]) dockCells.push([c, r]);
       }
       // on their own layer, so they stand above the breathing foam
-      var deck = null;
+      deck = null;
       if (dockCells.length) {
         var xs = dockCells.map(function (q) { return q[0]; }), ys = dockCells.map(function (q) { return q[1]; });
         var dx0 = (Math.min.apply(null, xs) - 1) * T, dy0 = (Math.min.apply(null, ys) - 1) * T, dw = (Math.max.apply(null, xs) + 2) * T - dx0, dh = (Math.max.apply(null, ys) + 2) * T - dy0;
@@ -632,6 +721,9 @@
         drawBoardwalk(dg2, dockCells, K, T, dpr, COLS, ROWS, isLand, seed, kelp, X, Y, waterPath);
       }
 
+      return base;
+      });
+      stages.push(function () {
       // ----- foam layers (full resolution, cropped to the rows that touch water, drawn with breathing alpha) -----
       var maxWR = 0;
       for (i = 0; i < kind.length; i++) if (kind[i] === 'W' || kind[i] === 'D') maxWR = Math.max(maxWR, (i / COLS) | 0);
@@ -675,12 +767,17 @@
       }
       var layer = { base: base, ovA: foamCanvas(false), ovB: foamCanvas(true), fh: FH, kind: kind, land: landPath, deck: deck };
       layer.ovA.getContext('2d').drawImage(waveCanvas(0), 0, 0); layer.ovB.getContext('2d').drawImage(waveCanvas(1), 0, 0);
-      return layer;
+      result = layer;
+      return layer.ovB;
+      });
+      return { stages: stages, layer: function () { return result; } };
     }
-    out.low = buildLayer('low');
+    function paintNow(tide) { var b = buildLayer(tide); b.stages.forEach(function (f) { f(); }); return b.layer(); }
+    if (env.staged) { out.low = buildLayer('low'); return out; }
+    out.low = paintNow('low');
     out.glints.forEach(function (q) { q.low = water(out.low, q.x, q.y); q.high = false; });
     // the high-tide painting waits for a quiet moment (or the tide), so the board comes up sooner
-    out.addHigh = function () { if (out.high) return; out.high = buildLayer('high'); out.glints.forEach(function (q) { q.high = water(out.high, q.x, q.y); }); };
+    out.addHigh = function () { if (out.high) return; out.high = paintNow('high'); out.glints.forEach(function (q) { q.high = water(out.high, q.x, q.y); }); };
     return out;
   }
 
@@ -1141,6 +1238,13 @@
   // same letters as LC.MAPS (covering at least w x h css px at tile size T), `route` is a dense curve of {x, y} in tiles that
   // the road follows. Road over water becomes a curved plank walk. Returns a canvas of w x h at `dpr`.
   T_.paint = function (o) {
+    var P = T_.paintSteps(o);
+    P.jobs.forEach(function (f) { f(); });
+    return P.canvas;
+  };
+  // The same painting as a row of jobs: run them all, in order, and `canvas` is done. With `staged` each job also forces its
+  // drawing out to pixels, so none of the cost piles up for later.
+  T_.paintSteps = function (o) {
     var T = o.T, dpr = o.dpr, rows = o.rows, COLS = rows[0].length, ROWS = rows.length, cells = {}, pts = o.route.slice();
     pts.smooth = true;
     pts.forEach(function (p) { // every cell the road's width touches is paved
@@ -1149,14 +1253,23 @@
       });
     });
     var lc = { MAP: rows, curMap: function () { return o.map; }, ROUTE: { low: { pts: pts, cells: cells }, high: { pts: [{ x: -9, y: -9 }, { x: -8, y: -9 }], cells: {} } } };
-    var art = build({ L: { T: T, dpr: dpr }, LC: lc, COLS: COLS, ROWS: ROWS, W0: COLS, H0: ROWS, X: 0, Y: 0, BW: COLS * T, BH: ROWS * T, spr: (root.LCArt && root.LCArt.spr) || {}, wild: true, still: true, key: 'paint', pal: o.map === 'ice' ? FROST : null });
-    var c = mkc(o.w * dpr, o.h * dpr), g = c.getContext('2d'), L = art.low;
+    var art = build({ L: { T: T, dpr: dpr }, LC: lc, COLS: COLS, ROWS: ROWS, W0: COLS, H0: ROWS, X: 0, Y: 0, BW: COLS * T, BH: ROWS * T, spr: (root.LCArt && root.LCArt.spr) || {}, wild: true, still: true, staged: true, key: 'paint', pal: o.map === 'ice' ? FROST : null });
+    var c = mkc(o.w * dpr, o.h * dpr), probe1 = null;
+    function flush(cv) { // drawing is put off until the pixels are wanted: want one, by way of a scrap canvas
+      if (!probe1) probe1 = mkc(1, 1).getContext('2d', { willReadFrequently: true });
+      probe1.drawImage(cv, 0, 0, 1, 1, 0, 0, 1, 1); probe1.getImageData(0, 0, 1, 1);
+    }
+    var jobs = art.low.stages.map(function (f) { return function () { var cv = f(); if (o.staged && cv) flush(cv); }; });
+    jobs.push(function () {
+    var g = c.getContext('2d'), L = art.low.layer();
     g.scale(dpr, dpr);
     g.drawImage(L.base, 0, 0, art.bw, art.bh);
     g.globalAlpha = 0.75; g.drawImage(L.ovA, 0, 0, art.bw, L.fh); g.globalAlpha = 0.5; g.drawImage(L.ovB, 0, 0, art.bw, L.fh); g.globalAlpha = 1;
     if (L.deck) g.drawImage(L.deck.cv, L.deck.x, L.deck.y, L.deck.w, L.deck.h);
     footbridges(g, routeSamples(pts, T), T, function (x, y) { return water(L, x, y); });
-    return c;
+    if (o.staged) flush(c);
+    });
+    return { jobs: jobs, canvas: c };
   };
   // the road where it crosses water: a low plank footbridge along the curve, as wide as the road, its ends narrowing and fading
   // into the road on each bank. Stretches of water with only a spit between them share one bridge.

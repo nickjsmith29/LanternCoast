@@ -53,6 +53,7 @@
     oldfog: 'It stopped by my lamp a whole hour once. Just looking.'
   };
   var ENDING = 'Nan hung a lamp at the end of the pier for the Old Fog. It was only ever afraid of the dark. It still visits.';
+  var ALL_HOME = 'Nan is home and every boat is in. Play any night again whenever you like.';
   var LOSS = 'The boat is still out there, and your light is still on. Try again.';
   var MODES = {
     storm: 'Cobb tells the story of that night. It gets worse every time he tells it.',
@@ -90,7 +91,7 @@
   var FLEET = LINES.length - 1;
   function home(won) { var k = 0; for (var n = 1; n <= FLEET; n++) if (won && won[n]) k++; return k; }
   var S = {
-    FLEET: FLEET, VILLAGERS: VILLAGERS, NOTES: NOTES, ENDING: ENDING, LOSS: LOSS, MODES: MODES,
+    FLEET: FLEET, VILLAGERS: VILLAGERS, NOTES: NOTES, ENDING: ENDING, ALL_HOME: ALL_HOME, LOSS: LOSS, MODES: MODES,
     tomorrow: function (n) { return NEXT[n] || ''; },
     before: function (n) { return LINES[n] ? LINES[n][0] : ''; },
     after: function (n) { return LINES[n] ? LINES[n][1] : ''; },
