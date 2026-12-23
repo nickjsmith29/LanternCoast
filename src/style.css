@@ -847,7 +847,20 @@ body.boss #pv *,body.tpo #pv *{pointer-events:none}
 #ns-card .rw.got{color:var(--warm)}
 #ns-card .rw img{width:20px;height:20px;object-fit:contain}
 #ns-card .rw .pearl{width:14px;height:14px}
-#ns-card .rw .q{width:18px;height:18px;border-radius:6px;background:rgba(5,10,30,.6);border:1px solid #3b5aa0;font:700 12px/18px Fredoka,sans-serif;font-style:normal;text-align:center;color:#cfd9ff}
+/* an unwon reward: its own shape in deep navy, rimmed in brass */
+.sil{display:block;flex:0 0 auto;width:30px;height:30px;filter:drop-shadow(1px 0 0 #ffd98a) drop-shadow(-1px 0 0 #ffd98a) drop-shadow(0 1px 0 #ffd98a) drop-shadow(0 -1px 0 #ffd98a) drop-shadow(0 0 4px rgba(255,205,110,.55))}
+.sil i{display:block;width:100%;height:100%;background:linear-gradient(160deg,#27386e,#0b1230 70%);-webkit-mask:center/contain no-repeat;mask:center/contain no-repeat}
+#ns-card .rw .sil{margin:0 3px 0 1px}
+.ns .nc .tz{position:absolute;right:-13px;bottom:-9px;width:26px;height:26px;box-sizing:border-box;padding:3.5px;border-radius:50%;background:radial-gradient(circle at 50% 40%,#8ea2da,#465a97);border:2px solid #0A1226;box-shadow:0 0 0 1.5px var(--brass),0 3px 6px rgba(0,0,0,.6);pointer-events:none}
+.ns .nc .tz .sil{width:100%;height:100%;filter:drop-shadow(0 0 1px #ffe7a3)}
+/* the Old Fog out on the water: a big soft shape in his own bank of mist */
+.ns-oldfog{position:absolute;pointer-events:none}
+.ns-oldfog .of-drift{position:absolute;inset:0;animation:ofdrift 9s ease-in-out infinite}
+.ns-oldfog img{position:absolute;left:14%;top:0;width:72%;height:100%;object-fit:contain;filter:drop-shadow(0 0 9px rgba(190,205,255,.75))}
+.ns-oldfog .of-mist{position:absolute;left:-12%;right:-12%;top:8%;bottom:2%;border-radius:50%;background:radial-gradient(ellipse at 50% 55%,rgba(190,203,245,.6),rgba(160,176,230,.3) 45%,rgba(150,166,220,0) 70%)}
+.ns-oldfog .of-mist.low{left:-4%;right:-20%;top:56%;bottom:-16%;background:radial-gradient(ellipse at 50% 50%,rgba(208,219,250,.72),rgba(180,194,238,.35) 45%,rgba(160,176,230,0) 70%);animation:ofmist 7s ease-in-out infinite}
+@keyframes ofdrift{0%,100%{transform:translate(-3px,0)}50%{transform:translate(4px,-4px)}}
+@keyframes ofmist{0%,100%{transform:translateX(-6%)}50%{transform:translateX(5%)}}
 #ns-card .cd-go{flex:0 0 78px;display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:6px}
 #ns-play{flex:0 1 58px;min-height:46px;border-radius:15px;border:2.5px solid #0A1226;background:linear-gradient(#ffe7a8,#f1a93e);box-shadow:inset 0 0 0 1.5px #fff1c8,0 3px 0 #8a5416;font:700 21px/1 Fredoka,sans-serif;color:#3a2306}
 #ns-play:active{transform:translateY(2px)}
@@ -876,7 +889,7 @@ body.boss #pv *,body.tpo #pv *{pointer-events:none}
 .ns-arrow.prev{transform-origin:left center}.ns-arrow.nxt{transform-origin:right center}
 @keyframes nsglow{0%,100%{box-shadow:inset 0 0 0 2px #fff6d2,0 0 0 2px var(--brass),0 0 12px 4px rgba(255,190,80,.6)}50%{box-shadow:inset 0 0 0 2px #fff6d2,0 0 0 4px var(--brass),0 0 28px 12px rgba(255,200,90,.85)}}
 @keyframes nsbob{50%{transform:translateY(-4px)}}
-@media (prefers-reduced-motion:reduce){.ns .nc .node,.ns .nc .pip,.ns-arrow.home{animation:none!important}.ns-coast{transition:none;transform:none!important}}
+@media (prefers-reduced-motion:reduce){.ns-oldfog .of-drift,.ns-oldfog .of-mist.low{animation:none!important}.ns .nc .node,.ns .nc .pip,.ns-arrow.home{animation:none!important}.ns-coast{transition:none;transform:none!important}}
 
 /* ===== Review fixes ===== */
 /* night map card: the wave count beside the title, small print a size up, and the paused run's two buttons */

@@ -16,7 +16,9 @@
     'bld-shipwright', 'lens-flash3', 'lens-recharge', 'lens-cone', 'lens-burn', 'lens-lens', 'lens-bell', 'lens-stun',
     'lens-keeper', 'cap-harpoon-0', 'cap-harpoon-1', 'cap-net-0', 'cap-net-1', 'cap-mortar-0', 'cap-mortar-1', 'cap-bell-0',
     'cap-bell-1', 'cap-lamppost-0', 'cap-lamppost-1', 'cap-foghorn-0', 'cap-foghorn-1', 'cap-tidemill-0', 'cap-tidemill-1', 'cap-kelp-0',
-    'cap-kelp-1', 'cap-crabpot-0', 'cap-crabpot-1'];
+    'cap-kelp-1', 'cap-crabpot-0', 'cap-crabpot-1',
+    'map-chapel', 'map-chapel-old', 'map-netloft', 'map-netloft-old', 'map-lamp', 'map-lamp-old', 'map-seawall', 'map-seawall-old', 'map-shipwright', 'map-shipwright-old',
+    'map-cottage-0', 'map-cottage-1', 'map-cottage-2', 'map-who-marnie', 'map-who-bram', 'map-who-tam', 'map-who-cobb', 'map-who-odette', 'map-who-nan', 'map-tease-pearls'];
 
   var Art = { img: {}, spr: {}, T: 0, dpr: 1, missing: {} };
   // Art that has not been drawn yet falls back to a simple colored circle with the first letter, so nothing ever breaks.

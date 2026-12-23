@@ -41,50 +41,54 @@
   var STAR1 = '<svg class="st1" viewBox="0 0 24 24"><path d="' + STAR + '" fill="#FFD25A" stroke="#0A1226" stroke-width="2" stroke-linejoin="round"/></svg>';
 
   // Each coast is a 22x10 map drawn for this screen (D deep, W water, S sand, I ice, R rock, G wooded grass, M open meadow).
-  // Everything on it is placed in the map's own columns and rows: `at` are the lanterns, `from` and `to` where the road comes in and leaves.
+  // Everything on it is placed in the map's own columns and rows: `at` are the lanterns, `from` and `to` where the road comes in and leaves,
+  // `harbour` the middle of the water the fleet moors in, `fog` where the Old Fog starts out. `houses` are [col, row, building].
   var COASTS = [
     { map: 'harbor', first: 1, rows: [
       'DDDDDDDDDDDDDDDDDDDDDD',
-      'DWWWWWWWWWWWDDDWWWWWWW',
-      'WWSSSWWWSSSSSWWWWWRSSW',
-      'SSGGSSWSSGGGSSWWWSSGGS',
-      'GGGMGGSGGGMGGGSWSSGGGG',
-      'GGMMGGGGMMMMGGSSSGGMMG',
+      'WWWWWWWWWWWWWWWWWWWWWW',
+      'WSSSSWWWWWWWWWWWSSRSSW',
+      'SGGGGSSWWWWWWWWSGGSGGS',
+      'GGGMGGGSSWWWWSSGGGGGGG',
+      'GGMMGGGGGSSSSGGGGGGMMG',
       'GMMGGMMGGMMGGMMGGMMGGG',
       'GGGGGGGGGGGGGGGGSSSGGG',
       'GGGMMGGGGGMMGGSSWWWSSG',
       'GGGGGGGGGGGGGSWWWWWWWS'],
-      from: [[1.0, -0.9], [1.2, 1.2]], at: [[2.7, 2.9], [4.7, 4.3], [2.9, 6.1], [5.8, 6.4], [7.5, 4.7], [8.6, 2.6], [11.4, 2.4], [12.3, 4.5], [11.0, 5.6], [14.2, 5.6], [15.9, 4.4], [18.7, 3.3]], to: [[21, 4.2], [23, 4.0]],
-      houses: [[4.9, 2.9, 'netloft'], [5.9, 5.2, 'chapel'], [10.0, 5.0, 'lamp'], [13.6, 3.3, 'seawall'], [17.4, 5.9, 'shipwright'], [1.1, 4.4, 'chapel'], [8.8, 7.5, 'netloft']],
-      light: [20.0, 2.5] },
+      from: [[1.0, -0.9], [1.2, 1.2]], at: [[2.6, 2.7], [4.4, 4.3], [2.7, 6.1], [5.3, 6.4], [6.7, 4.9], [8.6, 5.9], [10.4, 4.8], [11.9, 6.0], [13.6, 4.9], [15.3, 6.0], [16.4, 4.0], [18.6, 3.6]], to: [[21, 4.2], [23, 4.0]],
+      harbour: [10.5, 2.4], fog: [13.5, 0.9],
+      houses: [[5.0, 2.7, 'netloft'], [1.0, 4.6, 'chapel'], [8.4, 4.4, 'lamp'], [15.3, 2.6, 'seawall'], [18.0, 5.4, 'shipwright'], [4.2, 5.4, 'cottage'], [12.6, 4.1, 'cottage']],
+      light: [20.0, 2.85] },
     { map: 'kelp', first: 13, rows: [
       'DDDDDDDDDDDDDDDDDDDDDD',
-      'WWWWWWDDDDDDDDWWWWWWWW',
-      'GGSWWWSSSWWWWSSSSSSSGG',
-      'GGGSSWSGSWWWWSGGGGGGGG',
+      'WWWWWWWWWWWWWWWWWWWWWW',
+      'GGSWWWSWWWWWWWSSSSSSGG',
+      'GGGSSWSSWWWWWSGGGGGGGG',
       'GGGGSWSGSWWWWSSGGGMGGS',
       'GGMGSSSGGSSSSSGGGMMGSW',
       'GGGGGGGGGGGGGGGGGMGGSW',
       'GMMGGGGGGGGGGGGGGGGGSS',
       'GGGGGGSSSSGGGGGGGGGGGG',
       'GGGGSSWWWWSSGGGGGGGGGG'],
-      from: [[-1, 6.4], [0.8, 6.3]], at: [[2.9, 5.6], [3.9, 2.9], [8.0, 2.8], [8.8, 5.6], [12.0, 6.3], [13.2, 3.6], [16.2, 2.5], [18.4, 4.9]], to: [[21, 5.6], [23, 5.4]],
-      houses: [[1.4, 3.4, 'netloft'], [6.3, 5.4, 'lamp'], [10.3, 4.5, 'seawall'], [15.6, 5.3, 'chapel'], [17.6, 6.9, 'shipwright']],
-      light: [6.3, 4.3] },
+      from: [[-1, 6.4], [0.8, 6.3]], at: [[2.9, 5.6], [3.7, 3.0], [6.9, 3.9], [8.8, 5.9], [12.0, 6.0], [14.2, 4.2], [16.4, 2.5], [18.4, 4.9]], to: [[21, 5.6], [23, 5.4]],
+      harbour: [10.4, 2.3], fog: [12.5, 0.8],
+      houses: [[1.4, 3.6, 'netloft'], [5.6, 5.6, 'lamp'], [10.6, 4.9, 'seawall'], [15.6, 5.6, 'chapel'], [17.2, 3.9, 'shipwright'], [5.6, 2.6, 'cottage']],
+      light: [20.0, 2.9] },
     { map: 'ice', first: 21, rows: [
       'DDDDDDDDDDDDDDDDDDDDDD',
-      'WWWWWWWWWWWDDWWWWWWWWW',
-      'IIIIIIIIWWWWWIIIIIWWRW',
-      'IIGGGIIWWWIIIIIIIIIWWW',
-      'IIGGGIIWWIIIGGIIWIIIII',
-      'IIIGIIIIWIIGGGIWWIIGGI',
+      'WWWWWWWWWWWWWWWWWWWWWW',
+      'IIIIIIIWWWWWWWIIIIWWRW',
+      'IIGGGIIWWWWWWIIIIIIWWW',
+      'IIGGGIIIWWWWIGGIIWIIII',
+      'IIIGIIIIIIIIGGGIWWIIGG',
       'IIIIIWWIIIIIGIIIWIGGGG',
       'GIIIIIIIIIIIIIIIIIGGGG',
       'GGGIIIIGGGIIIIIGGGGGGG',
       'GGGGGGGGGGGGGGGGGGGGGG'],
-      from: [[-1, 4.0], [0.9, 3.8]], at: [[2.9, 3.0], [6.0, 2.6], [6.4, 5.4], [9.7, 6.2], [10.9, 3.5], [14.3, 2.7], [15.0, 5.7], [18.9, 4.2]], to: [],
-      houses: [[2.2, 5.2, 'chapel'], [4.2, 4.0, 'netloft'], [12.6, 4.6, 'lamp'], [18.6, 6.6, 'seawall']],
-      light: [20.2, 2.9] }
+      from: [[-1, 4.0], [0.9, 3.8]], at: [[2.9, 3.0], [5.7, 3.1], [5.9, 5.6], [8.9, 5.8], [11.4, 4.8], [14.3, 2.9], [15.3, 5.6], [18.0, 4.5]], to: [],
+      harbour: [10.5, 2.2], fog: [8.5, 0.8],
+      houses: [[2.2, 5.2, 'chapel'], [3.8, 4.4, 'netloft'], [12.8, 3.4, 'lamp'], [17.0, 2.8, 'seawall'], [13.0, 6.4, 'shipwright'], [1.2, 2.2, 'cottage']],
+      light: [19.3, 2.7] }
   ];
   var BOSS = { 12: 1, 20: 1, 28: 1 };
 
@@ -150,13 +154,16 @@
   }
 
   // ---------- painting ----------
-  var lands = {}, shots = {}, shotSize = ''; // terrain per coast and finished pictures per coast and progress, for one screen size
+  var lands = {}, shots = {}, grids = {}, layouts = {}, shotSize = ''; // per coast (and progress, for finished pictures), for one screen size
   function mk(w, h) { var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; }
   function rnd(i) { var s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); }
-  function land(ci, g) {
-    var key = ci + '|' + g.key; if (lands[key]) return lands[key];
+  function coastOf(n) { return n >= 21 ? 2 : n >= 13 ? 1 : 0; }
+  function fresh(g) { if (g.key !== shotSize) { shotSize = g.key; lands = {}; shots = {}; grids = {}; layouts = {}; } } // big canvases: keep only the current size's
+  // the coast's cells on this screen, and the road through them
+  function grid(ci, g) {
+    fresh(g);
+    if (grids[ci]) return grids[ci];
     var C = COASTS[ci], F = frameOf(C, g), T = g.T, cols = Math.ceil(g.w / T), nrows = Math.ceil(g.h / T), rows = [], r, c;
-    var keep = C.houses.map(F.pt).concat([F.pt(C.light)], F.nodes);
     for (r = 0; r < nrows; r++) {
       var line = '';
       for (c = 0; c < cols; c++) {
@@ -164,16 +171,197 @@
         var x = (c + 0.5) * T, y = (r + 0.5) * T;
         var u = F.fx(x, true) + 0.45 * Math.sin(r * 1.7 + c * 0.45 + ci), v = F.row(y, x) + 0.3 * Math.sin(c * 1.25 + ci * 2) + 0.18 * Math.sin(c * 0.55 + 1);
         var ch = C.rows[Math.max(0, Math.min(9, Math.floor(v)))].charAt(Math.max(0, Math.min(21, Math.floor(u))));
-        if (ch === 'W' && rnd(c * 31 + r * 7 + ci) < 0.035) ch = 'R';
+        if (ch === 'W' && rnd(c * 31 + r * 7 + ci) < 0.02) ch = 'R';
         if (ch === 'M') ch = 'L'; // open ground: no trees or bushes
-        if (ch === 'G' && keep.some(function (p) { return Math.abs(p.x - x) < T * 1.1 && p.y - y > -T * 1.3 && p.y - y < T * 1.2; })) ch = 'L';
         line += ch;
       }
       rows.push(line);
     }
-    var P = C.from.map(F.pt).concat(F.nodes, C.to.map(F.pt)), road = curve(P);
-    var cv = window.LCTerrain.paint({ map: C.map, rows: rows, route: road.map(function (q) { return { x: q.x / T, y: q.y / T }; }), T: T, dpr: g.dpr, w: g.w, h: g.h });
-    return (lands[key] = { cv: cv, rows: rows, road: road, lead: C.from.length, F: F });
+    var road = curve(C.from.map(F.pt).concat(F.nodes, C.to.map(F.pt)));
+    function wet(x, y) { var row = rows[Math.floor(y / T)]; var ch = row && row.charAt(Math.floor(x / T)); return ch === 'W' || ch === 'D'; }
+    return (grids[ci] = { rows: rows, road: road, lead: C.from.length, F: F, wet: wet });
+  }
+
+  // ---------- where everything stands: buildings, villagers, the pier and one mooring per night ----------
+  // boxes are [left, top, right, bottom] in screen px
+  function hits(a, list) { for (var i = 0; i < list.length; i++) { var b = list[i]; if (a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]) return true; } return false; }
+  // the controls and words that float over coast ci
+  function hudBoxes(ci, g) {
+    var k = g.k, mid = Math.round((g.y0 + g.y1) / 2), inner = g.w - g.l - g.r;
+    var cardH = (g.narrow ? 172 : inner < 760 ? 152 : 138) * k;
+    var out = [
+      [0, 0, g.l + 200 * k, g.t + 47 * k], [0, g.t + 24 * k, g.l + 282 * k, g.t + 45 * k], // the coast's name and the boat count
+      [g.w - g.r - 196 * k, 0, g.w, g.t + 38 * k], [g.w / 2 - 24, 0, g.w / 2 + 24, g.t + 25], // chips and coast dots
+      [0, g.h - g.b - 68 * k, g.l + (g.narrow ? 268 : 306) * k, g.h], [0, g.h - g.b - 86 * k, g.l + 98 * k, g.h], // buttons and streak
+      [g.cardX - 5, g.h - g.b - cardH, g.w, g.h]
+    ];
+    if (ci > 0) out.push([0, mid - 26 * k, g.l + 48 * k, mid + 26 * k]);
+    if (ci < 2) out.push([g.w - g.r - 48 * k, mid - 26 * k, g.w, mid + 26 * k]);
+    return out;
+  }
+  // every lantern with its selection ring, stars and boss badge
+  function lanternBoxes(C, F, g) {
+    var k = g.k, out = [];
+    F.nodes.forEach(function (p, i) {
+      var big = BOSS[C.first + i] ? 4 : 0, r = (27 + big) * k;
+      out.push([p.x - r, p.y - r - 3 * k, p.x + r, p.y + r], [p.x - 23 * k, p.y + (16 + big) * k, p.x + 23 * k, p.y + (38 + big) * k]);
+      if (BOSS[C.first + i]) out.push([p.x + 7 * k, p.y - 36 * k, p.x + 38 * k, p.y - 10 * k]);
+    });
+    return out;
+  }
+  // the free place nearest (x, y) for something whose box is box(x, y); null when there is none within reach
+  function settle(x, y, reach, box, ok, taken) {
+    var best = null, bd = 1e9, dx, dy;
+    for (dy = -reach; dy <= reach; dy += 4) for (dx = -reach; dx <= reach; dx += 4) {
+      var d = Math.hypot(dx, dy * 1.25);
+      if (d >= bd) continue;
+      var b = box(x + dx, y + dy);
+      if (b[0] < 1 || b[1] < 1 || hits(b, taken) || !ok(x + dx, y + dy, b)) continue;
+      bd = d; best = { x: x + dx, y: y + dy, box: b };
+    }
+    return best;
+  }
+  function layout(ci, g) {
+    var L = grid(ci, g);
+    if (layouts[ci]) return layouts[ci];
+    var C = COASTS[ci], F = L.F, T = g.T, wet = L.wet, hud = hudBoxes(ci, g), taken = hud.concat(lanternBoxes(C, F, g)), o = { houses: [], folk: [], solid: [] };
+    var sideEdge = [[-99, -99, g.l, g.h + 99], [g.w - g.r, -99, g.w + 99, g.h + 99], [-99, g.h - 6, g.w + 99, g.h + 99]];
+    taken = taken.concat(sideEdge);
+    function offRoad(b, pad) { return !L.road.some(function (q) { return q.x > b[0] - pad && q.x < b[2] + pad && q.y > b[1] - pad && q.y < b[3] + pad; }); }
+    function solid(b) { taken.push(b); o.solid.push(b); }
+    // the lighthouse
+    var lp = F.pt(C.light), ls = T * 2.1;
+    o.light = { x: lp.x, y: lp.y, s: ls };
+    solid([lp.x - ls * 0.42, lp.y - ls * 0.68, lp.x + ls * 0.42, lp.y + ls * 0.45]);
+    // buildings, biggest first so the ones that matter always find their ground
+    C.houses.forEach(function (h) {
+      var named = h[2] !== 'cottage', p = F.pt(h), spot = null, s = 0;
+      [1.5, 1.36, 1.2, 1.06, 1.06, 0.9].some(function (k, i) {
+        if (!named && k < 1.3) return true;
+        s = T * (named ? k : k * 0.8);
+        function box(x, y) { return [x - s * 0.47, y - s * 0.46, x + s * 0.47, y + s * 0.44]; }
+        function dry(x, y) { return !wet(x, y + s * 0.38) && !wet(x - s * 0.33, y + s * 0.38) && !wet(x + s * 0.33, y + s * 0.38) && !wet(x, y + s * 0.1); }
+        spot = settle(p.x, p.y, Math.round(T * (!named ? 1.4 : i < 4 ? 4.6 : 16)), box, function (x, y, b) { return dry(x, y) && offRoad(b, 1); }, taken);
+        return !!spot;
+      });
+      if (!spot) return;
+      solid(spot.box);
+      o.houses.push({ x: spot.x, y: spot.y, s: s, id: h[2], n: o.houses.length });
+    });
+    // villagers stand beside their building on the home coast; Nan waits by the last lighthouse
+    var fh = 27 * T / 37, fw = fh * 0.72;
+    function stand(name, night, x, y, tries) {
+      function box(px, py) { return [px - fw / 2, py - fh, px + fw / 2, py + 2]; }
+      var spot = null;
+      // close beside the door on either side if there's room, else the nearest free ground
+      function dry(px, py, b) { return !wet(px, py - 2) && offRoad(b, -2); }
+      tries.some(function (dx) { var at = settle(x + dx, y, Math.round(T * 0.7), box, dry, taken); if (at) spot = at; return !!at; });
+      if (!spot) spot = settle(x + tries[0], y, Math.round(T * 4), box, dry, taken);
+      if (!spot) return;
+      solid(spot.box);
+      o.folk.push({ x: spot.x, y: spot.y, h: fh, name: name, night: night });
+    }
+    if (ci === 0) Object.keys(Story.VILLAGERS).forEach(function (n) {
+      var v = Story.VILLAGERS[n], h = o.houses.filter(function (q) { return q.id === v.building; })[0];
+      if (h) stand(v.art.slice(4), +n, h.x, h.y + h.s * 0.46, [h.s * 0.5 + fw * 0.45, -h.s * 0.5 - fw * 0.45]);
+    });
+    if (ci === 2) stand('nan', 28, lp.x, lp.y + ls * 0.48, [ls * 0.56, -ls * 0.56, -ls * 0.9]);
+    // the little pier with Nan's lamp for the Old Fog, once the last night is won
+    // a short spur off Ice Pier's plank road, out over the water, as near the lighthouse as there's room for
+    if (ci === 2) {
+      var best = null, bd = 1e9;
+      [1.5, 1.15, 0.85].some(function (k) { // a shorter spur where the screen is small
+        L.road.forEach(function (q, i) {
+          var a = L.road[i - 1], b = L.road[i + 1];
+          if (!a || !b) return;
+          var ux = b.x - a.x, uy = b.y - a.y, m = Math.hypot(ux, uy) || 1;
+          [-1, 1].forEach(function (side) {
+            var nx = -uy / m * side, ny = ux / m * side, x0 = q.x + nx * T * 0.3, y0 = q.y + ny * T * 0.3, x = q.x + nx * T * (0.4 + k), y = q.y + ny * T * (0.4 + k);
+            var d = Math.hypot(x - lp.x, y - lp.y);
+            if (d >= bd || y < g.t + 62 || !wet(x, y) || !wet(x, y + T * 0.25) || !wet(q.x + nx * T * (0.4 + k * 0.6), q.y + ny * T * (0.4 + k * 0.6))) return;
+            var lampBox = [x - T * 0.45, y - T * 0.95, x + T * 0.45, y + T * 0.3], deck = [];
+            for (var f = 0.45; f <= 1; f += 0.18) { var px = x0 + (x - x0) * f, py = y0 + (y - y0) * f; deck.push([px - T * 0.22, py - T * 0.22, px + T * 0.22, py + T * 0.22]); }
+            if ([lampBox].concat(deck).some(function (r) { return r[0] < g.l || r[2] > g.w - g.r || hits(r, taken); }) || !offRoad(lampBox, 2)) return;
+            bd = d; best = { x: x, y: y, x0: x0, y0: y0, box: lampBox, deck: deck };
+          });
+        });
+        return !!best;
+      });
+      if (best) { o.pier = best; solid(best.box); best.deck.forEach(solid); }
+      // and the water off its end, where the Old Fog comes to sit
+      if (best) { o.visit = fogPlace(ci, g, o, [], best.x + (best.x > best.x0 ? 1 : -1) * T * 1.2, best.y - T * 0.3, 0.5, 0.95); if (o.visit) taken.push(fogBox(o.visit, T)); }
+    }
+    // where the Old Fog looms on his night: the moorings leave that water to him if they can
+    var near = beside(C, F, T);
+    o.loom = fogPlace(ci, g, o, [], near.x, near.y, 1.2, 1);
+    o.spots = moor(ci, g, L, taken, offRoad, o.loom && fogBox(o.loom, T));
+    return (layouts[ci] = o);
+  }
+  function fogBox(at, T) { var w = T * 3.6 * at.scale; return [at.x - w * 0.38, at.y - w * 0.27, at.x + w * 0.38, at.y + w * 0.31]; }
+  function boatBox(x, y, s) { return [x - s * 0.57, y - s * 0.8, x + s * 0.61, y + s * 0.15]; }
+  // one mooring for every night of the coast, staggered about the harbour, at the biggest size at which they all fit
+  function moor(ci, g, L, taken, offRoad, room) {
+    var C = COASTS[ci], F = L.F, T = g.T, wet = L.wet, N = C.at.length, hb = F.pt(C.harbour), found = null, size = 0, s, seed;
+    var top = Math.max(29, Math.min(36, Math.round(T * 0.92)));
+    var tries = [];
+    for (s = top; room && s >= 25; s -= 1) tries.push([s, room]);
+    for (s = top; s >= 18; s -= 1) tries.push([s, null]);
+    for (var t = 0; t < tries.length && !found; t++) {
+      s = tries[t][0];
+      var pool = [], x, y;
+      for (y = g.t + 20; y < g.h - 12; y += 4) for (x = g.l + 4; x < g.w - g.r - 4; x += 4) {
+        if (!wet(x - s * 0.52, y) || !wet(x + s * 0.56, y) || !wet(x, y + s * 0.2) || !wet(x, y) || !wet(x - s * 0.34, y - s * 0.34) || !wet(x + s * 0.34, y - s * 0.34)) continue;
+        var b = boatBox(x, y, s);
+        if (b[0] < g.l || b[2] > g.w - g.r || b[1] < g.t + 6 || hits(b, taken) || !offRoad(b, 3)) continue;
+        pool.push({ x: x, y: y, box: b, dry: wet(x, y - s * 0.66) ? 0 : 1 });
+      }
+      if (pool.length < N) continue;
+      for (seed = 0; seed < 24 && !found; seed++) {
+        // the early tries leave open water between boats, keep them out of line with each other and leave the Old Fog room;
+        // later ones give those up bit by bit, and the last pack row by row, which fits the most
+        var pad = seed < 4 ? 7 : seed < 8 ? 4 : seed < 14 ? 1 : 0, stagger = seed < 10, free = tries[t][1];
+        var order = pool.map(function (p) {
+          return { p: p, v: seed < 16 ? Math.hypot(p.x - hb.x, (p.y - hb.y) * 1.7) + rnd(p.x * 3.1 + p.y * 7.3 + seed * 17) * T * 4.2 + p.dry * T * 2
+            : (seed % 2 ? p.y : -p.y) * 40 + (seed % 4 < 2 ? p.x : -p.x) + rnd(p.x + p.y * 9 + seed) * s * 1.4 };
+        }).sort(function (a, b) { return a.v - b.v; });
+        var got = [];
+        for (var i = 0; i < order.length && got.length < N; i++) {
+          var q = order[i].p, wide = [q.box[0] - pad, q.box[1] - pad * 0.4, q.box[2] + pad, q.box[3] + pad * 0.4];
+          if (free && hits(q.box, [free])) continue;
+          if (got.some(function (t) { return hits(wide, [t.box]) || (stagger && Math.abs(t.y - q.y) < 7 && Math.abs(t.x - q.x) < s * 2.4); })) continue;
+          got.push(q);
+        }
+        if (got.length === N) { found = got; size = s; }
+      }
+      if (!found && t === tries.length - 1) { found = got; size = s; }
+    }
+    // each night's boat takes the free mooring nearest its lantern, closest pairs first
+    var pairs = [], out = [], usedS = {}, usedN = {};
+    (found || []).forEach(function (p, i) { F.nodes.forEach(function (q, n) { pairs.push([Math.hypot(p.x - q.x, p.y - q.y), i, n]); }); });
+    pairs.sort(function (a, b) { return a[0] - b[0]; }).forEach(function (pr) {
+      if (usedS[pr[1]] || usedN[pr[2]]) return;
+      usedS[pr[1]] = usedN[pr[2]] = 1;
+      var p = found[pr[1]], night = C.first + pr[2];
+      out.push({ x: p.x, y: p.y, size: size, flip: p.x > hb.x ? (rnd(night) < 0.75 ? -1 : 1) : (rnd(night) < 0.75 ? 1 : -1), k: night });
+    });
+    return out.sort(function (a, b) { return a.k - b.k; });
+  }
+  // ONE fixed mooring per night of coast ci, whatever has been won: {x, y, size (the boat's length in px), flip, k (the night)}
+  function spots(ci, g) { return layout(ci, g).spots; }
+
+  function land(ci, g) {
+    var G = grid(ci, g);
+    if (lands[ci]) return lands[ci];
+    var C = COASTS[ci], T = g.T, o = layout(ci, g);
+    var keep = o.houses.concat([o.light], G.F.nodes, o.folk);
+    var rows = G.rows.map(function (line, r) {
+      return line.split('').map(function (ch, c) {
+        var x = (c + 0.5) * T, y = (r + 0.5) * T;
+        return ch === 'G' && keep.some(function (p) { return Math.abs(p.x - x) < T * 1.25 && p.y - y > -T * 1.4 && p.y - y < T * 1.3; }) ? 'L' : ch;
+      }).join('');
+    });
+    var cv = window.LCTerrain.paint({ map: C.map, rows: rows, route: G.road.map(function (q) { return { x: q.x / T, y: q.y / T }; }), T: T, dpr: g.dpr, w: g.w, h: g.h });
+    return (lands[ci] = { cv: cv, rows: rows, road: G.road, lead: G.lead, F: G.F });
   }
 
   function glow(c, x, y, r, rgb, a) {
@@ -183,7 +371,8 @@
   }
   // a small fishing boat in the game's outlined cartoon style; (x, y) is the middle of its waterline, s its length
   function boat(c, x, y, s, flip, kind) {
-    var sail = ['#FFF4DC', '#FFB199', '#9fe0d2', '#FFE09a'][kind % 4];
+    var nan = kind === 28; // the Patience: rose sail to match Nan's scarf, a red pennant and her big lamp at the stern
+    var sail = nan ? '#F27C9B' : ['#FFF4DC', '#FFB199', '#9fe0d2', '#FFE09a'][kind % 4];
     c.save(); c.translate(x, y); c.lineJoin = 'round'; c.lineCap = 'round';
     c.fillStyle = 'rgba(3,8,26,0.38)'; c.beginPath(); c.ellipse(0, s * 0.1, s * 0.6, s * 0.13, 0, 0, 6.283); c.fill();
     c.strokeStyle = 'rgba(220,244,255,0.55)'; c.lineWidth = Math.max(1, s * 0.04);
@@ -195,74 +384,49 @@
     c.strokeStyle = ink; c.lineWidth = lw; c.fillStyle = sail;
     c.beginPath(); c.moveTo(s * 0.05, -s * 0.76); c.quadraticCurveTo(s * 0.46, -s * 0.52, s * 0.4, -s * 0.22); c.quadraticCurveTo(s * 0.22, -s * 0.27, s * 0.05, -s * 0.23); c.closePath(); c.fill(); c.stroke();
     c.fillStyle = '#c9d3ee'; c.beginPath(); c.moveTo(-s * 0.05, -s * 0.66); c.quadraticCurveTo(-s * 0.3, -s * 0.42, -s * 0.34, -s * 0.24); c.lineTo(-s * 0.05, -s * 0.24); c.closePath(); c.fill(); c.stroke();
-    c.fillStyle = '#b8763c'; c.beginPath(); c.moveTo(-s * 0.54, -s * 0.2); c.quadraticCurveTo(0, -s * 0.07, s * 0.58, -s * 0.24); c.quadraticCurveTo(s * 0.44, s * 0.12, s * 0.18, s * 0.13); c.lineTo(-s * 0.24, s * 0.13); c.quadraticCurveTo(-s * 0.46, s * 0.08, -s * 0.54, -s * 0.2); c.closePath(); c.fill(); c.stroke();
+    if (nan) {
+      c.fillStyle = '#FF5A48'; c.beginPath(); c.moveTo(0, -s * 0.84); c.lineTo(-s * 0.3, -s * 0.76); c.lineTo(0, -s * 0.68); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = '#FFF4DC'; c.beginPath(); c.moveTo(s * 0.07, -s * 0.55); c.quadraticCurveTo(s * 0.28, -s * 0.51, s * 0.41, -s * 0.42); c.lineTo(s * 0.4, -s * 0.32); c.quadraticCurveTo(s * 0.26, -s * 0.4, s * 0.07, -s * 0.42); c.fill();
+    }
+    c.fillStyle = nan ? '#3D63A8' : '#b8763c'; c.beginPath(); c.moveTo(-s * 0.54, -s * 0.2); c.quadraticCurveTo(0, -s * 0.07, s * 0.58, -s * 0.24); c.quadraticCurveTo(s * 0.44, s * 0.12, s * 0.18, s * 0.13); c.lineTo(-s * 0.24, s * 0.13); c.quadraticCurveTo(-s * 0.46, s * 0.08, -s * 0.54, -s * 0.2); c.closePath(); c.fill(); c.stroke();
     c.strokeStyle = '#e8b974'; c.lineWidth = lw * 0.7; c.beginPath(); c.moveTo(-s * 0.46, -s * 0.13); c.quadraticCurveTo(0, -s * 0.01, s * 0.5, -s * 0.16); c.stroke();
-    c.strokeStyle = '#7a4a24'; c.beginPath(); c.moveTo(-s * 0.34, s * 0.03); c.quadraticCurveTo(0, s * 0.07, s * 0.33, s * 0.02); c.stroke();
-    c.fillStyle = '#FFE7A3'; c.strokeStyle = ink; c.lineWidth = lw * 0.6; c.beginPath(); c.arc(-s * 0.42, -s * 0.31, s * 0.08, 0, 6.283); c.fill(); c.stroke();
+    c.strokeStyle = nan ? '#24396b' : '#7a4a24'; c.beginPath(); c.moveTo(-s * 0.34, s * 0.03); c.quadraticCurveTo(0, s * 0.07, s * 0.33, s * 0.02); c.stroke();
+    c.fillStyle = '#FFE7A3'; c.strokeStyle = ink; c.lineWidth = lw * 0.6; c.beginPath(); c.arc(-s * 0.42, -s * 0.31, s * (nan ? 0.12 : 0.08), 0, 6.283); c.fill(); c.stroke();
     c.restore();
   }
-  // one boat for every night won, each in the open water nearest its lantern
-  function moorings(C, L, g, won, pip) {
-    var lh = L.F.pt(C.light), props = C.houses.map(function (h) { var p = L.F.pt(h); return { x: p.x, y: p.y, h: g.T * 1.2 }; }).concat([{ x: lh.x, y: lh.y, h: g.T * 1.8 }]);
-    var T = g.T, taken = [], out = [], n;
-    function wet(x, y) { var row = L.rows[Math.floor(y / T)]; var ch = row && row.charAt(Math.floor(x / T)); return ch === 'W' || ch === 'D'; }
-    function spotsFor(k) { // open water for a boat drawn k times its usual size
-    var spots = [], x, y;
-    for (y = g.t + 58; y < g.h - 10; y += 7) for (x = g.l + 4; x < g.w - g.r - 4; x += 7) {
-      if (!wet(x, y) || !wet(x - T * 0.55 * k, y) || !wet(x + T * 0.55 * k, y) || !wet(x, y + T * 0.2 * k) || !wet(x, y - T * 0.45 * k)) continue;
-      if (y > (x > g.cardX - 30 ? g.y1r : g.y1) + 26) continue;
-      if ((x < g.l + 54 || x > g.w - g.r - 54) && Math.abs(y - (g.y0 + g.y1) / 2) < 44) continue; // the arrows
-      if (y - T * 1.1 * k < g.t + 56 && (x - T * 0.7 * k < g.l + 215 || x + T * 0.7 * k > g.w - g.r - 230)) continue; // the coast's name and the star and pearl chips
-      if (L.road.some(function (q) { return Math.abs(q.x - x) < T * 0.95 && Math.abs(q.y - y) < T * 0.85; })) continue;
-      if (L.F.nodes.some(function (q) { return Math.hypot(q.x - x, q.y - y) < 52; })) continue;
-      if (pip && Math.hypot(pip.x + pipAt.x * g.k - x, pip.y + pipAt.y * g.k - y) < 48) continue;
-      if (props.some(function (q) { return Math.abs(q.x - x) < T * 1.2 && y - q.y < T * 0.9 && q.y - y < q.h; })) continue; // not on a house or the lighthouse
-      spots.push([x, y]);
-    }
-    return spots;
-    }
-    var sizes = [1, 0.78, 0.62], pools = [];
-    for (n = 0; n < C.at.length; n++) {
-      if (!won(C.first + n)) continue;
-      var q = L.F.nodes[n], best = null, bd = 1e9;
-      var size = 1;
-      sizes.some(function (k, i) { // smaller, tighter moorings once the open water runs short
-        (pools[i] = pools[i] || spotsFor(k)).forEach(function (s) {
-          var d = Math.hypot(s[0] - q.x, (s[1] - q.y) * 1.3) + rnd(s[0] * 3 + s[1]) * 60;
-          if (d < bd && !taken.some(function (t) { return Math.abs(t[0] - s[0]) < T * 0.75 * (k + t[2]) && Math.abs(t[1] - s[1]) < T * 0.5 * (k + t[2]); })) { bd = d; best = s; size = k; }
-        });
-        return !!best;
-      });
-      if (best) { taken.push([best[0], best[1], size]); out.push({ x: best[0], y: best[1], size: size, k: C.first + n }); }
-    }
-    return out.sort(function (a, b) { return a.y - b.y; });
-  }
-
-  // state: won(n), next night, built(building), reached (false: a coast still in the fog)
+  // state: won(n), next night, built(building), reached (false: a coast still in the fog), awayBoat (a night whose boat is left out)
   function picture(ci, g, st) {
-    var C = COASTS[ci], key = ci + '|' + g.key, sig = C.at.map(function (_, i) { return st.won(C.first + i) ? 1 : 0; }).join('') + '|' + st.next + '|' + C.houses.map(function (h) { return st.built(h[2]) ? 1 : 0; }).join('') + '|' + st.reached + '|' + Math.round(pipAt.x) + ',' + Math.round(pipAt.y);
-    if (shots[key] && shots[key].sig === sig) return shots[key].cv;
-    var L = land(ci, g), F = L.F, T = g.T, W = g.w, H = g.h, cv = mk(W * g.dpr, H * g.dpr), c = cv.getContext('2d'), spr = window.LCArt.img, i;
+    fresh(g);
+    var C = COASTS[ci], sig = C.at.map(function (_, i) { return st.won(C.first + i) ? 1 : 0; }).join('') + '|' + st.next + '|' + C.houses.map(function (h) { return st.built(h[2]) ? 1 : 0; }).join('') + '|' + st.reached + '|' + (st.awayBoat || 0) + '|' + (ci === 0 ? Object.keys(Story.VILLAGERS).map(function (n) { return st.won(+n) ? 1 : 0; }).join('') : '');
+    if (shots[ci] && shots[ci].sig === sig) return shots[ci].cv;
+    var L = land(ci, g), o = layout(ci, g), F = L.F, T = g.T, W = g.w, H = g.h, cv = mk(W * g.dpr, H * g.dpr), c = cv.getContext('2d'), spr = window.LCArt.img, i;
     c.scale(g.dpr, g.dpr);
     c.drawImage(L.cv, 0, 0, W, H);
-    var lp = F.pt(C.light), ls = T * 2.1;
-    var houses = C.houses.map(function (h) { var p = F.pt(h); return { x: p.x, y: p.y, lit: st.built(h[2]) && st.reached }; }).filter(function (p) { return p.y > g.t + 66; });
-    // lighthouse on its rock, houses, boats
+    var lp = o.light, ls = lp.s;
+    var houses = o.houses.map(function (h) {
+      var named = h.id !== 'cottage', whole = named ? !!st.built(h.id) : true;
+      return { x: h.x, y: h.y, s: h.s, id: h.id, named: named, whole: whole, lit: whole && !!st.reached, art: named ? 'map-' + h.id + (whole ? '' : '-old') : 'map-cottage-' + ((h.n + ci) % 3) };
+    });
+    var folk = st.reached ? o.folk.filter(function (p) { return st.won(p.night); }) : [];
+    var ended = !!st.won(28) && ci === 2;
+    // lighthouse on its rock, buildings, boats
     function blob(x, y, rx, ry, col) { c.fillStyle = col; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, 6.283); c.fill(); }
     blob(lp.x + T * 0.1, lp.y + ls * 0.36, T * 1.05, T * 0.42, 'rgba(4,10,30,0.45)');
     blob(lp.x, lp.y + ls * 0.33, T * 0.95, T * 0.34, '#3f4a70'); blob(lp.x - T * 0.12, lp.y + ls * 0.3, T * 0.7, T * 0.22, '#6a759c');
-    houses.sort(function (a, b) { return a.y - b.y; }).forEach(function (p) {
-      var s = T * 1.15;
-      blob(p.x + s * 0.08, p.y + s * 0.34, s * 0.45, s * 0.13, 'rgba(4,10,30,0.4)');
-      if (spr['decor-house']) c.drawImage(spr['decor-house'], p.x - s / 2, p.y - s / 2, s, s);
-      if (!p.lit) { c.save(); c.globalAlpha = 0.45; blob(p.x, p.y + s * 0.08, s * 0.26, s * 0.24, '#0a1230'); c.restore(); }
+    houses.slice().sort(function (a, b) { return a.y - b.y; }).forEach(function (p) {
+      // a patch of trodden ground, so a building sits in its own yard rather than on the grass
+      if (p.named) blob(p.x, p.y + p.s * 0.37, p.s * 0.56, p.s * 0.16, C.map === 'ice' ? 'rgba(120,135,180,0.45)' : p.whole ? 'rgba(214,180,128,0.55)' : 'rgba(92,86,78,0.55)');
+      blob(p.x + p.s * 0.08, p.y + p.s * 0.39, p.s * 0.42, p.s * 0.1, 'rgba(4,10,30,0.4)');
+      if (spr[p.art]) c.drawImage(spr[p.art], p.x - p.s / 2, p.y - p.s / 2, p.s, p.s);
     });
     if (spr['tower-lighthouse']) c.drawImage(spr['tower-lighthouse'], lp.x - ls / 2, lp.y - ls / 2 - T * 0.15, ls, ls);
-    if (C.map === 'kelp') { // kelp standing in the shallows, clear of the plank walk
+    if (ended && o.pier) pier(c, o.pier, T, spr);
+    if (C.map === 'kelp') { // kelp standing in the shallows, clear of the plank walk and the moorings
       c.lineCap = 'round';
       for (i = 0; i < 260; i++) {
         var kx = rnd(i * 3.7 + 1) * W, ky = 50 + rnd(i * 5.3 + 2) * (H - 60), kr = L.rows[Math.floor(ky / T)];
         if (!kr || !/[W]/.test(kr.charAt(Math.floor(kx / T))) || L.road.some(function (q) { return Math.abs(q.x - kx) < T * 0.6 && Math.abs(q.y - ky) < T * 0.6; })) continue;
+        if (hits([kx - 4, ky - T * 0.5, kx + 4, ky], o.spots.map(function (b) { return boatBox(b.x, b.y, b.size); }))) continue;
         for (var s = -1; s <= 1; s++) {
           var sx = kx + s * T * 0.13, sh = T * (0.34 + rnd(i + s) * 0.24);
           c.strokeStyle = s ? '#1c6b4c' : '#53b57a'; c.lineWidth = Math.max(2, T * 0.07);
@@ -270,8 +434,8 @@
         }
       }
     }
-    var boats = st.reached ? moorings(C, L, g, st.won, F.nodes[st.next - C.first]) : [];
-    boats.forEach(function (b) { boat(c, b.x, b.y, T * (0.8 + rnd(b.k + 5) * 0.22) * b.size, rnd(b.k) < 0.5 ? -1 : 1, b.k); });
+    var boats = st.reached ? o.spots.filter(function (b) { return st.won(b.k) && b.k !== st.awayBoat; }).sort(function (a, b) { return a.y - b.y; }) : [];
+    boats.forEach(function (b) { boat(c, b.x, b.y, b.size, b.flip, b.k); });
     // night: a blue dusk with holes cut where the lamps are
     var night = mk(W / 2, H / 2), n = night.getContext('2d');
     n.scale(0.5, 0.5);
@@ -281,8 +445,10 @@
     hole(lp.x, lp.y - T * 0.4, T * 3.6, 0.95);
     if (st.reached) {
       F.nodes.forEach(function (p, k) { var no = C.first + k; if (st.won(no)) hole(p.x, p.y, T * 2.1, 0.8); else if (no === st.next) hole(p.x, p.y, T * 2.8, 1); });
-      houses.forEach(function (p) { if (p.lit) hole(p.x, p.y + T * 0.1, T * 1.5, 0.8); });
-      boats.forEach(function (b) { hole(b.x, b.y - T * 0.2, T * 1.1, 0.7); });
+      houses.forEach(function (p) { if (p.lit) hole(p.x, p.y, p.s * (p.named ? 1.15 : 0.95), p.named ? 0.96 : 0.75); else if (p.named) hole(p.x, p.y, p.s * 0.95, 0.66); });
+      boats.forEach(function (b) { hole(b.x, b.y - b.size * 0.3, b.size * 1.25, 0.75); });
+      folk.forEach(function (p) { hole(p.x, p.y - p.h / 2, p.h * 1.2, 0.85); });
+      if (ended && o.pier) hole(o.pier.x, o.pier.y - T * 0.3, T * 1.8, 0.9);
     }
     F.nodes.forEach(function (p) { hole(p.x, p.y, T * 1.4, 0.28); });
     for (i = 0; i < 7; i++) hole(rnd(i + ci * 9) * W, (0.3 + rnd(i + 40) * 0.6) * H, T * 4, 0.16); // moonlight patches
@@ -294,8 +460,9 @@
     bg.addColorStop(0, 'rgba(255,226,150,0.34)'); bg.addColorStop(1, 'rgba(255,226,150,0)');
     c.fillStyle = bg; c.beginPath(); c.moveTo(lp.x, lp.y - ls * 0.42); c.lineTo(lp.x - (lp.x > W / 2 ? 1 : -1) * T * 8, lp.y - ls * 0.42 - T * 1.5); c.lineTo(lp.x - (lp.x > W / 2 ? 1 : -1) * T * 8, lp.y - ls * 0.42 + T * 0.4); c.fill();
     if (st.reached) {
-      houses.forEach(function (p) { if (p.lit) { glow(c, p.x, p.y + T * 0.14, T * 0.5, '255,190,90', 0.75); glow(c, p.x, p.y + T * 0.3, T * 1.3, '255,160,70', 0.22); } });
-      boats.forEach(function (b) { var f = rnd(b.k) < 0.5 ? -1 : 1; glow(c, b.x - f * T * 0.39, b.y - T * 0.29, T * 0.45, '255,210,120', 0.8); glow(c, b.x, b.y + T * 0.12, T * 0.55, '255,170,80', 0.2); });
+      houses.forEach(function (p) { if (p.lit) glow(c, p.x, p.y + p.s * 0.18, p.s * (p.named ? 0.9 : 0.75), '255,165,70', p.named ? 0.26 : 0.18); });
+      boats.forEach(function (b) { var n = b.k === 28 ? 1.5 : 1; glow(c, b.x - b.flip * b.size * 0.42, b.y - b.size * 0.31, b.size * 0.45 * n, '255,210,120', 0.8); glow(c, b.x, b.y + b.size * 0.14, b.size * 0.55 * n, '255,170,80', 0.2); });
+      if (ended && o.pier) glow(c, o.pier.x, o.pier.y - T * 0.55, T * 1.2, '255,200,100', 0.7);
       F.nodes.forEach(function (p, k) { var no = C.first + k; if (st.won(no)) glow(c, p.x, p.y, T * 1.2, '255,170,70', 0.3); else if (no === st.next) glow(c, p.x, p.y, T * 1.9, '255,190,90', 0.45); });
       // the road lantern-lit as far as the keeper has come
       var far = st.next - C.first + L.lead, last = -1e9, run = 0;
@@ -306,6 +473,19 @@
       }
     }
     c.globalCompositeOperation = 'source-over';
+    // chimney smoke over the homes that are lived in
+    houses.forEach(function (p) {
+      if (!p.lit || !(p.id === 'lamp' || p.id === 'cottage')) return;
+      var sx = p.x + p.s * (p.id === 'lamp' ? 0.17 : 0.1), sy = p.y - p.s * (p.id === 'lamp' ? 0.28 : 0.3);
+      [[0, 0, 0.07], [0.07, -0.12, 0.09], [0.02, -0.26, 0.11]].forEach(function (q, j) { blob(sx + q[0] * p.s, sy + q[1] * p.s, q[2] * p.s, q[2] * p.s * 0.85, 'rgba(214,224,255,' + (0.62 - j * 0.17) + ')'); });
+    });
+    // whoever is home stands outside, in the light
+    folk.forEach(function (p) {
+      var im = spr['map-who-' + p.name], h = p.h * 1.08, w = h * 0.75;
+      glow(c, p.x, p.y - p.h * 0.45, p.h * 0.85, '255,214,140', 0.4);
+      blob(p.x, p.y, w * 0.42, w * 0.13, 'rgba(4,10,30,0.5)');
+      if (im) c.drawImage(im, p.x - w / 2, p.y - h * 0.95, w, h);
+    });
     // fireflies
     if (st.reached) for (i = 0; i < 22; i++) {
       var fx = rnd(i * 3 + ci) * W, fy = (0.25 + rnd(i * 7 + 2) * 0.7) * H, row = L.rows[Math.floor(fy / T)];
@@ -322,9 +502,72 @@
         c.save(); c.translate(px, py); c.scale(1.9, 0.7); glow(c, 0, 0, rr, '196,208,240', 0.2); c.restore();
       }
     }
-    shots[key] = { sig: sig, cv: cv };
+    shots[ci] = { sig: sig, cv: cv };
     return cv;
   }
+
+  // the spur off Ice Pier where Nan hung a lamp for the Old Fog: planks from the road (x0, y0) out to the lamp (x, y)
+  function pier(c, p, T, spr) {
+    var len = Math.hypot(p.x - p.x0, p.y - p.y0), w = T * 0.46, i;
+    c.save(); c.lineJoin = 'round'; c.strokeStyle = '#0A1226';
+    [0.45, 0.98].forEach(function (f) { // piles standing in the water
+      [-1, 1].forEach(function (side) {
+        var px = p.x0 + (p.x - p.x0) * f - (p.y - p.y0) / len * w * 0.55 * side, py = p.y0 + (p.y - p.y0) * f + (p.x - p.x0) / len * w * 0.55 * side;
+        c.fillStyle = '#6b4b30'; c.lineWidth = 1.6; c.beginPath(); c.rect(px - 2.5, py - 3, 5, T * 0.28); c.fill(); c.stroke();
+      });
+    });
+    c.translate(p.x0, p.y0); c.rotate(Math.atan2(p.y - p.y0, p.x - p.x0));
+    c.fillStyle = '#b98d5c'; c.lineWidth = 2.2; c.beginPath(); c.rect(0, -w / 2, len + T * 0.2, w); c.fill(); c.stroke();
+    c.strokeStyle = 'rgba(62,40,22,0.75)'; c.lineWidth = 1.3;
+    for (i = 6; i < len + T * 0.2 - 3; i += 6) { c.beginPath(); c.moveTo(i, -w / 2 + 1.5); c.lineTo(i, w / 2 - 1.5); c.stroke(); }
+    c.restore();
+    if (spr['decor-lamp']) c.drawImage(spr['decor-lamp'], p.x - T * 0.55, p.y - T * 0.96, T * 1.1, T * 1.1);
+  }
+
+  // ---------- the Old Fog: far and faint at a coast's first night, nearer with every win, looming by the boss lantern on his night ----------
+  // next: the coast's progress as a night number. {x, y} is his middle, scale his size (1 = T * 3.6 wide), alpha how clear he is.
+  // After the last night he visits Nan's pier (pass notYet to ask where he stood before it was won).
+  function oldFogAt(ci, g, next, notYet) {
+    var C = COASTS[ci], n = C.at.length, boss = C.first + n - 1, o = layout(ci, g), F = grid(ci, g).F, T = g.T, W = T * 3.6;
+    var visit = boss === Camp.last() && (next > boss || (next === boss && Camp.won(boss) && !notYet));
+    if (next > boss && !visit) return null;
+    var boats = o.spots.map(function (b) { return boatBox(b.x, b.y, b.size); });
+    function place(x, y, scale, alpha) { return fogPlace(ci, g, o, boats, x, y, scale, alpha); }
+    if (visit) return o.visit || place(o.light.x - T * 1.3, o.light.y - T * 0.5, 0.5, 0.95);
+    var t = Math.max(0, Math.min(1, (next - C.first) / (n - 1))), far = F.pt(C.fog);
+    if (t === 1 && o.loom) return o.loom;
+    var near = beside(C, F, T);
+    return place(far.x + (near.x - far.x) * t, far.y + (near.y - far.y) * t, 0.46 + 0.74 * Math.pow(t, 1.3), 0.5 + 0.5 * t);
+  }
+  function beside(C, F, T) { var lamp = F.nodes[C.at.length - 1]; return { x: lamp.x - T * 2.4, y: lamp.y - T * 1.6 }; }
+  function shared(b, q) { return Math.max(0, Math.min(b[2], q[2]) - Math.max(b[0], q[0])) * Math.max(0, Math.min(b[3], q[3]) - Math.max(b[1], q[1])); }
+  // the free place for the Old Fog nearest (x, y): never on a lantern or words, and off the boats and roofs where it can be
+  function fogPlace(ci, g, o, boats, x, y, scale, alpha) {
+    var C = COASTS[ci], F = grid(ci, g).F, T = g.T, W = T * 3.6, best = null;
+    var keep = hudBoxes(ci, g).concat(lanternBoxes(C, F, g), [[-99, -99, g.l, g.h], [g.w - g.r, -99, g.w + 99, g.h]]);
+    for (var sc = scale; sc > 0.2; sc *= 0.92) {
+      var w = W * sc, h = w * 0.66, bd = 1e9, px, py;
+      best = null;
+      for (py = g.t + h / 2 - 6; py < g.h - h / 2; py += 6) for (px = g.l + w / 2; px < g.w - g.r - w / 2; px += 6) {
+        var d = Math.hypot(px - x, (py - y) * 1.3);
+        if (d >= bd) continue;
+        var b = [px - w * 0.42, py - h * 0.45, px + w * 0.42, py + h * 0.45];
+        if (hits(b, keep)) continue;
+        boats.forEach(function (q) { d += shared(b, q) / 25; });
+        o.solid.forEach(function (q) { d += shared(b, q) / 30; });
+        if (d < bd) { bd = d; best = { x: px, y: py, scale: sc, alpha: alpha }; }
+      }
+      // a smaller shape nearby reads better than a big one flung across the map
+      if (best && Math.hypot(best.x - x, best.y - y) < T * 4 && bd < T * 6) return best;
+    }
+    return best;
+  }
+  function fogHtml(at, g) {
+    var w = g.T * 3.6 * at.scale;
+    return '<div class="ns-oldfog" style="left:' + (at.x - w / 2).toFixed(1) + 'px;top:' + (at.y - w * 0.33).toFixed(1) + 'px;width:' + w.toFixed(1) + 'px;height:' + (w * 0.66).toFixed(1) + 'px;opacity:' + at.alpha.toFixed(2) + '">' +
+      '<div class="of-drift"><i class="of-mist"></i>' + ic('enemy-oldfog') + '<i class="of-mist low"></i></div></div>';
+  }
+  UI.mapKit = { coasts: COASTS, geom: geom, frameOf: frameOf, land: land, picture: picture, spots: spots, layout: layout, boat: boat, glow: glow, coastOf: coastOf, oldFogAt: oldFogAt };
 
   // ---------- painting ahead: one job per idle slot, never while a finger is down ----------
   var down = false, touched = -1e9;
@@ -374,6 +617,12 @@
     return out;
   }
 
+  // the boats that are home, the buildings and the people: Pip stands clear of them too
+  function standing(ci, g) {
+    var o = layout(ci, g);
+    return o.spots.filter(function (b) { return Camp.won(b.k); }).map(function (b) { return boatBox(b.x, b.y, b.size); }).concat(o.solid);
+  }
+
   // ---------- what the card says ----------
   var NUM = ['', 'once', 'twice', 'three times', 'four times', 'five times', 'six times', 'seven times'];
   function tideLine(N) {
@@ -386,13 +635,27 @@
   function stormMedal(n) { return !!((LCS.data.stormWon || {})[n] || (n === 12 && LCS.data.stormWins)); }
   // the run waiting behind the map (opened from the pause menu): night n itself, not finished yet
   function running(G) { return !!G && G.phase !== 'victory' && G.phase !== 'defeat'; }
+  // an unwon night's reward as a dark shape with a brass rim: something to wonder about
+  function silhouette(info) {
+    var name = info.art || 'map-tease-pearls', url = window.LCArt.src(name).replace(/"/g, '%22').replace(/'/g, '%27');
+    return '<i class="sil" aria-hidden="true"><i style="-webkit-mask-image:url(\'' + url + '\');mask-image:url(\'' + url + '\')"></i></i>';
+  }
+  var TEASE = {
+    tower: 'Win this night to bring home a new tower.',
+    lens: 'Win this night to bring home a new power.',
+    mode: 'Win this night to open up new challenges.',
+    pearls: 'Win this night to see what washes ashore.',
+    lamp: 'Win this night to give your lighthouse a new look.',
+    node: 'Win this night to learn a lasting lighthouse trick.',
+    storm: 'Win this night to face a wilder kind of night.'
+  };
   function cardHtml(n, held) {
     var N = LC.NIGHTS[n], won = Camp.won(n), open = Camp.unlocked(n), rw = rewardInfo(N.reward), next = Camp.next();
     var h = '<div class="cd-t"><div class="cd-h"><b>Night ' + n + ': ' + N.name + '</b><em class="wv">' + N.total + ' waves</em></div>' +
       '<span class="nsb">' + (n === next && !won ? Story.before(n) : sentence(N.sub)) + '</span>' +
       '<span class="chl">' + STAR1 + (won >= 3 ? 'You\'ve earned all three stars here.' : sentence(LC.challengeText(n))) + '</span>' +
       '<span class="ft"><span class="td">' + tideLine(N) + '</span>' +
-      '<span class="rw' + (won ? ' got' : '') + '">' + (won ? artHtml(rw) + '<em>You won ' + rw.short.replace(/^\+/, '') + ' here.</em>' : '<i class="q">?</i><em>Win this night to find out what you\'ll get.</em>') + '</span></span></div>';
+      '<span class="rw' + (won ? ' got' : '') + '">' + (won ? artHtml(rw) + '<em>You won ' + rw.short.replace(/^\+/, '') + ' here.</em>' : silhouette(rw) + '<em>' + TEASE[N.reward.kind] + '</em>') + '</span></span></div>';
     if (!open) return h + '<div class="cd-go lock">' + LOCK + '<span>Win Night ' + (n - 1) + ' first</span></div>';
     var storm = Camp.storm() && (won >= 3 || (n === 12 && won > 0)) && !(held && held.storm);
     return h + '<div class="cd-go' + (held ? ' held' : '') + '"><button id="ns-play">' + (held ? 'Resume' : 'Play') + '</button>' + (held ? '<button class="stm" id="ns-over">Start over</button>' : '') +
@@ -411,20 +674,23 @@
   UI.showNights = function (back) {
     navBack = back;
     var d = LCS.data, next = Camp.next(), LAST = Camp.last(), g = geom(), n;
-    if (g.key !== shotSize) { shotSize = g.key; lands = {}; shots = {}; } // big canvases: keep only the current size's
+    fresh(g);
     var st = { won: function (k) { return Camp.won(k); }, next: next, built: function (b) { return !!d.upgrades[b]; } };
-    var coastOf = function (k) { return k >= 21 ? 2 : k >= 13 ? 1 : 0; }, home = coastOf(next);
+    var home = coastOf(next), progress = Camp.won(LAST) ? LAST + 1 : next;
     var paused = back && running(App.G) && !App.G.daily && !App.G.endless ? App.G.night : 0, start = paused ? coastOf(paused) : home; // from the pause menu the map opens on that night
     var held = function (k) { var G = App.G; return back && running(G) && !G.daily && !G.endless && G.night === k ? G : null; };
     var html = '<div class="ns"><div class="ns-coasts">';
     COASTS.forEach(function (C, ci) {
       var F = frameOf(C, g);
       html += '<section class="ns-coast" data-c="' + ci + '">';
+      var fog = oldFogAt(ci, g, progress);
+      if (fog) html += fogHtml(fog, g);
       F.nodes.forEach(function (p, k) {
         n = C.first + k;
         var won = Camp.won(n), open = Camp.unlocked(n), isNext = open && !won && n === next;
         html += '<button class="nc' + (won ? ' won' : '') + (isNext ? ' next' : '') + (!open ? ' lock' : '') + (BOSS[n] ? ' long' : '') + '" data-n="' + n + '" style="left:' + p.x.toFixed(1) + 'px;top:' + p.y.toFixed(1) + 'px" aria-label="Night ' + n + ', ' + LC.NIGHTS[n].name + '">' +
           '<span class="node"><b>' + n + '</b>' + (open ? '' : LOCK) + '</span>' + (BOSS[n] ? ic('enemy-oldfog', 'emb') : '') + (won ? miniStars(won) : '') +
+          (isNext && LC.NIGHTS[n].reward.kind === 'tower' ? '<span class="tz">' + silhouette(rewardInfo(LC.NIGHTS[n].reward)) + '</span>' : '') +
           (isNext ? '<span class="pip">' + ic('who-pip') + '</span>' : '') + '</button>';
       });
       html += '</section>';
@@ -504,7 +770,7 @@
       var HC = COASTS[home], HF = frameOf(HC, g);
       $('ns-card').innerHTML = cardHtml(next, held(next)); $('ns-name').textContent = LC.MAPS[HC.map].name;
       el.querySelector('.ns-arrow.prev').hidden = home === 0; el.querySelector('.ns-arrow.nxt').hidden = home === 2;
-      placePip(HF, HC, g.k, next, solids(el, HF, HC, g.k));
+      placePip(HF, HC, g.k, next, solids(el, HF, HC, g.k).concat(standing(home, g)));
       pip.style.left = (23 + pipAt.x - 19).toFixed(1) + 'px'; pip.style.top = (23 + pipAt.y - 19).toFixed(1) + 'px';
     }
     show(start);
