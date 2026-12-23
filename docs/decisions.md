@@ -354,3 +354,12 @@ The list of night cards is gone (the owner dislikes stacked cards, and the genre
 - Tapping a lantern selects it and tapping it again, or Play, starts it. The next night is selected on opening, so playing is still one tap.
 - One boat is moored for every night won, matching the story's boat count. Coasts you haven't reached are dark and foggy but can be looked at.
 - Paintings are cached per screen size; the neighbouring coasts are painted a moment after opening.
+
+## The map scene after a first win
+
+The unlock card's gold button says "On to Night N" and opens the map instead of starting the night. A first campaign win is remembered in `UI.pendingScene` (set by `pay()`, cleared by `startRun`, consumed by the next `UI.showNights` that isn't the pause menu's), so "All nights" shows it too and nothing else does. The save format is unchanged.
+
+- **The map underneath is the finished one.** `src/mapscene.js` lays the old picture and its own canvases over it, holds lanterns, header and card back with classes and transforms, and undoes all of it, so a skipped or finished scene is the same page as a plain visit. One tap skips; the tap goes no further. A resize ends it.
+- **Three versions.** An ordinary night (3.2 s): lantern, boat, road, Pip, next lantern, card. Nights 12 and 20 (6.3 s): the Old Fog leaves, the lighthouse beam turns, the view slides to the next coast and the beam rolls the fog off it. Night 28 (5.2 s): Nan's boat, every lantern answers, the beam turns once, fireworks, and the card says every boat is home (`Story.ALL_HOME`).
+- **One time value.** `UI.mapScene.seek(ms)`, `play()` and `skip()` drive it for tests; `node tools/critic/tour.mjs --only scene` photographs it.
+- **Reduced motion** gets a short fade into the finished map.
