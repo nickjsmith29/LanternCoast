@@ -168,7 +168,7 @@ if (want('menus')) {
 }
 if (want('scene')) {
   // the map scene after a first win, held at moments along its way
-  for (const [night, times] of [[4, [0, 200, 650, 1300, 1900, 2450, 2850, 3200]], [12, [200, 1400, 2150, 2500, 2900, 3500, 4150, 4500, 4850, 5450, 5900, 6300]], [28, [200, 1200, 2150, 2900, 3400, 3900, 4400, 5200]]]) {
+  for (const [night, times] of [[4, [0, 200, 650, 1300, 1900, 2450, 2850, 3200]], [12, [200, 1400, 2150, 2600, 3000, 3600, 4000, 4500, 5000, 5600, 6300, 7200]], [28, [200, 1200, 2300, 2900, 3300, 4100, 4900, 5600, 6200]]]) {
     const p = await open(camp(night - 1, { pearls: 140 }));
     await start(p, 'night', night); await finish(p, true, 2); await sleep(500);
     await p.evaluate(() => { LCUI.showNights(); LCUI.mapScene.seek(0); });

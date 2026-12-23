@@ -918,7 +918,7 @@
       var n = G.night || 12, prev = c.won[n] || 0;
       if (r.won) {
         G.firstWin = !prev;
-        if (G.firstWin) UI.pendingScene = n; // the next visit to the map shows it
+        if (G.firstWin) d.pendingScene = n; // kept in the save until the next visit to the map has shown it
         if (r.stars > prev) c.won[n] = r.stars;
         if (n === 12) { if (r.stars > (d.stars || 0)) d.stars = r.stars; d.normalWins = (d.normalWins || 0) + 1; }
         var rw = LC.NIGHTS[n].reward;
@@ -986,12 +986,16 @@
     // one gold button on top, then the others in rows
     var share = r.won || G.daily ? '<button class="btn alt" id="o-sharecard">Share</button>' : '';
     html += '</div><div class="rr">' + tale;
-    if (nxt) html += '<button class="btn" id="o-next">Next night<small>Night ' + nxt + ' \u00B7 ' + LC.NIGHTS[nxt].name + '</small></button><div class="row2"><button class="btn alt" id="o-again">Replay this night</button>' + share + '</div>';
+    var see = !G.daily && !G.storm && !G.endless && G.night === Camp.last() && d.pendingScene === Camp.last(); // the homecoming is waiting on the map
+    if (see) html += '<button class="btn" id="o-see">See the coast<small>Every boat is home</small></button><div class="row2"><button class="btn alt" id="o-again">Play again</button>' + share + '</div>';
+    else if (nxt) html += '<button class="btn" id="o-next">Next night<small>Night ' + nxt + ' \u00B7 ' + LC.NIGHTS[nxt].name + '</small></button><div class="row2"><button class="btn alt" id="o-again">Replay this night</button>' + share + '</div>';
     else html += '<button class="btn" id="o-again">' + (r.won ? 'Play again' : 'Try again') + '</button>';
     if (G.night === 12 && !G.daily && !G.storm && r.won) html += stormBtn();
     if (G.daily) html += '<div class="row2"><button class="btn alt" id="o-copy">Copy result</button>' + share + '</div><textarea class="share" id="o-share" readonly style="display:none"></textarea>';
-    html += '<div class="row2"><button class="btn alt" id="o-nights">All nights</button><button class="btn alt" id="o-vil">Village</button>' + (nxt || G.daily ? '' : share) + '</div></div></div>';
+    html += '<div class="row2">' + (see ? '' : '<button class="btn alt" id="o-nights">All nights</button>') + '<button class="btn alt" id="o-vil">Village</button>' + (nxt || see || G.daily ? '' : share) + '</div></div></div>';
     overlay(html);
+    UI.warmScene();
+    on('#o-see', function () { UI.showNights(); });
     on('#o-sharecard', function () { UI.share(G, r, $('o-sharecard')); });
     on('#o-again', function () { UI.startRun(G.endless ? 'endless' : G.daily ? (G.daily.weekly ? 'weekly' : 'daily') : G.storm ? 'storm' : 'night', G.night || 12); });
     on('#o-next', function () { if (G.firstWin && !G.revealShown && UI.showReveal) { G.revealShown = true; UI.showReveal(G, r); return; } UI.startRun('night', nxt); });
@@ -1115,7 +1119,6 @@
   UI.startRun = function (mode, night, opts) {
     opts = opts || {};
     clearTimeout(endTimer);
-    UI.pendingScene = 0;
     trackQuit(App.G, 'left');
     var d = LCS.data, ui = App.ui;
     if (mode === 'normal') { mode = 'night'; night = 12; }

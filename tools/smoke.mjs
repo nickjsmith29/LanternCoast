@@ -753,22 +753,35 @@ await page.evaluate(() => { LCUI.startRun('night', 1); });
     await win(n, o); await press('o-nights'); await sleep(100);
     check(!(await playing()), what + ' does not play the scene');
   }
+  // a waiting scene stays in the save until the map has shown it: other runs and a reload keep it
+  const waiting = () => page.evaluate(() => JSON.parse(localStorage.getItem('lantern-coast-v1')).pendingScene || 0);
   await win(4); await press('o-again'); await sleep(200);
-  await page.evaluate(() => LCUI.showNights());
-  check(!(await playing()), 'starting another run drops a scene that was waiting');
+  await page.evaluate(() => { LCUI.startRun('daily'); LCUI.startRun('storm', 12); });
+  check(await waiting() === 4, 'Play again, the Daily Tide and Storm Tide keep a scene that is waiting');
+  await page.reload(); await page.waitForFunction(() => window.App && window.App.G, null, { timeout: 15000 }); await wrapLoadout(); await sleep(500);
+  check(await playing() && await waiting() === 0, 'after a reload the map plays it, once');
+  await page.evaluate(() => LCUI.mapScene.skip()); await sleep(500);
+  await win(4); await press('o-again'); await sleep(100);
+  await page.evaluate(() => { LCS.data.campaign.won[5] = 0; LCUI.startRun('night', 5); const G = App.G; G.wavesCleared = G.total; G.wave = G.total; G.lives = 18; G.phase = 'victory'; LCUI.showResults(); });
+  check(await waiting() === 5, 'a newer first win replaces it');
+  await page.evaluate(() => { const c = LCS.exportCode(); delete LCS.data.pendingScene; LCS.importCode(c); });
+  check(await waiting() === 5, 'a save code carries it');
   await win(4); await page.evaluate(() => { LCUI.showNights(() => LCUI.closeOverlay()); });
   check(!(await playing()), 'the map opened from the pause menu never plays it');
 
   await win(12); await toMap();
   check(await playing() && await page.evaluate(() => LCUI.mapScene.kind === 'cross' && LCUI.mapScene.duration > 5500), 'Night 12 plays the crossing');
-  await page.evaluate(() => { for (let t = 0; t <= 6300; t += 150) LCUI.mapScene.seek(t); LCUI.mapScene.seek(1000); LCUI.mapScene.seek(4600); LCUI.mapScene.skip(); }); await sleep(400);
+  await page.evaluate(() => { for (let t = 0; t <= 6300; t += 150) LCUI.mapScene.seek(t); LCUI.mapScene.seek(1000); LCUI.mapScene.seek(4600); LCUI.mapScene.skip(); }); await sleep(500);
   check(await page.evaluate(() => document.getElementById('ns-name').textContent === 'Kelp Cove' && document.querySelector('.ns-coast.on').dataset.c === '1' && /^Night 13:/.test(document.querySelector('#ns-card b').textContent) && !!document.querySelector('.nc.next[data-n="13"] .pip') && !document.querySelector('.ns-oldfog.mx-standin')), 'it crosses to Kelp Cove with Night 13 ready');
   check(await same(), 'the crossing ends in the same map as opening it plainly');
 
-  await win(28); await press('o-nights'); await sleep(100);
+  await win(28);
+  check(await page.evaluate(() => /^See the coast/.test(document.getElementById('o-see').textContent) && document.getElementById('o-again').classList.contains('alt')), 'the last night\'s results lead to the map, with Play again second');
+  await press('o-see'); await sleep(100);
+  check(await page.evaluate(() => !!document.querySelector('#overlay .ns-top').closest('[inert]') || document.querySelector('#overlay .ns-top').hasAttribute('inert')), 'the map is inert while the scene plays');
   check(await playing() && await page.evaluate(() => LCUI.mapScene.kind === 'finale'), 'Night 28 plays the homecoming');
   await page.evaluate(() => { for (let t = 0; t <= 5200; t += 200) LCUI.mapScene.seek(t); LCUI.mapScene.play(); });
-  await page.waitForFunction(() => !LCUI.mapScene.active, null, { timeout: 12000 }); await sleep(300);
+  await page.waitForFunction(() => !LCUI.mapScene.active, null, { timeout: 12000 }); await sleep(500);
   check(await page.evaluate(() => document.querySelector('.ns-top .boats').textContent === '28 of 28 boats are home' && document.querySelector('#ns-card .nsb').textContent === LCStory.ALL_HOME), 'it ends with every boat home and a card that fits');
   check(await same(), 'the homecoming ends in the same map as opening it plainly');
 
@@ -776,6 +789,10 @@ await page.evaluate(() => { LCUI.startRun('night', 1); });
   await page.setViewportSize({ width: W - 60, height: H }); await sleep(500);
   check(!(await playing()) && await page.evaluate(() => !!document.querySelector('#overlay .ns') && !document.querySelector('.mx-layer, .mx-catch, .ns.mx')), 'resizing mid-scene ends it cleanly');
   await page.setViewportSize({ width: W, height: H }); await sleep(500);
+
+  await win(4);
+  await page.evaluate(() => { delete LCS.data.campaign.won[2]; }); await press('o-next'); await sleep(250);
+  check(await page.evaluate(() => document.getElementById('rv-go').textContent === 'On to Night 2'), 'with a gap in the save the unlock button names the real next night');
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await win(4); await press('o-nights'); await sleep(700);
