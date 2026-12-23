@@ -354,3 +354,12 @@ The list of night cards is gone (the owner dislikes stacked cards, and the genre
 - Tapping a lantern selects it and tapping it again, or Play, starts it. The next night is selected on opening, so playing is still one tap.
 - One boat is moored for every night won, matching the story's boat count. Coasts you haven't reached are dark and foggy but can be looked at.
 - Paintings are cached per screen size; the neighbouring coasts are painted a moment after opening.
+
+## Progress on the night map
+
+- **Fixed moorings.** `spots(coast, screen)` gives every night of a coast one mooring, worked out from the screen alone, so a boat never moves when another comes home. They are packed staggered about the harbour at the biggest size at which all of them fit (about 35px long on an 844x390 screen, 25px at the smallest), clear of the road, lanterns, star places, buildings, people, words and controls. The coasts' grids have wider bays and Harbor's road now winds along the quay below its basin. Pip steps round the boats, not the other way about. `tools/map-check.mjs` checks all of this on six screen sizes.
+- **A village that grows.** Every coast has each of the five buildings once (plus a plain cottage or two). Not rebuilt, a building is dark, patched, boarded and leaning; rebuilt, it is whole, lit, with a flag or chimney smoke (`assets/map-*.svg`). Buildings look for free ground near their place, so they fit any screen.
+- **Villagers** stand outside their building on Harbor Village only. On all three coasts the same five people would read as copies. Nan waits by the Ice Pier lighthouse once the last night is won.
+- **Teasers.** An unwon reward is its own art in deep navy with a brass rim, with a sentence for its kind that doesn't name it. The next lantern also wears a small one when a tower is waiting.
+- **The Old Fog** is one `.ns-oldfog` element per coast: far, faint and small at the coast's first night, nearer and clearer with each win, looming by the boss lantern on his night, gone once beaten. The moorings leave him that water. After Night 28 he sits by Nan's lamp on a spur off the pier. Only CSS transforms move him.
+- **For scenes.** `LCUI.mapKit` exposes the painting. A mooring's `size` is the boat's length in px (pass it straight to `boat`). `oldFogAt(coast, screen, next)` takes progress as a night number; after the last win pass `notYet` as a fourth argument to ask where he stood before it.
