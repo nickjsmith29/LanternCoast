@@ -739,7 +739,14 @@ await page.evaluate(() => { LCUI.startRun('night', 1); });
   check(await page.evaluate(() => !document.querySelector('.mx-layer, .mx-catch, .mx-flash, .ns.mx') && document.querySelector('.ns-top .boats').textContent === '4 of 28 boats are home'), 'it plays to the end and clears itself away');
   check(await same(), 'the played scene ends in the same map as opening it plainly, and does not play a second time');
 
-  await win(4); await press('o-nights'); await sleep(200);
+  // the second tap of a double tap on the button that opens the map must not skip the scene
+  await win(4); await press('o-next'); await sleep(250);
+  const go = await page.locator('#rv-go').boundingBox(), at = [go.x + go.width / 2, go.y + go.height / 2];
+  await tapAt(...at); await sleep(200); await tapAt(...at); await sleep(150);
+  check(await playing(), 'a double tap on "On to Night 5" does not skip the scene');
+  await page.evaluate(() => LCUI.mapScene.skip()); await sleep(500);
+
+  await win(4); await press('o-nights'); await sleep(900);
   check(await playing(), '"All nights" on the results plays it too');
   const spot = await page.evaluate(() => { const r = document.querySelector('#ns-card').getBoundingClientRect(); return { x: innerWidth - 70, y: innerHeight - 40, w: r.width }; });
   await page.evaluate(() => { window.__g = App.G; });

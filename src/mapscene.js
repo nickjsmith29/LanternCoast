@@ -53,28 +53,45 @@
   // The lighthouse beam: a warm gold cone born at the lamp, soft at its sides, with a bright heart, dying away into a rounded
   // end. Two canvases: a gold wash laid over the picture, and the light itself, added on top with `screen`.
   var beams = {};
-  function beamSprite(len) {
+  function beamJobs(len) {
     len = Math.round(len);
-    if (beams[len]) return beams[len];
-    var tan = Math.tan(12 * Math.PI / 180), h = Math.ceil(2 * (5 + len * tan)), wash = mk(len, h), core = mk(len, h);
-    var a = wash.getContext('2d'), b = core.getContext('2d'), A = a.createImageData(len, h), B = b.createImageData(len, h), x, y;
-    for (x = 0; x < len; x++) {
-      var half = 5 + (x + 0.5) * tan;
-      for (y = 0; y < h; y++) {
-        var dy = y + 0.5 - h / 2, q = Math.abs(dy) / half;
-        if (q >= 1) continue;
-        var r = Math.sqrt((x + 0.5) * (x + 0.5) + dy * dy) / len;
-        if (r >= 1) continue;
-        var far = Math.pow(1 - r * r, 1.3), soft = Math.pow(1 - q * q, 1.5), heart = Math.exp(-q * q / 0.07), i = (y * len + x) * 4;
-        // gold laid on (so it stays gold over pale fog), deeper at the sides, pale at the heart
-        A.data[i] = 255; A.data[i + 1] = 200 + 40 * heart; A.data[i + 2] = 80 + 94 * heart; A.data[i + 3] = 255 * Math.min(0.92, (0.62 * soft + 0.34 * heart) * far);
-        B.data[i] = 255; B.data[i + 1] = 190 + 46 * heart; B.data[i + 2] = 70 + 90 * heart; B.data[i + 3] = 255 * (0.1 * soft + 0.34 * heart) * Math.pow(far, 0.7);
+    var tan = Math.tan(12 * Math.PI / 180), h = Math.ceil(2 * (5 + len * tan)), wash, core, a, b, A, B, jobs = [], N = 6;
+    function open() {
+      if (beams[len]) return false;
+      if (!wash) { wash = mk(len, h); core = mk(len, h); a = wash.getContext('2d'); b = core.getContext('2d'); A = a.createImageData(len, h); B = b.createImageData(len, h); }
+      return true;
+    }
+    function slice(x, x1) {
+      var y;
+      if (!open()) return;
+      for (; x < x1; x++) {
+        var half = 5 + (x + 0.5) * tan;
+        for (y = 0; y < h; y++) {
+          var dy = y + 0.5 - h / 2, q = Math.abs(dy) / half;
+          if (q >= 1) continue;
+          var r = Math.sqrt((x + 0.5) * (x + 0.5) + dy * dy) / len;
+          if (r >= 1) continue;
+          var far = Math.pow(1 - r * r, 1.3), soft = Math.pow(1 - q * q, 1.5), heart = Math.exp(-q * q / 0.07), i = (y * len + x) * 4;
+          // gold laid on (so it stays gold over pale fog), deeper at the sides, pale at the heart
+          A.data[i] = 255; A.data[i + 1] = 200 + 40 * heart; A.data[i + 2] = 80 + 94 * heart; A.data[i + 3] = 255 * Math.min(0.92, (0.62 * soft + 0.34 * heart) * far);
+          B.data[i] = 255; B.data[i + 1] = 190 + 46 * heart; B.data[i + 2] = 70 + 90 * heart; B.data[i + 3] = 255 * (0.1 * soft + 0.34 * heart) * Math.pow(far, 0.7);
+        }
       }
     }
-    a.putImageData(A, 0, 0); b.putImageData(B, 0, 0);
-    [wash, core].forEach(function (cv, i) { cv.className = 'mx-beam' + (i ? ' core' : ''); cv.style.width = len + 'px'; cv.style.height = h + 'px'; });
-    beams = {};
-    return (beams[len] = { els: [wash, core], h: h, len: len });
+    for (var k = 0; k < N; k++) (function (k) { jobs.push(function () { slice(Math.round(len * k / N), Math.round(len * (k + 1) / N)); }); })(k);
+    jobs.push(function () {
+      if (!open()) return;
+      a.putImageData(A, 0, 0); b.putImageData(B, 0, 0); flush(wash); flush(core);
+      [wash, core].forEach(function (cv, i) { cv.className = 'mx-beam' + (i ? ' core' : ''); cv.style.width = len + 'px'; cv.style.height = h + 'px'; });
+      beams = {};
+      beams[len] = { els: [wash, core], h: h, len: len };
+    });
+    return jobs;
+  }
+  function beamSprite(len) {
+    len = Math.round(len);
+    if (!beams[len]) beamJobs(len).forEach(function (f) { f(); });
+    return beams[len];
   }
 
   // ---------- the fog: storybook cloud banks ----------
@@ -228,12 +245,12 @@
     if (kind === 'cross') v.dim = [o.to, { won: o.won, next: o.next, built: o.built, reached: false }];
     return v;
   }
+  // the pictures the scene lays over the map (as [coast, state]) and the jobs for its sprites
   function warm(o) {
-    var kit = UI.mapKit, g = o.g, kind = kindOf(o), v = views(o), jobs = [];
-    Object.keys(v).forEach(function (k) { jobs.push(function () { flush(kit.picture(v[k][0], g, v[k][1])); }); });
-    if (kind !== 'night') jobs.push(function () { beamSprite(beamLen(g)); });
-    if (kind === 'cross') BANKS.forEach(function (_, i) { jobs.push(function () { bankAt(g, i); }); });
-    return jobs;
+    var g = o.g, kind = kindOf(o), v = views(o);
+    v.sprites = kind === 'night' || reduced() ? [] : beamJobs(beamLen(g));
+    if (kind === 'cross' && !reduced()) BANKS.forEach(function (_, i) { v.sprites.push(function () { bankAt(g, i); }); });
+    return v;
   }
   function beamLen(g) { return Math.max(g.w * 1.25, 860); }
 
@@ -244,14 +261,39 @@
     var sc = { ctx: ctx, n: n, g: g, kit: kit, C: C, ci: ci, kind: kindOf(ctx), t: 0, playing: false, done: false };
     sc.dur = sc.kind === 'night' ? 3200 : sc.kind === 'cross' ? 7450 : 6450;
     if (reduced()) return { start: function () { ctx.el.classList.add('mx-fade'); setTimeout(function () { ctx.el.classList.remove('mx-fade'); }, 450); } };
-    // the pictures first, so the finished one is what the map's own cache ends up holding
+    // only what the first frame shows has to be ready now: the coast as it stood before the win
+    ctx.q.until(1);
     var v = views(ctx);
     sc.old = kit.picture(v.old[0], g, v.old[1]);
-    sc.mid = kit.picture(v.mid[0], g, v.mid[1]);
-    if (v.dim) sc.dimSrc = kit.picture(v.dim[0], g, v.dim[1]);
+    sc.views = v;
+    sc.defer = true;
+    // the timeline waits, if it must, just before it would show something not yet painted: [time, queue level]
+    sc.holds = sc.kind === 'night' ? [[2300, 3]] : sc.kind === 'cross' ? [[1450, 2], [1900, 3]] : [[1950, 3]];
     sc.start = function () { start(sc); };
     return sc;
   }
+  // take in whatever the queue has finished. The last part is laid in two steps, a frame each, and not on the very first
+  // frames; `all` does the lot at once
+  function take(sc, all) {
+    var q = sc.ctx.q, g = sc.g, kit = sc.kit, v = sc.views;
+    if (q.level >= 2 && !sc.midEl) {
+      sc.mid = kit.picture(v.mid[0], g, v.mid[1]);
+      sc.midEl = art(sc.mid, sc.under, sc.oldEl);
+    }
+    while (q.level >= 3 && !sc.ready && (all || sc.t > 150)) {
+      if (!sc.painted) { // the finished map under the scene
+        sc.painted = true;
+        sc.ctx.paint(sc.ci); if (sc.ctx.to !== sc.ci) sc.ctx.paint(sc.ctx.to);
+      } else {
+        if (sc.kind !== 'night') sc.beam = beamSprite(beamLen(g));
+        if (sc.kind === 'cross') crossLate(sc, v);
+        if (sc.kind === 'finale') sc.beam.els.forEach(function (b) { sc.over.appendChild(b); });
+        sc.ready = true;
+      }
+      if (!all) break;
+    }
+  }
+  function art(cv, parent, before) { cv.className = 'mx-art'; cv.removeAttribute('style'); parent.insertBefore(cv, before || null); return cv; }
 
   function start(sc) {
     var ctx = sc.ctx, el = ctx.el, g = sc.g, kit = sc.kit, n = sc.n, C = sc.C, ci = sc.ci, k = g.k, cross = sc.kind === 'cross', finale = sc.kind === 'finale';
@@ -276,13 +318,9 @@
     el.classList.add('mx');
     var panes = el.querySelectorAll('.ns-coast'), coasts = el.querySelector('.ns-coasts'), top = el.querySelector('.ns-top');
     var F = sc.F = kit.frameOf(C, g), L = sc.L = kit.land(ci, g), idx = n - C.first, me = F.nodes[idx];
-    if (cross) ctx.paint(ci); // the coast being left has to be on screen first
-
     // ---- layers over the pictures: under the lanterns, and (for the fog) over them
     var under = add(el, div('mx-layer'), top);
-    function art(cv, parent) { cv.className = 'mx-art'; cv.removeAttribute('style'); parent.appendChild(cv); return cv; }
-    sc.midEl = art(sc.mid, under); sc.oldEl = art(sc.old, under);
-    if (cross) { sc.dim = copy(sc.dimSrc); sc.dimEl = art(sc.dim, under); } // a copy, to rub the fog's dusk out of
+    sc.oldEl = art(sc.old, under);
     var fx = sc.fx = mk(g.w * g.dpr, g.h * g.dpr); art(fx, under); sc.c = fx.getContext('2d'); sc.c.scale(g.dpr, g.dpr); sc.dirty = null;
     var over = add(el, div('mx-layer over'), top);
     sc.under = under; sc.over = over;
@@ -360,10 +398,9 @@
 
     // ---- the lighthouse
     var lp = F.pt(C.light); sc.lamp = { x: lp.x, y: lp.y - g.T * 2.1 * 0.42 };
-    if (cross || finale) sc.beam = beamSprite(beamLen(g));
 
     if (cross) crossSetup(sc, keep, keepHtml, add, panes);
-    if (finale) finaleSetup(sc, keep, art);
+    if (finale) finaleSetup(sc, keep);
     if (finale) sc.lanterns = F.nodes.map(function (p, j) { var b = el.querySelector('.nc[data-n="' + (C.first + j) + '"]'), nd = b.querySelector('.node'); return { p: p, node: nd === node ? node : keep(nd) }; });
 
     // nothing under the scene can be pressed or reached while it plays
@@ -373,30 +410,45 @@
     // ---- one tap anywhere goes straight to the finished map; the tap stops here
     var shield = sc.shield = div('mx-catch'); el.appendChild(shield);
     ['pointerdown', 'pointerup', 'pointermove', 'pointercancel'].forEach(function (t) { shield.addEventListener(t, function (ev) { ev.stopPropagation(); }); });
-    shield.addEventListener('click', function (ev) { ev.stopPropagation(); ev.preventDefault(); if (!sc.done) finish(sc); });
+    // the second tap of a double tap on the button that opened the map doesn't count, nor one made while the map was opening
+    var painted = 1e15;
+    root.requestAnimationFrame(function () { root.requestAnimationFrame(function () { painted = performance.now(); }); });
+    shield.addEventListener('click', function (ev) {
+      ev.stopPropagation(); ev.preventDefault();
+      if (sc.done || ev.timeStamp < painted + TAP_AFTER) return;
+      if (ctx.q.level >= 3) finish(sc); else sc.skipping = true; // the finished map as soon as it is painted
+    });
     sc.onResize = function () { if (kit.geom().key !== g.key) finish(sc, true); }; // only a real change of size ends it
     root.addEventListener('resize', sc.onResize);
 
     api.active = true; api.duration = sc.dur; api.kind = sc.kind;
+    take(sc);
     render(sc, 0);
     var prev = null;
     function frame(ts) {
       if (cur !== sc || sc.done || !sc.playing) return;
       if (!el.isConnected) { finish(sc, true); return; }
       var dt = prev === null ? 0 : Math.min(250, ts - prev); prev = ts; // the clock's time: a slow phone drops frames, it doesn't slow down
-      var t = sc.t + dt;
+      var t = sc.t + dt, holding = false;
+      sc.holds.forEach(function (h) { if ((h[1] > 2 ? !sc.ready : ctx.q.level < h[1]) && t > h[0]) { t = h[0]; holding = true; } });
+      if (sc.skipping) { ctx.q.run(60); if (ctx.q.level >= 3) finish(sc); else sc.raf = root.requestAnimationFrame(frame); return; }
+      take(sc);
       sounds(sc, sc.t, t);
       if (t >= sc.dur) { finish(sc); return; }
-      render(sc, t);
+      var still_ = holding && t === sc.t; // held: the picture stays as it is, and all the time goes to painting
+      if (!still_) render(sc, t);
+      if (!sc.ready) ctx.q.run(still_ ? 120 : 8); // else a little more painting after each frame
       sc.raf = root.requestAnimationFrame(frame);
     }
     sc.run = function () { root.cancelAnimationFrame(sc.raf); sc.playing = true; prev = null; sc.raf = root.requestAnimationFrame(frame); };
     sc.run();
   }
+  var TAP_AFTER = 700;
 
   // put the map back exactly as showNights built it
   function finish(sc, now) {
     if (sc.done) return;
+    if (!sc.ready && sc.ctx.el.isConnected && sc.kit.geom().key === sc.g.key) { sc.ctx.q.until(3); take(sc, true); }
     sc.done = true; sc.playing = false; root.cancelAnimationFrame(sc.raf);
     root.removeEventListener('resize', sc.onResize);
     sc.extra.forEach(function (e) { if (e.parentNode) e.parentNode.removeChild(e); });
@@ -408,6 +460,19 @@
     var shield = sc.shield, drop = function () { if (shield && shield.parentNode) shield.parentNode.removeChild(shield); };
     if (now) drop(); else setTimeout(drop, 420); // a quick second tap still lands on nothing
     if (cur === sc) { cur = null; api.active = false; }
+    free(sc);
+  }
+  // the scene's pictures, banks and sprites are big: none of them is kept once it's over
+  function free(sc) {
+    [sc.old, sc.mid, sc.dimSrc].forEach(function (cv) { if (cv) sc.kit.drop(cv); });
+    [sc.dim, sc.fx, sc.fwEl, sc.mask, sc.topEl, sc.stamp, sc.tower && sc.tower.el, sc.boatSp && sc.boatSp.cv].concat((sc.curls || []).map(function (c) { return c.el; })).forEach(shrink);
+    sc.ctx.q.jobs.length = 0; sc.ctx.q.key = ''; // used up
+    drop();
+  }
+  function shrink(cv) { if (cv) cv.width = cv.height = 0; }
+  function drop() {
+    Object.keys(beams).forEach(function (k) { beams[k].els.forEach(shrink); }); beams = {};
+    fogKept.banks.forEach(function (b) { Array.prototype.forEach.call(b.el.children, shrink); }); fogKept = { key: '', banks: [] };
   }
 
   // ---------- sound: only while really playing ----------
@@ -560,19 +625,19 @@
     if (a !== undefined) fade(el, a);
   }
   // Pip's way from beside one lantern to beside the next: one easy curve, level or dipping just below, never over the
-  // number of a lantern and never turning back
+  // number of a lantern, never turning back and never looping high over the sea
   function pipPath(sc) {
-    var k = sc.g.k, A = sc.pipA, B = sc.pipB, keep = [[sc.me, 40 * k], [sc.nxAt, 36 * k]], best = null;
-    [0, 18, 36, 54, 72, 92, -22, -44, -66].forEach(function (dip) {
-      var pts = [], bad = 0, len = 0, i;
+    var k = sc.g.k, A = sc.pipA, B = sc.pipB, keep = [[sc.me, 30 * k], [sc.nxAt, 30 * k]], best = null, high = Math.min(A.y, B.y) - 14 * k;
+    [0, 18, 36, 54, 72, 92, -10, -22, -32, -44].forEach(function (dip) {
+      var pts = [], bad = 0, len = 0, top = 1e9, i;
       for (i = 0; i <= 40; i++) {
         var u = i / 40, v = 1 - u, c = 3 * u * v;
         var p = { x: A.x + (B.x - A.x) * u, y: v * v * v * A.y + c * v * (A.y + dip * k) + c * u * (B.y + dip * k) + u * u * u * B.y };
         if (i) len += Math.hypot(p.x - pts[i - 1].x, p.y - pts[i - 1].y);
         if (i > 3 && i < 37) keep.forEach(function (q) { bad += Math.max(0, q[1] - Math.hypot(p.x - q[0].x, p.y - q[0].y)); });
-        pts.push(p);
+        pts.push(p); top = Math.min(top, p.y);
       }
-      var score = bad * 6 + len + (dip < 0 ? 30 : 0);
+      var score = bad * 3 + len + (dip < 0 ? 10 : 0) + Math.max(0, high - top) * 12;
       if (!best || score < best.score) best = { score: score, pts: pts };
     });
     return track(best.pts);
@@ -631,7 +696,7 @@
 
   // ---------- the crossing ----------
   function crossSetup(sc, keep, keepHtml, add, panes) {
-    var g = sc.g, el = sc.ctx.el, kit = sc.kit, to = sc.ctx.to, over = sc.over;
+    var g = sc.g, el = sc.ctx.el, kit = sc.kit, to = sc.ctx.to;
     sc.paneA = keep(panes[sc.ci]); sc.paneB = keep(panes[to]);
     sc.dots = Array.prototype.map.call(el.querySelectorAll('.ns-dots i'), keep);
     var h1 = sc.h1 = keepHtml(el.querySelector('#ns-name')); keep(h1);
@@ -646,6 +711,13 @@
     var r = fog.getBoundingClientRect(), box = sc.paneA.getBoundingClientRect();
     // (the pane is still waiting off to one side; measuring both against it cancels that out)
     sc.oldFog = fog; sc.fogBase = { dx: at.x - (r.left + r.width / 2 - box.left), dy: at.y - (r.top + r.height / 2 - box.top), x: at.x, y: at.y, alpha: at.alpha === undefined ? 1 : at.alpha, size: own && r.width ? g.T * 3.6 * (at.scale || 1) / r.width : 1, w: g.T * 3.6 * (at.scale || 1) };
+    sc.banks = []; sc.curls = [];
+  }
+  // the rest of the crossing, once it is painted: the dim coast, the fog, the beam and the lighthouse above it
+  function crossLate(sc, v) {
+    var g = sc.g, kit = sc.kit, over = sc.over;
+    sc.dimSrc = kit.picture(v.dim[0], g, v.dim[1]);
+    sc.dim = copy(sc.dimSrc); sc.dimEl = art(sc.dim, sc.under, sc.fx); // a copy, to rub the fog's dusk out of
     // the cloud banks over the new coast, the far ones first
     var i;
     sc.banks = [];
@@ -693,33 +765,8 @@
   }
 
   var PART = 3250, FLY = 950; // when the banks start to part, and how long each takes to tumble away
-  function crossing(sc, t) {
-    var g = sc.g, W = g.w, H = g.h, k = g.k, i;
-    // the Old Fog lets go: a happy little bounce, a last look, and off over the edge, fading before he reaches the chips
-    var f = sc.oldFog, b = sc.fogBase, hop = ph(t, 1400, 1900), go = ph(t, 1850, 2650), e = go * go * (1.6 - 0.6 * go);
-    var tx = b.x > W / 2 ? W + 90 : -90, ty = Math.max(g.t + 96, b.y + 10);
-    var x = mix(b.x, tx, e) + Math.sin(t / 120) * 7 * bump(go), y = mix(b.y, ty, e) - 18 * bump(hop) - 24 * bump(go) + Math.sin(t / 260) * 2.5;
-    var s = b.size * (1 - 0.55 * e), sx = s * (1 + 0.14 * bump(ph(t, 1750, 2000)) - 0.08 * bump(hop)), sy = s * (1 - 0.12 * bump(ph(t, 1750, 2000)) + 0.12 * bump(hop));
-    f.style.translate = (b.dx + x - b.x).toFixed(1) + 'px ' + (b.dy + y - b.y).toFixed(1) + 'px';
-    f.style.rotate = (Math.sin(t / 200) * 6 * go).toFixed(1) + 'deg'; f.style.scale = sx.toFixed(3) + ' ' + sy.toFixed(3);
-    var half = b.w * (1 - 0.55 * e) / 2, under = y - half * 0.66 < sc.chips.y + 6 ? clamp((sc.chips.x - (x + half)) / 36) : 1;
-    fade(f, b.alpha * (1 - ph(go, 0.6, 0.95)) * (go > 0 ? under : 1));
-    if (hop > 0 && go < 0.5) for (var h = 0; h < 3; h++) { var u = ph(t, 1500 + h * 130, 2200 + h * 130); if (u > 0 && u < 1) twinkle(sc, b.x - 26 + h * 26, b.y - 22 - 26 * u, 6 * bump(u), bump(u), '#dbe8ff'); }
-
-    // the camera, the two panes, and the dim coast melting into the old one along the seam
-    var move = pan(sc, t), ax = -move, bx = W - move, going = move > 0.5, there = move > W - 0.5;
-    var shift = function (x) { return Math.abs(x) < 0.5 ? 'none' : 'translateX(' + x.toFixed(1) + 'px)'; };
-    var seam = !there && going ? 'linear-gradient(90deg,transparent 0,#000 110px)' : 'none';
-    sc.paneA.style.cssText = 'opacity:1;visibility:' + (there ? 'hidden' : 'visible') + ';transform:' + shift(ax * (W - 110) / W) + ';transition:none';
-    sc.paneB.style.cssText = 'opacity:1;visibility:' + (going ? 'visible' : 'hidden') + ';transform:' + shift(bx * (W - 110) / W) + ';transition:none;-webkit-mask-image:' + seam + ';mask-image:' + seam;
-    sc.midEl.style.transform = sc.oldEl.style.transform = 'translateX(' + ax.toFixed(1) + 'px)';
-    fade(sc.midEl, !going ? 1 - ph(t, 2150, 2290) : 0);
-    var dimX = bx * (W - 110) / W;
-    sc.dimEl.style.transform = 'translateX(' + dimX.toFixed(1) + 'px)';
-    sc.dimEl.style.webkitMaskImage = sc.dimEl.style.maskImage = seam;
-    fade(sc.dimEl, going ? 1 - ph(t, 4800, 5150) : 0);
-    erase(sc, mix(-90, W * 1.3, inOut(ph(t, 3300, 4900))));
-
+  function lightAndFog(sc, t, ax, bx, going, there) {
+    var g = sc.g, W = g.w, H = g.h, k = g.k;
     // the lighthouse stands above the fog, and its lamp swells
     var lx = sc.lamp.x + ax * (W - 110) / W, ly = sc.lamp.y;
     var tw = sc.tower;
@@ -735,7 +782,7 @@
     beamAt(sc, lx, ly, mix(118, aim, sweep), shine, reach);
 
     // the banks: they ride in with the new coast, the near ones fastest; the light catches them, they squash, and tumble away
-    var curl = 0;
+    var curl = 0, i;
     sc.banks.forEach(function (p) {
       var tb = PART + Math.max(0, Math.min(1, p.u)) * 850 + Math.abs(p.v - 0.5) * 260 + rnd(p.seed + 4) * 110;
       var m = ph(t, tb, tb + FLY), push = bump(ph(t, tb - 200, tb + 80)), e = m * m * (2.1 - 1.1 * m), side = p.side;
@@ -774,6 +821,37 @@
       twinkle(sc, xx, yy, (5 + 6 * rnd(i + 2)) * k * bump(a), 1, '#fff4c2');
     }
     sc.c = under_; sc.next = saved;
+  }
+  function crossing(sc, t) {
+    var g = sc.g, W = g.w, H = g.h, k = g.k, i;
+    // the Old Fog lets go: a happy little bounce, a last look, and off over the edge, fading before he reaches the chips
+    var f = sc.oldFog, b = sc.fogBase, hop = ph(t, 1400, 1900), go = ph(t, 1850, 2650), e = go * go * (1.6 - 0.6 * go);
+    var tx = b.x > W / 2 ? W + 90 : -90, ty = Math.max(g.t + 96, b.y + 10);
+    var x = mix(b.x, tx, e) + Math.sin(t / 120) * 7 * bump(go), y = mix(b.y, ty, e) - 18 * bump(hop) - 24 * bump(go) + Math.sin(t / 260) * 2.5;
+    var s = b.size * (1 - 0.55 * e), sx = s * (1 + 0.14 * bump(ph(t, 1750, 2000)) - 0.08 * bump(hop)), sy = s * (1 - 0.12 * bump(ph(t, 1750, 2000)) + 0.12 * bump(hop));
+    f.style.translate = (b.dx + x - b.x).toFixed(1) + 'px ' + (b.dy + y - b.y).toFixed(1) + 'px';
+    f.style.rotate = (Math.sin(t / 200) * 6 * go).toFixed(1) + 'deg'; f.style.scale = sx.toFixed(3) + ' ' + sy.toFixed(3);
+    var half = b.w * (1 - 0.55 * e) / 2, under = y - half * 0.66 < sc.chips.y + 6 ? clamp((sc.chips.x - (x + half)) / 36) : 1;
+    fade(f, b.alpha * (1 - ph(go, 0.6, 0.95)) * (go > 0 ? under : 1));
+    if (hop > 0 && go < 0.5) for (var h = 0; h < 3; h++) { var u = ph(t, 1500 + h * 130, 2200 + h * 130); if (u > 0 && u < 1) twinkle(sc, b.x - 26 + h * 26, b.y - 22 - 26 * u, 6 * bump(u), bump(u), '#dbe8ff'); }
+
+    // the camera, the two panes, and the dim coast melting into the old one along the seam
+    var move = pan(sc, t), ax = -move, bx = W - move, going = move > 0.5, there = move > W - 0.5;
+    var shift = function (x) { return Math.abs(x) < 0.5 ? 'none' : 'translateX(' + x.toFixed(1) + 'px)'; };
+    var seam = !there && going ? 'linear-gradient(90deg,transparent 0,#000 110px)' : 'none';
+    sc.paneA.style.cssText = 'opacity:1;visibility:' + (there ? 'hidden' : 'visible') + ';transform:' + shift(ax * (W - 110) / W) + ';transition:none';
+    sc.paneB.style.cssText = 'opacity:1;visibility:' + (going ? 'visible' : 'hidden') + ';transform:' + shift(bx * (W - 110) / W) + ';transition:none;-webkit-mask-image:' + seam + ';mask-image:' + seam;
+    sc.oldEl.style.transform = 'translateX(' + ax.toFixed(1) + 'px)';
+    if (sc.midEl) { sc.midEl.style.transform = sc.oldEl.style.transform; fade(sc.midEl, !going ? 1 - ph(t, 2150, 2290) : 0); }
+    var dimX = bx * (W - 110) / W;
+    if (sc.dimEl) {
+      sc.dimEl.style.transform = 'translateX(' + dimX.toFixed(1) + 'px)';
+      sc.dimEl.style.webkitMaskImage = sc.dimEl.style.maskImage = seam;
+      fade(sc.dimEl, going ? 1 - ph(t, 4800, 5150) : 0);
+      erase(sc, mix(-90, W * 1.3, inOut(ph(t, 3300, 4900))));
+    }
+
+    if (sc.ready) lightAndFog(sc, t, ax, bx, going, there);
 
     // header: the old name leaves, and after a beat in full colour the new one writes itself in
     var h1 = sc.h1;
@@ -812,18 +890,16 @@
       twinkle(sc, px, py, 7 * (1 - u * 0.7), fadeOut, col[1]);
     }
   }
-  function finaleSetup(sc, keep, art) {
+  function finaleSetup(sc, keep) {
     var g = sc.g, kit = sc.kit, ci = sc.ci, o = kit.layout(ci, g), W = g.w, H = g.h, T = g.T, el = sc.ctx.el, i;
     // the Old Fog waits where he loomed all night, and drifts to Nan's lamp once it's lit
     var om = el.querySelector('.ns-coast[data-c="' + ci + '"] .ns-oldfog');
     var was = kit.oldFogAt(ci, g, sc.n, true), is = kit.oldFogAt(ci, g, sc.ctx.next > sc.n ? sc.ctx.next : sc.n + 1);
     if (om && was && is) { sc.drift = keep(om); sc.from = was; sc.is = is; om.style.zIndex = '1'; }
     sc.pier = o.pier;
-    sc.beam.els.forEach(function (b) { sc.over.appendChild(b); });
     var nan = o.folk.filter(function (p) { return p.name === 'nan'; })[0];
-    if (nan) { // she steps ashore from the boat's side
-      var dx = sc.spot ? sc.spot.x - nan.x : -1, dy = sc.spot ? sc.spot.y - nan.y : 0, d = Math.hypot(dx, dy) || 1;
-      sc.nan = nan; sc.nanFrom = { x: nan.x + dx / d * Math.min(56, d), y: nan.y + dy / d * Math.min(56, d) };
+    if (nan) { // one small step up onto the plank step by her lighthouse, from its outer end
+      sc.nan = nan; sc.nanFrom = { x: nan.x + (nan.x < o.light.x ? -1 : 1) * T * 0.3, y: nan.y + T * 0.16 };
     }
     // fireworks have their own sheet, cut to the sea and the sky
     var fw = mk(W * g.dpr, H * g.dpr); art(fw, sc.under); sc.fwEl = fw; sc.fwC = fw.getContext('2d'); sc.fwC.scale(g.dpr, g.dpr);
@@ -862,7 +938,7 @@
     var turn = inOut(ph(t, 2900, 4150)), on = ph(t, 2750, 3000) * (1 - ph(t, 4000, 4300)); // once Nan is ashore
     glowAt(sc, sc.lamp.x, sc.lamp.y, T * 3.6 * on, '255,214,130', 0.85 * on);
     glowAt(sc, sc.lamp.x, sc.lamp.y, T * 1.1 * on, '255,250,225', on);
-    beamAt(sc, sc.lamp.x, sc.lamp.y, 180 - 360 * turn, 0.72 * on, 0.7);
+    if (sc.beam) beamAt(sc, sc.lamp.x, sc.lamp.y, 180 - 360 * turn, 0.72 * on, 0.7);
     // fireworks over the water
     var f = sc.fwC, live = t > 2000 && t < 4600;
     f.globalCompositeOperation = 'source-over'; f.clearRect(0, 0, W, H);
@@ -882,11 +958,11 @@
       f.globalCompositeOperation = 'destination-over'; f.fillStyle = 'rgba(6,10,38,' + (0.42 * ph(t, 2000, 2400) * (1 - ph(t, 4000, 4500))).toFixed(3) + ')'; f.fillRect(0, 0, W, H); // night falls a little, so they shine
       f.globalCompositeOperation = 'source-over';
     }
-    // Nan hops down from her boat and up to the lighthouse
+    // Nan steps up beside her lighthouse
     var nan = sc.nan, img = nan && root.LCArt.img['map-who-nan'];
     if (nan && img && t >= 2150 && t < 4600) {
-      var u = ph(t, 2150, 2800), hops = 2, h = (u * hops) % 1, air = u < 1 ? Math.sin(h * Math.PI) : 0, land = bump(ph(t, 2800, 3050));
-      var nx = mix(sc.nanFrom.x, nan.x, u), ny = mix(sc.nanFrom.y, nan.y, u) - air * 20 * k, hh = nan.h * 1.08, ww = hh * 0.75, pop = back(ph(t, 2150, 2330), 2.4);
+      var u = ph(t, 2350, 2800), air = bump(u), land = bump(ph(t, 2800, 3050));
+      var nx = mix(sc.nanFrom.x, nan.x, u), ny = mix(sc.nanFrom.y, nan.y, u) - air * 7 * k, hh = nan.h * 1.08, ww = hh * 0.75, pop = back(ph(t, 2150, 2350), 2.4);
       glowAt(sc, nx, ny - nan.h * 0.45, nan.h * 0.95, '255,214,140', 0.55);
       c.fillStyle = 'rgba(4,10,30,0.5)'; c.beginPath(); c.ellipse(mix(sc.nanFrom.x, nan.x, u), mix(sc.nanFrom.y, nan.y, u), ww * 0.42, ww * 0.13, 0, 0, 6.283); c.fill();
       var bw = ww * pop * (1 + 0.14 * land), bh = hh * pop * (1 - 0.12 * land);
@@ -935,7 +1011,7 @@
     lightLantern(sc, t);
     if (sc.kind === 'night') {
       fade(sc.oldEl, 1 - smooth(ph(t, 2330, 2900)));
-      fade(sc.midEl, 1 - ph(t, 2950, 3150));
+      if (sc.midEl) fade(sc.midEl, 1 - ph(t, 2950, 3150));
       roadRun(sc, t, 900, 2350, ph(t, 2500, 2900));
       sailIn(sc, t, 300, 1900);
       wake(sc, t, 2430);
@@ -958,7 +1034,7 @@
       cardIn(sc, t, 6850);
     } else {
       fade(sc.oldEl, 1 - smooth(ph(t, 2000, 3100)));
-      fade(sc.midEl, 1 - ph(t, 4300, 4520)); // the finished picture underneath has her lamp lit
+      if (sc.midEl) fade(sc.midEl, 1 - ph(t, 4300, 4520)); // the finished picture underneath has her lamp lit
       sailIn(sc, t, 300, 2150, true);
       finaleShow(sc, t);
       cardIn(sc, t, 5900);
@@ -971,8 +1047,9 @@
     prepare: prepare,
     warm: warm, // the jobs that paint a scene ahead of time
     // hold the scene at one moment (for filming and tests)
-    seek: function (ms) { if (!cur) return false; cur.playing = false; render(cur, Math.max(0, Math.min(cur.dur, ms))); return true; },
+    seek: function (ms) { if (!cur) return false; cur.playing = false; cur.ctx.q.until(3); take(cur, true); render(cur, Math.max(0, Math.min(cur.dur, ms))); return true; },
     play: function () { if (cur) cur.run(); },
-    skip: function () { if (cur) finish(cur); }
+    skip: function () { if (cur) finish(cur); },
+    drop: drop // the kept sprites, given back when a battle starts
   };
 })(window);

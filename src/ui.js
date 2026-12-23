@@ -724,7 +724,10 @@
       case 'charge': LCA.play('tap'); break;
       case 'boss': LCA.play('boss'); UI.toast('Here comes a Fog Whale!', 'warn', 3000); break;
       case 'defeat': LCA.play('lose'); LCA.haptic('lose'); document.body.classList.add('dusk'); queueEnd(1000); break;
-      case 'victory': LCA.play('win'); LCA.haptic('win'); document.body.classList.add('dawn'); queueEnd(1900); break;
+      case 'victory':
+        LCA.play('win'); LCA.haptic('win'); document.body.classList.add('dawn'); queueEnd(1900);
+        if (G.night && !G.daily && !G.storm && !G.endless && !Camp.won(G.night) && UI.warmScene) UI.warmScene(G.night); // a first win: start painting the map's scene now
+        break;
       case 'kill': onKill(e, G); break;
       case 'leak': var lf = $('leakfx'); lf.classList.add('on'); setTimeout(function () { lf.classList.remove('on'); }, 120); LCA.play('leak'); LCA.haptic('life'); break;
       case 'douse': UI.toast('A Snuffer put out a tower! Use a Burst or ring the bell to relight it', 'warn', 2600); LCA.play('douse'); break;
@@ -1143,7 +1146,7 @@
     ui.hauling = null; ui.placing = null; ui.selected = null; ui.hover = null; ui.hint = null; ui.paused = false; ui.lensOpen = false; down = null;
     LCR.clearFx();
     LCR.beamRGB = Camp.won(10) ? '190,224,255' : null; // Night 10 reward: moonlight lamp
-    UI.closeOverlay(); UI.messagesReset(); UI.hideBubble(); $('tops').querySelectorAll('.pill').forEach(function (n) { n.remove(); });
+    UI.closeOverlay(); if (UI.dropMap) UI.dropMap(UI.mapKit.coastOf(night || Camp.next())); UI.messagesReset(); UI.hideBubble(); $('tops').querySelectorAll('.pill').forEach(function (n) { n.remove(); });
     cache = {}; tut.on = tutorial; tut.key = null;
     UI.closeRing(); ui.burstArmed = false;
     $('pvg').textContent = hasGoal(G) ? '\u2605 ' + LC.challengeText(G.night) + '.' : ''; // the third-star goal

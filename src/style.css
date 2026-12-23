@@ -855,6 +855,7 @@ body.boss #pv *,body.tpo #pv *{pointer-events:none}
 #ns-card .rw .sil.shellful{width:34px;height:34px}#ns-card .rw .sil.shellful img{width:100%;height:100%}
 #ns-card .rw .sil{margin:0 3px 0 1px}
 .ns .nc .tz{position:absolute;right:-13px;bottom:-9px;width:26px;height:26px;box-sizing:border-box;padding:3.5px;border-radius:50%;background:radial-gradient(circle at 50% 40%,#8ea2da,#465a97);border:2px solid #0A1226;box-shadow:0 0 0 1.5px var(--brass),0 3px 6px rgba(0,0,0,.6);pointer-events:none}
+.ns .nc .tz.l{right:auto;left:-13px}
 .ns .nc .tz .sil{width:100%;height:100%;filter:drop-shadow(0 0 1px #ffe7a3)}
 /* the Old Fog out on the water: a big soft shape in his own bank of mist */
 .ns-oldfog{position:absolute;pointer-events:none}

@@ -12,7 +12,7 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const url = 'file://' + path.join(process.env.LC_OUT || path.join(root, 'dist'), 'lantern-coast.html');
 const SIZES = [[844, 390, 0], [667, 375, 0], [932, 430, 0], [844, 390, 59], [932, 430, 59], [667, 375, 59]];
 const MIN_AIR = 4, MAX_STEP = 6; // px of clear water between boats; px between a villager and their own building
-const PROGRESS = [0, 1, 3, 7, 11, 12, 16, 20, 25, 27, 28];
+const PROGRESS = [0, 1, 3, 5, 7, 8, 11, 12, 16, 20, 25, 27, 28];
 const browser = await chromium.launch();
 async function check([W, H, notch]) {
   const tag = W + 'x' + H + (notch ? ' notch' : ''), bad = new Set();
@@ -100,6 +100,11 @@ async function check([W, H, notch]) {
           things.forEach(([n, q]) => { if (over(p, q, 5)) out.push(`Pip on ${n}`); });
           solid.filter((q) => !q[0].startsWith('stars-to-be') && !/tz/.test(q[0])).forEach(([n, q]) => { if (!n.endsWith(' ' + pip.parentNode.dataset.n) && over(p, q, 3)) out.push(`Pip on ${n}`); });
           hud.forEach(([n, q]) => { if (over(p, q, -3)) out.push(`Pip touches ${n}`); });
+          // the reward badge, his own lantern's too: both are round
+          pane.querySelectorAll('.nc .tz').forEach((e) => {
+            const q = box(e), d = Math.hypot((p[0] + p[2] - q[0] - q[2]) / 2, (p[1] + p[3] - q[1] - q[3]) / 2);
+            if (d < (p[2] - p[0] + q[2] - q[0]) / 2 - 1) out.push(`Pip covers the reward badge on ${e.parentNode.dataset.n}`);
+          });
         }
         const fog = pane.querySelector('.ns-oldfog');
         if (fog) {

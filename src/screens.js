@@ -580,24 +580,33 @@
   }
   // state: won(n), next night, built(building), reached (false: a coast still in the fog), awayBoat (a night whose boat is left out)
   function picture(ci, g, st) {
+    var s = pictureSteps(ci, g, st);
+    s.jobs.forEach(function (f) { f(); });
+    return s.cv();
+  }
+  // the same painting in four short jobs, so it can be done ahead or between a scene's frames; cv() is the finished canvas
+  function pictureSteps(ci, g, st, staged) {
     fresh(g);
     var C = COASTS[ci], sig = C.at.map(function (_, i) { return st.won(C.first + i) ? 1 : 0; }).join('') + '|' + st.next + '|' + C.houses.map(function (h) { return st.built(h[2]) ? 1 : 0; }).join('') + '|' + st.reached + '|' + (st.awayBoat || 0) + '|' + (st.noNan ? 1 : 0) + (st.dark ? 1 : 0) + '|' + (ci === 0 ? Object.keys(Story.VILLAGERS).map(function (n) { return st.won(+n) ? 1 : 0; }).join('') : '');
     var kept = shots[ci] || (shots[ci] = []), hit = kept.filter(function (q) { return q.sig === sig; })[0];
-    if (hit) return hit.cv;
+    if (hit) return { jobs: [], cv: function () { return hit.cv; } };
     var L = land(ci, g), o = layout(ci, g), F = L.F, T = g.T, W = g.w, H = g.h, cv = mk(W * g.dpr, H * g.dpr), c = cv.getContext('2d'), spr = window.LCArt.img, i;
+    var key = g.key;
     c.scale(g.dpr, g.dpr);
-    c.drawImage(L.cv, 0, 0, W, H);
     var lp = o.light, ls = lp.s;
     var houses = o.houses.map(function (h) {
       var named = h.id !== 'cottage', whole = named ? !!st.built(h.id) : true;
       return { x: h.x, y: h.y, s: h.s, id: h.id, named: named, whole: whole, lit: whole && !!st.reached, art: named ? 'map-' + h.id + (whole ? '' : '-old') : 'map-cottage-' + ((h.n + ci) % 3) };
     });
     var folk = st.reached ? o.folk.filter(function (p) { return st.won(p.night) && !(st.noNan && p.name === 'nan'); }) : [];
-    var ended = !!st.won(28) && ci === 2;
-    // lighthouse on its rock, buildings, boats
+    var ended = !!st.won(28) && ci === 2, boats = [];
     function blob(x, y, rx, ry, col) { c.fillStyle = col; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, 6.283); c.fill(); }
+    function ground() { // the land, the lighthouse on its rock, buildings, boats
+    c.drawImage(L.cv, 0, 0, W, H);
     blob(lp.x + T * 0.1, lp.y + ls * 0.36, T * 1.05, T * 0.42, 'rgba(4,10,30,0.45)');
     blob(lp.x, lp.y + ls * 0.33, T * 0.95, T * 0.34, '#3f4a70'); blob(lp.x - T * 0.12, lp.y + ls * 0.3, T * 0.7, T * 0.22, '#6a759c');
+    var nan = o.folk.filter(function (p) { return p.name === 'nan'; })[0];
+    if (nan) jetty(c, nan, lp, T);
     houses.slice().sort(function (a, b) { return a.y - b.y; }).forEach(function (p) {
       // a patch of trodden ground, so a building sits in its own yard rather than on the grass
       if (p.named) blob(p.x, p.y + p.s * 0.37, p.s * 0.56, p.s * 0.16, C.map === 'ice' ? 'rgba(120,135,180,0.45)' : p.whole ? 'rgba(214,180,128,0.55)' : 'rgba(92,86,78,0.55)');
@@ -619,9 +628,10 @@
         }
       }
     }
-    var boats = st.reached ? o.spots.filter(function (b) { return st.won(b.k) && b.k !== st.awayBoat; }).sort(function (a, b) { return a.y - b.y; }) : [];
+    boats = st.reached ? o.spots.filter(function (b) { return st.won(b.k) && b.k !== st.awayBoat; }).sort(function (a, b) { return a.y - b.y; }) : [];
     boats.forEach(function (b) { boat(c, b.x, b.y, b.size, b.flip, b.k); });
-    // night: a blue dusk with holes cut where the lamps are
+    }
+    function dusk() { // night: a blue dusk with holes cut where the lamps are
     var night = mk(W / 2, H / 2), n = night.getContext('2d');
     n.scale(0.5, 0.5);
     n.fillStyle = 'rgba(5,10,36,' + ((st.reached ? 0.5 : 0.62) - (C.map === 'ice' ? 0.1 : 0)) + ')'; n.fillRect(0, 0, W, H);
@@ -638,7 +648,8 @@
     F.nodes.forEach(function (p) { hole(p.x, p.y, T * 1.4, 0.28); });
     for (i = 0; i < 7; i++) hole(rnd(i + ci * 9) * W, (0.3 + rnd(i + 40) * 0.6) * H, T * 4, 0.16); // moonlight patches
     c.drawImage(night, 0, 0, W, H);
-    // warm light added back on top
+    }
+    function lamps() { // warm light added back on top
     c.globalCompositeOperation = 'lighter';
     glow(c, lp.x, lp.y - ls * 0.42, T * 2.3, '255,205,120', 0.5);
     var bg = c.createLinearGradient(lp.x, lp.y - ls * 0.42, lp.x - (lp.x > W / 2 ? 1 : -1) * T * 8, lp.y - ls * 0.42);
@@ -658,6 +669,8 @@
       }
     }
     c.globalCompositeOperation = 'source-over';
+    }
+    function life() {
     // chimney smoke over the homes that are lived in
     houses.forEach(function (p) {
       if (!p.lit || !(p.id === 'lamp' || p.id === 'cottage')) return;
@@ -688,7 +701,27 @@
       }
     }
     kept.push({ sig: sig, cv: cv }); if (kept.length > 4) kept.shift();
-    return cv;
+    }
+    return { cv: function () { return cv; }, jobs: [ground, dusk, lamps, life].map(function (f) {
+      return function () { if (key !== shotSize) return; f(); if (staged) flush(cv); };
+    }) };
+  }
+  var probe = null;
+  function flush(cv) { // have the drawing done now, not on the frame that first shows it
+    if (!probe) probe = mk(1, 1).getContext('2d', { willReadFrequently: true });
+    probe.drawImage(cv, 0, 0, 1, 1, 0, 0, 1, 1); probe.getImageData(0, 0, 1, 1);
+  }
+  // a little plank landing from the lighthouse rock out past Nan's feet, so she stands by her lighthouse and not on the water
+  function jetty(c, nan, lp, T) {
+    var side = nan.x < lp.x ? -1 : 1, x0 = lp.x + side * T * 0.25, x1 = nan.x + side * T * 0.6, y = nan.y - T * 0.08, h = T * 0.2, a = Math.min(x0, x1), w = Math.abs(x1 - x0), i;
+    c.save(); c.lineJoin = 'round'; c.strokeStyle = '#0A1226';
+    c.fillStyle = 'rgba(4,10,30,0.35)'; c.beginPath(); c.ellipse(a + w / 2, y + h + T * 0.16, w * 0.55, T * 0.1, 0, 0, 6.283); c.fill();
+    c.fillStyle = '#6b4b30'; c.lineWidth = 1.5;
+    [x1 - side * 4, nan.x - side * T * 0.3].forEach(function (x) { c.beginPath(); c.rect(x - 2, y + h - 1, 4, T * 0.22); c.fill(); c.stroke(); });
+    c.fillStyle = '#b98d5c'; c.lineWidth = 1.8; c.beginPath(); c.rect(a, y, w, h); c.fill(); c.stroke();
+    c.strokeStyle = 'rgba(62,40,22,0.7)'; c.lineWidth = 1.1;
+    for (i = a + 5; i < a + w - 3; i += 5) { c.beginPath(); c.moveTo(i, y + 1); c.lineTo(i, y + h - 1); c.stroke(); }
+    c.restore();
   }
 
   // the spur off Ice Pier where Nan hung a lamp for the Old Fog: planks from the road (x0, y0) out to the lamp (x, y)
@@ -752,7 +785,7 @@
     return '<div class="ns-oldfog" style="left:' + (at.x - w / 2).toFixed(1) + 'px;top:' + (at.y - w * 0.33).toFixed(1) + 'px;width:' + w.toFixed(1) + 'px;height:' + (w * 0.66).toFixed(1) + 'px;opacity:' + at.alpha.toFixed(2) + '">' +
       '<div class="of-drift"><i class="of-mist"></i>' + ic('enemy-oldfog') + '<i class="of-mist low"></i></div></div>';
   }
-  UI.mapKit = { coasts: COASTS, geom: geom, frameOf: frameOf, land: land, picture: picture, spots: spots, layout: layout, boat: boat, glow: glow, coastOf: coastOf, oldFogAt: oldFogAt, approach: approach };
+  UI.mapKit = { coasts: COASTS, geom: geom, frameOf: frameOf, land: land, picture: picture, spots: spots, layout: layout, boat: boat, glow: glow, drop: dropPicture, coastOf: coastOf, oldFogAt: oldFogAt, approach: approach };
 
   // ---------- painting ahead: one job per idle slot, never while a finger is down ----------
   var down = false, touched = -1e9;
@@ -771,31 +804,62 @@
     }, gap || 350);
   }
 
-  // A first win is waiting for the map: paint what its scene needs while the results or the unlock card are up, a piece at a
-  // time, so the tap that opens the map answers at once.
-  var warmed = '';
-  UI.warmScene = function () {
-    var n = LCS.data.pendingScene;
-    if (!n || !UI.mapScene || !Camp.won(n)) return;
-    var g = geom(), next = Camp.next();
+  // ---------- what a first win's scene needs, as one queue of short jobs ----------
+  // Painted from the moment of victory, while the results or the unlock card are up, and finished between the scene's own
+  // frames if the player is quicker than that. level: 1 = the first frame can show, 2 = the win's picture, 3 = everything.
+  var queue = null;
+  function sceneQueue(n, next, g) {
     fresh(g);
-    var key = [n, next, g.key].join();
-    if (warmed === key) return;
-    warmed = key;
-    var from = coastOf(n), to = coastOf(next), st = mapState(next), jobs = [];
-    function alive() { var yes = LCS.data.pendingScene === n && App.ui.overlayOpen && !document.querySelector('#overlay .ns'); if (!yes && warmed === key) warmed = ''; return yes; }
-    var list = from === to ? [from] : [from, to];
-    list.forEach(function (ci) {
-      jobs.push(function () { layout(ci, g); });
-      jobs.push(function () { var more = landSteps(ci, g, true).jobs; jobs.splice.apply(jobs, [0, 0].concat(more)); });
-    });
-    jobs.push(function () {
-      var more = UI.mapScene.warm({ g: g, night: n, next: next, last: Camp.last(), from: from, to: to, won: st.won, built: st.built });
-      jobs.push.apply(jobs, more);
-      jobs.push(function () { picture(to, g, { won: st.won, next: next, built: st.built, reached: Camp.unlocked(COASTS[to].first) }); }); // the finished coast under it
-    });
-    ahead(jobs, alive, 8, 200);
+    var built = Object.keys(LCS.data.upgrades).sort().join(), key = [n, next, g.key, built].join('|');
+    if (queue && queue.key === key) return queue;
+    var from = coastOf(n), to = coastOf(next), st = mapState(next);
+    var won = function (k) { return k === n ? Camp.won(k) || 1 : Camp.won(k); }; // at victory the save doesn't have it yet
+    var q = queue = { key: key, n: n, level: 0, jobs: [] };
+    function then(f) { var more = f(); if (more) q.jobs.unshift.apply(q.jobs, more); }
+    function ground(ci) { return [function () { layout(ci, g); }, function () { then(function () { return landSteps(ci, g, true).jobs; }); }]; }
+    function paint(ci, s) { return function () { then(function () { return pictureSteps(ci, g, s, true).jobs; }); }; }
+    function mark(level) { return function () { q.level = level; }; }
+    var scene = UI.mapScene.warm({ g: g, night: n, next: next, last: Camp.last(), from: from, to: to, won: won, built: st.built });
+    var full = function (ci) { return paint(ci, { won: won, next: next, built: st.built, reached: ci === from || won(COASTS[ci].first - 1) >= 1 }); };
+    q.jobs = ground(from).concat(paint(from, scene.old[1]), mark(1), paint(from, scene.mid[1]), mark(2), full(from),
+      to === from ? [] : ground(to).concat(paint(to, scene.dim[1]), full(to)), scene.sprites, mark(3));
+    // run(budget): jobs for about that many ms (at least one); until(level): all it takes, now
+    q.run = function (ms) { var t = performance.now(); while (q.jobs.length) { q.jobs.shift()(); if (performance.now() - t >= ms) break; } };
+    q.until = function (level) { while (q.level < level && q.jobs.length) q.jobs.shift()(); };
+    return q;
+  }
+  // at victory (with the night just won), and again as the results and unlock cards come up
+  UI.warmScene = function (night) {
+    var n = night || LCS.data.pendingScene;
+    if (!n || !UI.mapScene || (!night && !Camp.won(n))) return;
+    var next = n, G = App.G;
+    if (night) { for (next = 1; next < Camp.last() && (next === n || Camp.won(next)); next++); } else next = Camp.next();
+    var q = sceneQueue(n, next, geom());
+    if (q.pumping) return;
+    q.pumping = true;
+    function alive() {
+      var yes = queue === q && (LCS.data.pendingScene === n || (App.G === G && G.phase === 'victory')) && !document.querySelector('#overlay .ns');
+      if (!yes) q.pumping = false;
+      return yes;
+    }
+    var pump = []; // one of the queue's jobs at a time, for as long as there are any
+    pump.push(function () { q.run(50); if (q.jobs.length) pump.push(pump.self); });
+    pump.self = pump[0];
+    ahead(pump, alive, 8, 200);
   };
+  // a battle starts: give back the map's big canvases, keeping only the ground of the coast being played (the slow part)
+  UI.dropMap = function (ci) {
+    queue = null;
+    Object.keys(shots).forEach(function (k) { shots[k].forEach(function (q) { q.cv.width = q.cv.height = 0; }); });
+    shots = {};
+    Object.keys(lands).forEach(function (k) { if (+k !== ci) { lands[k].cv.width = lands[k].cv.height = 0; delete lands[k]; } });
+    if (UI.mapScene) UI.mapScene.drop();
+  };
+  // forget one finished picture (a scene's "before")
+  function dropPicture(cv) {
+    Object.keys(shots).forEach(function (k) { shots[k] = shots[k].filter(function (q) { return q.cv !== cv; }); });
+    cv.width = cv.height = 0;
+  }
   function mapState(next) {
     var d = LCS.data;
     return { won: function (k) { return Camp.won(k); }, next: next, built: function (b) { return !!d.upgrades[b]; } };
@@ -824,16 +888,29 @@
     pipAt = best;
   }
   // what else on a coast Pip must not sit on: stars under won lanterns, the boss badges and the controls on screen
-  function solids(el, F, C, k) {
+  function solids(el, F, C, k, next, side) {
     var out = [];
     F.nodes.forEach(function (p, i) {
       var n = C.first + i, big = BOSS[n] ? 4 : 0;
       if (Camp.won(n)) out.push([p.x - 22 * k, p.y + (17 + big) * k, p.x + 22 * k, p.y + (36 + big) * k]);
       if (BOSS[n]) out.push([p.x + 7 * k, p.y - 35 * k, p.x + 37 * k, p.y - 11 * k]);
+      if (n === next && LC.NIGHTS[n].reward.kind === 'tower') out.push([p.x + (side < 0 ? -37 : 9) * k, p.y + 5 * k, p.x + (side < 0 ? -9 : 37) * k, p.y + 33 * k]); // its reward badge
     });
     Array.prototype.forEach.call(el.querySelectorAll('#ns-card, .ns-top .tt, .ns-chips, .ns-bar, .ns-arrow:not([hidden])'), function (q) { var r = q.getBoundingClientRect(); var a = q.matches('.tt, .ns-chips, .ns-arrow') ? 6 : 0; out.push([r.left - a, r.top - a, r.right + a, r.bottom + a]); });
     out.push([-99, -99, 0, root.innerHeight + 99], [root.innerWidth, -99, root.innerWidth + 99, root.innerHeight + 99]);
     return out;
+  }
+
+  // Pip beside night `at` on coast ci. The next lantern's reward badge hangs lower right; where that leaves Pip no clean
+  // spot, the badge changes sides and he gets the one it had. Returns where the badge went (1 right, -1 left).
+  function pipBeside(el, g, ci, at, next) {
+    var C = COASTS[ci], F = frameOf(C, g), badged = coastOf(next) === ci && LC.NIGHTS[next].reward.kind === 'tower', best = null;
+    (badged ? [1, -1] : [1]).forEach(function (side) {
+      placePip(F, C, g.k, at, solids(el, F, C, g.k, next, side).concat(standing(ci, g)));
+      if (!best || pipAt.bad < best.at.bad - 0.5) best = { at: pipAt, side: side };
+    });
+    pipAt = best.at;
+    return best.side;
   }
 
   // the boats that are home, the buildings and the people: Pip stands clear of them too
@@ -954,7 +1031,7 @@
       if (boats.getBoundingClientRect().right > el.querySelector('.ns-chips').getBoundingClientRect().left - 8) boats.textContent = short_;
     }
     var cur = -1, sel = 0, scene = null;
-    function resume() { App.ui.paused = false; UI.closeOverlay(); }
+    function resume() { App.ui.paused = false; UI.closeOverlay(); UI.dropMap(coastOf(App.G.night || next)); }
     // leaving a run that has a wave behind it takes a second tap
     var armed = null, msgT = 0;
     function msg(t) { var m = $('ns-msg'); armed = null; m.textContent = t; m.classList.add('show'); clearTimeout(msgT); msgT = setTimeout(hush, 2800); }
@@ -965,6 +1042,7 @@
     }
     function play(k) { if (held(k)) resume(); else leave('n' + k, function () { UI.startRun('night', k); }); }
     function paint(ci) {
+      if (scene && scene.defer && !scene.painted) return; // the scene's "before" covers it until its turn comes
       var pane = panes[ci], cv = picture(ci, g, { won: st.won, next: next, built: st.built, reached: Camp.unlocked(COASTS[ci].first) });
       if (cv.parentNode !== pane) { cv.className = 'ns-art'; pane.insertBefore(cv, pane.firstChild); }
     }
@@ -998,10 +1076,11 @@
     }
     var pip = el.querySelector('.pip');
     if (pip) {
-      var HC = COASTS[home], HF = frameOf(HC, g);
+      var HC = COASTS[home];
       $('ns-card').innerHTML = cardHtml(next, held(next)); $('ns-name').textContent = LC.MAPS[HC.map].name;
       el.querySelector('.ns-arrow.prev').hidden = home === 0; el.querySelector('.ns-arrow.nxt').hidden = home === 2;
-      placePip(HF, HC, g.k, next, solids(el, HF, HC, g.k).concat(standing(home, g)));
+      var tz = el.querySelector('.tz');
+      if (pipBeside(el, g, home, next, next) < 0 && tz) tz.classList.add('l');
       pip.style.left = (23 + pipAt.x - 19).toFixed(1) + 'px'; pip.style.top = (23 + pipAt.y - 19).toFixed(1) + 'px';
     }
     // a first win is waiting to be shown: paint its "before" now, ahead of the finished coast
@@ -1009,9 +1088,9 @@
     if (!back && d.pendingScene) { delete d.pendingScene; LCS.save(); }
     if (!back && won >= 1 && won <= LAST && UI.mapScene && Camp.won(won) && (won === LAST || next === won + 1)) {
       var WC = COASTS[coastOf(won)], WF = frameOf(WC, g), pipFor = function (ci, k) { // where Pip stands beside night k
-        var keep = pipAt; placePip(frameOf(COASTS[ci], g), COASTS[ci], g.k, k, solids(el, frameOf(COASTS[ci], g), COASTS[ci], g.k).concat(standing(ci, g))); var at = pipAt; pipAt = keep; return at;
+        var keep = pipAt; pipBeside(el, g, ci, k, next); var at = pipAt; pipAt = keep; return at;
       };
-      scene = UI.mapScene.prepare({ el: el, g: g, night: won, next: next, last: LAST, from: coastOf(won), to: home, homeBoats: homeBoats, won: st.won, built: st.built, paint: paint,
+      scene = UI.mapScene.prepare({ el: el, g: g, night: won, next: next, last: LAST, from: coastOf(won), to: home, homeBoats: homeBoats, won: st.won, built: st.built, paint: paint, q: sceneQueue(won, next, g),
         pipFrom: pipFor(coastOf(won), won), pipTo: pip ? { x: pipAt.x, y: pipAt.y } : null });
     }
     show(start);
