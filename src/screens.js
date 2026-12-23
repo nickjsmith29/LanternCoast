@@ -779,7 +779,7 @@
     if (!back) UI.pendingScene = 0;
     if (!back && won && UI.mapScene && Camp.won(won) && (won === LAST || next === won + 1)) {
       var WC = COASTS[coastOf(won)], WF = frameOf(WC, g), pipFor = function (ci, k) { // where Pip stands beside night k
-        var keep = pipAt; placePip(frameOf(COASTS[ci], g), COASTS[ci], g.k, k, solids(el, frameOf(COASTS[ci], g), COASTS[ci], g.k)); var at = pipAt; pipAt = keep; return at;
+        var keep = pipAt; placePip(frameOf(COASTS[ci], g), COASTS[ci], g.k, k, solids(el, frameOf(COASTS[ci], g), COASTS[ci], g.k).concat(standing(ci, g))); var at = pipAt; pipAt = keep; return at;
       };
       scene = UI.mapScene.prepare({ el: el, g: g, night: won, next: next, last: LAST, from: coastOf(won), to: home, homeBoats: homeBoats, won: st.won, built: st.built, paint: paint,
         pipFrom: pipFor(coastOf(won), won), pipTo: pip ? { x: pipAt.x, y: pipAt.y } : null });
