@@ -77,24 +77,138 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
 .stats .pe b{color:#bfeaff}
 .rule{display:inline-block;margin:2px 3px;padding:3px 9px;border-radius:999px;background:rgba(95,214,194,.16);border:1.5px solid var(--teal);font:700 12px Nunito,sans-serif;color:#b8f2e8}
 .share{width:100%;margin-top:8px;border-radius:12px;border:2px solid #243a6b;background:#060c1f;color:var(--cream);font:600 12px/1.35 ui-monospace,Menlo,Consolas,monospace;padding:8px;resize:none;height:104px;-webkit-user-select:text;user-select:text}
-.bld{display:flex;align-items:center;gap:10px;padding:8px;margin-top:7px;border-radius:14px;background:rgba(5,10,30,.5);border:2px solid #243a6b;text-align:left}
-.bld .hi{flex:0 0 46px;height:46px;position:relative}
-.bld .hi img{width:46px;height:46px}
-.bld.off .hi img{filter:brightness(.5) saturate(.5)}
-.bld.own{border-color:var(--warm2);background:rgba(255,181,71,.1)}
-.bld.own .hi::before{content:'';position:absolute;inset:-6px;border-radius:50%;background:radial-gradient(rgba(255,217,138,.55),transparent 70%)}
-.bld .tx{flex:1;min-width:0}
-.bld .th{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px}
-.bld .tn{font:700 15px/1.1 Fredoka,sans-serif}
-.bld .hi .owned{position:absolute;top:100%;left:-8px;right:-8px;margin-top:4px}
-.bld .td{font:700 11.5px/1.25 Nunito,sans-serif;color:#b9c8ee}
-.bld button{flex:0 0 74px;min-height:42px;border-radius:12px;font:700 14px/1 Fredoka,sans-serif;border:2px solid #0A1226;box-shadow:0 3px 0 #0A1226;color:#3a2306;background:linear-gradient(#ffe3a0,#f1a93e);display:flex;align-items:center;justify-content:center;gap:4px}
-.bld button img{width:16px;height:16px}
-.bld button[disabled]{background:#2b3858;color:#8fa2cf;box-shadow:0 3px 0 #0A1226}
-.bld .owned{text-align:center;font:700 12px Fredoka,sans-serif;color:var(--warm)}
-.pearls{display:inline-flex;align-items:center;gap:6px;margin:0 0 6px;padding:5px 14px;border-radius:999px;background:rgba(5,10,30,.6);border:1.5px solid #6fb8e8;font:700 17px Fredoka,sans-serif;color:#d6f1ff}
+/* ===== VILLAGE (src/village.js): the painted harbour, its card and the lighthouse panel ===== */
+#overlay.full.village{display:block;padding:0;overflow:hidden;background:#0c1d3d}
+.vg{--brass:#c48a32;--enamel:radial-gradient(ellipse at 50% 0%,#26397a,#101b40 85%);--lift:0 0 0 1.5px #0A1226,0 4px 10px rgba(0,0,0,.55);position:relative;transform-origin:0 0;overflow:hidden;overflow:clip;text-align:left;color:var(--cream)}
+.vg canvas{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+.vg-art{opacity:0;transition:opacity .25s}.vg-art.in{opacity:1}
+.vg-spots{position:absolute;inset:0}
+.vg-top{position:absolute;z-index:500;left:var(--l);right:var(--r);top:var(--t);display:flex;align-items:flex-start;gap:9px;pointer-events:none}
+.vg-top>*{pointer-events:auto}
+.vg-back{flex:0 0 40px;height:40px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:50%;border:2.5px solid var(--brass);background:var(--enamel);box-shadow:var(--lift);color:var(--warm);font:700 26px/1 Fredoka,sans-serif}
+.vg-back svg{width:22px;height:22px;fill:none;stroke:#ffd98a;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
+.vg-tt{flex:1;min-width:0}
+.vg-tt h1{margin:0;font:700 23px/1.1 Fredoka,sans-serif;color:var(--warm);white-space:nowrap;text-shadow:0 2px 0 #0A1226,0 0 10px rgba(5,10,30,.9)}
+.vg-tt small{display:block;font:800 12px/1.3 Nunito,sans-serif;color:#fff4dc;text-shadow:0 1px 2px #000,0 0 6px #000}
+.vg-tt small span{display:inline-block;transform-origin:left center}
+.vg-tt small span.bump{animation:vgbump .3s;color:#ffe09a}
+.vg-tt small em{font-style:normal;color:#b9d3ff;margin-left:9px}
+.vg-chip{display:flex;align-items:center;gap:5px;height:34px;padding:0 13px;border-radius:999px;border:2px solid var(--brass);background:var(--enamel);box-shadow:var(--lift);font:600 13px/1 Fredoka,sans-serif;white-space:nowrap}
+.vg-chip b{font-size:17px;color:#d6f1ff}.vg-chip img{width:18px;height:18px}
+/* a building on the lane: its yard, glow, drawing, villager, name and price */
+.vg .vs{position:absolute;padding:0;margin:0;border:0;background:none;color:var(--cream);overflow:visible;-webkit-tap-highlight-color:transparent}
+.vs>i,.vs>.vs-b,.vs>.vs-who,.vs>.vs-tag,.vs>.vs-tower{position:absolute;pointer-events:none}
+.vs-b{left:0;top:0;width:100%;height:100%;transform-origin:50% 92%;transition:transform .16s}
+.vs-b>img{display:block;width:100%;height:100%}
+.vs-old>img{filter:brightness(.9) saturate(.72) drop-shadow(0 3px 3px rgba(0,0,0,.55))}
+.vs-new{visibility:hidden}.vs.own .vs-old{visibility:hidden}.vs.own .vs-new{visibility:visible}
+.vs-new>img{filter:drop-shadow(0 0 7px rgba(255,196,100,.6)) drop-shadow(0 3px 2px rgba(0,0,0,.5))}
+.vs-yard{left:4%;right:4%;bottom:-1%;height:22%;border-radius:50%;background:radial-gradient(closest-side,rgba(6,12,30,.62),rgba(20,24,40,.34) 70%,transparent)}
+.vs.own .vs-yard{background:radial-gradient(closest-side,rgba(92,56,20,.7),rgba(255,190,100,.34) 68%,transparent)}
+.vs-glow{left:-22%;right:-22%;top:-6%;bottom:-20%;border-radius:50%;background:radial-gradient(closest-side,rgba(255,190,90,.52),rgba(255,165,70,.18) 62%,transparent);opacity:0}
+.vs.own .vs-glow{opacity:1;animation:vgwarm 3.2s ease-in-out infinite}
+.vs.busy.own .vs-glow{opacity:0;animation:none;transition:opacity .3s}.vs.busy.lit .vs-glow{opacity:1}
+.vs.busy .vs-b{transition:none}
+.vs.busy:not(.lit) .vs-new>img{filter:brightness(.82) saturate(.8)}
+.vs-win{position:absolute;pointer-events:none;background:#27335c;opacity:0}
+.vs.busy .vs-win{opacity:1}
+.vs-win.flash{box-shadow:0 0 14px 7px rgba(255,220,130,.95)}
+.vs-smoke{position:absolute;width:0;height:0}
+.vs-smoke b{position:absolute;left:-6px;top:-10px;width:12px;height:11px;border-radius:50%;background:rgba(220,228,255,.75);animation:vgsmoke 3s linear infinite;opacity:0}
+.vs-smoke b:nth-child(2){animation-delay:1s}.vs-smoke b:nth-child(3){animation-delay:2s}
+.vs.busy .vs-smoke{display:none}
+.vs-who{right:-12%;bottom:-6px;width:32px;height:43px;z-index:2;filter:drop-shadow(0 0 6px rgba(255,214,140,.85)) drop-shadow(0 3px 2px rgba(0,0,0,.55))}
+.vs-who.nan{right:-6px;bottom:-4px}
+.vs-tag{left:50%;top:100%;transform:translateX(-50%);margin-top:2px;display:flex;flex-direction:column;align-items:center;gap:2px;z-index:3}
+.vs-name{display:block;padding:2px 8px 3px;border-radius:8px;border:1.5px solid var(--brass);background:var(--enamel);box-shadow:0 0 0 1.5px #0A1226,0 3px 6px rgba(0,0,0,.5);font:600 12.5px/1.15 Fredoka,sans-serif;white-space:nowrap}
+.vs-price{display:flex;align-items:center;gap:4px;padding:1px 9px 2px 6px;border-radius:999px;border:2px solid #0A1226;background:#2b3961;font:700 13px/1.3 Fredoka,sans-serif;color:#aebcdf}
+.vs-price .pearl{width:13px;height:13px;filter:saturate(.3) brightness(.8)}
+.vs-price.can{background:linear-gradient(#ffe7a8,#f1a93e);color:#3a2306;box-shadow:0 0 10px rgba(255,200,100,.75)}
+.vs-price.can .pearl{filter:drop-shadow(0 0 2px #fff)}
+.vs-ring{left:3%;right:3%;bottom:-3%;height:25%;border-radius:50%;border:3px solid #ffd98a;box-shadow:0 0 0 2px #0A1226,0 0 14px 3px rgba(255,200,90,.85),inset 0 0 12px rgba(255,210,120,.7);opacity:0}
+.vs.sel .vs-ring{opacity:1;animation:vgring 1.5s ease-in-out infinite}
+.vs.sel>.vs-b{transform:translateY(-4px) scale(1.06)}
+.vs.sel .vs-name{background:linear-gradient(#ffe7a8,#f1a93e);border-color:#fff1c8;color:#3a2306}
+.vs.busy.sel>.vs-b{transform:none}
+.vs.faded .vs-new{animation:vgfade .4s}
+.vs-tower{top:0;max-width:none;filter:drop-shadow(0 4px 3px rgba(0,0,0,.5))}
+.vs-light .vs-ring{left:8%;right:8%;height:17%;bottom:-2%}
+.vs-light.sel .vs-tower{filter:drop-shadow(0 0 8px rgba(255,210,120,.95))}
+.vs-light>.vs-tag{top:100%;margin-top:3px}
+.vs-lamp{left:50%;width:62px;height:62px;margin:-31px 0 0 -31px;border-radius:50%;background:radial-gradient(closest-side,rgba(255,244,200,.85),rgba(255,200,100,.35) 45%,transparent);mix-blend-mode:screen;animation:vgwarm 2.6s ease-in-out infinite}
+.vs-beam{right:50%;width:250px;height:60px;margin-top:-30px;transform-origin:100% 50%;background:linear-gradient(270deg,rgba(255,232,165,.42),rgba(255,232,165,0));clip-path:polygon(100% 44%,0 0,0 100%,100% 56%);animation:vgsweep 7s ease-in-out infinite}
+.vg-fly{position:absolute;width:3px;height:3px;border-radius:50%;background:#fff3b0;box-shadow:0 0 7px 3px rgba(255,226,130,.55);pointer-events:none;animation:vgfly 6s ease-in-out infinite}
+/* the card: navy enamel, brass rim, like the night map's */
+.vg-card{position:absolute;z-index:600;left:var(--l);right:var(--r);bottom:var(--b);height:var(--card);max-width:780px;margin:0 auto;box-sizing:border-box;display:flex;align-items:center;gap:12px;padding:8px 12px 8px 10px;border-radius:18px;border:2px solid var(--brass);
+  background:radial-gradient(ellipse at 30% 0%,#22336a,#0f1838 80%);box-shadow:0 0 0 1.5px #0A1226,0 6px 18px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,231,163,.3)}
+.vc-art{flex:0 0 88px;height:88px;display:flex;align-items:center;justify-content:center;border-radius:14px;border:1.5px solid rgba(196,138,50,.55);background:radial-gradient(circle at 50% 70%,#2d4180,#131f48 75%)}
+.vc-art img{width:84px;height:84px;object-fit:contain}
+.vc-art.own{background:radial-gradient(circle at 50% 62%,rgba(255,196,100,.6),#1c2a5c 72%);border-color:var(--warm)}
+.vc-main{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:6px}
+.vc-h{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px}
+.vc-h>b{font:700 19px/1.15 Fredoka,sans-serif;color:var(--warm)}
+.vc-who{display:flex;align-items:center;gap:5px}.vc-who img{width:32px;height:32px;margin:-4px 0;border-radius:50%}
+.vc-who em{font:800 12px/1.2 Nunito,sans-serif;font-style:normal;color:#a9ecc4}
+.vc-main p{margin:0;max-width:430px;font:700 13px/1.32 Nunito,sans-serif;color:#eef2ff;text-wrap:pretty}
+.vc-side{flex:0 0 172px;display:flex;justify-content:center}
+.vc-gold{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:100%;min-height:58px;padding:6px 8px;border-radius:15px;border:2.5px solid #0A1226;background:linear-gradient(#ffe7a8,#f1a93e);box-shadow:inset 0 0 0 1.5px #fff1c8,0 3px 0 #8a5416;font:700 17px/1.1 Fredoka,sans-serif;color:#3a2306}
+.vc-gold:active{transform:translateY(2px)}
+.vc-cost{display:flex;align-items:center;gap:5px;font-size:19px}.vc-cost .pearl{width:17px;height:17px;filter:drop-shadow(0 0 2px #fff)}
+.vc-need{text-align:center}
+.vc-need b{display:block;font:700 16px/1.2 Fredoka,sans-serif;color:#d6f1ff;text-wrap:balance}
+.vc-need span{display:block;margin-top:3px;font:700 11.5px/1.25 Nunito,sans-serif;color:#aebde6}
+.vc-perks{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.vc-perk{display:flex;align-items:center;gap:8px;min-height:52px;padding:5px 10px;border-radius:13px;border:2px solid #3b5190;background:#142251;text-align:left;font:800 12.5px/1.25 Nunito,sans-serif;color:#b7c6ee}
+.vc-perk i{flex:0 0 18px;height:18px;border-radius:50%;border:2px solid #6c81bd;box-sizing:border-box}
+.vc-perk.on{border-color:#fff1c8;background:linear-gradient(#ffe7a8,#f1a93e);color:#2f1c04;box-shadow:0 0 12px rgba(255,200,100,.6)}
+.vc-perk.on i{border:0;background:#3a2306 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M4 9.5l3.2 3.2L14 6' fill='none' stroke='%23FFE7A8' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/cover}
+/* the lighthouse panel: the card grown tall */
+.vg-panel{position:absolute;z-index:700;left:var(--l);right:var(--r);bottom:var(--b);top:calc(var(--t) + 44px);max-width:780px;max-height:372px;margin:auto auto 0;box-sizing:border-box;display:flex;flex-direction:column;gap:5px;padding:6px 8px 8px;border-radius:18px;border:2px solid var(--brass);
+  background:radial-gradient(ellipse at 30% 0%,#22336a,#0f1838 80%);box-shadow:0 0 0 1.5px #0A1226,0 -6px 26px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,231,163,.3);visibility:hidden;transform:translateY(24px);opacity:0}
+.vg.panel .vg-panel{visibility:visible;transform:none;opacity:1;transition:transform .22s cubic-bezier(.2,1.3,.4,1),opacity .18s}
+.vg.panel .vg-card{visibility:hidden}
+.vp-h{display:flex;align-items:center;gap:9px}
+.vp-lamp{position:relative;flex:0 0 40px;height:40px}.vp-lamp img{width:46px;height:46px;margin:-4px 0 0 -3px}
+.vp-lamp i{position:absolute;left:20px;top:7px;width:0;height:0}
+.vp-t{flex:1;min-width:0}.vp-t b{display:block;font:700 18px/1.15 Fredoka,sans-serif;color:var(--warm)}
+.vp-t small{display:block;font:700 12px/1.25 Nunito,sans-serif;color:#c7d5fb}
+.vp-reset{flex:0 0 auto;min-height:34px;padding:0 12px;border-radius:11px;border:1.5px solid var(--brass);background:var(--enamel);font:600 12px/1.1 Fredoka,sans-serif;color:var(--cream)}
+.vp-x{flex:0 0 36px;height:36px;border-radius:50%;border:2px solid var(--brass);background:var(--enamel);font:700 22px/1 Fredoka,sans-serif;color:var(--cream)}
+.vp-grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:7px}
+.vg .kn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0;padding:2px 4px;overflow:hidden;border-radius:14px;border:2px solid #34498a;background:linear-gradient(#1b2c62,#121e48);text-align:center;color:var(--cream)}
+.kn .kni{flex:0 1 42px;width:42px;height:42px;min-height:0;object-fit:contain}
+.kn b,.kn span,.kn i{flex:0 0 auto}
+.kn b{font:700 14px/1.1 Fredoka,sans-serif}
+.kn span{font:700 11.5px/1.14 Nunito,sans-serif;color:#c3d1f7;text-wrap:balance}
+.kn i{display:flex;align-items:center;gap:4px;margin-top:1px;padding:1px 10px 2px 8px;border-radius:999px;border:2px solid #0A1226;font:700 12.5px/1.25 Fredoka,sans-serif;font-style:normal;background:linear-gradient(#ffe7a8,#f1a93e);color:#3a2306}
+.kn i .pearl{width:12px;height:12px}
+.kn.poor{border-color:#2b3a6c}.kn.poor .kni{filter:saturate(.6) brightness(.85)}.kn.poor i{background:#2b3961;color:#b4c2e6}
+.kn.own{border-color:var(--warm2);background:linear-gradient(#3a3a5e,#2a2344);box-shadow:inset 0 0 14px rgba(255,190,90,.35)}
+.kn.own i{background:#1f5a48;color:#bff3d6;padding-left:10px}
+.kn.got .kni{animation:vgbump .6s}
+.kn.got{animation:vggot .9s ease-out}
+/* the lamp flares once when an upgrade is bought */
+.vg-flare{position:absolute;z-index:800;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle at calc(var(--l) + 40px) 80px,rgba(255,246,205,.95),rgba(255,200,100,.35) 22%,transparent 55%);mix-blend-mode:screen}
+.vg.flare .vg-flare{animation:vgflare .9s ease-out}
+.vg.flare .vs-lamp{animation:vglamp .9s ease-out}
+.vg.building .vg-card,.vg.building .vg-top{cursor:pointer}
+.vg-pip{position:absolute;z-index:850;left:50%;top:calc(var(--t) + 48px);transform:translate(-50%,-8px);display:flex;align-items:center;gap:9px;max-width:400px;padding:7px 14px 7px 8px;border-radius:999px;border:2px solid var(--brass);background:var(--enamel);box-shadow:var(--lift);visibility:hidden;opacity:0;pointer-events:none;white-space:normal;width:max-content}
+.vg-pip.show{visibility:visible;opacity:1;transform:translate(-50%,0);transition:transform .25s,opacity .25s}
+.vg-pip img{width:44px;height:44px;border-radius:50%}
+.vg-pip p{margin:0;font:800 13px/1.3 Nunito,sans-serif;color:#fff4dc}.vg-pip b{display:block;font:700 13px/1.2 Fredoka,sans-serif;color:var(--warm)}
+@keyframes vgwarm{50%{opacity:.72}}
+@keyframes vgsmoke{0%{transform:translate(0,0) scale(.5);opacity:0}20%{opacity:.8}100%{transform:translate(9px,-30px) scale(1.7);opacity:0}}
+@keyframes vgring{50%{box-shadow:0 0 0 2px #0A1226,0 0 22px 7px rgba(255,200,90,.95),inset 0 0 16px rgba(255,210,120,.9)}}
+@keyframes vgsweep{0%,100%{transform:rotate(-7deg);opacity:.55}50%{transform:rotate(9deg);opacity:1}}
+@keyframes vgfly{25%{transform:translate(9px,-7px);opacity:.3}50%{transform:translate(2px,-13px);opacity:1}75%{transform:translate(-8px,-5px);opacity:.4}}
+@keyframes vgbump{40%{transform:scale(1.2)}}
+@keyframes vgfade{from{opacity:0}}
+@keyframes vggot{0%{box-shadow:0 0 0 0 rgba(255,236,170,1),inset 0 0 30px rgba(255,246,205,1)}100%{box-shadow:0 0 0 14px rgba(255,236,170,0),inset 0 0 14px rgba(255,190,90,.35)}}
+@keyframes vgflare{0%{opacity:0}18%{opacity:1}100%{opacity:0}}
+@keyframes vglamp{20%{transform:scale(3.4);opacity:1}}
+@media (prefers-reduced-motion:reduce){.vg .vs-glow,.vg .vs-ring,.vg .vs-smoke b,.vg .vs-lamp,.vg .vs-beam,.vg .vg-fly,.vg .vg-flare,.vg .kn{animation:none!important}.vg .vs-smoke b{opacity:.6}.vg.panel .vg-panel,.vg-pip.show{transition:none}}
+/* ===== end VILLAGE ===== */
 .pearl{width:16px;height:16px;flex:0 0 auto;object-fit:contain;filter:drop-shadow(0 0 4px rgba(160,220,255,.8))}
-.hint{margin:10px 2px 0;padding:8px 10px;border-radius:12px;background:rgba(255,217,138,.12);border:1.5px dashed var(--warm2);font:700 13px/1.3 Nunito,sans-serif;color:var(--warm)}
 .dly{font:700 12px/1.3 Nunito,sans-serif;color:#9fb0dc;margin-top:6px}
 @keyframes pop{from{transform:scale(.85);opacity:0}to{transform:none;opacity:1}}
 @keyframes bump{40%{transform:scale(1.18)}}
@@ -250,12 +364,8 @@ img.sil{filter:brightness(0) opacity(.55)}
 .brb:disabled{opacity:.55}
 .brb.bargain{border-color:#8a3b3b;background:linear-gradient(#6b3a4a,#4a2638)}.brb.boost{border-color:#2b6a58}
 
-.perks{display:flex;flex-direction:column;gap:4px;margin-top:4px}.perks button{font:700 11px Nunito,sans-serif;text-align:left;padding:5px 7px;border-radius:9px;border:2px solid #243a6b;background:#142347;color:#9fb0dc}.perks button.on{border-color:#ffd98a;color:#fff;background:#2a3f78}
-h3.kt{font:700 15px Fredoka,sans-serif;color:#ffd98a;margin:10px 0 4px}.ktree{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}
-.kn .kx{display:flex;flex-direction:column;gap:2px}.kn{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:7px 8px;border-radius:11px;border:2px solid #243a6b;background:#142347;color:#cfe0ff}.kn b{font:700 13px Fredoka,sans-serif}.kn span{font:700 10px Nunito,sans-serif;color:#9fb0dc}.kn i{display:inline-flex;align-items:center;gap:4px;font:700 11px Fredoka,sans-serif;font-style:normal;color:#bfeaff}.kn i .pearl{display:inline-block;width:14px;height:14px;vertical-align:middle}.kn .kni{width:34px;height:34px;object-fit:contain;margin-bottom:1px}.kn.own{border-color:#2b6a58;background:#173a3a}.kn:disabled{opacity:.5}
 
 .modal.res .row2 .btn{font-size:15px;padding-left:6px;padding-right:6px}
-.modal.vil{max-width:440px}
 /* a toast (the Daily rules banner, tide warnings) never sits on top of the wave preview chips: the chips step aside while it shows */
 #pv{transition:opacity .25s}
 body:has(#tops .pill) #pv{opacity:0}
@@ -364,11 +474,6 @@ html,body{width:100%}
   .modal.res .rr .row2 .btn{font-size:14.5px;padding:5px 4px;white-space:nowrap}
   .modal.res .addhome,.reveal .addhome{padding:6px 10px}.modal.res .addhome b,.reveal .addhome b{display:inline;margin-right:5px}
   /* village: perks side by side */
-  .modal.vil{display:grid;grid-template-columns:1fr 1fr;column-gap:10px;align-content:start;max-width:700px}
-  .modal.vil>*{grid-column:1/-1}
-  .modal.vil>.bld{grid-column:auto;margin-top:6px;padding:6px}
-  .bld .hi,.bld .hi img{width:38px;height:38px;flex-basis:38px}
-  .bld button{flex-basis:60px}
   /* flotsam cards and the final-form chooser: cards side by side */
   .modal.br{max-width:640px}
   .modal.br>#br-x{width:240px;margin-left:auto;margin-right:auto}
@@ -531,38 +636,8 @@ html,body{width:100%}
   background:radial-gradient(ellipse at 30% 0%,#22336a,#0f1838 80%)}
 .bk-btn{background:var(--enamel);border:2px solid var(--brass);box-shadow:var(--lift);border-radius:50%;width:40px;height:40px;flex:0 0 40px;padding:0;color:var(--cream)}
 .bk-btn:active{transform:translateY(1px)}
-.bld,.kn,.brb{border-color:rgba(196,138,50,.5)}
-.bld.own,.kn.own{border-color:var(--brass)}
-/* village: header bar, buildings on the left, Keeper's lens on the right, each pane scrolls on its own */
-.modal.vil{display:flex;flex-direction:column;overflow:hidden;text-align:left;padding:8px 12px 8px}
-.vil .vh{flex:0 0 auto;display:flex;align-items:center;gap:10px;padding-bottom:6px;margin-bottom:6px;border-bottom:1.5px solid rgba(196,138,50,.4)}
-.vil .vh h2{flex:1;margin:0;text-align:left}
-.vil .vh .pearls{margin:0}
-.vil .vcols{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:auto}
-.vil .vl,.vil .vr{padding:0 2px 6px}
-.vil h3.kt{margin:2px 2px 4px;font-size:14px;letter-spacing:.3px}
-.vil .dly{margin:6px 2px 0;font-size:12px}
-.vil #o-respec{margin-top:4px}
-.vil .bld:first-of-type,.vil h3.kt+.bld{margin-top:0}
+.brb{border-color:rgba(196,138,50,.5)}
 @media (max-height:600px){
-  .modal.vil{display:flex;max-width:760px;height:100%;max-height:100%;grid-template-columns:none;padding:8px 12px 8px}
-  .modal.vil>*{grid-column:auto}
-  .vil .vcols{flex-direction:row;gap:12px;overflow:hidden}
-  .vil .vl{flex:1 1 52%;min-width:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
-  .vil .vr{flex:1 1 48%;min-width:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-left:12px;border-left:1.5px solid rgba(196,138,50,.3)}
-  .vil .bld{margin-top:6px;padding:6px 8px}
-  .vil .bld .hi,.vil .bld .hi img{width:40px;height:40px;flex-basis:40px}
-  .vil .bld .perks{display:flex;flex-direction:row;gap:4px;margin-top:3px}
-  .vil .bld .perks button{flex:1 1 0;min-width:0;text-align:center;min-height:40px;height:auto;padding:4px 5px;font:700 10.5px/1.15 Nunito,sans-serif;white-space:normal;box-shadow:none;border:2px solid #243a6b;color:#9fb0dc;background:#142347}
-  .vil .bld .perks button.on{border-color:#ffd98a;color:#fff;background:#2a3f78}
-  .vil .bld .hi .owned{font-size:11px}
-  .vil .bld .td{margin-top:2px;text-wrap:pretty}
-  .vil .ktree{grid-template-columns:1fr;gap:6px}
-  .vil .kn{display:grid;grid-template-columns:36px 1fr auto;column-gap:10px;align-items:center;padding:6px 10px 6px 8px;min-height:50px}
-  .vil .kn .kni{width:36px;height:36px;margin:0}
-  .vil .kn .kx{color:#fff;display:flex;flex-direction:column;gap:1px;min-width:0}
-  .vil .kn .kx span{font-size:11px}
-  .vil .kn i{justify-self:end;font-size:13px}
   .modal.sc{max-width:720px}
   .sccols{display:grid;grid-template-columns:1fr 1fr;gap:14px;text-align:left}
   .sccols .sub{margin:0 0 4px;font-size:13px}
@@ -573,15 +648,6 @@ html,body{width:100%}
   .modal.sc .scc .btn{margin:0}
   .scmsg{min-height:16px;margin:6px 0 4px}
   .modal.sc #sc-back{width:240px;margin:0 auto}
-}
-/* narrower phones: give the building cards the room to keep name and villager on one line */
-@media (max-height:600px) and (max-width:760px){
-  .vil .vcols{gap:8px}.vil .vl{flex-basis:58%}.vil .vr{flex-basis:42%;padding-left:8px}
-  .vil .bld{gap:8px;padding:6px}
-  .vil .bld .hi,.vil .bld .hi img{width:32px;height:32px;flex-basis:32px}
-  .vil .bld button{flex-basis:52px}
-  .vil .bld .th{column-gap:6px}
-  .vil .kn{column-gap:7px;padding-right:8px}
 }
 /* the shortest phones */
 @media (max-height:360px){
@@ -634,8 +700,7 @@ body.tpo #pvg{visibility:hidden}
 .tale{margin-bottom:4px}.tale .sub.story{margin-top:0}
 .boats{font:700 12px/1.3 Nunito,sans-serif;color:#ffd98a}
 .modal .sub.ending{margin:6px 0 0;font-style:italic;color:#ffe9b0}
-.bld .home{font:700 11px/1.25 Nunito,sans-serif;color:#a8efc4}
-/* portraits: Pip tells the result, a villager sits beside their quote and their building */
+/* portraits: Pip tells the result, a villager sits beside their quote */
 .teller,.rv-quote{display:flex;align-items:center;gap:10px;text-align:left}
 .teller>div,.rv-quote>div{min-width:0}
 .teller .face{flex:0 0 auto;width:80px;height:80px}
@@ -647,7 +712,6 @@ body.tpo #pvg{visibility:hidden}
 .rv-quote p{margin:0;font:700 13.5px/1.3 Nunito,sans-serif;font-style:italic;color:#fff1c8;text-wrap:pretty}
 .rv-quote b{display:block;font:700 11px/1.3 Nunito,sans-serif;color:#9fb0dc}
 @media (max-height:380px){.rv-quote .face{width:64px;height:64px}.teller .face{width:68px;height:68px}}
-.bld .home{display:flex;align-items:center;gap:5px}.bld .home .face{flex:0 0 auto;width:40px;height:40px;margin:-2px 0}
 .log-detail .nan .face{flex:0 0 auto;width:52px;height:52px}
 .log-detail .nan{display:flex;align-items:center;gap:8px;text-align:left;margin-top:6px;font:700 12px/1.3 Nunito,sans-serif;font-style:italic;color:#ffe9b0}
 .log-detail .nan b{display:block;font:700 11px/1.3 Fredoka,sans-serif;font-style:normal;color:#ffd98a}
@@ -917,7 +981,7 @@ body.boss #pv *,body.tpo #pv *{pointer-events:none}
 .bk-btn{position:relative}
 .bk-btn::after{content:"";position:absolute;inset:-4px;border-radius:50%}
 /* long lists fade out at the foot, with room to scroll the last row clear */
-.log-body,.vil .vl,.vil .vr{padding-bottom:24px;-webkit-mask-image:linear-gradient(#000 calc(100% - 22px),transparent);mask-image:linear-gradient(#000 calc(100% - 22px),transparent)}
+.log-body{padding-bottom:24px;-webkit-mask-image:linear-gradient(#000 calc(100% - 22px),transparent);mask-image:linear-gradient(#000 calc(100% - 22px),transparent)}
 /* three Storm rules: a wide, low card that leaves the dock and lane clear */
 #rules.three{padding:4px 11px 5px}
 #rules.three .rh{margin-bottom:1px}

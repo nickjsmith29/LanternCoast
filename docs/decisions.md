@@ -377,3 +377,12 @@ The unlock card's gold button says "On to Night N" (the next unwon night, also w
 - **Canvases are given back.** A finished scene frees its pictures and sprites; a battle starting frees every map canvas but the ground of the coast being played (`UI.dropMap`).
 - **One time value.** `UI.mapScene.seek(ms)`, `play()` and `skip()` drive it for tests; `node tools/critic/tour.mjs --only scene` photographs it.
 - **Reduced motion** gets a short fade into the finished map.
+
+## The Village is a painted place
+
+The two scrolling lists are gone. `src/village.js` draws a harbour at night (the night map's terrain painter and boats): the five buildings stand along a lane with the lighthouse at the end, villagers who are home stand by their building, Nan by the lighthouse after Night 28, and every boat that is home rides at anchor. Prices, perks and effects are unchanged.
+
+- **One card.** Tapping a building shows it on the card: what it does and one Rebuild button, or how many pearls are still needed. Once rebuilt the card holds its two perks side by side. Tapping the lighthouse grows the card into a panel of the eight keeper upgrades. Nothing scrolls.
+- **Opening** selects the first building you can afford, else the cheapest one left, else the lighthouse (as a small card with a button, so a finished village is seen before the panel covers it). "Changes start on your next night." shows only while a run is waiting.
+- **The rebuild** takes 1.8 s on one time value (`UI.village.seek(ms)`, `skip()`), and a tap skips it. Pearls are paid and saved before it starts. The fifth building brings fireworks and a line from Pip. Reduced motion gets a short fade.
+- **Painting** shows a flat sketch in the first frame and fades the full painting in over it. Its canvases are released when the screen is left, however it is left. Big windows scale the whole scene up.
