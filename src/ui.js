@@ -63,7 +63,7 @@
   var bigT = 0;
   UI.big = function (text) {
     var b = $('big'); b.textContent = text; b.classList.remove('go'); void b.offsetWidth; b.classList.add('go');
-    document.body.classList.add('bigon'); clearTimeout(bigT); bigT = setTimeout(function () { document.body.classList.remove('bigon'); }, 1600); // toasts step down while it shows
+    document.body.classList.add('bigon'); LCR.banner = b; clearTimeout(bigT); bigT = setTimeout(function () { document.body.classList.remove('bigon'); LCR.banner = null; }, 1600); // toasts step down while it shows
   };
 
   // ---------- build ring ----------
@@ -989,7 +989,7 @@
     // one gold button on top, then the others in rows
     var share = r.won || G.daily ? '<button class="btn alt" id="o-sharecard">Share</button>' : '';
     html += '</div><div class="rr">' + tale;
-    var see = !G.daily && !G.storm && !G.endless && G.night === Camp.last() && d.pendingScene === Camp.last(); // the homecoming is waiting on the map
+    var see = r.won && !G.daily && !G.storm && !G.endless && G.night === Camp.last() && d.pendingScene === Camp.last(); // the homecoming is waiting on the map
     if (see) html += '<button class="btn" id="o-see">See the coast<small>Every boat is home</small></button><div class="row2"><button class="btn alt" id="o-again">Play again</button>' + share + '</div>';
     else if (nxt) html += '<button class="btn" id="o-next">Next night<small>Night ' + nxt + ' \u00B7 ' + LC.NIGHTS[nxt].name + '</small></button><div class="row2"><button class="btn alt" id="o-again">Replay this night</button>' + share + '</div>';
     else html += '<button class="btn" id="o-again">' + (r.won ? 'Play again' : 'Try again') + '</button>';

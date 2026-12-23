@@ -965,6 +965,9 @@
     }
     ctx.globalAlpha = 1;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    // while a banner shows, floating numbers that would cross it are held just under it
+    var ban = texts.length && R.banner, pill = ban && document.querySelector('#tops .pill'); // a message steps down under the banner: stay below that too
+    var under = ban ? (pill ? pill.getBoundingClientRect().bottom : ban.offsetTop + ban.offsetHeight) - L.oy + L.cy : 0;
     for (i = texts.length - 1; i >= 0; i--) {
       var tx = texts[i]; tx.t += dt;
       if (tx.t > tx.max) { texts.splice(i, 1); continue; }
@@ -973,6 +976,7 @@
       ctx.font = '700 ' + tx.size + 'px Fredoka, Nunito, sans-serif';
       ctx.lineWidth = 4; ctx.strokeStyle = '#0A1226'; ctx.lineJoin = 'round';
       var ty = (tx.y - kk * tx.rise) * T;
+      if (ban && Math.abs(L.ox + tx.x * T - L.sw / 2) < 200) ty = Math.max(ty, under + tx.size * 0.6);
       ctx.strokeText(tx.txt, tx.x * T, ty); ctx.fillStyle = tx.color; ctx.fillText(tx.txt, tx.x * T, ty);
     }
     ctx.globalAlpha = 1;

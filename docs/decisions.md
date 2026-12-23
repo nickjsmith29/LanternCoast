@@ -377,3 +377,14 @@ The unlock card's gold button says "On to Night N" (the next unwon night, also w
 - **Canvases are given back.** A finished scene frees its pictures and sprites; a battle starting frees every map canvas but the ground of the coast being played (`UI.dropMap`).
 - **One time value.** `UI.mapScene.seek(ms)`, `play()` and `skip()` drive it for tests; `node tools/critic/tour.mjs --only scene` photographs it.
 - **Reduced motion** gets a short fade into the finished map.
+
+## Keeper's Log as a logbook
+
+The log is a book lying open on a dark desk, drawn with CSS and inline SVG only (`UI.showLog` in `src/screens.js`).
+
+- All 17 entries are sketched straight onto the left page, so nothing scrolls. An undiscovered one is a pencil silhouette with a "?" and no name; the chosen one is circled.
+- The right page has the drawing, name, description, Nan's note (fog only) and the tip as a pinned slip. Sketches, the page arrows and a sideways swipe all turn the page; reduced motion swaps it without the turn.
+- On big screens the whole book is scaled up, not reflowed.
+- Three tower tips now start as full sentences.
+- While a battle banner shows, floating numbers are held below it and below any message under it, and in a giant's fight the banner sits lower, clear of the name.
+- "See the coast" is offered after a win only.
