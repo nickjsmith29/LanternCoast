@@ -328,10 +328,10 @@ const cardSize = await page.evaluate(() => { const c = LCUI.shareCard(App.G, LC.
 check(cardSize[0] === 1080 && cardSize[1] === 1350, 'share card is 1080x1350');
 check(await page.evaluate(() => !!document.getElementById('o-sharecard')), 'a night win has a Share button');
 await page.evaluate(() => { window.__shared = null; Object.defineProperty(navigator, 'canShare', { value: () => true, configurable: true }); Object.defineProperty(navigator, 'share', { value: (d) => { window.__shared = { files: (d.files || []).length, text: d.text }; return Promise.resolve(); }, configurable: true }); });
-await click('#o-sharecard'); await sleep(500);
+await click('#o-sharecard'); await page.waitForFunction(() => window.__shared, null, { timeout: 8000 }).catch(() => {}); // the card takes a while to encode in a big window
 check(await page.evaluate(() => window.__shared && window.__shared.files === 1 && /Night 2/.test(window.__shared.text)), 'Share opens the native share sheet with the image');
 await page.evaluate(() => { Object.defineProperty(navigator, 'share', { value: undefined, configurable: true }); Object.defineProperty(navigator, 'canShare', { value: undefined, configurable: true }); });
-const dl = page.waitForEvent('download', { timeout: 5000 });
+const dl = page.waitForEvent('download', { timeout: 8000 });
 await page.evaluate(() => { document.getElementById('o-sharecard').click(); });
 const dlf = await dl.catch(() => null);
 check(!!dlf && /lantern-coast\.png/.test(dlf.suggestedFilename()), 'without a share sheet, Share downloads the image');
@@ -436,6 +436,37 @@ const kt = await page.evaluate(() => {
   return Object.assign(r, { afterRespec: d.pearls, tree: Object.keys(d.tree).length });
 });
 check(kt.charges === 3 && kt.burn === 3.5 && kt.lives === 20 && kt.pearls === 290 && kt.afterRespec === 400 && kt.tree === 0, 'Keeper tree nodes apply, the Sea Wall B perk replaces its +5 lives, and respec refunds in full');
+// ---- the Village: buy, can't afford, perk switch, upgrades, reset, one purchase per double tap, saved at once
+{
+  await page.evaluate(() => { const d = LCS.data; d.pearls = 20; d.upgrades = {}; d.perks = {}; d.tree = {}; d.treeFree = {}; LCS.save(); LCUI.showVillage(null); });
+  await sleep(500);
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('lantern-coast-v1')));
+  check(await page.evaluate(() => document.querySelectorAll('.vs[data-spot]').length === 6 && document.querySelector('.vs.sel').dataset.spot === 'netloft' && !!document.querySelector('#vg-card [data-b="netloft"]') && !document.querySelector('.vg-tt em')), 'the Village opens on the first building you can pay for, with no run note');
+  check(await page.evaluate(() => [document.getElementById('overlay'), document.getElementById('vg-card'), document.documentElement].every((e) => e.scrollHeight <= e.clientHeight + 1 && e.scrollWidth <= e.clientWidth + 1) && getComputedStyle(document.querySelector('.vg')).overflow !== 'auto'), 'the Village does not scroll');
+  await click('.vs[data-spot="shipwright"]'); await sleep(150);
+  check(await page.evaluate(() => /You need 10 more pearls/.test(document.getElementById('vg-card').textContent) && !document.querySelector('#vg-card [data-b]')), 'a building you cannot afford says how many pearls you still need');
+  await click('.vs[data-spot="netloft"]'); await sleep(450);
+  const bb = await page.locator('#vg-card [data-b="netloft"]').boundingBox();
+  await page.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2); await page.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2);
+  const s1 = await saved();
+  check(s1.pearls === 5 && s1.upgrades.netloft === 1 && await page.evaluate(() => LCUI.village.building), 'a double tap on Rebuild pays once, and the purchase is saved before the show is over');
+  await sleep(450); await page.mouse.click(W / 2, H / 3); await sleep(100);
+  check(await page.evaluate(() => !LCUI.village.building && document.querySelectorAll('#vg-card .vc-perk').length === 2 && /1 of 5 buildings is rebuilt/.test(document.getElementById('vg-count').textContent)), 'a tap skips the rebuild and the card offers the two perks');
+  await click('#vg-card [data-p="netloft:b"]'); await sleep(100);
+  check((await saved()).perks.netloft === 'b' && await page.evaluate(() => document.querySelector('.vc-perk.on').dataset.p === 'netloft:b'), 'the other perk can be picked');
+  await page.evaluate(() => { LCS.data.pearls = 70; });
+  await click('.vs[data-spot="light"]'); await sleep(350);
+  check(await page.evaluate(() => [...document.querySelectorAll('.kn')].length === 8 && [...document.querySelectorAll('.kn, .vg-panel')].every((e) => e.scrollHeight <= e.clientHeight + 1) && document.querySelector('.vg-panel').getBoundingClientRect().bottom <= innerHeight), 'the lighthouse panel holds eight upgrades without scrolling');
+  await click('.kn[data-k="k_cone"]'); await sleep(100);
+  await click('.kn[data-k="k_lens"]'); await sleep(100);
+  const s2 = await saved();
+  check(s2.tree.k_cone === 1 && !s2.tree.k_lens && s2.pearls === 30 && await page.evaluate(() => /You need 20 more pearls/.test(document.getElementById('vp-msg').textContent)), 'an upgrade is bought and saved, and one too dear says how many pearls are missing');
+  await click('#o-respec'); await sleep(100);
+  const s3 = await saved();
+  check(s3.pearls === 70 && !Object.keys(s3.tree).length, 'reset gives the pearls back');
+  await click('#o-back'); await sleep(100);
+  check(await page.evaluate(() => !document.querySelector('.vg')), 'back leaves the Village');
+}
 await page.evaluate(() => { LCUI.closeOverlay(); LCS.data.campaign.won = { 1: 3, 2: 3, 3: 3, 4: 3, 5: 3, 6: 3, 7: 3, 8: 3 }; LCUI.startRun('endless'); });
 await sleep(300);
 const en = await page.evaluate(() => { const G = App.G; return { e: G.endless, total: G.total, w: G.waves[1] === undefined, name: document.title && true }; });
@@ -852,7 +883,26 @@ await page.evaluate(() => { LCUI.startRun('night', 1); });
   check(await page.evaluate(() => { LCS.data.campaign.won = { 1: 3 }; LCS.data.normalWins = 0; LCUI.showNights(); document.querySelector('.nc[data-n="1"]').click(); return !document.querySelector('#ns-card .stm'); }), 'no Storm button on a card while Storm Tide is locked');
 }
 
-await browser.close();
+// Night 28 replayed and lost while the homecoming still waits on the map: the normal "Try again", no "See the coast"
+check(await page.evaluate(() => { const w = {}; for (let i = 1; i <= 28; i++) w[i] = 3; LCS.data.campaign.won = w; LCS.data.pendingScene = 28; LCUI.startRun('night', 28); const G = App.G; G.phase = 'defeat'; G.lives = 0; LCUI.showResults(); const lost = !document.getElementById('o-see') && /Try again/.test(document.getElementById('o-again').textContent) && !!document.getElementById('o-nights'); delete LCS.data.pendingScene; return lost; }), 'a lost replay of Night 28 offers Try again, not See the coast');
+
+// a large window: the game opens and the night map draws, without freezing (it once did, in the boats' path search)
+const bigErrors = [];
+{
+  const big = await browser.newContext({ viewport: { width: 1920, height: 1080 }, serviceWorkers: 'block' });
+  await big.addInitScript(() => localStorage.setItem('lantern-coast-v1', JSON.stringify({ v: 2, tutorialDone: true, runs: 11, analyticsOff: true, campaign: { won: { 1: 3, 2: 3, 3: 3, 4: 3, 5: 3, 6: 3, 7: 3, 8: 3, 9: 3, 10: 3, 11: 3 }, log: { enemies: {}, towers: {} }, v: 1 } })));
+  const p = await big.newPage();
+  p.on('pageerror', (e) => bigErrors.push(e.message));
+  const opens = (async () => {
+    await p.goto('file://' + path.join(root, 'dist/lantern-coast.html'));
+    await p.waitForFunction(() => { const c = document.querySelector('#overlay .ns-coast.on canvas.ns-art'); return !!(window.App && window.App.G && c && c.width); }, null, { timeout: 0 });
+    await sleep(500); return p.evaluate(() => true); // and it still answers
+  })().catch(() => false);
+  check(await Promise.race([opens, sleep(20000).then(() => false)]), 'at 1920x1080 the game opens and the night map draws within 20 s');
+}
+
+check(bigErrors.length === 0, 'no page errors at 1920x1080' + (bigErrors.length ? ': ' + bigErrors.join(' | ') : ''));
+await Promise.race([browser.close(), sleep(10000)]); // a frozen page must not hang the run
 console.log(fail ? 'SMOKE FAILED (' + fail + ')' : 'SMOKE PASSED', tag);
 process.exit(fail ? 1 : 0);
 

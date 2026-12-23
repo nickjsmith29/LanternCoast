@@ -63,7 +63,7 @@
   var bigT = 0;
   UI.big = function (text) {
     var b = $('big'); b.textContent = text; b.classList.remove('go'); void b.offsetWidth; b.classList.add('go');
-    document.body.classList.add('bigon'); clearTimeout(bigT); bigT = setTimeout(function () { document.body.classList.remove('bigon'); }, 1600); // toasts step down while it shows
+    document.body.classList.add('bigon'); LCR.banner = b; clearTimeout(bigT); bigT = setTimeout(function () { document.body.classList.remove('bigon'); LCR.banner = null; }, 1600); // toasts step down while it shows
   };
 
   // ---------- build ring ----------
@@ -616,7 +616,12 @@
       Camp.logFog().forEach(function (t) { if (Camp.enemy(t)) have++; });
       return { have: have, all: all };
     },
-    unlockNight: function (type) { for (var n = 1; n <= Camp.last(); n++) { var rw = LC.NIGHTS[n].reward; if (rw.kind === 'tower' && rw.id === type) return n; } return 0; }
+    unlockNight: function (type) {
+      var n, rw;
+      for (n = 1; n <= Camp.last(); n++) { rw = LC.NIGHTS[n].reward; if (rw.kind === 'tower' && rw.id === type) return n; }
+      for (n = 2; n <= Camp.last(); n++) if ((LC.NIGHTS[n].towers || []).indexOf(type) >= 0) return n - 1; // no night's reward (the Lamp Post): the win before its first night
+      return 0;
+    }
   };
 
   // ---------- tutorial ----------
@@ -989,7 +994,7 @@
     // one gold button on top, then the others in rows
     var share = r.won || G.daily ? '<button class="btn alt" id="o-sharecard">Share</button>' : '';
     html += '</div><div class="rr">' + tale;
-    var see = !G.daily && !G.storm && !G.endless && G.night === Camp.last() && d.pendingScene === Camp.last(); // the homecoming is waiting on the map
+    var see = r.won && !G.daily && !G.storm && !G.endless && G.night === Camp.last() && d.pendingScene === Camp.last(); // the homecoming is waiting on the map
     if (see) html += '<button class="btn" id="o-see">See the coast<small>Every boat is home</small></button><div class="row2"><button class="btn alt" id="o-again">Play again</button>' + share + '</div>';
     else if (nxt) html += '<button class="btn" id="o-next">Next night<small>Night ' + nxt + ' \u00B7 ' + LC.NIGHTS[nxt].name + '</small></button><div class="row2"><button class="btn alt" id="o-again">Replay this night</button>' + share + '</div>';
     else html += '<button class="btn" id="o-again">' + (r.won ? 'Play again' : 'Try again') + '</button>';
@@ -1004,7 +1009,7 @@
     on('#o-next', function () { if (G.firstWin && !G.revealShown && UI.showReveal) { G.revealShown = true; UI.showReveal(G, r); return; } UI.startRun('night', nxt); });
     on('#o-storm', function () { if (stormUnlocked()) UI.startRun('storm', 12); });
     on('#o-nights', function () { UI.showNights(); });
-    on('#o-vil', function () { showVillage(showResults); });
+    on('#o-vil', function () { UI.showVillage(showResults); });
     on('#o-copy', function () {
       track('share', { kind: 'daily', method: 'copy' });
       var txt = LC.shareText(G), btn = $('o-copy'), ta = $('o-share'), done = false;
@@ -1030,58 +1035,6 @@
     LC.KEEPER_TREE.forEach(function (n) { if (ks[n.id]) m[n.id] = 1; });
     return m;
   };
-  function showVillage(back) {
-    var d = LCS.data; d.perks = d.perks || {}; d.tree = d.tree || {};
-    var html = '<div class="modal vil"><div class="vh"><button class="bk-btn" id="o-back" aria-label="' + (back ? 'Back' : 'Close') + '">' + (back ? '&lsaquo;' : '&times;') + '</button><h2>Lantern Village</h2><div class="pearls">' + ic('ui-pearl', 'pearl') + '<span id="pc">' + d.pearls + '</span> pearls</div></div><div class="vcols"><div class="vl"><h3 class="kt">Rebuild the village</h3>';
-    var order = ['chapel', 'netloft', 'lamp', 'seawall', 'shipwright'], next = null, pick = ['seawall', 'netloft', 'shipwright', 'lamp', 'chapel'];
-    pick.forEach(function (id) { if (!d.upgrades[id] && !next) next = id; });
-    order.forEach(function (id) {
-      var u = LC.UPGRADES[id], own = !!d.upgrades[id], can = d.pearls >= u.cost, pk = d.perks[id] === 'b' ? 'b' : 'a';
-      var who = '';
-      Object.keys(Story.VILLAGERS).forEach(function (vn) { var v = Story.VILLAGERS[vn]; if (v.building === id && Camp.won(+vn)) who = '<div class="home">' + (v.art ? ic(v.art, 'face') : '') + '<span>' + v.name + ' is home</span></div>'; });
-      html += '<div class="bld ' + (own ? 'own' : 'off') + '"><div class="hi">' + ic('bld-' + id) + (own ? '<div class="owned">Rebuilt</div>' : '') + '</div><div class="tx"><div class="th"><div class="tn">' + u.name + '</div>' + who + '</div>';
-      if (own) html += '<div class="perks"><button data-p="' + id + ':a" class="' + (pk === 'a' ? 'on' : '') + '">' + u.a + '</button><button data-p="' + id + ':b" class="' + (pk === 'b' ? 'on' : '') + '">' + u.b + '</button></div></div>';
-      else html += '<div class="td">' + u.a + ', or ' + (/^(Storm|Lamp)/.test(u.b) ? u.b : u.b.charAt(0).toLowerCase() + u.b.slice(1)) + '</div></div><button data-b="' + id + '"' + (can ? '' : ' disabled') + '>' + ic('ui-pearl', 'pearl') + u.cost + '</button>';
-      html += '</div>';
-    });
-    if (next) {
-      var nu = LC.UPGRADES[next], need = nu.cost - d.pearls;
-      html += '<div class="hint">Next up is the ' + nu.name + '.' + (need > 0 ? ' You need ' + need + ' more ' + (need === 1 ? 'pearl' : 'pearls') + ', and you earn them by clearing waves.' : '') + '</div>';
-    } else html += '<div class="hint">The whole village is rebuilt! Choose one perk for each building. You can switch between nights.</div>';
-    html += '</div><div class="vr"><h3 class="kt">Your lighthouse</h3><div class="ktree">';
-    LC.KEEPER_TREE.forEach(function (n) {
-      var own = !!d.tree[n.id];
-      html += '<button class="kn ' + (own ? 'own' : '') + '" data-k="' + n.id + '"' + (!own && d.pearls < n.cost ? ' disabled' : '') + '>' + ic('lens-' + n.id.replace(/^k_/, ''), 'kni') + '<span class="kx"><b>' + n.name + '</b><span>' + n.desc + '</span></span><i>' + (own ? 'Owned' : ic('ui-pearl', 'pearl') + n.cost) + '</i></button>';
-    });
-    html += '</div><button class="btn dim" id="o-respec">Reset the lighthouse and get your pearls back</button>';
-    html += '<div class="dly">Changes start on your next night.</div></div></div></div>';
-    overlay(html);
-    Array.prototype.forEach.call($('overlay').querySelectorAll('button[data-b]'), function (b) {
-      b.addEventListener('click', function (ev) {
-        ev.stopPropagation();
-        var id = b.getAttribute('data-b'), u = LC.UPGRADES[id];
-        if (d.pearls >= u.cost && !d.upgrades[id]) { d.pearls -= u.cost; d.upgrades[id] = 1; LCS.save(); LCA.play('upgrade'); showVillage(back); }
-      });
-    });
-    Array.prototype.forEach.call($('overlay').querySelectorAll('button[data-p]'), function (b) {
-      b.addEventListener('click', function (ev) { ev.stopPropagation(); var p = b.getAttribute('data-p').split(':'); d.perks[p[0]] = p[1]; LCS.save(); LCA.play('tap'); showVillage(back); });
-    });
-    Array.prototype.forEach.call($('overlay').querySelectorAll('button[data-k]'), function (b) {
-      b.addEventListener('click', function (ev) {
-        ev.stopPropagation();
-        var id = b.getAttribute('data-k'), n = LC.KEEPER_TREE.filter(function (q) { return q.id === id; })[0];
-        if (!d.tree[id] && d.pearls >= n.cost) { d.pearls -= n.cost; d.tree[id] = 1; LCS.save(); LCA.play('upgrade'); showVillage(back); }
-      });
-    });
-    on('#o-respec', function () {
-      d.treeFree = d.treeFree || {};
-      LC.KEEPER_TREE.forEach(function (n) { if (d.tree[n.id] && !d.treeFree[n.id]) { d.pearls += n.cost; } });
-      d.tree = {}; for (var fk in d.treeFree) d.tree[fk] = 1; LCS.save(); showVillage(back);
-    });
-    on('#o-back', function () { if (back) back(); else UI.closeOverlay(); });
-  }
-  UI.showVillage = showVillage;
-
   function showMenu() {
     var ui = App.ui; ui.paused = true;
     var G = App.G, html = '<div class="modal mn"><h2>Lantern Coast</h2>';
@@ -1102,7 +1055,7 @@
       UI.startRun(App.mode, App.night);
     });
     on('#o-nights', function () { UI.showNights(showMenu); });
-    on('#o-vil', function () { showVillage(showMenu); });
+    on('#o-vil', function () { UI.showVillage(showMenu); });
     on('#o-log', function () { UI.showLog(showMenu); });
     on('#o-an', function () { LCS.data.analyticsOff = !LCS.data.analyticsOff; LCS.save(); $('o-an').textContent = 'Analytics: ' + (LCS.data.analyticsOff ? 'off' : 'on'); });
     on('#o-save', function () { UI.showSaveCode(showMenu); });

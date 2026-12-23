@@ -1182,52 +1182,86 @@
     UI.on('#sc-back', function () { if (back) back(); else UI.closeOverlay(); });
   };
 
-  // ---------- Keeper's Log ----------
+  // ---------- Keeper's Log: a logbook lying open on a dark desk ----------
+  var LAMP = '<svg class="lg-lamp" viewBox="0 0 48 56" aria-hidden="true"><g stroke="#0A1226" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"><path d="M17 12C17 1 31 1 31 12" fill="none" stroke="#C48A32"/><path d="M13 19L17 11H31L35 19Z" fill="#C48A32"/><path d="M14 19H34L37 41H11Z" fill="#FFE9A8"/><path d="M24 24C31 31 28 36 24 36C20 36 17 31 24 24Z" fill="#FF9A3D" stroke-width="1.5"/><path d="M19 19L17 41M29 19L31 41" fill="none" stroke-width="2"/><path d="M9 41H39L36 50H12Z" fill="#C48A32"/></g></svg>';
+  var PAGES_W = 940, PAGES_H = 480; // the book is designed for a phone; bigger screens get it scaled up whole
   UI.showLog = function (back) {
-    var sel = null;
-    function entries() {
-      var out = [];
-      LC.TOWER_ORDER.forEach(function (t) {
-        var def = LC.TOWER_DEFS[t], ok = Camp.tower(t), un = Camp.unlockNight(t);
-        out.push({ kind: 'tower', id: t, art: 'tower-' + t, ok: ok, name: def.name, desc: def.blurb + '.', tip: def.tip, hint: un ? 'Win Night ' + un + ' to unlock it.' : '' });
-      });
-      Camp.logFog().forEach(function (t) {
-        var def = LC.ENEMY_DEFS[t], ok = Camp.enemy(t);
-        out.push({ kind: 'enemy', id: t, art: 'enemy-' + t, ok: ok, name: def.name, desc: def.desc, tip: def.tip, note: Story.NOTES[t], hint: t === 'oldfog' ? 'You\'ll meet it on Night 12.' : 'You haven\'t met this one yet.' });
-      });
-      return out;
+    var all = [], cur = 0, swiped = false;
+    LC.TOWER_ORDER.forEach(function (t) {
+      var def = LC.TOWER_DEFS[t], ok = Camp.tower(t), un = Camp.unlockNight(t);
+      all.push({ kind: 'tower', id: t, art: 'tower-' + t, ok: ok, name: def.name, desc: def.blurb + '.', tip: def.tip, hint: un ? 'Win Night ' + un + ' to unlock it.' : '' });
+    });
+    Camp.logFog().forEach(function (t) {
+      var def = LC.ENEMY_DEFS[t], ok = Camp.enemy(t);
+      all.push({ kind: 'enemy', id: t, art: 'enemy-' + t, ok: ok, name: def.name, desc: def.desc, tip: def.tip, note: Story.NOTES[t], hint: t === 'oldfog' ? 'You\'ll meet it on Night 12.' : 'You haven\'t met this one yet.' });
+    });
+    function sketch(e) { return ic(e.art, e.ok ? '' : 'sil') + (e.ok ? '' : '<b>?</b>'); }
+    function pinned(cls, html) { return '<div class="' + cls + '"><i class="pin"></i>' + html + '</div>'; }
+    function page(e) {
+      if (!e.ok) return '<div class="ld-mystery ' + e.kind + '"><div class="ld-art unk">' + sketch(e) + '</div><div class="tn">Undiscovered</div>' + (e.hint ? pinned('tip hint', e.hint) : '') + '</div>';
+      return '<div class="ld-head ' + e.kind + '"><div class="ld-art">' + ic(e.art) + '</div><div class="ld-tx"><div class="tn' + (e.name.length > 9 ? ' long' : '') + '">' + e.name + '</div><div class="td">' + e.desc + '</div></div></div>' +
+        (e.note ? '<div class="nan">' + ic('who-nan', 'face') + '<div><b>Nan\'s note</b><p>' + e.note + '</p></div></div>' : '') + pinned('tip', '<b>Tip</b> ' + e.tip);
     }
-    var all = entries();
-    function render() {
-      var lg = Camp.logCount(), h = '<div class="log"><div class="log-top"><button class="bk-btn" id="lg-back" aria-label="Back">&lsaquo;</button><div class="tt"><h1>Keeper\'s Log</h1><small>' + lg.have + ' of ' + lg.all + ' discovered</small></div></div><div class="log-body">';
-      ['tower', 'enemy'].forEach(function (k) {
-        h += '<h3>' + (k === 'tower' ? 'Defenders' : 'Fog') + '</h3><div class="grid">';
-        all.filter(function (e) { return e.kind === k; }).forEach(function (e) {
-          var on = sel && sel.kind === e.kind && sel.id === e.id;
-          h += '<button class="lc' + (e.ok ? '' : ' unk') + (on ? ' on' : '') + '" data-k="' + e.kind + '" data-i="' + e.id + '"><span class="la">' + ic(e.art, e.ok ? '' : 'sil') + (e.ok ? '' : '<b>?</b>') + '</span><span class="ln">' + (e.ok ? e.name : '???') + '</span></button>';
-        });
-        h += '</div>';
+    for (var i = all.length - 1; i >= 0; i--) if (all[i].ok) { cur = i; break; }
+    var lg = Camp.logCount(), h = '<div class="log"><div class="log-top"><button class="bk-btn" id="lg-back" aria-label="Back">&lsaquo;</button><div class="tt"><h1>Keeper\'s Log</h1><small>' + lg.have + ' of ' + lg.all + ' pages filled in</small></div>' + LAMP + '</div>' +
+      '<div class="log-book"><div class="log-page left">';
+    ['tower', 'enemy'].forEach(function (k) {
+      h += '<div><h3>' + (k === 'tower' ? 'Defenders' : 'Fog') + '</h3><div class="lg-grid">';
+      all.forEach(function (e, n) {
+        if (e.kind !== k) return;
+        h += '<button class="lc' + (e.ok ? '' : ' unk') + (n === cur ? ' on' : '') + '" data-k="' + e.kind + '" data-i="' + e.id + '" aria-label="' + (e.ok ? e.name : 'Undiscovered') + '"><span class="la">' + sketch(e) + '</span><span class="ln">' + (e.ok ? e.name : '') + '</span></button>';
       });
-      h += '</div><div class="log-detail">';
-      if (!sel) h += '<p class="empty">Tap a picture to read about it.</p>';
-      else if (!sel.ok) h += '<div class="ld-head"><div class="ld-art"><span class="la unk">' + ic(sel.art, 'sil') + '<b>?</b></span></div><div class="ld-tx"><div class="tn">Undiscovered</div><div class="td">' + sel.hint + '</div></div></div>';
-      else h += '<div class="ld-head"><div class="ld-art">' + ic(sel.art) + '</div><div class="ld-tx"><div class="tn">' + sel.name + '</div><div class="td">' + sel.desc + '</div></div></div>' + (sel.note ? '<div class="nan">' + ic('who-nan', 'face') + '<div><b>Nan\'s note</b>' + sel.note + '</div></div>' : '') + '<div class="tip"><b>Tip</b> ' + sel.tip + '</div>';
       h += '</div></div>';
-      UI.overlay(h, 'full');
-      var body = document.querySelector('.log-body'); if (body && render.scroll) body.scrollTop = render.scroll;
-      Array.prototype.forEach.call(document.querySelectorAll('#overlay .lc'), function (b) {
-        b.addEventListener('click', function (ev) {
-          ev.stopPropagation(); LCA.play('tap');
-          var kind = b.getAttribute('data-k'), id = b.getAttribute('data-i');
-          render.scroll = document.querySelector('.log-body').scrollTop;
-          sel = all.filter(function (e) { return e.kind === kind && e.id === id; })[0];
-          render();
-        });
-      });
-      UI.on('#lg-back', function () { if (back) back(); else UI.closeOverlay(); });
+    });
+    h += '</div><div class="log-page right"><div class="lg-stack"><div class="lg-sheet log-detail">' + page(all[cur]) + '</div></div>' +
+      '<div class="lg-foot"><button class="lg-turn prev" aria-label="Previous page">&lsaquo;</button><span class="lg-num"></span><button class="lg-turn next" aria-label="Next page">&rsaquo;</button></div></div>' +
+      '<i class="lg-ribbon"></i><i class="lg-corner tl"></i><i class="lg-corner tr"></i><i class="lg-corner bl"></i><i class="lg-corner br"></i></div></div>';
+    UI.overlay(h, 'full desk');
+    var root_ = document.querySelector('#overlay .log'), book = root_.querySelector('.log-book'), sheet = root_.querySelector('.log-detail'), stack = sheet.parentNode;
+    var lcs = root_.querySelectorAll('.lc'), prev = root_.querySelector('.lg-turn.prev'), next = root_.querySelector('.lg-turn.next');
+    function fit() {
+      if (!root_.isConnected) { root.removeEventListener('resize', fit); return; }
+      var z = Math.max(1, Math.min(2, root.innerWidth / PAGES_W, root.innerHeight / PAGES_H));
+      root_.style.width = root_.style.height = (100 / z) + '%'; root_.style.transform = z > 1 ? 'scale(' + z + ')' : '';
     }
-    sel = all.filter(function (e) { return e.ok; }).pop() || all[0];
-    render();
+    fit(); root.addEventListener('resize', fit);
+    function mark() {
+      prev.disabled = cur === 0; next.disabled = cur === all.length - 1;
+      root_.querySelector('.lg-num').textContent = 'Page ' + (cur + 1) + ' of ' + all.length;
+      Array.prototype.forEach.call(lcs, function (b, n) { b.classList.toggle('on', n === cur); });
+    }
+    function clearLeaf() {
+      var old = stack.querySelector('.log-leaf'); if (old) stack.removeChild(old);
+      sheet.classList.remove('turn-in');
+    }
+    // a short page turn: going on, the old leaf lifts away; going back, the earlier page is laid back down over it
+    function go(n) {
+      if (n === cur || n < 0 || n >= all.length) return;
+      var fwd = n > cur, still = root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      clearLeaf(); LCA.play('tap');
+      var leaf = null;
+      if (!still) { leaf = document.createElement('div'); leaf.className = 'lg-sheet log-leaf ' + (fwd ? 'turn-out' : 'under'); leaf.setAttribute('aria-hidden', 'true'); leaf.innerHTML = sheet.innerHTML; }
+      cur = n; sheet.innerHTML = page(all[cur]); mark();
+      if (!leaf) return;
+      stack.appendChild(leaf); void leaf.offsetWidth;
+      if (!fwd) sheet.classList.add('turn-in');
+      setTimeout(function () { if (leaf.parentNode) { stack.removeChild(leaf); sheet.classList.remove('turn-in'); } }, 320);
+    }
+    mark();
+    Array.prototype.forEach.call(lcs, function (b, n) {
+      b.addEventListener('click', function (ev) { ev.stopPropagation(); if (!swiped) go(n); });
+    });
+    prev.addEventListener('click', function (ev) { ev.stopPropagation(); if (!swiped) go(cur - 1); });
+    next.addEventListener('click', function (ev) { ev.stopPropagation(); if (!swiped) go(cur + 1); });
+    var from = null;
+    book.addEventListener('pointerdown', function (ev) { from = { x: ev.clientX, y: ev.clientY }; swiped = false; });
+    book.addEventListener('pointerup', function (ev) {
+      if (!from) return;
+      var dx = ev.clientX - from.x, dy = ev.clientY - from.y; from = null;
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.3) { go(cur + (dx < 0 ? 1 : -1)); swiped = true; setTimeout(function () { swiped = false; }, 60); }
+    });
+    book.addEventListener('pointercancel', function () { from = null; });
+    UI.on('#lg-back', function () { root.removeEventListener('resize', fit); if (back) back(); else UI.closeOverlay(); });
   };
 
 })(window);

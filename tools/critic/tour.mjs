@@ -157,8 +157,16 @@ if (want('menus')) {
   await tap2(all, '.ns-arrow.prev'); await tap2(all, '.ns-arrow.prev'); await sleep(600); await shot(all, 'nights-all-won-harbor'); await all.context().close();
   const q = await open(camp(17, { upgrades: { netloft: 1 } })); await sleep(700); await shot(q, 'nights-midway'); await q.context().close();
   const p2 = await open(camp(27, { pearls: 140, upgrades: { seawall: 1, netloft: 1, lamp: 1 }, endlessBest: 23, stormStars: 2, tree: { k_bell: 1 } })); p = p2; await sleep(700);
-  await p.evaluate(() => LCUI.showVillage(() => {})); await sleep(500); await shot(p, 'village');
-  await p.evaluate(() => { document.querySelectorAll('.vl,.vr,.modal').forEach((e) => { e.scrollTop = 9999; }); }); await sleep(150); await shot(p, 'village-scrolled');
+  await p.evaluate(() => LCUI.showVillage(() => {})); await p.waitForSelector('.vg[data-painted]'); await sleep(500); await shot(p, 'village');
+  // the Village: a rebuilt building, the lighthouse panel, moments of a rebuild, and the whole village done
+  const tapv = async (sel) => { await p.evaluate((s) => document.querySelector(s).click(), sel); await sleep(350); };
+  await tapv('.vs[data-spot="netloft"]'); await shot(p, 'village-rebuilt-card');
+  await tapv('.vs[data-spot="light"]'); await shot(p, 'village-lighthouse');
+  await tapv('#vg-close'); await tapv('.vs[data-spot="chapel"]'); await shot(p, 'village-can-buy');
+  await p.evaluate(() => document.querySelector('[data-b="chapel"]').click());
+  for (const ms of [250, 750, 1200, 1500]) { await p.evaluate((ms) => LCUI.village.seek(ms), ms); await sleep(80); await shot(p, 'village-rebuild-' + String(ms).padStart(4, '0')); }
+  await p.evaluate(() => LCUI.village.skip()); await tapv('.vs[data-spot="shipwright"]');
+  await p.evaluate(() => document.querySelector('[data-b="shipwright"]').click()); await sleep(2900); await shot(p, 'village-all-rebuilt');
   await p.evaluate(() => LCUI.showLog(() => {})); await sleep(500); await shot(p, 'log');
   for (const [i, nm] of [[2, 'tower'], [10, 'fog']]) { await p.evaluate((i) => { const c = document.querySelectorAll('.lc'); if (c[i]) c[i].click(); }, i); await sleep(300); await shot(p, 'log-' + nm); }
   await start(p, 'night', 5); await sleep(400); await p.locator('#b-pause').click({ force: true }); await sleep(450); await shot(p, 'pause-menu');
