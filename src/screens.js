@@ -361,7 +361,7 @@
   }
   // cheapest way from any of the starting cells; stops at the first cell `done` accepts, else fills the whole grid
   function search(G, starts, done) {
-    var n = G.cols * G.rows, dist = new Float32Array(n).fill(1e9), from = new Int32Array(n).fill(-1), heap = [], i;
+    var n = G.cols * G.rows, dist = new Float64Array(n).fill(1e9), from = new Int32Array(n).fill(-1), heap = [], i; // 64-bit, like the sums: rounding made a cell look cheaper than itself, and the repeats piled up until the page froze
     function push(c, d) { var k = heap.length; heap.push(null); while (k > 0) { var p = (k - 1) >> 1; if (heap[p][0] <= d) break; heap[k] = heap[p]; k = p; } heap[k] = [d, c]; }
     function pop() {
       var top = heap[0], last = heap.pop(), k = 0, len = heap.length;
@@ -372,7 +372,7 @@
     var STEPS = [1, 0, 1, -1, 0, 1, 0, 1, 1, 0, -1, 1, 1, 1, 1.42, -1, 1, 1.42, 1, -1, 1.42, -1, -1, 1.42];
     while (heap.length) {
       var q = pop(), at = q[1];
-      if (q[0] > dist[at] + 1e-3) continue;
+      if (q[0] > dist[at]) continue;
       if (done && done(at)) return { dist: dist, from: from, end: at };
       var cx = at % G.cols, cy = (at / G.cols) | 0;
       for (i = 0; i < STEPS.length; i += 3) {
