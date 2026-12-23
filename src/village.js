@@ -16,10 +16,10 @@
   // where the windows are on each rebuilt drawing (in its 96px box): x, y, width, height, round
   var WINDOWS = {
     chapel: [[15, 66, 11, 13], [29, 44, 12, 12, 1], [63, 46, 10, 10, 1]],
-    netloft: [[28, 40, 20, 17]],
+    netloft: [[29.4, 43.8, 18.6, 15.8]],
     lamp: [[18, 65, 17, 15], [32.5, 41.5, 13, 13, 1], [74, 58, 16, 20]],
     seawall: [[19, 39, 10, 11], [67, 21, 10, 10]],
-    shipwright: [[69, 42, 13, 10], [66, 62, 20, 26]]
+    shipwright: [[64.9, 45.1, 12.2, 9.4], [62, 63.9, 18.8, 24.4]]
   };
   var BUILD_MS = 1800;
 
@@ -209,7 +209,7 @@
   function treeCount() { return LC.KEEPER_TREE.filter(function (n) { return LCS.data.tree[n.id]; }).length; }
   function lightHtml(o) {
     var lp = o.light, s = lp.s, w = s * 0.82;
-    return '<button class="vs vs-light own" data-spot="light" aria-label="Your lighthouse" style="left:' + (lp.x - w / 2) + 'px;top:' + (lp.y - s * 0.94) + 'px;width:' + w + 'px;height:' + s * 0.94 + 'px;z-index:' + Math.round(lp.y - 1) + '">' +
+    return '<button class="vs vs-light own" data-spot="light" aria-label="Your lighthouse" style="left:' + (lp.x - w / 2) + 'px;top:' + (lp.y - s * 0.94) + 'px;width:' + w + 'px;height:' + s * 0.94 + 'px;z-index:' + Math.round(o.spots[o.spots.length - 1].y - 1) + '">' + // behind the shipwright, so its rock never covers Odette
       '<i class="vs-beam" style="top:' + (s * 0.2) + 'px"></i><i class="vs-ring"></i>' +
       '<img class="vs-tower" src="' + root.LCArt.src('tower-lighthouse') + '" alt="" style="width:' + s + 'px;height:' + s + 'px;left:' + ((w - s) / 2) + 'px"><i class="vs-lamp" style="top:' + (s * 0.2) + 'px"></i>' +
       (Camp.won(28) ? '<img class="vs-who nan" src="' + root.LCArt.src('map-who-nan') + '" alt="Nan">' : '') +
@@ -318,7 +318,7 @@
     if (Camp.won(28)) p.querySelector('p').innerHTML = '<b>Pip</b>Every lamp in the village is lit! Nan says it has never looked better.';
     p.classList.add('show');
     var me = cur;
-    clearTimeout(me.pipT); me.pipT = setTimeout(function () { p.classList.remove('show'); }, 6000);
+    clearTimeout(me.pipT); me.pipT = setTimeout(function () { p.classList.remove('show'); }, 3500);
   }
 
   // ---------- the rebuild: about 1.8 s, one time value, a tap skips it. The purchase is already saved. ----------

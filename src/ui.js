@@ -616,7 +616,12 @@
       Camp.logFog().forEach(function (t) { if (Camp.enemy(t)) have++; });
       return { have: have, all: all };
     },
-    unlockNight: function (type) { for (var n = 1; n <= Camp.last(); n++) { var rw = LC.NIGHTS[n].reward; if (rw.kind === 'tower' && rw.id === type) return n; } return 0; }
+    unlockNight: function (type) {
+      var n, rw;
+      for (n = 1; n <= Camp.last(); n++) { rw = LC.NIGHTS[n].reward; if (rw.kind === 'tower' && rw.id === type) return n; }
+      for (n = 2; n <= Camp.last(); n++) if ((LC.NIGHTS[n].towers || []).indexOf(type) >= 0) return n - 1; // no night's reward (the Lamp Post): the win before its first night
+      return 0;
+    }
   };
 
   // ---------- tutorial ----------

@@ -328,10 +328,10 @@ const cardSize = await page.evaluate(() => { const c = LCUI.shareCard(App.G, LC.
 check(cardSize[0] === 1080 && cardSize[1] === 1350, 'share card is 1080x1350');
 check(await page.evaluate(() => !!document.getElementById('o-sharecard')), 'a night win has a Share button');
 await page.evaluate(() => { window.__shared = null; Object.defineProperty(navigator, 'canShare', { value: () => true, configurable: true }); Object.defineProperty(navigator, 'share', { value: (d) => { window.__shared = { files: (d.files || []).length, text: d.text }; return Promise.resolve(); }, configurable: true }); });
-await click('#o-sharecard'); await sleep(500);
+await click('#o-sharecard'); await page.waitForFunction(() => window.__shared, null, { timeout: 8000 }).catch(() => {}); // the card takes a while to encode in a big window
 check(await page.evaluate(() => window.__shared && window.__shared.files === 1 && /Night 2/.test(window.__shared.text)), 'Share opens the native share sheet with the image');
 await page.evaluate(() => { Object.defineProperty(navigator, 'share', { value: undefined, configurable: true }); Object.defineProperty(navigator, 'canShare', { value: undefined, configurable: true }); });
-const dl = page.waitForEvent('download', { timeout: 5000 });
+const dl = page.waitForEvent('download', { timeout: 8000 });
 await page.evaluate(() => { document.getElementById('o-sharecard').click(); });
 const dlf = await dl.catch(() => null);
 check(!!dlf && /lantern-coast\.png/.test(dlf.suggestedFilename()), 'without a share sheet, Share downloads the image');
@@ -886,7 +886,23 @@ await page.evaluate(() => { LCUI.startRun('night', 1); });
 // Night 28 replayed and lost while the homecoming still waits on the map: the normal "Try again", no "See the coast"
 check(await page.evaluate(() => { const w = {}; for (let i = 1; i <= 28; i++) w[i] = 3; LCS.data.campaign.won = w; LCS.data.pendingScene = 28; LCUI.startRun('night', 28); const G = App.G; G.phase = 'defeat'; G.lives = 0; LCUI.showResults(); const lost = !document.getElementById('o-see') && /Try again/.test(document.getElementById('o-again').textContent) && !!document.getElementById('o-nights'); delete LCS.data.pendingScene; return lost; }), 'a lost replay of Night 28 offers Try again, not See the coast');
 
-await browser.close();
+// a large window: the game opens and the night map draws, without freezing (it once did, in the boats' path search)
+const bigErrors = [];
+{
+  const big = await browser.newContext({ viewport: { width: 1920, height: 1080 }, serviceWorkers: 'block' });
+  await big.addInitScript(() => localStorage.setItem('lantern-coast-v1', JSON.stringify({ v: 2, tutorialDone: true, runs: 11, analyticsOff: true, campaign: { won: { 1: 3, 2: 3, 3: 3, 4: 3, 5: 3, 6: 3, 7: 3, 8: 3, 9: 3, 10: 3, 11: 3 }, log: { enemies: {}, towers: {} }, v: 1 } })));
+  const p = await big.newPage();
+  p.on('pageerror', (e) => bigErrors.push(e.message));
+  const opens = (async () => {
+    await p.goto('file://' + path.join(root, 'dist/lantern-coast.html'));
+    await p.waitForFunction(() => { const c = document.querySelector('#overlay .ns-coast.on canvas.ns-art'); return !!(window.App && window.App.G && c && c.width); }, null, { timeout: 0 });
+    await sleep(500); return p.evaluate(() => true); // and it still answers
+  })().catch(() => false);
+  check(await Promise.race([opens, sleep(20000).then(() => false)]), 'at 1920x1080 the game opens and the night map draws within 20 s');
+}
+
+check(bigErrors.length === 0, 'no page errors at 1920x1080' + (bigErrors.length ? ': ' + bigErrors.join(' | ') : ''));
+await Promise.race([browser.close(), sleep(10000)]); // a frozen page must not hang the run
 console.log(fail ? 'SMOKE FAILED (' + fail + ')' : 'SMOKE PASSED', tag);
 process.exit(fail ? 1 : 0);
 

@@ -1198,7 +1198,7 @@
     function sketch(e) { return ic(e.art, e.ok ? '' : 'sil') + (e.ok ? '' : '<b>?</b>'); }
     function pinned(cls, html) { return '<div class="' + cls + '"><i class="pin"></i>' + html + '</div>'; }
     function page(e) {
-      if (!e.ok) return '<div class="ld-mystery ' + e.kind + '"><div class="ld-art unk">' + sketch(e) + '</div><div class="tn">Undiscovered</div>' + pinned('tip hint', e.hint) + '</div>';
+      if (!e.ok) return '<div class="ld-mystery ' + e.kind + '"><div class="ld-art unk">' + sketch(e) + '</div><div class="tn">Undiscovered</div>' + (e.hint ? pinned('tip hint', e.hint) : '') + '</div>';
       return '<div class="ld-head ' + e.kind + '"><div class="ld-art">' + ic(e.art) + '</div><div class="ld-tx"><div class="tn' + (e.name.length > 9 ? ' long' : '') + '">' + e.name + '</div><div class="td">' + e.desc + '</div></div></div>' +
         (e.note ? '<div class="nan">' + ic('who-nan', 'face') + '<div><b>Nan\'s note</b><p>' + e.note + '</p></div></div>' : '') + pinned('tip', '<b>Tip</b> ' + e.tip);
     }

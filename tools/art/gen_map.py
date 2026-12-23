@@ -26,6 +26,8 @@ def flag(x,y,col='#FF7A59',h=16):
 def hole(d,ribs):  # a hole in a roof, with the rafters showing
     return P(d,'#161b31',INK,2.4)+''.join(P(r,stroke='#8d7a62',sw=2.4) for r in ribs)
 def lean(b,a=-4): return f'<g transform="rotate({a} 48 88)">{b}</g>'
+def fit(b,s,ax): # shrink towards (ax, 94) so tall flags and wide roofs stay inside the box
+    return f'<g transform="translate({ax} 94) scale({s}) translate({-ax} -94)">{b}</g>'
 def weeds(*xs):
     return ''.join(P(f'M{x} 90 q-1 -8 -5 -10 M{x} 90 q1 -10 3 -13 M{x} 90 q3 -6 7 -7',stroke='#1d3b2c',sw=4.4)+P(f'M{x} 90 q-1 -8 -5 -10 M{x} 90 q1 -10 3 -13 M{x} 90 q3 -6 7 -7',stroke='#6f9a62',sw=2) for x in xs)
 
@@ -127,8 +129,10 @@ def shipwright(on):
     b+=P('M16 66 l9 2 -2 6 -8 -2Z','#161b31',INK,2)+P('M66 88 V68 Q76 60 86 68 V88Z','#1b2036',INK,3)+beam('M64 68 L89 80 M65 82 L88 66','#8d7a62',3)
     b+=beam('M2 90 L22 84','#8d7a62',3)
     return lean(b,3)+weeds(8,58)
+FIT={'netloft':(.93,48),'shipwright':(.94,0)}
 for n,f in (('chapel',chapel),('netloft',netloft),('lamp',lamp),('seawall',seawall),('shipwright',shipwright)):
-    put('map-'+n,f(True)); put('map-'+n+'-old',f(False))
+    for suf,on in (('',True),('-old',False)):
+        put('map-'+n+suf, fit(f(on),*FIT[n]) if n in FIT else f(on))
 # ---- plain cottages, each with its own roof
 def cottage(roof,hi,door_c,shape):
     b=R(52,22,10,22,'#8991B2')+R(20,48,56,40,'#FFF1D2')+P('M22 79 H74',stroke='#E3CDA2',sw=4)
