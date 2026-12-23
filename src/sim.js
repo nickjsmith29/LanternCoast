@@ -151,7 +151,7 @@
       name: 'Harpoon', cost: 50, water: false,
       desc: 'Fires quickly at one target at a time.',
       blurb: 'It fires quick, accurate shots at whatever is in front',
-      tip: 'A good all-rounder. Puffs shrug off some of the damage, but the level 3 Lance goes straight through armor.',
+      tip: 'It\'s a good all-rounder. Puffs shrug off some of the damage, but the level 3 Lance goes straight through armor.',
       levels: [
         { dmg: 14, rate: 1.4, range: 2.6 },
         { dmg: 24, rate: 1.6, range: 2.6, cost: 60 },
@@ -163,7 +163,7 @@
       name: 'Net', cost: 60, water: false,
       desc: 'Slows down a whole group at once.',
       blurb: 'It slows a whole group, so your other towers get more time to hit them',
-      tip: 'Great against bunched-up Puffs and Wisps. Armor doesn\'t help against a net.',
+      tip: 'It\'s great against bunched-up Puffs and Wisps. Armor doesn\'t help against a net.',
       levels: [
         { dmg: 4, rate: 0.8, range: 2.2, splash: 0.8, slow: 0.45, slowT: 1.6 },
         { dmg: 4, rate: 0.8, range: 2.2, splash: 1.0, slow: 0.55, slowT: 2.0, cost: 60 },
@@ -175,7 +175,7 @@
       name: 'Mortar', cost: 100, water: false,
       desc: 'It\'s slow to fire, but the blast is big.',
       blurb: 'Its big blasts hit everything nearby and crack open armor and shells',
-      tip: 'Best against crowds, Crawlers and Shellbacks. Wisps are too quick for it and take only half damage.',
+      tip: 'It\'s best against crowds, Crawlers and Shellbacks. Wisps are too quick for it and take only half damage.',
       levels: [
         { dmg: 35, rate: 0.45, range: 3.6, minRange: 1.0, splash: 1.1 },
         { dmg: 60, rate: 0.45, range: 3.6, minRange: 1.0, splash: 1.1, cost: 90 },

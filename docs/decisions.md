@@ -386,3 +386,14 @@ The two scrolling lists are gone. `src/village.js` draws a harbour at night (the
 - **Opening** selects the first building you can afford, else the cheapest one left, else the lighthouse (as a small card with a button, so a finished village is seen before the panel covers it). "Changes start on your next night." shows only while a run is waiting.
 - **The rebuild** takes 1.8 s on one time value (`UI.village.seek(ms)`, `skip()`), and a tap skips it. Pearls are paid and saved before it starts. The fifth building brings fireworks and a line from Pip. Reduced motion gets a short fade.
 - **Painting** shows a flat sketch in the first frame and fades the full painting in over it. Its canvases are released when the screen is left, however it is left. Big windows scale the whole scene up.
+
+## Keeper's Log as a logbook
+
+The log is a book lying open on a dark desk, drawn with CSS and inline SVG only (`UI.showLog` in `src/screens.js`).
+
+- All 17 entries are sketched straight onto the left page, so nothing scrolls. An undiscovered one is a pencil silhouette with a "?" and no name; the chosen one is circled.
+- The right page has the drawing, name, description, Nan's note (fog only) and the tip as a pinned slip. Sketches, the page arrows and a sideways swipe all turn the page; reduced motion swaps it without the turn.
+- On big screens the whole book is scaled up, not reflowed.
+- Three tower tips now start as full sentences.
+- While a battle banner shows, floating numbers are held below it and below any message under it, and in a giant's fight the banner sits lower, clear of the name.
+- "See the coast" is offered after a win only.

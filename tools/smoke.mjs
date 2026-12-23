@@ -883,6 +883,9 @@ await page.evaluate(() => { LCUI.startRun('night', 1); });
   check(await page.evaluate(() => { LCS.data.campaign.won = { 1: 3 }; LCS.data.normalWins = 0; LCUI.showNights(); document.querySelector('.nc[data-n="1"]').click(); return !document.querySelector('#ns-card .stm'); }), 'no Storm button on a card while Storm Tide is locked');
 }
 
+// Night 28 replayed and lost while the homecoming still waits on the map: the normal "Try again", no "See the coast"
+check(await page.evaluate(() => { const w = {}; for (let i = 1; i <= 28; i++) w[i] = 3; LCS.data.campaign.won = w; LCS.data.pendingScene = 28; LCUI.startRun('night', 28); const G = App.G; G.phase = 'defeat'; G.lives = 0; LCUI.showResults(); const lost = !document.getElementById('o-see') && /Try again/.test(document.getElementById('o-again').textContent) && !!document.getElementById('o-nights'); delete LCS.data.pendingScene; return lost; }), 'a lost replay of Night 28 offers Try again, not See the coast');
+
 await browser.close();
 console.log(fail ? 'SMOKE FAILED (' + fail + ')' : 'SMOKE PASSED', tag);
 process.exit(fail ? 1 : 0);
