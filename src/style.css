@@ -911,3 +911,24 @@ body.boss #pv *,body.tpo #pv *{pointer-events:none}
   body.bigon #bubble{margin-top:0}
 }
 @media (max-width:760px){#ns-card .cd-go.held #ns-play{font-size:14.5px;padding:0 4px}}
+
+/* the map scene after a first win (src/mapscene.js) */
+.ns.mx .ns-coast,.ns.mx .nc,.ns.mx .node,.ns.mx .ms svg,.ns.mx .pip,.ns.mx .chip,.ns.mx #ns-card,.ns.mx .ns-bar,.ns.mx .ns-arrow{transition:none}
+.mx-layer{position:absolute;inset:0;pointer-events:none}
+.mx-layer>*{position:absolute;left:0;top:0;z-index:0;pointer-events:none}
+.mx-layer>.mx-art{width:100%;height:100%}
+.mx-layer.over>*{z-index:1;transform-origin:50% 50%;will-change:transform,opacity}
+.mx-layer.over>.mx-beam{transform-origin:0 50%;mix-blend-mode:screen}
+.mx-layer.over>.mx-hot{mix-blend-mode:screen}
+.ns .nc.mx-unlit .node{background:var(--enamel);box-shadow:inset 0 0 0 2px var(--brass),0 0 14px 4px rgba(255,190,80,.45),0 4px 8px rgba(0,0,0,.5);animation:none}
+.ns .nc.next.mx-unlit b{color:#fff1c8}
+.mx-flash{position:absolute;left:-9px;top:-9px;right:-9px;bottom:-9px;border-radius:50%;background:radial-gradient(circle,#fff 0 34%,rgba(255,236,170,.95) 50%,rgba(255,196,90,0) 72%);opacity:0;pointer-events:none;z-index:1}
+.ns .nc b{position:relative;z-index:2}
+.ns .nc .mx-lk{position:absolute;right:-6px;bottom:-5px;width:16px;height:16px;z-index:3}
+.ns.mx .nc .pip{z-index:4}
+.mx-standin{position:absolute;z-index:1;width:90px;height:72px;margin:-36px 0 0 -45px;pointer-events:none}
+.mx-standin img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 4px 3px rgba(0,0,0,.6))}
+.mx-ch{display:inline-block}
+.mx-catch{position:absolute;inset:0;z-index:20}
+.ns.mx-fade{animation:mxfade .4s ease-out}
+@keyframes mxfade{from{opacity:0}}

@@ -336,7 +336,7 @@
     setTimeout(function () {
       function run() {
         if (!alive()) return;
-        if (!down && performance.now() - touched > 600) jobs.shift()();
+        if (!down && !(UI.mapScene && UI.mapScene.active) && performance.now() - touched > 600) jobs.shift()();
         ahead(jobs, alive);
       }
       if (root.requestIdleCallback) root.requestIdleCallback(run, { timeout: 1500 }); else run();
@@ -457,7 +457,7 @@
       var short_ = boats.textContent; boats.textContent = 'One boat is home, and ' + (Story.FLEET - 1) + ' are still out there.';
       if (boats.getBoundingClientRect().right > el.querySelector('.ns-chips').getBoundingClientRect().left - 8) boats.textContent = short_;
     }
-    var cur = -1, sel = 0;
+    var cur = -1, sel = 0, scene = null;
     function resume() { App.ui.paused = false; UI.closeOverlay(); }
     // leaving a run that has a wave behind it takes a second tap
     var armed = null, msgT = 0;
@@ -476,6 +476,7 @@
       sel = k;
       Array.prototype.forEach.call(el.querySelectorAll('.nc'), function (b) { b.classList.toggle('sel', +b.getAttribute('data-n') === k); });
       var card = $('ns-card'); card.innerHTML = cardHtml(k, held(k));
+      if (k === LAST && Camp.won(LAST)) card.querySelector('.nsb').textContent = Story.ALL_HOME; // there is no next night to tell of
       UI.on('#ns-play', function () { LCA.unlock(); play(k); });
       UI.on('#ns-over', function () { LCA.unlock(); var mode = App.G.storm ? 'storm' : 'night'; leave('o' + k, function () { UI.startRun(mode, k); }); });
       UI.on('#ns-card .stm[data-n]', function () { LCA.unlock(); leave('s' + k, function () { UI.startRun('storm', k); }); });
@@ -507,7 +508,18 @@
       placePip(HF, HC, g.k, next, solids(el, HF, HC, g.k));
       pip.style.left = (23 + pipAt.x - 19).toFixed(1) + 'px'; pip.style.top = (23 + pipAt.y - 19).toFixed(1) + 'px';
     }
+    // a first win is waiting to be shown: paint its "before" now, ahead of the finished coast
+    var won = UI.pendingScene;
+    if (!back) UI.pendingScene = 0;
+    if (!back && won && UI.mapScene && Camp.won(won) && (won === LAST || next === won + 1)) {
+      var WC = COASTS[coastOf(won)], WF = frameOf(WC, g), pipFor = function (ci, k) { // where Pip stands beside night k
+        var keep = pipAt; placePip(frameOf(COASTS[ci], g), COASTS[ci], g.k, k, solids(el, frameOf(COASTS[ci], g), COASTS[ci], g.k)); var at = pipAt; pipAt = keep; return at;
+      };
+      scene = UI.mapScene.prepare({ el: el, g: g, night: won, next: next, last: LAST, from: coastOf(won), to: home, homeBoats: homeBoats, won: st.won, built: st.built, paint: paint,
+        pipFrom: pipFor(coastOf(won), won), pipTo: pip ? { x: pipAt.x, y: pipAt.y } : null });
+    }
     show(start);
+    if (scene) scene.start();
     // while nothing is happening: first the board behind Play, then the other coasts, so both open at once
     ahead([function () { if (!back) root.LCR.draw(App.G, App.ui, performance.now() / 1000); }].concat([0, 1, 2].filter(function (ci) { return ci !== start; }).sort(function (a, b) { return Math.abs(a - start) - Math.abs(b - start); }).map(function (ci) { return function () { paint(ci); }; })), function () { return el.parentNode; });
     var swiped = false, from = null;
@@ -550,11 +562,11 @@
       '<small>' + N.name + ' \u00B7 +' + r.pearls + (G.bonusPearls ? ' +' + G.bonusPearls + ' bonus' : '') + ' pearls \u00B7 ' + r.lives + (r.lives === 1 ? ' life' : ' lives') + ' left</small></div>' +
       '<div class="rv-body"><div class="rv-art"><div class="rays"></div><div class="halo"></div><div class="sparks">' + spark + '</div>' + artHtml(info, 'art') + '</div>' +
       '<div class="rv-text"><div class="rv-tag">' + info.tag + '</div><h2>' + info.name + '</h2><p class="what">' + info.line + '</p>' + quote + '</div></div>';
-    var primary, act, second = '';
-    if (rw.kind === 'tower' || rw.kind === 'lens') { primary = 'Play Night ' + (n + 1); act = function () { UI.startRun('night', n + 1); }; }
-    else if (rw.kind === 'mode' && rw.id === 'daily') { primary = 'Play Night ' + (n + 1); act = function () { UI.startRun('night', n + 1); }; second = '<button class="btn alt" id="rv-daily">Try the Daily Tide</button>'; }
-    else if (rw.kind === 'storm') { var more = n < Camp.last(); primary = more ? 'Play Night ' + (n + 1) : 'Try Storm Tide'; act = function () { if (more) UI.startRun('night', n + 1); else UI.startRun('storm', 12); }; if (more) second = '<button class="btn alt" id="rv-storm">Try Storm Tide</button>'; }
-    else { var lastN = Camp.last(); primary = n < lastN ? 'Play Night ' + (n + 1) : 'All nights'; act = function () { if (n < lastN) UI.startRun('night', n + 1); else UI.showNights(); }; }
+    // the gold button goes on to the map, which shows the win and has the next night ready to play
+    var more = n < Camp.last(), primary = more ? 'On to Night ' + (n + 1) : 'All nights', second = '';
+    var act = function () { UI.showNights(); };
+    if (rw.kind === 'mode' && rw.id === 'daily') second = '<button class="btn alt" id="rv-daily">Try the Daily Tide</button>';
+    else if (rw.kind === 'storm') { if (more) second = '<button class="btn alt" id="rv-storm">Try Storm Tide</button>'; else { primary = 'Try Storm Tide'; act = function () { UI.startRun('storm', 12); }; } }
     html += UI.dailyNote(n) + UI.homeTipHtml() + '<div class="rv-foot"><button class="btn alt" id="rv-nights">All nights</button><button class="btn alt" id="rv-share">Share</button>' + second + '<button class="btn glow" id="rv-go">' + primary + '</button></div></div>';
     UI.overlay(html, 'reveal-bg');
     UI.track('unlock_seen', { night: n, kind: rw.kind, id: rw.id || rw.type || '', stars: r.stars });
@@ -641,4 +653,31 @@
     sel = all.filter(function (e) { return e.ok; }).pop() || all[0];
     render();
   };
+
+  // ==== STUB of Builder A's UI.mapKit, for the map scene. Delete this whole block when the real kit is merged. ====
+  if (!UI.mapKit) {
+    var paintMoorings = moorings, awayOnce = 0;
+    // one fixed mooring per night: ignore where Pip stands, and let one night's boat be left out
+    moorings = function (C, L, g, won) { return paintMoorings(C, L, g, won, null).filter(function (b) { return b.k !== awayOnce; }); };
+    UI.mapKit = {
+      coasts: COASTS, geom: geom, frameOf: frameOf, land: land, boat: boat, glow: glow,
+      coastOf: function (k) { return k >= 21 ? 2 : k >= 13 ? 1 : 0; },
+      picture: function (ci, g, st) {
+        var key = ci + '|' + g.key; delete shots[key]; awayOnce = st.awayBoat || 0;
+        var cv = picture(ci, g, st);
+        if (awayOnce) delete shots[key];
+        awayOnce = 0; return cv;
+      },
+      spots: function (ci, g) {
+        return moorings(COASTS[ci], land(ci, g), g, function () { return true; }).map(function (b) {
+          return { x: b.x, y: b.y, size: g.T * (0.8 + rnd(b.k + 5) * 0.22) * b.size, flip: rnd(b.k) < 0.5 ? -1 : 1, k: b.k }; // size: the boat's length in px
+        });
+      },
+      oldFogAt: function (ci, g, next) {
+        var C = COASTS[ci], p = frameOf(C, g).nodes[next - C.first];
+        return p && BOSS[next] ? { x: p.x + 4 * g.k, y: p.y - 44 * g.k, scale: 1, alpha: 1 } : null;
+      }
+    };
+  }
+  // ==== end of STUB ====
 })(window);

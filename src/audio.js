@@ -101,7 +101,7 @@
   };
   A.inApp = function () { return !!(root.Capacitor && root.Capacitor.isNativePlatform && root.Capacitor.isNativePlatform()); };
 
-  A.play = function (name) {
+  A.play = function (name, arg) {
     if (!unlocked || A.muted) return;
     switch (name) {
       case 'place': tone(330, 0.09, 'triangle', 0.22); tone(495, 0.12, 'triangle', 0.2, 0.07); break;
@@ -134,6 +134,20 @@
       case 'snare': if (throttle('sn', 120)) { noise(0.25, 0.09, 700, 0, 1400); tone(300, 0.2, 'sine', 0.08, 0, 520); } break;
       case 'mill': if (throttle('ml', 150)) { tone(660, 0.1, 'triangle', 0.12); tone(880, 0.16, 'triangle', 0.1, 0.08); } break;
       case 'crack': if (throttle('cr', 80)) { noise(0.1, 0.14, 3200, 0, 1200); tone(900, 0.06, 'square', 0.06, 0, 400); } break;
+      // the map scene after a first win
+      case 'mx-light': noise(0.35, 0.07, 1800, 0, 5200); [523, 659, 784].forEach(function (f, i) { tone(f, 0.7, 'triangle', 0.14, i * 0.04); }); tone(1568, 0.6, 'sine', 0.05, 0.1); break;
+      case 'mx-star': tone([1047, 1175, 1319][arg | 0], 0.2, 'sine', 0.11); tone([2093, 2349, 2637][arg | 0], 0.14, 'sine', 0.035, 0.02); break;
+      case 'mx-sail': noise(1.1, 0.06, 500, 0, 1100); break;
+      case 'mx-home': tone(392, 0.5, 'triangle', 0.13); tone(587, 0.7, 'sine', 0.11, 0.12); tone(1175, 0.5, 'sine', 0.04, 0.12); break;
+      case 'mx-road': [659, 698, 784, 880, 988, 1047, 1175].forEach(function (f, i) { tone(f, 0.16, 'sine', 0.06, i * 0.19); }); break;
+      case 'mx-wake': tone(784, 0.18, 'triangle', 0.15); tone(1175, 0.6, 'triangle', 0.14, 0.09); tone(2349, 0.5, 'sine', 0.035, 0.14); noise(0.2, 0.07, 3000, 0, 6000); break;
+      case 'mx-card': tone(523, 0.12, 'sine', 0.08, 0, 784); break;
+      case 'mx-sigh': tone(330, 0.55, 'sine', 0.1, 0, 440); tone(440, 0.8, 'sine', 0.08, 0.4, 262); noise(0.9, 0.04, 600, 0.3, 300); break;
+      case 'mx-lamp': tone(131, 1.4, 'sine', 0.14, 0, 196); tone(392, 1.2, 'triangle', 0.08, 0.2, 523); noise(1.2, 0.05, 900, 0.2, 3600); break;
+      case 'mx-slide': noise(0.9, 0.09, 400, 0, 1200); break;
+      case 'mx-clear': noise(1.6, 0.09, 700, 0, 5000); [262, 330, 392, 523, 659, 784].forEach(function (f, i) { tone(f, 0.9, 'triangle', 0.08, i * 0.2); }); break;
+      case 'mx-coast': [523, 659, 784, 1047].forEach(function (f, i) { tone(f, 0.45, 'triangle', 0.17, i * 0.1); }); tone(1568, 1.0, 'sine', 0.07, 0.42); break;
+      case 'mx-turn': tone(196, 2.0, 'sine', 0.1, 0, 294); noise(2.0, 0.05, 1000, 0, 4000); break;
       case 'reveal':
         [392, 523, 659, 784, 1047].forEach(function (f, i) { tone(f, 0.4, 'triangle', 0.18, i * 0.11); tone(f * 2, 0.5, 'sine', 0.05, i * 0.11 + 0.03); });
         tone(1568, 0.9, 'sine', 0.07, 0.6); tone(2093, 0.9, 'sine', 0.04, 0.7); noise(0.6, 0.05, 5000, 0.5, 9000);
