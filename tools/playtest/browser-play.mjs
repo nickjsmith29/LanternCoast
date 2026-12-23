@@ -419,10 +419,10 @@ async function endSequence(s) {
   if (await page.evaluate(() => !!document.querySelector('.reveal'))) {
     log.uiTexts.push({ kind: 'reveal', text: txt2 });
     await sleep(1800); await shot('reveal-card', 'Unlock reveal card after the first win');
-    if (await clickSel('#rv-nights', 2000)) {
+    if (await clickSel('#rv-go', 2000)) {
       await sleep(900); await shot('night-select-after', 'Night select after the reveal');
       if (await clickSel('#ns-log', 2000)) { await sleep(700); await shot('keepers-log', "Keeper's Log"); await clickSel('.bk-btn', 1500); await sleep(400); }
-    } else failInput('tap Night select on reveal', '#rv-nights not tappable');
+    } else failInput('tap the gold button on reveal', '#rv-go not tappable');
     return 'done';
   }
   await villageTour();

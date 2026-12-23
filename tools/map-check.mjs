@@ -11,10 +11,10 @@ const { chromium } = playwright;
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const url = 'file://' + path.join(process.env.LC_OUT || path.join(root, 'dist'), 'lantern-coast.html');
 const SIZES = [[844, 390, 0], [667, 375, 0], [932, 430, 0], [844, 390, 59], [932, 430, 59], [667, 375, 59]];
+const MIN_AIR = 4, MAX_STEP = 6; // px of clear water between boats; px between a villager and their own building
 const PROGRESS = [0, 1, 3, 7, 11, 12, 16, 20, 25, 27, 28];
 const browser = await chromium.launch();
-let fail = 0;
-for (const [W, H, notch] of SIZES) {
+async function check([W, H, notch]) {
   const tag = W + 'x' + H + (notch ? ' notch' : ''), bad = new Set();
   let sizes = null;
   for (const won of PROGRESS) {
@@ -33,7 +33,7 @@ for (const [W, H, notch] of SIZES) {
         const on = +document.querySelector('.ns-coast.on').dataset.c; if (on !== ci) document.querySelector(on < ci ? '.ns-arrow.nxt' : '.ns-arrow.prev').click();
       }, ci);
       await page.waitForTimeout(340);
-      const r = await page.evaluate(([ci, W, H]) => {
+      const r = await page.evaluate(([ci, W, H, MIN_AIR, MAX_STEP]) => {
         const K = LCUI.mapKit, g = K.geom(), o = K.layout(ci, g), L = K.land(ci, g), C = K.coasts[ci], out = [];
         const box = (e) => { const q = e.getBoundingClientRect(); return [q.left, q.top, q.right, q.bottom]; };
         const over = (a, b, t = 0.5) => a[0] < b[2] - t && a[2] > b[0] + t && a[1] < b[3] - t && a[3] > b[1] + t;
@@ -63,7 +63,10 @@ for (const [W, H, notch] of SIZES) {
           if (s.size < 23) out.push(`${name}: only ${s.size}px long`);
           if (a[0] < 0 || a[1] < 0 || a[2] > W || a[3] > H) out.push(`${name}: off screen`);
           if (!wet(s.x - 0.48 * s.size, s.y) || !wet(s.x, s.y) || !wet(s.x + 0.5 * s.size, s.y)) out.push(`${name}: on land`);
-          spots.slice(i + 1).forEach((t) => { if (over(a, bb(t))) out.push(`${name} overlaps boat ${t.k}`); });
+          spots.slice(i + 1).forEach((t) => {
+            const q = bb(t), air = Math.max(Math.max(a[0], q[0]) - Math.min(a[2], q[2]), Math.max(a[1], q[1]) - Math.min(a[3], q[3]));
+            if (air < MIN_AIR) out.push(`${name} only ${Math.round(air)}px from boat ${t.k}`);
+          });
           all.concat(things, decks).forEach(([n, q]) => { if (over(a, q)) out.push(`${name} overlaps ${n}`); });
           L.road.forEach((q) => { if (q.x > a[0] && q.x < a[2] && q.y > a[1] && q.y < a[3]) out.push(`${name} on the road`); });
         });
@@ -73,15 +76,30 @@ for (const [W, H, notch] of SIZES) {
         if (ci === 0 && o.folk.length !== 5) out.push(`villagers: ${o.folk.length} of 5`);
         if (ci === 2 && (o.folk.length !== 1 || !o.pier)) out.push('Nan or her pier is missing');
         things.forEach(([n, q], i) => {
+          if (q[0] < 0 || q[1] < 0 || q[2] > W || q[3] > H) out.push(`coast ${ci} ${n} is off screen`);
           all.forEach(([m, b]) => { if (over(q, b, 2) && !(n === 'lighthouse' && /emb|lantern|stars/.test(m))) out.push(`coast ${ci} ${n} covered by ${m}`); });
           things.slice(i + 1).forEach(([m, b]) => { if (over(q, b, 3)) out.push(`coast ${ci} ${n} overlaps ${m}`); });
+        });
+        // villagers stand right by their own building, Nan by the last lighthouse, and the seawall holds back the water
+        const step = (p, q) => Math.max(q[0] - (p.x + p.h * 0.36), p.x - p.h * 0.36 - q[2], q[1] - p.y, p.y - p.h - q[3]);
+        o.folk.forEach((p) => {
+          const home = p.name === 'nan' ? things.find((t) => t[0] === 'lighthouse')[1] : (() => {
+            const h = o.houses.find((h) => h.id === LCStory.VILLAGERS[p.night].building);
+            return h && [h.x - h.s * 0.47, h.y - h.s * 0.46, h.x + h.s * 0.47, h.y + h.s * 0.44];
+          })();
+          if (!home || step(p, home) > MAX_STEP) out.push(`coast ${ci} ${p.name} stands away from home`);
+        });
+        o.houses.filter((h) => h.id === 'seawall').forEach((h) => {
+          const r = h.s * 0.5 + g.T * 0.5;
+          if (![[0, -1], [-1, 0], [1, 0], [0, 1], [-0.7, -0.7], [0.7, -0.7]].some(([x, y]) => wet(h.x + x * r, h.y + y * r))) out.push(`coast ${ci} seawall is away from the water`);
         });
         const pip = pane.querySelector('.pip');
         if (pip) {
           const p = box(pip);
           spots.filter((s) => LCUI.camp.won(s.k)).forEach((s) => { if (over(p, bb(s), 3)) out.push(`Pip on boat ${s.k}`); });
           things.forEach(([n, q]) => { if (over(p, q, 5)) out.push(`Pip on ${n}`); });
-          solid.filter((q) => !q[0].startsWith('stars-to-be') && !/tz/.test(q[0])).concat(hud).forEach(([n, q]) => { if (!n.endsWith(' ' + pip.parentNode.dataset.n) && over(p, q, 3)) out.push(`Pip on ${n}`); });
+          solid.filter((q) => !q[0].startsWith('stars-to-be') && !/tz/.test(q[0])).forEach(([n, q]) => { if (!n.endsWith(' ' + pip.parentNode.dataset.n) && over(p, q, 3)) out.push(`Pip on ${n}`); });
+          hud.forEach(([n, q]) => { if (over(p, q, -3)) out.push(`Pip touches ${n}`); });
         }
         const fog = pane.querySelector('.ns-oldfog');
         if (fog) {
@@ -89,7 +107,7 @@ for (const [W, H, notch] of SIZES) {
           all.forEach(([n, b]) => { if (over(in_, b, 2)) out.push(`coast ${ci} Old Fog covers ${n}`); });
         }
         return { out, size: spots.length ? spots[0].size : 0 };
-      }, [ci, W, H]);
+      }, [ci, W, H, MIN_AIR, MAX_STEP]);
       r.out.forEach((m) => bad.add(`won ${won}: ${m}`));
       sizes = sizes || []; sizes[ci] = r.size;
     }
@@ -98,9 +116,12 @@ for (const [W, H, notch] of SIZES) {
   // the same complaint at several points of progress is one line
   const lines = new Map();
   bad.forEach((m) => { const [at, ...rest] = m.split(': '); const t = rest.join(': '); lines.set(t, (lines.get(t) || []).concat(at.replace('won ', ''))); });
-  console.log(`${lines.size ? 'FAIL' : 'ok  '} ${tag}: boat lengths ${sizes.join(', ')}px`);
-  [...lines].slice(0, 30).forEach(([t, at]) => console.log('     ' + t + ' (won ' + at.slice(0, 4).join(', ') + (at.length > 4 ? ', ...' : '') + ')'));
-  if (lines.size) fail++;
+  const report = [`${lines.size ? 'FAIL' : 'ok  '} ${tag}: boat lengths ${sizes.join(', ')}px`]
+    .concat([...lines].slice(0, 30).map(([t, at]) => '     ' + t + ' (won ' + at.slice(0, 4).join(', ') + (at.length > 4 ? ', ...' : '') + ')'));
+  return { report: report.join('\n'), ok: !lines.size };
 }
+const done = await Promise.all(SIZES.map(check));
+done.forEach((r) => console.log(r.report));
+const fail = done.filter((r) => !r.ok).length;
 await browser.close();
 process.exit(fail ? 1 : 0);
