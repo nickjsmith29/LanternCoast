@@ -363,3 +363,12 @@ The list of night cards is gone (the owner dislikes stacked cards, and the genre
 - **Teasers.** An unwon reward is its own art in deep navy with a brass rim, with a sentence for its kind that doesn't name it. The next lantern also wears a small one when a tower is waiting.
 - **The Old Fog** is one `.ns-oldfog` element per coast: far, faint and small at the coast's first night, nearer and clearer with each win, looming by the boss lantern on his night, gone once beaten. The moorings leave him that water. After Night 28 he sits by Nan's lamp on a spur off the pier. Only CSS transforms move him.
 - **For scenes.** `LCUI.mapKit` exposes the painting. A mooring's `size` is the boat's length in px (pass it straight to `boat`). `oldFogAt(coast, screen, next)` takes progress as a night number; after the last win pass `notYet` as a fourth argument to ask where he stood before it.
+
+## The map scene after a first win
+
+The unlock card's gold button says "On to Night N" and opens the map instead of starting the night. A first campaign win is remembered in `UI.pendingScene` (set by `pay()`, cleared by `startRun`, consumed by the next `UI.showNights` that isn't the pause menu's), so "All nights" shows it too and nothing else does. The save format is unchanged.
+
+- **The map underneath is the finished one.** `src/mapscene.js` lays the old picture and its own canvases over it, holds lanterns, header and card back with classes and transforms, and undoes all of it, so a skipped or finished scene is the same page as a plain visit. One tap skips; the tap goes no further. A resize ends it.
+- **Three versions.** An ordinary night (3.2 s): lantern, boat, road, Pip, next lantern, card. Nights 12 and 20 (6.3 s): the Old Fog leaves, the lighthouse beam turns, the view slides to the next coast and the beam rolls the fog off it. Night 28 (5.2 s): Nan's boat, every lantern answers, the beam turns once, fireworks, and the card says every boat is home (`Story.ALL_HOME`).
+- **One time value.** `UI.mapScene.seek(ms)`, `play()` and `skip()` drive it for tests; `node tools/critic/tour.mjs --only scene` photographs it.
+- **Reduced motion** gets a short fade into the finished map.

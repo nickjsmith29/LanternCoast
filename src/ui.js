@@ -918,6 +918,7 @@
       var n = G.night || 12, prev = c.won[n] || 0;
       if (r.won) {
         G.firstWin = !prev;
+        if (G.firstWin) UI.pendingScene = n; // the next visit to the map shows it
         if (r.stars > prev) c.won[n] = r.stars;
         if (n === 12) { if (r.stars > (d.stars || 0)) d.stars = r.stars; d.normalWins = (d.normalWins || 0) + 1; }
         var rw = LC.NIGHTS[n].reward;
@@ -1114,6 +1115,7 @@
   UI.startRun = function (mode, night, opts) {
     opts = opts || {};
     clearTimeout(endTimer);
+    UI.pendingScene = 0;
     trackQuit(App.G, 'left');
     var d = LCS.data, ui = App.ui;
     if (mode === 'normal') { mode = 'night'; night = 12; }
