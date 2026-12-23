@@ -166,5 +166,17 @@ if (want('menus')) {
   await start(p, 'night', 8); await calm(p); await p.evaluate(() => { const G = App.G; LC.startWave(G); if (LCUI.showRewind) LCUI.showRewind(); else { G.lives = 0; } }); await run(p, 90, 'G.phase==="defeat"||G.lives<=0'); await sleep(900); await shot(p, 'rewind');
   await p.setViewportSize({ width: H, height: W }); await sleep(500); await shot(p, 'turn-your-phone'); await p.context().close();
 }
+if (want('scene')) {
+  // the map scene after a first win, held at moments along its way
+  for (const [night, times] of [[4, [0, 200, 650, 1300, 1900, 2450, 2850, 3200]], [12, [200, 1400, 2150, 2500, 2900, 3500, 4150, 4500, 4850, 5450, 5900, 6300]], [28, [200, 1200, 2150, 2900, 3400, 3900, 4400, 5200]]]) {
+    const p = await open(camp(night - 1, { pearls: 140 }));
+    await start(p, 'night', night); await finish(p, true, 2); await sleep(500);
+    await p.evaluate(() => { LCUI.showNights(); LCUI.mapScene.seek(0); });
+    await sleep(400);
+    for (const ms of times) { await p.evaluate((ms) => LCUI.mapScene.seek(ms), ms); await sleep(150); await shot(p, 'scene-' + night + '-' + String(ms).padStart(4, '0')); }
+    await p.evaluate(() => LCUI.mapScene.skip()); await sleep(600); await shot(p, 'scene-' + night + '-done');
+    await p.context().close();
+  }
+}
 console.log(errors.length ? 'PAGE ERRORS:\n' + errors.join('\n') : 'no page errors');
 await browser.close();
