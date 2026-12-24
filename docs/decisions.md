@@ -400,3 +400,12 @@ The log is a book lying open on a dark desk, drawn with CSS and inline SVG only 
 - Three tower tips now start as full sentences.
 - While a battle banner shows, floating numbers are held below it and below any message under it, and in a giant's fight the banner sits lower, clear of the name.
 - "See the coast" is offered after a win only.
+
+## The coast you defend is your village
+
+Each battle house is its building from the Village (`HOUSE_ART` in `src/render.js`): a ruin until it is rebuilt, then whole with lit windows. Positions, rules and rewards are unchanged.
+
+- **Size.** The drawing is a little larger than its tile and stands on the tile's ground line, pulled in where the fog's road, a dock or a lamp post is next to it. It draws under towers and fog, with a slight tint so towers stay the brightest things.
+- **Ruins** get a little moonlight at night so they read as houses.
+- **Sea Wall.** Its map art is a bridge over water and no battle spot is by the sea, so inland it is a cottage behind that wall (`assets/house-seawall.svg`, `-old.svg`).
+- Harbor Village has four house spots, so the Shipwright doesn't stand on that map.
