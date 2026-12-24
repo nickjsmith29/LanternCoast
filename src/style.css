@@ -672,7 +672,7 @@ body.tpo #pvg{visibility:hidden}
 
 /* ===== Full-bleed coast: the painting (#scene, behind everything) fills the screen and the controls float on it ===== */
 body{background:#081024}
-#scene{position:fixed;left:0;top:0;pointer-events:none}
+#scene,#scene-gl{position:fixed;left:0;top:0;pointer-events:none}
 #app{background:none;overflow:visible}
 #stage{background:none;border-radius:0;box-shadow:none;overflow:visible}
 #stage::before{content:none}
