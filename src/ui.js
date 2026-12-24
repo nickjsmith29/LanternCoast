@@ -543,7 +543,7 @@
     if (G.phase === 'prep' && G.wave === 0 && !G.towers.length) {
       // the answer to this tap can't wait behind a tip: it takes the tip's place (the tutorial's build spots stay lit)
       var hint = App.ui.hint;
-      showPill('Build a tower first. Tap one of the little lights on the coast.', 'warn', 2200);
+      showPill('Build a tower first. Tap an open spot on the coast.', 'warn', 2200);
       if (bubbleOn()) { UI.hideBubble(); App.ui.hint = hint; }
       return;
     }
