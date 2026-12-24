@@ -476,6 +476,8 @@
         var lifted = false, lift = function () {
           if (lifted) return;
           lifted = true; hand.classList.add('gone');
+          // a late skip tap still lands on the veil; after that the board shows through and takes taps while it lifts
+          setTimeout(function () { hand.classList.remove('full'); }, 120);
           setTimeout(function () { if (hand.parentNode) hand.parentNode.removeChild(hand); }, 380);
         };
         root.requestAnimationFrame(function () { root.requestAnimationFrame(lift); });

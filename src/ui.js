@@ -449,9 +449,9 @@
   function tapStar() {
     var G = App.G; if (!G || !hasGoal(G)) return;
     LCA.unlock(); LCA.play('tap');
-    // the bad news is told once a night
-    if (!LC.goalAlive(G)) { if (G.toldMissed) return; G.toldMissed = true; }
-    showPill(LC.goalAlive(G) ? 'For your third star: ' + LC.challengeText(G.night).replace(/^Win/, 'win') + '.' : 'You\'ve missed the third star tonight. You can try again any time.', 'gold', 4200);
+    var text = LC.goalAlive(G) ? 'For your third star: ' + LC.challengeText(G.night).replace(/^Win/, 'win') + '.' : 'You\'ve missed the third star tonight. You can try again any time.';
+    if (pillEl && pillEl.textContent === text) return; // a double tap: it's still up to be read
+    showPill(text, 'gold', 4200);
   }
   // Daily, Weekly and Storm: tonight's rules on a small card until it is tapped or the first wave is called
   function ruleDef(id) { return LC.DAILY_RULES.filter(function (q) { return q.id === id; })[0]; }
@@ -540,7 +540,13 @@
   UI.callWave = function () {
     var G = App.G;
     if (!G || (G.phase !== 'prep' && !LC.canCallEarly(G)) || App.ui.paused) return;
-    if (G.phase === 'prep' && G.wave === 0 && !G.towers.length) { UI.toast('Build a tower first. Tap one of the little lights on the coast.', 'warn', 2200); return; }
+    if (G.phase === 'prep' && G.wave === 0 && !G.towers.length) {
+      // the answer to this tap can't wait behind a tip: it takes the tip's place (the tutorial's build spots stay lit)
+      var hint = App.ui.hint;
+      showPill('Build a tower first. Tap one of the little lights on the coast.', 'warn', 2200);
+      if (bubbleOn()) { UI.hideBubble(); App.ui.hint = hint; }
+      return;
+    }
     if (LC.startWave(G)) {
       G._wl = G.lives; (G.waves[G.wave] || []).forEach(function (g) { LCS.data.seen['pv-' + g[0]] = true; }); cache.pvk = null;
       track('wave_start', { mode: runMode(G), night: G.night || 0, wave: G.wave, lives: G.lives, shells: G.shells, tide: G.tide });

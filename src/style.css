@@ -630,9 +630,9 @@ html,body{width:100%}
 /* tips: a small card in the top right, never across the wave preview or the lane */
 #tops{align-items:flex-end}
 #tops .pill{align-self:center}
-#bubble{max-width:min(300px,40%);margin:0 6px 0 auto;padding:6px 10px 6px 6px;gap:8px;border-radius:16px}
+#bubble{max-width:min(340px,58%);margin:0 6px 0 auto;padding:6px 10px 6px 6px;gap:8px;border-radius:16px}
 #bubble .av{flex-basis:30px;height:30px}#bubble .av img{width:60px;height:60px;left:-15px;top:-3px}
-#bubble p{font-size:12px;line-height:1.22;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+#bubble p{font-size:12px;line-height:1.22;text-wrap:balance;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
 #bubble small{display:none}
 #bubble::after{display:none}
 body.bub #pvg{visibility:visible}

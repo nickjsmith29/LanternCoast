@@ -221,6 +221,14 @@
     });
     return out;
   }
+  // the reward badge that hangs off a lantern while its night is next, on whichever side Pip leaves it
+  function badgeBoxes(C, F, g) {
+    var k = g.k, out = [];
+    F.nodes.forEach(function (p, i) {
+      if (LC.NIGHTS[C.first + i].reward.kind === 'tower') out.push([p.x - 37 * k, p.y + 5 * k, p.x - 9 * k, p.y + 33 * k], [p.x + 9 * k, p.y + 5 * k, p.x + 37 * k, p.y + 33 * k]);
+    });
+    return out;
+  }
   // the free place nearest (x, y) for something whose box is box(x, y); null when there is none within reach
   function settle(x, y, reach, box, ok, taken) {
     var best = null, bd = 1e9, i, W = root.innerWidth, H = root.innerHeight;
@@ -251,8 +259,7 @@
   function layout(ci, g) {
     var L = grid(ci, g);
     if (layouts[ci]) return layouts[ci];
-    // phone layouts (under 500px tall) are settled by hand-checked screenshots and keep counting a rock in the sea as ground
-    var C = COASTS[ci], F = L.F, T = g.T, wet = L.wet, sea = g.h < 500 ? wet : L.sea, hud = hudBoxes(ci, g), taken = hud.concat(lanternBoxes(C, F, g)), o = { houses: [], folk: [], solid: [] };
+    var C = COASTS[ci], F = L.F, T = g.T, wet = L.wet, sea = L.sea, hud = hudBoxes(ci, g), taken = hud.concat(lanternBoxes(C, F, g)), o = { houses: [], folk: [], solid: [] };
     var sideEdge = [[-99, -99, g.l, g.h + 99], [g.w - g.r, -99, g.w + 99, g.h + 99], [-99, g.h - 6, g.w + 99, g.h + 99]];
     taken = taken.concat(sideEdge);
     function offRoad(b, pad) { return !L.road.some(function (q) { return q.x > b[0] - pad && q.x < b[2] + pad && q.y > b[1] - pad && q.y < b[3] + pad; }); }
@@ -288,8 +295,8 @@
       function shore(x, y) { var r = s * 0.5 + T * 0.45; return wet(x, y - r) || wet(x - r, y) || wet(x + r, y) || wet(x - r * 0.7, y - r * 0.7) || wet(x + r * 0.7, y - r * 0.7) || wet(x, y + r); }
       function apart(x, y, d) { return !o.houses.some(function (q) { return q.id !== 'cottage' && Math.hypot(q.x - x, (q.y - y) * 1.5) < d; }); }
       // first choice has room around it; then smaller, then closer to its neighbours.
-      // A cottage stays near its own spot; on a big screen one with no land there goes to the nearest shore instead.
-      (named ? [14] : g.h < 500 ? [1.4] : [1.4, 14]).some(function (far) { [[1.5, 3.6], [1.36, 3.2], [1.36, 2.2], [1.2, 2.2], [1.36, 0], [1.2, 0], [1.06, 0], [0.9, 0]].some(function (q) {
+      // A cottage stays near its own spot; one with no land there goes to the nearest shore instead.
+      (named ? [14] : [1.4, 14]).some(function (far) { [[1.5, 3.6], [1.36, 3.2], [1.36, 2.2], [1.2, 2.2], [1.36, 0], [1.2, 0], [1.06, 0], [0.9, 0]].some(function (q) {
         if (!named && q[0] < 1.3) return true;
         s = T * (named ? q[0] : q[0] * 0.8);
         (who ? [1, -1] : [0]).forEach(function (side) {
@@ -302,7 +309,7 @@
           }, function (x, y) {
             return (!named || apart(x, y, T * q[1])) && dry(x, y) && (h[2] !== 'seawall' || shore(x, y)) && (!side || footing(x + dx, y + dy)) &&
               offRoad(house(x, y), 1) && (!side || offRoad(person(x + dx, y + dy), -2));
-          }, taken);
+          }, !named && far > 2 ? taken.concat(badgeBoxes(C, F, g)) : taken); // one sent off to the shore keeps clear of the badges too
           if (found && (!spot || Math.hypot(found.x - p.x, found.y - p.y) < Math.hypot(spot.x - p.x, spot.y - p.y))) spot = { x: found.x, y: found.y, dx: dx, dy: dy, side: side };
         });
         return !!spot;

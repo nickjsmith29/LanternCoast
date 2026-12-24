@@ -153,7 +153,7 @@
   // `box` what is painted (ruin and rebuilt together, so both stand at one size), `win` where the lit windows are.
   var HOUSE_ART = {
     chapel: { art: 'map-chapel', box: [2, 0, 91, 92], win: [[20.5, 72.5], [35, 50], [68, 51]] },
-    netloft: { art: 'map-netloft', box: [7, 3, 93, 93], win: [[38.7, 51.7]] },
+    netloft: { art: 'map-netloft', box: [7, 3, 93, 93], win: [[38.7, 51.7]], maxH: 0.95, foot: 0.99 }, // its flag stays under the level dots of a tower above
     lamp: { art: 'map-lamp', box: [1, 22, 96, 92], win: [[26.5, 72.5], [82, 68]] },
     seawall: { art: 'house-seawall', box: [3, 11, 96, 93], win: [[34.5, 60], [85, 45]] },
     shipwright: { art: 'map-shipwright', box: [0, 24, 96, 93], win: [[71, 50], [71, 74]] }
@@ -169,10 +169,10 @@
       function road(x, y) { return x >= 0 && x < COLS && y >= 0 && y < ROWS && !!(LC.ROUTE.low.cells[y * COLS + x] || LC.ROUTE.high.cells[y * COLS + x]); }
       function by(x) { return road(x, r) || LC.MAP[r].charAt(x) === 'K'; } // a dock beside it counts as much as the road does
       var west = by(c - 1), east = by(c + 1), above = road(c, r - 1) || LC.LAMPS.some(function (l) { return l[0] === c && l[1] === r - 1; });
-      var maxW = west || east ? 1.08 : 1.2, maxH = above ? 1.02 : 1.15;
+      var maxW = west || east ? 1.08 : 1.2, maxH = Math.min(above ? 1.02 : 1.15, a.maxH || 9), foot = a.foot || 0.96;
       var s = Math.min(maxW * 96 / (b[2] - b[0]), maxH * 96 / (b[3] - b[1]));
       var cx = c + 0.5 + (west && !east ? 0.04 : east && !west ? -0.04 : 0);
-      return { art: a, b: LC.HOUSE_BUILDINGS[i], s: s, cx: cx, cy: r + 0.55, x: cx - (b[0] + b[2]) / 192 * s, y: r + 0.96 - b[3] / 96 * s };
+      return { art: a, b: LC.HOUSE_BUILDINGS[i], s: s, cx: cx, cy: r + 0.55, x: cx - (b[0] + b[2]) / 192 * s, y: r + foot - b[3] / 96 * s };
     });
     return spots.list;
   }

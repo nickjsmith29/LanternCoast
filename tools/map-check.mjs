@@ -10,7 +10,7 @@ try { playwright = require('playwright'); } catch (e) { playwright = createRequi
 const { chromium } = playwright;
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const url = 'file://' + path.join(process.env.LC_OUT || path.join(root, 'dist'), 'lantern-coast.html');
-const SIZES = [[844, 390, 0], [667, 375, 0], [932, 430, 0], [844, 390, 59], [932, 430, 59], [667, 375, 59], [1280, 800, 0]]; // the last is only checked for houses on land
+const SIZES = [[844, 390, 0], [667, 375, 0], [932, 430, 0], [844, 390, 59], [932, 430, 59], [667, 375, 59], [1280, 800, 0], [852, 393, 0], [852, 393, 59]];
 const MIN_AIR = 4, MAX_STEP = 6; // px of clear water between boats; px between a villager and their own building
 const PROGRESS = [0, 1, 3, 5, 7, 8, 11, 12, 16, 20, 25, 27, 28];
 const browser = await chromium.launch();
@@ -80,15 +80,13 @@ async function check([W, H, notch]) {
           all.forEach(([m, b]) => { if (over(q, b, 2) && !(n === 'lighthouse' && /emb|lantern|stars/.test(m))) out.push(`coast ${ci} ${n} covered by ${m}`); });
           things.slice(i + 1).forEach(([m, b]) => { if (over(q, b, 3)) out.push(`coast ${ci} ${n} overlaps ${m}`); });
         });
-        // on big screens every house and villager stands on land (Nan has her own planks). A rock in the sea with fewer
-        // than two land neighbours is painted as water. Phone layouts may still use such a rock as a little island.
-        if (H >= 500) {
-          const at = (c, r) => L.rows[Math.max(0, Math.min(L.rows.length - 1, r))].charAt(Math.max(0, Math.min(L.rows[0].length - 1, c)));
-          const dryCell = (c, r) => !'WDR'.includes(at(c, r));
-          const sea = (x, y) => { const c = Math.floor(x / g.T), r = Math.floor(y / g.T); return !dryCell(c, r) && (at(c, r) !== 'R' || [[0, -1], [0, 1], [-1, 0], [1, 0]].filter(([a, b]) => dryCell(c + a, r + b)).length < 2); };
-          o.houses.forEach((h) => { if ([[-0.33, 0.38], [0, 0.38], [0.33, 0.38], [0, 0.1]].some(([x, y]) => sea(h.x + x * h.s, h.y + y * h.s))) out.push(`coast ${ci} ${h.id} stands in the sea`); });
-          o.folk.forEach((p) => { if (p.name !== 'nan' && sea(p.x, p.y - 2)) out.push(`coast ${ci} ${p.name} stands in the sea`); });
-        }
+        // every house and villager stands on land (Nan has her own planks). A rock in the sea with fewer than two land
+        // neighbours is painted as water.
+        const at = (c, r) => L.rows[Math.max(0, Math.min(L.rows.length - 1, r))].charAt(Math.max(0, Math.min(L.rows[0].length - 1, c)));
+        const dryCell = (c, r) => !'WDR'.includes(at(c, r));
+        const sea = (x, y) => { const c = Math.floor(x / g.T), r = Math.floor(y / g.T); return !dryCell(c, r) && (at(c, r) !== 'R' || [[0, -1], [0, 1], [-1, 0], [1, 0]].filter(([a, b]) => dryCell(c + a, r + b)).length < 2); };
+        o.houses.forEach((h) => { if ([[-0.33, 0.38], [0, 0.38], [0.33, 0.38], [0, 0.1]].some(([x, y]) => sea(h.x + x * h.s, h.y + y * h.s))) out.push(`coast ${ci} ${h.id} stands in the sea`); });
+        o.folk.forEach((p) => { if (p.name !== 'nan' && sea(p.x, p.y - 2)) out.push(`coast ${ci} ${p.name} stands in the sea`); });
         // villagers stand right by their own building, Nan by the last lighthouse, and the seawall holds back the water
         const step = (p, q) => Math.max(q[0] - (p.x + p.h * 0.36), p.x - p.h * 0.36 - q[2], q[1] - p.y, p.y - p.h - q[3]);
         o.folk.forEach((p) => {
