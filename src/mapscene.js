@@ -2,7 +2,10 @@
    walks to the next night. Nights 12 and 20 clear the fog off the next coast; night 28 brings everyone home.
    The map underneath is already the finished one. The scene lays the old picture and its own canvases over it, holds the
    lanterns, header and card back with classes and transforms, and undoes all of it at the end. Every frame is drawn from
-   one time value, so UI.mapScene.seek(ms) can show any moment. */
+   one time value, so UI.mapScene.seek(ms) can show any moment.
+
+   From the unlock card's "Play Night N" (ctx.go) the same scene plays by itself: no card or buttons, the night's name once
+   Pip is there, a soft veil, and ctx.go starts the battle under it. A tap goes straight there. */
 (function (root) {
   'use strict';
   var UI = root.LCUI, LCA = root.LCA, Story = root.LCStory;
@@ -259,7 +262,7 @@
   function prepare(ctx) {
     var kit = UI.mapKit, n = ctx.night, g = ctx.g, ci = ctx.from, C = kit.coasts[ci];
     var sc = { ctx: ctx, n: n, g: g, kit: kit, C: C, ci: ci, kind: kindOf(ctx), t: 0, playing: false, done: false };
-    sc.dur = sc.kind === 'night' ? 3200 : sc.kind === 'cross' ? 7450 : 6450;
+    sc.dur = ctx.go ? HAND.end : sc.kind === 'night' ? 3200 : sc.kind === 'cross' ? 7450 : 6450;
     if (reduced()) return { start: function () { ctx.el.classList.add('mx-fade'); setTimeout(function () { ctx.el.classList.remove('mx-fade'); }, 450); } };
     // only what the first frame shows has to be ready now: the coast as it stood before the win
     ctx.q.until(1);
@@ -409,6 +412,17 @@
 
     // ---- one tap anywhere goes straight to the finished map; the tap stops here
     var shield = sc.shield = div('mx-catch'); el.appendChild(shield);
+    if (ctx.go) { // the night's name and the veil live outside the map, so they stay while the battle opens underneath
+      var N = root.LC.NIGHTS[ctx.next], hand = sc.hand = div('mx-hand');
+      hand.innerHTML = '<div class="mx-veil"></div><div class="mx-name"><small>Night ' + ctx.next + '</small><b>' + N.name + '</b></div>';
+      // it stands where the Play card would: the one part of the screen the coast already keeps clear of lanterns
+      var spot = el.querySelector('#ns-card').getBoundingClientRect();
+      hand.style.setProperty('--x', Math.round((spot.left + spot.right) / 2) + 'px'); hand.style.setProperty('--b', g.b + 'px'); hand.style.setProperty('--k', k);
+      document.body.appendChild(hand);
+      // if the frames ever stop coming, the night starts all the same
+      var guard = function () { sc.guard = setTimeout(function () { if (sc.done) return; if (document.hidden) guard(); else handOver(sc, true); }, 9000); };
+      guard();
+    }
     ['pointerdown', 'pointerup', 'pointermove', 'pointercancel'].forEach(function (t) { shield.addEventListener(t, function (ev) { ev.stopPropagation(); }); });
     // the second tap of a double tap on the button that opened the map doesn't count, nor one made while the map was opening
     var painted = 1e15;
@@ -416,9 +430,10 @@
     shield.addEventListener('click', function (ev) {
       ev.stopPropagation(); ev.preventDefault();
       if (sc.done || ev.timeStamp < painted + TAP_AFTER) return;
+      if (ctx.go) { handOver(sc, true); return; }
       if (ctx.q.level >= 3) finish(sc); else sc.skipping = true; // the finished map as soon as it is painted
     });
-    sc.onResize = function () { if (kit.geom().key !== g.key) finish(sc, true); }; // only a real change of size ends it
+    sc.onResize = function () { if (kit.geom().key !== g.key) { if (ctx.go) handOver(sc, true); else finish(sc, true); } }; // only a real change of size ends it
     root.addEventListener('resize', sc.onResize);
 
     api.active = true; api.duration = sc.dur; api.kind = sc.kind;
@@ -434,7 +449,7 @@
       if (sc.skipping) { ctx.q.run(60); if (ctx.q.level >= 3) finish(sc); else sc.raf = root.requestAnimationFrame(frame); return; }
       take(sc);
       sounds(sc, sc.t, t);
-      if (t >= sc.dur) { finish(sc); return; }
+      if (t >= sc.dur) { if (ctx.go) { render(sc, sc.dur); handOver(sc); } else finish(sc); return; }
       var still_ = holding && t === sc.t; // held: the picture stays as it is, and all the time goes to painting
       if (!still_) render(sc, t);
       if (!sc.ready) ctx.q.run(still_ ? 120 : 8); // else a little more painting after each frame
@@ -444,12 +459,41 @@
     sc.run();
   }
   var TAP_AFTER = 700;
+  // from the unlock card: the name comes in as Pip arrives, then the veil closes and the battle starts beneath it
+  var HAND = { name: 2450, veil: 3300, end: 3550 };
+
+  function handOver(sc, quick) {
+    if (sc.going || sc.done) return;
+    sc.going = true; sc.playing = false; root.cancelAnimationFrame(sc.raf);
+    var hand = sc.hand, veil = hand.firstChild;
+    hand.classList.add('full'); // no tap reaches the board until it shows
+    function arrive() {
+      sc.hand = null;
+      try { if (sc.ctx.el.isConnected) sc.ctx.go(); } // else something else has taken the screen
+      finally {
+        finish(sc, true);
+        // the battle (or the tower pick) has drawn before the veil lifts; without frames it lifts all the same
+        var lifted = false, lift = function () {
+          if (lifted) return;
+          lifted = true; hand.classList.add('gone');
+          // a late skip tap still lands on the veil; after that the board shows through and takes taps while it lifts
+          setTimeout(function () { hand.classList.remove('full'); }, 120);
+          setTimeout(function () { if (hand.parentNode) hand.parentNode.removeChild(hand); }, 380);
+        };
+        root.requestAnimationFrame(function () { root.requestAnimationFrame(lift); });
+        setTimeout(lift, 600);
+      }
+    }
+    if (quick) { veil.style.transition = 'opacity .14s'; veil.style.opacity = '1'; setTimeout(arrive, 150); }
+    else arrive();
+  }
 
   // put the map back exactly as showNights built it
   function finish(sc, now) {
     if (sc.done) return;
     if (!sc.ready && sc.ctx.el.isConnected && sc.kit.geom().key === sc.g.key) { sc.ctx.q.until(3); take(sc, true); }
-    sc.done = true; sc.playing = false; root.cancelAnimationFrame(sc.raf);
+    sc.done = true; sc.playing = false; root.cancelAnimationFrame(sc.raf); clearTimeout(sc.guard);
+    if (sc.hand && sc.hand.parentNode) sc.hand.parentNode.removeChild(sc.hand);
     root.removeEventListener('resize', sc.onResize);
     sc.extra.forEach(function (e) { if (e.parentNode) e.parentNode.removeChild(e); });
     sc.undo.reverse().forEach(function (f) { f(); });
@@ -483,7 +527,8 @@
   };
   function sounds(sc, a, b) {
     CUES[sc.kind].forEach(function (q) {
-      if (q[0] < a || q[0] >= b) return;
+      var at = sc.hand && q[1] === 'mx-card' ? HAND.name : q[0]; // the name comes where the card would
+      if (at < a || at >= b) return;
       if (q[1] === 'mx-star' && q[2] >= sc.stars.length) return;
       LCA.play(q[1], q[2]);
     });
@@ -1040,6 +1085,12 @@
       cardIn(sc, t, 5900);
     }
     sc.dirty = sc.next;
+    if (sc.hand) {
+      var u2 = ph(t, HAND.name, HAND.name + 420), name = sc.hand.lastChild;
+      fade(name, ph(t, HAND.name, HAND.name + 260));
+      name.style.transform = 'translate(-50%,' + (18 * (1 - back(u2, 1.6))).toFixed(1) + 'px) scale(var(--k))';
+      sc.hand.firstChild.style.opacity = smooth(ph(t, HAND.veil, HAND.end)).toFixed(3);
+    }
   }
 
   var api = UI.mapScene = {
@@ -1049,7 +1100,7 @@
     // hold the scene at one moment (for filming and tests)
     seek: function (ms) { if (!cur) return false; cur.playing = false; cur.ctx.q.until(3); take(cur, true); render(cur, Math.max(0, Math.min(cur.dur, ms))); return true; },
     play: function () { if (cur) cur.run(); },
-    skip: function () { if (cur) finish(cur); },
+    skip: function () { if (cur) { if (cur.ctx.go) handOver(cur, true); else finish(cur); } },
     drop: drop // the kept sprites, given back when a battle starts
   };
 })(window);

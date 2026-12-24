@@ -5,7 +5,7 @@
   var COLS = LC.COLS, ROWS = LC.ROWS;
 
   var ASSETS = ['tile-kelp-deep', 'tile-kelp-water', 'tile-kelp-bed', 'tile-kelp-shore', 'tile-ice', 'tile-deep-water', 'tile-shallow-water', 'tile-sand', 'tile-sand-flooded', 'tile-path', 'tile-grass', 'tile-rock', 'tile-dock',
-    'decor-house', 'decor-lamp', 'tower-harpoon', 'tower-net', 'tower-mortar', 'tower-bell', 'tower-lighthouse',
+    'house-seawall', 'house-seawall-old', 'decor-lamp', 'tower-harpoon', 'tower-net', 'tower-mortar', 'tower-bell', 'tower-lighthouse',
     'tower-lamppost', 'tower-foghorn', 'tower-tidemill', 'tower-kelp', 'tower-crabpot',
     'enemy-wisp', 'enemy-puff', 'enemy-crawler', 'enemy-snuffer', 'enemy-fogwhale', 'enemy-oldfog', 'enemy-drifter', 'enemy-shellback',
     'fx-harpoon', 'fx-net', 'fx-burst', 'fx-bell-ring', 'fx-flare', 'fx-beam',
@@ -131,7 +131,6 @@
       s[n] = raster(n, P, P);
     });
     ['tower-harpoon', 'tower-net', 'tower-mortar', 'tower-bell', 'tower-lamppost', 'tower-foghorn', 'tower-tidemill', 'tower-kelp', 'tower-crabpot'].forEach(function (n) { s[n] = raster(n, P, P); s[n + '-wet'] = wetted(s[n]); });
-    s['decor-house'] = raster('decor-house', P, P); s['decor-house-dim'] = dimmed(s['decor-house']);
     s['decor-lamp'] = raster('decor-lamp', P * 0.5, P); s['decor-lamp-dim'] = dimmed(s['decor-lamp']);
     s['tower-lighthouse'] = raster('tower-lighthouse', P * 2, P * 2);
     ['enemy-wisp', 'enemy-puff', 'enemy-crawler', 'enemy-snuffer', 'enemy-drifter', 'enemy-shellback'].forEach(function (n) { s[n] = raster(n, P * 0.75, P * 0.75); });
@@ -146,6 +145,52 @@
     warmS = radial(128, [[0, 'rgba(255,214,140,0.55)'], [0.4, 'rgba(255,170,80,0.22)'], [1, 'rgba(255,150,60,0)']]);
     coolS = radial(128, [[0, 'rgba(150,235,255,0.5)'], [0.45, 'rgba(110,200,255,0.2)'], [1, 'rgba(90,170,255,0)']]);
     Art.T = T; Art.dpr = dpr;
+  }
+
+  // ---------- the village you defend ----------
+  // Each battle house is its building from the Village map: a ruin until you rebuild it, then whole with warm windows. The
+  // Sea Wall there is a bridge over water, so inland it is the keeper's cottage behind that wall. In each drawing's 96px box:
+  // `box` what is painted (ruin and rebuilt together, so both stand at one size), `win` where the lit windows are.
+  var HOUSE_ART = {
+    chapel: { art: 'map-chapel', box: [2, 0, 91, 92], win: [[20.5, 72.5], [35, 50], [68, 51]] },
+    netloft: { art: 'map-netloft', box: [7, 3, 93, 93], win: [[38.7, 51.7]], maxH: 0.95, foot: 0.99 }, // its flag stays under the level dots of a tower above
+    lamp: { art: 'map-lamp', box: [1, 22, 96, 92], win: [[26.5, 72.5], [82, 68]] },
+    seawall: { art: 'house-seawall', box: [3, 11, 96, 93], win: [[34.5, 60], [85, 45]] },
+    shipwright: { art: 'map-shipwright', box: [0, 24, 96, 93], win: [[71, 50], [71, 74]] }
+  };
+  var spots = { id: '', list: [] };
+  // Where each house stands, in tiles: `s` the drawing's box, `x`, `y` its corner, `cx` the middle of the building. It is a
+  // little larger than its tile, drawn in toward the tile where the fog's road or a lamp post is next to it.
+  function houseSpots() {
+    if (spots.id === LC.curMap()) return spots.list;
+    spots.id = LC.curMap();
+    spots.list = LC.HOUSES.map(function (h, i) {
+      var c = h[0], r = h[1], a = HOUSE_ART[LC.HOUSE_BUILDINGS[i]], b = a.box;
+      function road(x, y) { return x >= 0 && x < COLS && y >= 0 && y < ROWS && !!(LC.ROUTE.low.cells[y * COLS + x] || LC.ROUTE.high.cells[y * COLS + x]); }
+      function by(x) { return road(x, r) || LC.MAP[r].charAt(x) === 'K'; } // a dock beside it counts as much as the road does
+      var west = by(c - 1), east = by(c + 1), above = road(c, r - 1) || LC.LAMPS.some(function (l) { return l[0] === c && l[1] === r - 1; });
+      var maxW = west || east ? 1.08 : 1.2, maxH = Math.min(above ? 1.02 : 1.15, a.maxH || 9), foot = a.foot || 0.96;
+      var s = Math.min(maxW * 96 / (b[2] - b[0]), maxH * 96 / (b[3] - b[1]));
+      var cx = c + 0.5 + (west && !east ? 0.04 : east && !west ? -0.04 : 0);
+      return { art: a, b: LC.HOUSE_BUILDINGS[i], s: s, cx: cx, cy: r + 0.55, x: cx - (b[0] + b[2]) / 192 * s, y: r + foot - b[3] / 96 * s };
+    });
+    return spots.list;
+  }
+  // rasterised once per size, with its soft shadow; a step quieter than a tower
+  function houseSprite(p, whole) {
+    var name = p.art.art + (whole ? '' : '-old'), key = name + '@' + p.s.toFixed(3), c = Art.spr[key];
+    if (c) return c;
+    var P = p.s * Art.T * Art.dpr, b = p.art.box, x;
+    c = Art.spr[key] = raster(name, P, P); x = c.getContext('2d');
+    x.globalCompositeOperation = 'source-atop';
+    x.fillStyle = whole ? 'rgba(10,18,50,0.12)' : 'rgba(184,202,250,0.17)'; x.fillRect(0, 0, c.width, c.height);
+    x.globalCompositeOperation = 'destination-over';
+    x.translate((b[0] + b[2]) / 192 * c.width, (b[3] - 3) / 96 * c.height);
+    x.scale((b[2] - b[0]) / 192 * c.width, 0.085 * c.height);
+    var g = x.createRadialGradient(0, 0, 0, 0, 0, 1);
+    g.addColorStop(0, 'rgba(3,8,24,0.6)'); g.addColorStop(0.65, 'rgba(3,8,24,0.42)'); g.addColorStop(1, 'rgba(3,8,24,0)');
+    x.fillStyle = g; x.beginPath(); x.arc(0, 0, 1, 0, 6.283); x.fill();
+    return c;
   }
 
   var R = { L: L, Art: Art, ASSETS: ASSETS };
@@ -473,10 +518,10 @@
   function drawScene(G, ui, now) {
     var T = L.T, i, t;
     // houses & lamps (behind towers if above, simple y order by drawing rows)
-    var lit = G.meta;
-    for (i = 0; i < LC.HOUSES.length; i++) {
-      var h = LC.HOUSES[i], on = !!(G.lit || G.meta)[LC.HOUSE_BUILDINGS[i]];
-      spr(on ? 'decor-house' : 'decor-house-dim', h[0] * T, h[1] * T, T, T);
+    var hs2 = houseSpots();
+    for (i = 0; i < hs2.length; i++) {
+      var h = hs2[i];
+      ctx.drawImage(houseSprite(h, !!(G.lit || G.meta)[h.b]), h.x * T, h.y * T, h.s * T, h.s * T);
     }
     for (i = 0; i < LC.LAMPS.length; i++) {
       var lp = LC.LAMPS[i], lon = G.lampLit[i];
@@ -589,7 +634,12 @@
     lightAt(lp.x * T, lp.y * T, T * 3.8 * fl, 1);
     var moon = moonSpots(), moonA = LC.MAP.join('').indexOf('I') >= 0 ? 0.16 : 0.33; // the ice beach is already pale // moonlit beach: lifts the sand out of the dark so the lane across it reads
     for (i = 0; i < moon.length; i++) lightAt(moon[i][0] * T, moon[i][1] * T, T * 3.4, moonA);
-    for (i = 0; i < LC.HOUSES.length; i++) if ((G.lit || G.meta)[LC.HOUSE_BUILDINGS[i]]) lightAt((LC.HOUSES[i][0] + 0.5) * T, (LC.HOUSES[i][1] + 0.55) * T, T * 1.7, 0.85 * lflick(i + 11, now));
+    var hs2 = houseSpots();
+    for (i = 0; i < hs2.length; i++) {
+      var h = hs2[i];
+      if ((G.lit || G.meta)[h.b]) lightAt(h.cx * T, h.cy * T, T * 1.7, 0.85 * lflick(i + 11, now));
+      else lightAt(h.cx * T, h.cy * T, T * 1.2, 0.6); // a little moonlight, so a ruin reads as a house and not a dark lump
+    }
     for (i = 0; i < LC.LAMPS.length; i++) if (G.lampLit[i]) lightAt((LC.LAMPS[i][0] + 0.5) * T, (LC.LAMPS[i][1] + 0.3) * T, T * 2.0 * (0.97 + 0.03 * lflick(i, now)), 0.9 * lflick(i, now));
     for (i = 0; i < G.towers.length; i++) {
       var t = G.towers[i], ka = kickAmt(t, now), tf = lflick(t.id, now);
@@ -613,10 +663,12 @@
     var hot = G.beam.on ? 1 : 0.6;
     ctx.globalAlpha = 0.9 * hot; ctx.drawImage(warmS, lp.x * T - T * 3.2, lp.y * T - T * 3.2, T * 6.4, T * 6.4);
     ctx.globalAlpha = 0.55;
-    for (i = 0; i < LC.HOUSES.length; i++) if ((G.lit || G.meta)[LC.HOUSE_BUILDINGS[i]]) {
-      var wf = lflick(i + 11, now), hx = LC.HOUSES[i][0], hy = LC.HOUSES[i][1];
-      ctx.globalAlpha = 0.5 * wf; ctx.drawImage(warmS, (hx - 0.4) * T, (hy - 0.3) * T, T * 1.8, T * 1.8);
-      ctx.globalAlpha = 0.28 + 0.22 * wf * wf; ctx.drawImage(warmS, (hx + 0.5 - 0.22) * T, (hy + 0.55 - 0.22) * T, T * 0.44, T * 0.44);
+    var hs2 = houseSpots();
+    for (i = 0; i < hs2.length; i++) if ((G.lit || G.meta)[hs2[i].b]) {
+      var h = hs2[i], wf = lflick(i + 11, now);
+      ctx.globalAlpha = 0.45 * wf; ctx.drawImage(warmS, (h.cx - 0.9) * T, (h.cy - 0.85) * T, T * 1.8, T * 1.8);
+      ctx.globalAlpha = 0.28 + 0.22 * wf * wf;
+      for (var w = 0; w < h.art.win.length; w++) ctx.drawImage(warmS, (h.x + h.art.win[w][0] / 96 * h.s - 0.17) * T, (h.y + h.art.win[w][1] / 96 * h.s - 0.17) * T, T * 0.34, T * 0.34);
     }
     for (i = 0; i < LC.LAMPS.length; i++) if (G.lampLit[i]) { ctx.globalAlpha = 0.55 * lflick(i, now); ctx.drawImage(warmS, (LC.LAMPS[i][0] - 0.7) * T, (LC.LAMPS[i][1] - 0.9) * T, T * 2.4, T * 2.4); }
     ctx.globalAlpha = 0.5;
