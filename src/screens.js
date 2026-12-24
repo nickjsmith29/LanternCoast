@@ -179,7 +179,19 @@
     }
     var road = curve(C.from.map(F.pt).concat(F.nodes, C.to.map(F.pt)));
     function wet(x, y) { var row = rows[Math.floor(y / T)]; var ch = row && row.charAt(Math.floor(x / T)); return ch === 'W' || ch === 'D'; }
-    return (grids[ci] = { rows: rows, road: road, lead: C.from.length, F: F, wet: wet });
+    return (grids[ci] = { rows: rows, road: road, lead: C.from.length, F: F, wet: wet, sea: seaOf(rows, T) });
+  }
+  // whether (x, y) is painted as water. Unlike wet(), which keeps boats off every rock, this counts a rock out in the sea
+  // as sea: the painter only gives a rock ground under it when at least two of its four neighbours are land.
+  function seaOf(rows, T) {
+    var cols = rows[0].length, kind = rows.join('').split(''), i;
+    function ix(c, r) { return Math.max(0, Math.min(rows.length - 1, r)) * cols + Math.max(0, Math.min(cols - 1, c)); }
+    function land(c, r) { return !/[WDR]/.test(kind[ix(c, r)]); }
+    for (i = 0; i < kind.length; i++) if (kind[i] === 'R') { // in the painter's order: a rock already given ground counts
+      var c = i % cols, r = (i - c) / cols;
+      kind[i] = land(c, r - 1) + land(c, r + 1) + land(c - 1, r) + land(c + 1, r) >= 2 ? 'L' : 'W';
+    }
+    return function (x, y) { var c = Math.floor(x / T), r = Math.floor(y / T); return !land(c, r); };
   }
 
   // ---------- where everything stands: buildings, villagers, the pier and one mooring per night ----------
@@ -239,7 +251,8 @@
   function layout(ci, g) {
     var L = grid(ci, g);
     if (layouts[ci]) return layouts[ci];
-    var C = COASTS[ci], F = L.F, T = g.T, wet = L.wet, hud = hudBoxes(ci, g), taken = hud.concat(lanternBoxes(C, F, g)), o = { houses: [], folk: [], solid: [] };
+    // phone layouts (under 500px tall) are settled by hand-checked screenshots and keep counting a rock in the sea as ground
+    var C = COASTS[ci], F = L.F, T = g.T, wet = L.wet, sea = g.h < 500 ? wet : L.sea, hud = hudBoxes(ci, g), taken = hud.concat(lanternBoxes(C, F, g)), o = { houses: [], folk: [], solid: [] };
     var sideEdge = [[-99, -99, g.l, g.h + 99], [g.w - g.r, -99, g.w + 99, g.h + 99], [-99, g.h - 6, g.w + 99, g.h + 99]];
     taken = taken.concat(sideEdge);
     function offRoad(b, pad) { return !L.road.some(function (q) { return q.x > b[0] - pad && q.x < b[2] + pad && q.y > b[1] - pad && q.y < b[3] + pad; }); }
@@ -250,7 +263,7 @@
     solid([lp.x - ls * 0.42, lp.y - ls * 0.68, lp.x + ls * 0.42, lp.y + ls * 0.45]);
     function person(px, py) { return [px - fw / 2, py - fh, px + fw / 2, py + 2]; }
     function folk(name, night, x, y) { solid(person(x, y)); o.folk.push({ x: x, y: y, h: fh, name: name, night: night }); }
-    function footing(x, y) { return !wet(x, y - 2); }
+    function footing(x, y) { return !sea(x, y - 2); }
     if (ci === 2) {
       var nan = null;
       [[-1, 0.3], [-1, 0.45], [1, 0.3], [1, 0.45], [-1, 0.1], [-1, 0.7], [1, 0.7]].some(function (q) {
@@ -271,16 +284,17 @@
     order.forEach(function (at) {
       var h = C.houses[at], named = h[2] !== 'cottage', who = lives[h[2]], p = F.pt(h), spot = null, s = 0;
       function house(x, y) { return [x - s * 0.47, y - s * 0.46, x + s * 0.47, y + s * 0.44]; }
-      function dry(x, y) { return !wet(x, y + s * 0.38) && !wet(x - s * 0.33, y + s * 0.38) && !wet(x + s * 0.33, y + s * 0.38) && !wet(x, y + s * 0.1); }
+      function dry(x, y) { return !sea(x, y + s * 0.38) && !sea(x - s * 0.33, y + s * 0.38) && !sea(x + s * 0.33, y + s * 0.38) && !sea(x, y + s * 0.1); }
       function shore(x, y) { var r = s * 0.5 + T * 0.45; return wet(x, y - r) || wet(x - r, y) || wet(x + r, y) || wet(x - r * 0.7, y - r * 0.7) || wet(x + r * 0.7, y - r * 0.7) || wet(x, y + r); }
       function apart(x, y, d) { return !o.houses.some(function (q) { return q.id !== 'cottage' && Math.hypot(q.x - x, (q.y - y) * 1.5) < d; }); }
-      // first choice has room around it; then smaller, then closer to its neighbours
-      [[1.5, 3.6], [1.36, 3.2], [1.36, 2.2], [1.2, 2.2], [1.36, 0], [1.2, 0], [1.06, 0], [0.9, 0]].some(function (q) {
+      // first choice has room around it; then smaller, then closer to its neighbours.
+      // A cottage stays near its own spot; on a big screen one with no land there goes to the nearest shore instead.
+      (named ? [14] : g.h < 500 ? [1.4] : [1.4, 14]).some(function (far) { [[1.5, 3.6], [1.36, 3.2], [1.36, 2.2], [1.2, 2.2], [1.36, 0], [1.2, 0], [1.06, 0], [0.9, 0]].some(function (q) {
         if (!named && q[0] < 1.3) return true;
         s = T * (named ? q[0] : q[0] * 0.8);
         (who ? [1, -1] : [0]).forEach(function (side) {
           var dx = side * (s * 0.47 + fw * 0.5 - 3), dy = s * 0.44;
-          var found = settle(p.x, p.y, Math.round(T * (!named ? 1.4 : 14)), function (x, y) {
+          var found = settle(p.x, p.y, Math.round(T * far), function (x, y) {
             var b = house(x, y);
             if (!side) return b;
             var m = person(x + dx, y + dy);
@@ -292,7 +306,7 @@
           if (found && (!spot || Math.hypot(found.x - p.x, found.y - p.y) < Math.hypot(spot.x - p.x, spot.y - p.y))) spot = { x: found.x, y: found.y, dx: dx, dy: dy, side: side };
         });
         return !!spot;
-      });
+      }); return !!spot; });
       if (!spot) return;
       solid(house(spot.x, spot.y));
       o.houses.push({ x: spot.x, y: spot.y, s: s, id: h[2], n: at });
