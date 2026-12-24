@@ -61,7 +61,7 @@
     if (!gl) throw new Error('no webgl2');
     this.canvas = canvas; this.lost = false;
     var self = this;
-    canvas.addEventListener('webglcontextlost', function (e) { e.preventDefault(); self.lost = true; if (GL.onLost) GL.onLost(); });
+    canvas.addEventListener('webglcontextlost', function (e) { e.preventDefault(); self.lost = true; core = null; screenCtx = nightCtx = nightSurf = fxState = null; if (GL.onLost) GL.onLost(); });
     this.setup();
   }
   Core.prototype.setup = function () {
@@ -391,7 +391,7 @@
       var d = (L && L.dpr) || 1, sp = (L && L.spare) || 0;
       // the mask covers the screen plus `spare` css px all round; map screen pixels onto it
       gl.uniform1f(p.u.u_time, GL.time || 0); gl.uniform2f(p.u.u_px, w, h); gl.uniform4f(p.u.u_maskMap, sp * d, sp * d, 1 / ((L.sw + 2 * sp) * d), 1 / ((L.sh + 2 * sp) * d));
-      gl.uniform1f(p.u.u_bloomK, GL.bloom != null ? GL.bloom : 0.55); gl.uniform1f(p.u.u_mist, GL.mist != null ? GL.mist : 1);
+      gl.uniform1f(p.u.u_bloomK, GL.bloom != null ? GL.bloom : 0.55); gl.uniform1f(p.u.u_mist, GL.mist != null ? GL.mist : 0.55);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0);
       gl.bindVertexArray(core.vao); gl.useProgram(core.main.p); core.cur.tex = null; core.cur.blend = -1; core.target = undefined; core.cur.tgt = undefined;

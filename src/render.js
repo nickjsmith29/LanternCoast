@@ -214,12 +214,13 @@
   R.showFps = function (on) { fpsOn = !!on; try { root.localStorage.setItem('lc-fps', on ? '1' : '0'); } catch (e) { /* optional */ } if (fpsEl) fpsEl.style.display = on ? '' : 'none'; };
   // the glow and mist are extras: on a phone that cannot hold about 30 frames a second with them, they switch themselves off
   var gDt = [], gLast = 0, gOff = /[?&]fx=1/.test(root.location.search || '');
+  try { if (root.localStorage.getItem('lc-fx') === '0' && !gOff) { gOff = true; R.fxAuto = 'off'; } } catch (e) { /* optional */ }
   function fxGuard(now, ui) {
     var dt = now - gLast; gLast = now;
     if (gOff || ui.paused || ui.overlayOpen || dt <= 0 || dt > 0.25) return;
     gDt.push(dt); if (gDt.length < 150) return;
     gDt.sort(function (a, b) { return a - b; }); var med = gDt[75]; gDt.length = 0;
-    if (med > 0.036) { gOff = true; LCGL.useFx(false); R.fxAuto = 'off'; }
+    if (med > 0.036) { gOff = true; LCGL.useFx(false); R.fxAuto = 'off'; try { root.localStorage.setItem('lc-fx', '0'); } catch (e) { /* optional */ } }
   }
   function fpsTick(now) {
     if (!fpsOn) return;
@@ -233,13 +234,15 @@
     if (name === 'gl' && !(root.LCGL && LCGL.available())) name = '2d';
     if (name === 'gl') {
       try {
-        if (!sceneGL) { sceneGL = document.createElement('canvas'); sceneGL.id = 'scene-gl'; sceneGL.setAttribute('aria-hidden', 'true'); document.body.insertBefore(sceneGL, document.body.firstChild); LCGL.create(sceneGL); LCGL.onLost = function () { R.setBackend('2d'); }; }
-        LCGL.useFx(root.LCGL_FX !== false && !/[?&]fx=0/.test(root.location.search || ''));
+        if (sceneGL && !LCGL.alive()) { sceneGL.remove(); sceneGL = null; }
+        if (!sceneGL) { sceneGL = document.createElement('canvas'); sceneGL.id = 'scene-gl'; sceneGL.setAttribute('aria-hidden', 'true'); document.body.insertBefore(sceneGL, document.body.firstChild); LCGL.create(sceneGL); LCGL.onLost = function () { R.setBackend('2d'); try { root.localStorage.setItem('lc-drawing', '2d'); } catch (e) { /* optional */ } }; }
+        LCGL.useFx(R.fxAuto !== 'off' && !/[?&]fx=0/.test(root.location.search || ''));
         scene = sceneGL; ctx = LCGL.ctx; nctx = LCGL.nctx; night = LCGL.night; backend = 'gl';
       } catch (e) { root.console.error(e); name = '2d'; }
     }
     if (name !== 'gl') { scene = scene2; ctx = scene2.getContext('2d'); night = night2; nctx = nctx2; backend = '2d'; }
     sizeScene(); vigC = null;
+    if (L.sw) root.dispatchEvent(new root.Event('resize')); // the pixel budget differs between the two drawings
     if (remember) { try { root.localStorage.setItem('lc-drawing', backend); } catch (e) { /* optional */ } }
     return backend;
   };
@@ -268,6 +271,7 @@
   // view: { w, h } the screen in css px and { ox, oy } where the board's top left corner sits on it (default: the board alone)
   R.resize = function (T, dpr, view) {
     dpr = Math.min(2, dpr || 1);
+    if (backend === 'gl' && view && view.w * view.h * dpr * dpr > 4.2e6) dpr = Math.max(1, Math.sqrt(4.2e6 / (view.w * view.h))); // a very large window: fewer pixels keep the graphics memory in check
     L.T = T; L.dpr = dpr; L.bw = T * COLS; L.bh = T * ROWS;
     L.cy = Math.round(CROP * T); L.vh = L.bh - L.cy - (R.tuck || 0); L.crop = CROP;
     var v = view || { w: L.bw, h: L.vh, ox: 0, oy: 0 };
