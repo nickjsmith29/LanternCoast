@@ -366,7 +366,7 @@ The list of night cards is gone (the owner dislikes stacked cards, and the genre
 
 ## The map scene after a first win
 
-The unlock card's gold button says "On to Night N" (the next unwon night, also when a save has gaps) and opens the map instead of starting the night. After Night 28 the results screen's gold button is "See the coast", with "Play again" second. A first campaign win waits in the save as `pendingScene` (optional, so old saves and codes are unaffected) until the map has shown it: other runs and a reload keep it, a newer first win replaces it, and the pause menu's map never plays it.
+The unlock card's gold button says "Play Night N" after an ordinary night (see the hand-over below); before nights 13 and 21, or when a save has gaps, it says "On to Night N" and opens the map with its Play card. After Night 28 the results screen's gold button is "See the coast", with "Play again" second. A first campaign win waits in the save as `pendingScene` (optional, so old saves and codes are unaffected) until the map has shown it: other runs and a reload keep it, a newer first win replaces it, and the pause menu's map never plays it.
 
 - **The map underneath is the finished one.** `src/mapscene.js` lays the old picture and its own canvases over it, holds lanterns, header and card back with classes and transforms, and undoes all of it, so a skipped or finished scene is the same page as a plain visit. One tap skips; the tap goes no further. A resize ends it.
 - **Three versions.** An ordinary night (3.2 s): lantern, boat, road, Pip, next lantern, card. Nights 12 and 20 (7.45 s): the Old Fog leaves, the view moves east until the lighthouse stands at the left edge, its gold beam pushes across cloud banks over the new coast, they tumble apart and curl away for about 2 s, then a beat in full colour, the name, Pip and the card. Night 28 (6.45 s): Nan's boat, Nan hops ashore, lanterns, beam and fireworks over sea and sky only, then her lamp lights at the pier and the Old Fog drifts over to sit by it.
@@ -377,6 +377,9 @@ The unlock card's gold button says "On to Night N" (the next unwon night, also w
 - **Canvases are given back.** A finished scene frees its pictures and sprites; a battle starting frees every map canvas but the ground of the coast being played (`UI.dropMap`).
 - **One time value.** `UI.mapScene.seek(ms)`, `play()` and `skip()` drive it for tests; `node tools/critic/tour.mjs --only scene` photographs it.
 - **Reduced motion** gets a short fade into the finished map.
+- **The hand-over: one tap from the unlock card to the next night.** "Play Night N" (`UI.sailTo`) plays the same scene with no Play card, map buttons or arrows. When Pip arrives the night's name shows where the card would be (the one spot each coast keeps clear of lanterns), then a navy veil closes and the battle opens under it, about 4 s in all. A tap goes straight to the night; a resize, reduced motion or stopped frames do too. The tower pick still opens before the nights that have one. The night toast is left out, since the name has just been shown.
+- **A scene that was never shown is dropped** once a later night is started. A reload, a replay and the side modes keep it.
+- The victory card's gold button reads "See what you won" when the unlock card follows, and "Next night" otherwise.
 
 ## The Village is a painted place
 

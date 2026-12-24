@@ -449,6 +449,8 @@
   function tapStar() {
     var G = App.G; if (!G || !hasGoal(G)) return;
     LCA.unlock(); LCA.play('tap');
+    // the bad news is told once a night
+    if (!LC.goalAlive(G)) { if (G.toldMissed) return; G.toldMissed = true; }
     showPill(LC.goalAlive(G) ? 'For your third star: ' + LC.challengeText(G.night).replace(/^Win/, 'win') + '.' : 'You\'ve missed the third star tonight. You can try again any time.', 'gold', 4200);
   }
   // Daily, Weekly and Storm: tonight's rules on a small card until it is tapped or the first wave is called
@@ -632,15 +634,15 @@
     4: ['High tide! Fog comes by sea, and towers on the sand fire slower.', 'tide'],
     6: ['Snuffers hide in the dark. A Burst or the bell lights them up.', 'snuffer']
   };
-  // what each new tower is for, one or two plain sentences, shown in the tip bubble
+  // what each new tower is for, shown in the tip bubble. Keep it short: with the line before it, two lines on a small phone
   var NEW_TIP = {
     net: 'It slows a whole group, so your towers get more hits in.',
     mortar: 'Its big blasts crack open armor and shells.',
-    bell: 'It floats on the water, hits all the fog around it, and lights up any hiding Snuffers.',
-    lamppost: 'It speeds up the towers near it and is good against Snuffers.',
+    bell: 'It floats on the water, hits nearby fog and finds Snuffers.',
+    lamppost: 'It speeds up nearby towers and is good against Snuffers.',
     foghorn: 'It pushes fog back, so your towers get more time.',
     tidemill: 'It earns shells each wave, but less while flooded.',
-    kelp: 'Build it right on the path to hold a whole group of fog in place.',
+    kelp: 'Build it on the path to hold a group of fog in place.',
     crabpot: 'It crushes fog in the sea lane at high tide.'
   };
   UI.showBubble = function (text, key) {
@@ -677,11 +679,11 @@
   UI.tutorialNext = function (n) { tutorialFor(n); };
 
   // first night with a new tower or the Lens: say what it is, once per save
-  function startHints(G) {
+  function startHints(G, sailed) { // sailed: the map has just shown the night's name
     var d = G.nightDef, seen = LCS.data.seen;
     if (!d || G.daily) return;
     if (G.tutorial && d.n === 1) UI.toast(Story.before(1), 'tide hold', 4500);
-    else UI.toast('Night ' + d.n + ' \u00B7 ' + d.name, 'tide', 3200);
+    else if (!sailed) UI.toast('Night ' + d.n + ' \u00B7 ' + d.name, 'tide', 3200);
     if (G.tutorial) return;
     if (d.newTower && d.newTower !== 'harpoon' && !seen['t-' + d.newTower]) {
       seen['t-' + d.newTower] = true; LCS.save();
@@ -996,7 +998,7 @@
     html += '</div><div class="rr">' + tale;
     var see = r.won && !G.daily && !G.storm && !G.endless && G.night === Camp.last() && d.pendingScene === Camp.last(); // the homecoming is waiting on the map
     if (see) html += '<button class="btn" id="o-see">See the coast<small>Every boat is home</small></button><div class="row2"><button class="btn alt" id="o-again">Play again</button>' + share + '</div>';
-    else if (nxt) html += '<button class="btn" id="o-next">Next night<small>Night ' + nxt + ' \u00B7 ' + LC.NIGHTS[nxt].name + '</small></button><div class="row2"><button class="btn alt" id="o-again">Replay this night</button>' + share + '</div>';
+    else if (nxt) html += '<button class="btn" id="o-next">' + (G.firstWin && !G.revealShown && UI.showReveal ? 'See what you won' : 'Next night<small>Night ' + nxt + ' \u00B7 ' + LC.NIGHTS[nxt].name + '</small>') + '</button><div class="row2"><button class="btn alt" id="o-again">Replay this night</button>' + share + '</div>';
     else html += '<button class="btn" id="o-again">' + (r.won ? 'Play again' : 'Try again') + '</button>';
     if (G.night === 12 && !G.daily && !G.storm && r.won) html += stormBtn();
     if (G.daily) html += '<div class="row2"><button class="btn alt" id="o-copy">Copy result</button>' + share + '</div><textarea class="share" id="o-share" readonly style="display:none"></textarea>';
@@ -1085,6 +1087,8 @@
       else if (nd && night >= 7) { pool = nd.towers.slice(); lock = night < 12 ? nd.newTower : null; }
       if (pool && pool.length > LOADOUT) { UI.showLoadout(pool, lock, nd && mode === 'night' ? nd.tides : null, function (pick) { var o2 = {}; for (var k in opts) o2[k] = opts[k]; o2.loadout = pick; UI.startRun(mode, night, o2); }, nd && mode === 'night' ? night : 0); return; }
     }
+    // the campaign has moved on past a win whose map scene was never shown: it won't be
+    if (mode === 'night' && !opts.quiet && d.pendingScene && night > d.pendingScene) { delete d.pendingScene; LCS.save(); }
     var daily = mode === 'daily' ? LC.dailyInfo(todayStr()) : mode === 'weekly' ? LC.weeklyInfo(LC.weekStart(Date.now())) : null, endless = mode === 'endless';
     night = daily || endless ? 0 : Math.max(1, Math.min(Camp.last(), night || 1));
     App.mode = mode; App.night = night || App.night;
@@ -1112,7 +1116,7 @@
       var sr = LC.stormRule(night), sd = sr && ruleDef(sr);
       showRules('Storm Tide rules', [['Rough sea', 'The fog is faster and gets tougher as the night goes on.'], ['Fewer lives', 'You start with ' + G.lives + ' lives instead of ' + (G.lives + 5) + '.']].concat(sd ? [[sd.name, sd.desc + '.']] : []), Story.MODES.storm);
     }
-    else startHints(G);
+    else startHints(G, opts.sailed);
     if (tutorial) tutorialFor(1);
   };
   // after a fresh page load: the very first launch goes straight into Night 1, everyone else lands on the night select

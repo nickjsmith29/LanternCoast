@@ -339,6 +339,7 @@ body.ovl #bubble,body.pz #bubble{display:none!important}
 /* a toast (the Daily rules banner, tide warnings) never sits on top of the wave preview chips: the chips step aside while it shows */
 #pv{transition:opacity .25s}
 body:has(#tops .pill) #pv{opacity:0}
+body:has(#tops .pill) #pv *{pointer-events:none} /* out of sight, so out of reach too: the star sits over a build tile */
 
 /* phones: the tower panel keeps Upgrade, Haul, Sell and the close button inside the screen */
 @media (max-width:430px){
@@ -691,7 +692,7 @@ body.bub #pvg,body.tpo #pvg,body.ovl #pvg{visibility:hidden}
 #pvrow{display:flex;align-items:center;gap:5px}
 #pvstar{position:relative;flex:0 0 auto;width:28px;height:28px;border-radius:50%;border:2px solid var(--brass);background:var(--enamel);box-shadow:var(--lift);pointer-events:auto;display:flex;align-items:center;justify-content:center}
 #pvstar[hidden]{display:none}
-#pvstar::before{content:"";position:absolute;inset:-8px}
+#pvstar::before{content:"";position:absolute;inset:-8px -8px -2px} /* stops short of the middle of the tile below */
 #pvstar svg{width:17px;height:17px;fill:#FFD25A;filter:drop-shadow(0 0 4px rgba(255,200,90,.7))}
 #pvstar.lost{border-color:rgba(154,162,194,.45)}
 #pvstar.lost svg{fill:none;stroke:#8F9AC0;stroke-width:2;filter:none}
@@ -965,6 +966,17 @@ body.boss #pv *,body.tpo #pv *{pointer-events:none}
 .mx-ch{display:inline-block}
 .mx-catch{position:absolute;inset:0;z-index:20}
 .ns.mx-fade{animation:mxfade .4s ease-out}
+/* from the unlock card the map passes by itself: nothing to press, then the night's name and a veil into the battle */
+.ns.auto #ns-card,.ns.auto .ns-bar,.ns.auto .ns-arrow,.ns.auto .ns-dots{visibility:hidden!important}
+.mx-hand{position:fixed;inset:0;z-index:60;pointer-events:none}
+.mx-hand.full{pointer-events:auto}
+.mx-hand.gone{opacity:0;transition:opacity .35s ease-in-out}
+.mx-veil{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at 50% 85%,#1b2a5c,#081024 70%)}
+.mx-name{position:absolute;left:var(--x);bottom:calc(var(--b) + 8px);width:max-content;box-sizing:border-box;padding:9px 30px 11px;text-align:center;opacity:0;transform-origin:50% 100%;
+  border-radius:20px;border:2px solid var(--brass);background:radial-gradient(ellipse at 50% 0%,#2a3d7a,#0f1838 80%);box-shadow:0 0 0 2.5px #0A1226,0 8px 22px rgba(0,0,0,.65),0 0 30px rgba(255,190,80,.35),inset 0 1px 0 rgba(255,231,163,.35)}
+.mx-name::before{content:"";position:absolute;left:50%;top:-13px;width:34px;height:12px;margin-left:-17px;border-radius:12px 12px 2px 2px;background:var(--brass);border:2.5px solid #0A1226}
+.mx-name small{display:block;font:700 13px/1.2 Fredoka,sans-serif;letter-spacing:2.5px;text-transform:uppercase;color:var(--warm)}
+.mx-name b{display:block;margin-top:2px;font:700 25px/1.12 Fredoka,sans-serif;color:var(--cream);text-shadow:0 3px 0 #0A1226}
 @keyframes mxfade{from{opacity:0}}
 
 /* ===== Keeper's Log: a logbook open on a dark desk (UI.showLog in screens.js) ===== */

@@ -977,7 +977,16 @@
     resizing = setTimeout(function () { if (document.querySelector('#overlay .ns') && root.innerWidth > root.innerHeight && geom().key !== builtFor) UI.showNights(navBack); }, 250); // phones send resizes that change nothing
   });
 
-  UI.showNights = function (back) {
+  // "Play Night N" on the unlock card: the map plays the win by itself and goes straight on into the night. Where the scene
+  // can't run, the night just starts.
+  UI.sailTo = function (n) {
+    var go = function () { UI.startRun('night', n, { sailed: true }); };
+    if (!UI.mapScene || LCS.data.pendingScene !== n - 1 || (root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches)) return go();
+    try { UI.showNights(null, go); } catch (e) { root.console.error(e); go(); }
+  };
+
+  // `go` (from sailTo) makes the map a passing scene: no card or buttons, and go() when it's done
+  UI.showNights = function (back, go) {
     navBack = back;
     var d = LCS.data, next = Camp.next(), LAST = Camp.last(), g = geom(), n;
     fresh(g);
@@ -986,7 +995,7 @@
     var home = coastOf(next), progress = Camp.won(LAST) ? LAST + 1 : next;
     var paused = back && running(App.G) && !App.G.daily && !App.G.endless ? App.G.night : 0, start = paused ? coastOf(paused) : home; // from the pause menu the map opens on that night
     var held = function (k) { var G = App.G; return back && running(G) && !G.daily && !G.endless && G.night === k ? G : null; };
-    var html = '<div class="ns"><div class="ns-coasts">';
+    var html = '<div class="ns' + (go ? ' auto' : '') + '"><div class="ns-coasts">';
     COASTS.forEach(function (C, ci) {
       var F = frameOf(C, g);
       html += '<section class="ns-coast" data-c="' + ci + '">';
@@ -1090,11 +1099,12 @@
       var WC = COASTS[coastOf(won)], WF = frameOf(WC, g), pipFor = function (ci, k) { // where Pip stands beside night k
         var keep = pipAt; pipBeside(el, g, ci, k, next); var at = pipAt; pipAt = keep; return at;
       };
-      scene = UI.mapScene.prepare({ el: el, g: g, night: won, next: next, last: LAST, from: coastOf(won), to: home, homeBoats: homeBoats, won: st.won, built: st.built, paint: paint, q: sceneQueue(won, next, g),
+      scene = UI.mapScene.prepare({ go: go, el: el, g: g, night: won, next: next, last: LAST, from: coastOf(won), to: home, homeBoats: homeBoats, won: st.won, built: st.built, paint: paint, q: sceneQueue(won, next, g),
         pipFrom: pipFor(coastOf(won), won), pipTo: pip ? { x: pipAt.x, y: pipAt.y } : null });
     }
     show(start);
     if (scene) scene.start();
+    if (go) { if (!scene) go(); return; } // nothing to press, and nothing to paint ahead for
     // while nothing is happening: first the board behind Play, then the other coasts, so both open at once
     ahead([function () { if (!back) root.LCR.draw(App.G, App.ui, performance.now() / 1000); }].concat([0, 1, 2].filter(function (ci) { return ci !== start; }).sort(function (a, b) { return Math.abs(a - start) - Math.abs(b - start); }).map(function (ci) { return function () { paint(ci); }; })), function () { return el.parentNode; });
     var swiped = false, from = null;
@@ -1141,7 +1151,7 @@
     var more = n < Camp.last(), nextUp = Camp.next(), primary = more ? (Camp.won(nextUp) ? 'All nights' : 'On to Night ' + nextUp) : 'All nights', second = '';
     var act = function () { UI.showNights(); };
     var goNext = more && !Camp.won(nextUp) && !G.daily && !G.storm && !G.endless && nextUp === n + 1 && [12, 20, 28].indexOf(n) < 0; // boss nights go to the map, where the fog clears
-    if (goNext) { primary = 'Play Night ' + nextUp; act = function () { UI.startRun('night', nextUp); }; }
+    if (goNext) { primary = 'Play Night ' + nextUp; act = function () { UI.sailTo(nextUp); }; }
     if (rw.kind === 'mode' && rw.id === 'daily') second = '<button class="btn alt" id="rv-daily">Try the Daily Tide</button>';
     else if (rw.kind === 'storm') { if (more) second = '<button class="btn alt" id="rv-storm">Try Storm Tide</button>'; else { primary = 'Try Storm Tide'; act = function () { UI.startRun('storm', 12); }; } }
     html += UI.dailyNote(n) + UI.homeTipHtml() + '<div class="rv-foot">' + (primary === 'Try Storm Tide' ? '<button class="btn alt" id="rv-nights">All nights</button>' : '') + (goNext ? '<button class="btn alt" id="rv-nights">All nights</button>' : '') + '<button class="btn alt" id="rv-share">Share</button>' + second + '<button class="btn glow" id="rv-go">' + primary + '</button></div></div>';

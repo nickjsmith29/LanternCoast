@@ -203,11 +203,12 @@ check(await page.evaluate(() => LCS.data.campaign.won[3] >= 1), 'night win is sa
 await shot(page, '14-reveal-card');
 await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3, 3: 3 }; LCUI.startRun('night', 4); const G = App.G; var check0 = G.ab.bellOK; G.wavesCleared = 7; G.wave = 7; G.lives = 18; G.phase = 'victory'; LCUI.showResults(); window.__bellN4 = check0; });
 await sleep(700); await page.evaluate(() => document.getElementById('o-next').click()); await sleep(500);
-check(await page.evaluate(() => !window.__bellN4 && !!document.querySelector('#overlay .reveal') && /Storm Bell/.test(document.querySelector('.reveal').innerText) && /On to Night 5/.test(document.querySelector('.reveal').innerText)), 'Night 4 has no Storm Bell, and winning it reveals the Storm Bell');
+check(await page.evaluate(() => !window.__bellN4 && !!document.querySelector('#overlay .reveal') && /Storm Bell/.test(document.querySelector('.reveal').innerText) && /Play Night 5/.test(document.querySelector('.reveal').innerText)), 'Night 4 has no Storm Bell, and winning it reveals the Storm Bell');
 await page.evaluate(() => { document.getElementById('rv-go').click(); }); await sleep(400);
-check(await page.evaluate(() => !!LCUI.mapScene.active && !!document.querySelector('#overlay .ns') && /^Night 5:/.test(document.querySelector('#ns-card b').textContent)), 'On to Night 5 opens the map and plays the scene, with Night 5 selected');
-await page.evaluate(() => { LCUI.mapScene.skip(); document.getElementById('ns-play').click(); }); await sleep(400);
-check(await page.evaluate(() => App.G.night === 5 && App.G.ab.bellOK), 'Play then starts night 5 with the Storm Bell');
+check(await page.evaluate(() => !!LCUI.mapScene.active && !!document.querySelector('#overlay .ns.auto') && getComputedStyle(document.getElementById('ns-card')).visibility === 'hidden' && getComputedStyle(document.querySelector('.ns-bar')).visibility === 'hidden'), 'Play Night 5 passes through the map, with no card or buttons');
+await page.waitForFunction(() => App.G.night === 5 && !App.ui.overlayOpen, null, { timeout: 12000 }).catch(() => {}); await sleep(900);
+check(await page.evaluate(() => App.G.night === 5 && App.G.ab.bellOK && !App.ui.overlayOpen && !document.querySelector('.mx-hand')), 'and goes straight on into Night 5, with the Storm Bell and no other tap');
+check(await page.evaluate(() => !LCS.data.pendingScene && !JSON.parse(localStorage.getItem('lantern-coast-v1')).pendingScene), 'the shown scene is cleared from the save');
 // a tower reveal
 await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3, 3: 3, 4: 3 }; LCUI.startRun('night', 5); const G = App.G; G.wavesCleared = 7; G.wave = 7; G.lives = 20; G.phase = 'victory'; LCUI.showResults(); });
 await sleep(900); await page.evaluate(() => document.getElementById('o-next').click()); await sleep(500); await shot(page, '14b-reveal-bell');
@@ -582,7 +583,7 @@ check(errors.length === 0, 'no console/page errors' + (errors.length ? ': ' + er
       return new Promise((res) => setTimeout(() => {
         const go = () => document.getElementById('rv-go') || document.getElementById('o-next');
         const b1 = document.getElementById('o-next'); if (b1) b1.click();
-        setTimeout(() => { const b = document.getElementById('rv-go') || document.getElementById('o-next'); if (b) b.click(); if (document.querySelector('#overlay .ns')) { LCUI.mapScene.skip(); document.getElementById('ns-play').click(); } setTimeout(() => { const lo = document.getElementById('lo-go'); if (lo) lo.click(); setTimeout(() => res(App.G.night), 150); }, 150); }, 200);
+        setTimeout(() => { const b = document.getElementById('rv-go') || document.getElementById('o-next'); if (b) b.click(); const ns = document.querySelector('#overlay .ns'); if (ns) { LCUI.mapScene.skip(); if (!ns.classList.contains('auto')) document.getElementById('ns-play').click(); } setTimeout(() => { const lo = document.getElementById('lo-go'); if (lo) lo.click(); setTimeout(() => res(App.G.night), 150); }, 350); }, 200);
       }, 250));
     }, n);
     if (next !== n + 1) wrong.push(n + '->' + next);
@@ -761,7 +762,8 @@ await page.evaluate(() => { LCUI.startRun('night', 1); });
   // the map as it stands: its markup (the painted canvases apart) and the pixels of the coast on screen
   const snap = () => page.evaluate(() => { const el = document.querySelector('#overlay .ns').cloneNode(true); el.querySelectorAll('canvas').forEach((c) => c.remove()); return [el.outerHTML, document.querySelector('.ns-coast.on canvas.ns-art').toDataURL()]; });
   const same = async () => { const a = await snap(); await page.evaluate(() => LCUI.showNights()); const b = await snap(); return !(await playing()) && a[0] === b[0] && a[1] === b[1]; };
-  const toMap = async () => { await press('o-next'); await sleep(250); await press('rv-go'); };
+  // the unlock card's way to the finished map ("All nights" where the gold button goes straight into the next night)
+  const toMap = async () => { await press('o-next'); await sleep(250); await page.evaluate(() => (document.getElementById('rv-nights') || document.getElementById('rv-go')).click()); };
   const tapAt = async (x, y) => { if (W < 1000) await page.touchscreen.tap(x, y); else await page.mouse.click(x, y); };
 
   await win(4); await toMap();
@@ -774,8 +776,17 @@ await page.evaluate(() => { LCUI.startRun('night', 1); });
   await win(4); await press('o-next'); await sleep(250);
   const go = await page.locator('#rv-go').boundingBox(), at = [go.x + go.width / 2, go.y + go.height / 2];
   await tapAt(...at); await sleep(200); await tapAt(...at); await sleep(150);
-  check(await playing(), 'a double tap on "On to Night 5" does not skip the scene');
-  await page.evaluate(() => LCUI.mapScene.skip()); await sleep(500);
+  check(await playing() && await page.evaluate(() => !!document.querySelector('.mx-hand')), 'a double tap on "Play Night 5" does not skip the scene');
+  // one more tap goes straight into the night
+  await sleep(700); await tapAt(W / 2, H / 2); await sleep(700);
+  check(!(await playing()) && await page.evaluate(() => App.G.night === 5 && !App.ui.overlayOpen && !LCS.data.pendingScene && !document.querySelector('.mx-hand, .mx-catch')), 'a tap during it skips straight to the battle');
+  // moving on past a win whose scene was never shown drops it; a reload before that keeps it
+  await win(4); await page.evaluate(() => LCUI.startRun('night', 5));
+  check(await page.evaluate(() => !LCS.data.pendingScene), 'starting the next night drops a scene that was never shown');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await win(4); await press('o-next'); await sleep(250); await press('rv-go'); await sleep(200);
+  check(await page.evaluate(() => App.G.night === 5 && !App.ui.overlayOpen && !document.querySelector('.mx-hand')), 'with reduced motion "Play Night 5" starts the night directly');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
 
   await win(4); await press('o-nights'); await sleep(900);
   check(await playing(), '"All nights" on the results plays it too');

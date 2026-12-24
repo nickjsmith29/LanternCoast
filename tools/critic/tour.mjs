@@ -175,6 +175,14 @@ if (want('menus')) {
   await p.setViewportSize({ width: H, height: W }); await sleep(500); await shot(p, 'turn-your-phone'); await p.context().close();
 }
 if (want('scene')) {
+  // "Play Night 5" on the unlock card: the passing map as Pip arrives and the night's name shows
+  {
+    const p = await open(camp(3));
+    await start(p, 'night', 4); await finish(p, true, 2); await sleep(700);
+    await p.evaluate(() => document.getElementById('o-next').click()); await sleep(900);
+    await p.evaluate(() => { document.getElementById('rv-go').click(); LCUI.mapScene.seek(3150); }); await sleep(300); await shot(p, 'scene-hand-over');
+    await p.context().close();
+  }
   // the map scene after a first win, held at moments along its way
   for (const [night, times] of [[4, [0, 200, 650, 1300, 1900, 2450, 2850, 3200]], [12, [200, 1400, 2150, 2600, 3000, 3600, 4000, 4500, 5000, 5600, 6300, 7200]], [28, [200, 1200, 2300, 2900, 3300, 4100, 4900, 5600, 6200]]]) {
     const p = await open(camp(night - 1, { pearls: 140 }));
