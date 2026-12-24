@@ -1140,9 +1140,11 @@
     // the gold button goes on to the map, which shows the win and has the next night ready to play
     var more = n < Camp.last(), nextUp = Camp.next(), primary = more ? (Camp.won(nextUp) ? 'All nights' : 'On to Night ' + nextUp) : 'All nights', second = '';
     var act = function () { UI.showNights(); };
+    var goNext = more && !Camp.won(nextUp) && !G.daily && !G.storm && !G.endless && nextUp === n + 1 && [12, 20, 28].indexOf(n) < 0; // boss nights go to the map, where the fog clears
+    if (goNext) { primary = 'Play Night ' + nextUp; act = function () { UI.startRun('night', nextUp); }; }
     if (rw.kind === 'mode' && rw.id === 'daily') second = '<button class="btn alt" id="rv-daily">Try the Daily Tide</button>';
     else if (rw.kind === 'storm') { if (more) second = '<button class="btn alt" id="rv-storm">Try Storm Tide</button>'; else { primary = 'Try Storm Tide'; act = function () { UI.startRun('storm', 12); }; } }
-    html += UI.dailyNote(n) + UI.homeTipHtml() + '<div class="rv-foot">' + (primary === 'Try Storm Tide' ? '<button class="btn alt" id="rv-nights">All nights</button>' : '') + '<button class="btn alt" id="rv-share">Share</button>' + second + '<button class="btn glow" id="rv-go">' + primary + '</button></div></div>';
+    html += UI.dailyNote(n) + UI.homeTipHtml() + '<div class="rv-foot">' + (primary === 'Try Storm Tide' ? '<button class="btn alt" id="rv-nights">All nights</button>' : '') + (goNext ? '<button class="btn alt" id="rv-nights">All nights</button>' : '') + '<button class="btn alt" id="rv-share">Share</button>' + second + '<button class="btn glow" id="rv-go">' + primary + '</button></div></div>';
     UI.overlay(html, 'reveal-bg');
     UI.warmScene();
     UI.track('unlock_seen', { night: n, kind: rw.kind, id: rw.id || rw.type || '', stars: r.stars });

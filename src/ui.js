@@ -632,15 +632,15 @@
     4: ['High tide! Fog comes by sea, and towers on the sand fire slower.', 'tide'],
     6: ['Snuffers hide in the dark. A Burst or the bell lights them up.', 'snuffer']
   };
-  // what each new tower is for, short enough for the two-line tip
+  // what each new tower is for, one or two plain sentences, shown in the tip bubble
   var NEW_TIP = {
     net: 'It slows a whole group, so your towers get more hits in.',
     mortar: 'Its big blasts crack open armor and shells.',
-    bell: 'It floats, hits all the fog around it and finds Snuffers.',
-    lamppost: 'It speeds up nearby towers and beats Snuffers.',
+    bell: 'It floats on the water, hits all the fog around it, and lights up any hiding Snuffers.',
+    lamppost: 'It speeds up the towers near it and is good against Snuffers.',
     foghorn: 'It pushes fog back, so your towers get more time.',
     tidemill: 'It earns shells each wave, but less while flooded.',
-    kelp: 'Put it on the path to hold a whole bunch of fog still.',
+    kelp: 'Build it right on the path to hold a whole group of fog in place.',
     crabpot: 'It crushes fog in the sea lane at high tide.'
   };
   UI.showBubble = function (text, key) {
@@ -686,11 +686,11 @@
     if (d.newTower && d.newTower !== 'harpoon' && !seen['t-' + d.newTower]) {
       seen['t-' + d.newTower] = true; LCS.save();
       var def = LC.TOWER_DEFS[d.newTower];
-      UI.showBubble('This is the ' + def.name + '. ' + NEW_TIP[d.newTower], 'hint');
+      UI.showBubble('Your new ' + def.name + ' is ready to build. ' + NEW_TIP[d.newTower], 'hint');
     }
     if (d.newFeature === 'lens' && !seen.bellHint) {
       seen.bellHint = true; LCS.save();
-      var bt = 'This is your Storm Bell. Tap it to stun the fog and relight dark towers.';
+      var bt = 'Your Storm Bell is ready. Tap it to stun the fog and relight dark towers.';
       UI.showBubble(bt, 'hint');
     }
   }
