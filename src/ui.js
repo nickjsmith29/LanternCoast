@@ -1053,6 +1053,7 @@
       '<div class="row2"><button class="btn alt" id="o-vil">Village</button><button class="btn alt" id="o-log">Keeper\'s Log</button></div>' +
       '<div class="row2"><button class="btn dim" id="o-snd">Sound: ' + (LCA.muted ? 'off' : 'on') + '</button><button class="btn dim" id="o-mus">Music: ' + (LCS.data.musicOff ? 'off' : 'on') + '</button></div>' +
       '<div class="row2"><button class="btn dim" id="o-hap">Vibration: ' + (LCA.hapticsOn ? 'on' : 'off') + '</button><button class="btn dim" id="o-an">Analytics: ' + (LCS.data.analyticsOff ? 'off' : 'on') + '</button></div>' +
+      (root.LCGL && root.LCGL.available() ? '<div class="row2"><button class="btn dim" id="o-drw" style="font-size:.9em">Drawing: ' + (LCR.backend() === 'gl' ? 'Smooth' : 'Classic') + '</button><button class="btn dim" id="o-fps" style="font-size:.9em">Frame rate: ' + (LCR.fpsOn() ? 'on' : 'off') + '</button></div>' : '') +
       (Camp.won(5) >= 1 ? '<div class="row2"><button class="btn dim" id="o-keep">Auto-Burst: ' + (LCS.data.keeper ? 'on' : 'off') + '</button></div>' : '') +
       '<button class="btn dim' + (Camp.won(5) >= 1 ? '' : ' wide') + '" id="o-save">Save code<small>Back up your progress or move it to another phone</small></button></div>';
     overlay(html);
@@ -1067,6 +1068,8 @@
     on('#o-log', function () { UI.showLog(showMenu); });
     on('#o-an', function () { LCS.data.analyticsOff = !LCS.data.analyticsOff; LCS.save(); $('o-an').textContent = 'Analytics: ' + (LCS.data.analyticsOff ? 'off' : 'on'); });
     on('#o-save', function () { UI.showSaveCode(showMenu); });
+    on('#o-drw', function () { LCR.setBackend(LCR.backend() === 'gl' ? '2d' : 'gl', true); $('o-drw').textContent = 'Drawing: ' + (LCR.backend() === 'gl' ? 'Smooth' : 'Classic'); });
+    on('#o-fps', function () { LCR.showFps(!LCR.fpsOn()); $('o-fps').textContent = 'Frame rate: ' + (LCR.fpsOn() ? 'on' : 'off'); });
     on('#o-mus', function () { LCS.data.musicOff = !LCS.data.musicOff; LCA.setMusic(!LCS.data.musicOff); LCS.save(); $('o-mus').textContent = 'Music: ' + (LCS.data.musicOff ? 'off' : 'on'); });
     on('#o-keep', function () { LCS.data.keeper = !LCS.data.keeper; LCS.save(); $('o-keep').textContent = 'Auto-Burst: ' + (LCS.data.keeper ? 'on' : 'off'); });
     on('#o-hap', function () { LCA.hapticsOn = !LCA.hapticsOn; LCS.data.haptics = LCA.hapticsOn; LCS.save(); $('o-hap').textContent = 'Vibration: ' + (LCA.hapticsOn ? 'on' : 'off'); LCA.haptic('build'); });

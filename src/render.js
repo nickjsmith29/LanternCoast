@@ -197,8 +197,63 @@
 
   // #cv is the board's box and takes the taps; the picture is painted on #scene, a canvas behind everything that fills the screen
   R.init = function (canvas) {
-    cv = canvas; scene = document.createElement('canvas'); scene.id = 'scene'; scene.setAttribute('aria-hidden', 'true');
-    document.body.insertBefore(scene, document.body.firstChild); ctx = scene.getContext('2d'); night = document.createElement('canvas'); nctx = night.getContext('2d'); };
+    cv = canvas; scene2 = document.createElement('canvas'); scene2.id = 'scene'; scene2.setAttribute('aria-hidden', 'true');
+    document.body.insertBefore(scene2, document.body.firstChild); scene = scene2; ctx = scene.getContext('2d'); night2 = night = document.createElement('canvas'); nctx2 = nctx = night.getContext('2d');
+    // the same picture can be painted with WebGL (Menu > Drawing, or ?gl=1 / ?gl=0); classic canvas drawing stays the default
+    var want = R.wantedBackend(); if (want === 'gl') R.setBackend('gl'); };
+  var scene2, night2, nctx2, sceneGL = null, backend = '2d', lastDraw = null;
+  R.wantedBackend = function () {
+    var q = /[?&]gl=([01])/.exec(root.location.search || ''); if (q) return q[1] === '1' ? 'gl' : '2d';
+    try { return root.localStorage.getItem('lc-drawing') === 'gl' ? 'gl' : '2d'; } catch (e) { return '2d'; }
+  };
+  R.backend = function () { return backend; };
+  // a small frame-rate readout for comparing the two drawings (Menu > Frame rate)
+  var fpsEl = null, fpsT = [], fpsOn = false;
+  try { fpsOn = root.localStorage.getItem('lc-fps') === '1' || /[?&]fps=1/.test(root.location.search || ''); } catch (e) { /* optional */ }
+  R.fpsOn = function () { return fpsOn; };
+  R.showFps = function (on) { fpsOn = !!on; try { root.localStorage.setItem('lc-fps', on ? '1' : '0'); } catch (e) { /* optional */ } if (fpsEl) fpsEl.style.display = on ? '' : 'none'; };
+  // the glow and mist are extras: on a phone that cannot hold about 30 frames a second with them, they switch themselves off
+  var gDt = [], gLast = 0, gOff = /[?&]fx=1/.test(root.location.search || '');
+  function fxGuard(now, ui) {
+    var dt = now - gLast; gLast = now;
+    if (gOff || ui.paused || ui.overlayOpen || dt <= 0 || dt > 0.25) return;
+    gDt.push(dt); if (gDt.length < 150) return;
+    gDt.sort(function (a, b) { return a - b; }); var med = gDt[75]; gDt.length = 0;
+    if (med > 0.036) { gOff = true; LCGL.useFx(false); R.fxAuto = 'off'; }
+  }
+  function fpsTick(now) {
+    if (!fpsOn) return;
+    if (!fpsEl) { fpsEl = document.createElement('div'); fpsEl.style.cssText = 'position:fixed;left:50%;bottom:calc(6px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;pointer-events:none;font:700 12px/1 Nunito,system-ui,sans-serif;color:#FFE7A3;background:rgba(8,16,38,.78);border:1px solid rgba(255,200,110,.5);border-radius:10px;padding:5px 9px;white-space:nowrap'; document.body.appendChild(fpsEl); }
+    fpsEl.style.display = ''; fpsT.push(now); while (fpsT.length > 1 && now - fpsT[0] > 1) fpsT.shift();
+    if (fpsT.length > 2 && ((now * 4) | 0) !== fpsEl._q) { fpsEl._q = (now * 4) | 0; var worst = 0; for (var i = 1; i < fpsT.length; i++) worst = Math.max(worst, fpsT[i] - fpsT[i - 1]);
+      fpsEl.textContent = (backend === 'gl' ? 'Smooth' : 'Classic') + ' \u00B7 ' + Math.round((fpsT.length - 1) / (now - fpsT[0])) + ' fps \u00B7 slowest ' + Math.round(worst * 1000) + ' ms'; }
+  }
+  // switch between the classic canvas drawing ('2d') and the WebGL drawing ('gl'); returns the one in use (gl falls back to 2d where WebGL 2 is missing)
+  R.setBackend = function (name, remember) {
+    if (name === 'gl' && !(root.LCGL && LCGL.available())) name = '2d';
+    if (name === 'gl') {
+      try {
+        if (!sceneGL) { sceneGL = document.createElement('canvas'); sceneGL.id = 'scene-gl'; sceneGL.setAttribute('aria-hidden', 'true'); document.body.insertBefore(sceneGL, document.body.firstChild); LCGL.create(sceneGL); LCGL.onLost = function () { R.setBackend('2d'); }; }
+        LCGL.useFx(root.LCGL_FX !== false && !/[?&]fx=0/.test(root.location.search || ''));
+        scene = sceneGL; ctx = LCGL.ctx; nctx = LCGL.nctx; night = LCGL.night; backend = 'gl';
+      } catch (e) { root.console.error(e); name = '2d'; }
+    }
+    if (name !== 'gl') { scene = scene2; ctx = scene2.getContext('2d'); night = night2; nctx = nctx2; backend = '2d'; }
+    sizeScene(); vigC = null;
+    if (remember) { try { root.localStorage.setItem('lc-drawing', backend); } catch (e) { /* optional */ } }
+    return backend;
+  };
+  function sizeScene() {
+    if (!L.sw) return;
+    var dpr = L.dpr, w = Math.round(L.sw * dpr), h = Math.round(L.sh * dpr), on = backend === 'gl';
+    [[scene2, !on], [sceneGL, on]].forEach(function (e) {
+      var c = e[0]; if (!c) return;
+      if (e[1]) { c.style.display = ''; c.width = w; c.height = h; c.style.width = L.sw + 'px'; c.style.height = L.sh + 'px'; }
+      else { c.style.display = 'none'; c.width = 1; c.height = 1; }
+    });
+    if (on) LCGL.size(w, h);
+    night.width = Math.round((L.sw + 2 * L.spare) * nsc); night.height = Math.round((L.sh + 2 * L.spare) * nsc);
+  }
 
   // The board is drawn in full board coordinates (terrain cache, sim, night layer) but the canvas is a cropped view:
   // the top CROP rows (decorative deep water, fog spawns above it at y=-1) are scrolled off. L.cy is the crop in css px.
@@ -219,21 +274,19 @@
     L.sw = v.w; L.sh = v.h; L.ox = Math.round(v.ox * dpr) / dpr; L.oy = Math.round(v.oy * dpr) / dpr; L.spare = Math.ceil(T * 0.25);
     var cells = function (gap) { return Math.max(0, Math.min(8, Math.ceil((gap + L.spare) / T))); };
     L.pad = { l: cells(L.ox), r: cells(L.sw - L.ox - L.bw), t: cells(L.oy), b: cells(L.sh - L.oy - L.vh) };
-    scene.width = Math.round(L.sw * dpr); scene.height = Math.round(L.sh * dpr);
-    scene.style.width = L.sw + 'px'; scene.style.height = L.sh + 'px';
+    nsc = 0.5; sizeScene();
     cv.width = L.bw; cv.height = L.vh;
     cv.style.width = L.bw + 'px'; cv.style.height = L.vh + 'px';
     // the night mask is soft, so it lives at about half resolution; it covers the screen and the spare
-    nsc = 0.5;
-    night.width = Math.round((L.sw + 2 * L.spare) * nsc); night.height = Math.round((L.sh + 2 * L.spare) * nsc);
     vigC = null;
-    if (Art.T !== T || Art.dpr !== dpr) buildSprites(T, dpr);
+    if (Art.T !== T || Art.dpr !== dpr) { buildSprites(T, dpr); if (backend === 'gl') LCGL.sweep(); }
     LCTerrain.invalidate();
   };
 
   // just the board, cut out of the screen-wide picture (for the share card)
   R.boardImage = function () {
     var d = L.dpr, c = mk(L.bw * d, L.vh * d);
+    if (backend === 'gl' && lastDraw) R.draw(lastDraw[0], lastDraw[1], lastDraw[2], true); // the picture is only readable in the task that drew it
     c.getContext('2d').drawImage(scene, Math.round(L.ox * d), Math.round(L.oy * d), c.width, c.height, 0, 0, c.width, c.height);
     return c;
   };
@@ -1164,7 +1217,8 @@
   }
 
   var PF = null; // profiling hook: R.prof = {} collects ms per stage
-  R.draw = function (G, ui, now) {
+  R.draw = function (G, ui, now, again) {
+    lastDraw = [G, ui, now]; if (!again) { fpsTick(now); if (backend === 'gl') fxGuard(now, ui); } if (backend === 'gl') LCGL.begin(now);
     var _t = 0; PF = R.prof ? function (n) { if (R.profSync) ctx.getImageData(0, 0, 1, 1); var t = performance.now(); R.prof[n] = (R.prof[n] || 0) + t - _t; _t = t; } : null; if (PF) _t = performance.now();
     var dt = Math.min(0.05, Math.max(0, now - lastNow)); lastNow = now;
     if (!softBuilt) buildSoft();
@@ -1206,6 +1260,7 @@
     ctx.setTransform(dpr, 0, 0, dpr, L.ox * dpr, L.oy * dpr);
     if (G.shake > 0.25 && G.phase === 'defeat') fillScreen('rgba(160,20,30,0.15)');
     if (PF) PF('vignette');
+    if (backend === 'gl') LCGL.end(L);
   };
 
   root.LCArt = Art; root.LCR = R;
