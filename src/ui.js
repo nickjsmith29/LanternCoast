@@ -777,7 +777,57 @@
   UI.closeOverlay = function () {
     var o = $('overlay'); o.classList.remove('show'); o.className = ''; o.innerHTML = ''; App.ui.overlayOpen = App.ui.covered = false; document.body.classList.remove('ovl');
   };
-  function on(sel, fn) { var el = $('overlay').querySelector(sel); if (el) el.addEventListener('click', function (ev) { ev.stopPropagation(); LCA.play('tap'); fn(ev); }); }
+  // ---------- the change-of-place veil: the old screen dims into soft navy, the new one is painted beneath, then it lifts ----------
+  // Only a player's own tap (a trusted event) gets it; tests and tools that call a screen directly, or click() a button, stay synchronous.
+  var veil = null, veilBusy = false;
+  var VEIL_DOWN = 90, VEIL_HOLD = 250, VEIL_DEAF = 40; // ms: dim, most we wait for a screen still painting, taps swallowed once it starts to lift
+  // finish the new screen's own entrances (card pop-in, fades) while it is still covered, so it arrives whole
+  UI.settle = function () {
+    var o = $('overlay');
+    if (!o.getAnimations) return;
+    o.getAnimations({ subtree: true }).forEach(function (a) { try { if (a.effect.getTiming().iterations !== Infinity) a.finish(); } catch (e) { /* leave it running */ } });
+  };
+  // two frames: whatever was just put up has been drawn (without frames, e.g. a hidden tab, carry on all the same)
+  function drawn(fn) {
+    var done = false, go = function () { if (!done) { done = true; fn(); } };
+    root.requestAnimationFrame(function () { root.requestAnimationFrame(go); });
+    setTimeout(go, 120);
+  }
+  UI.go = function (ev, change) {
+    if (!ev || !ev.isTrusted) return change();
+    if (veilBusy) return; // a second tap on the old button never fires twice
+    veilBusy = true;
+    if (veil) veil.remove();
+    var v = veil = document.createElement('div');
+    v.className = 'vl'; document.body.appendChild(v);
+    void v.offsetWidth; v.classList.add('on');
+    function free() { if (veil === v) veilBusy = false; v.style.pointerEvents = 'none'; }
+    function remove() { clearTimeout(safety); free(); v.remove(); if (veil === v) veil = null; }
+    var safety = setTimeout(remove, 2500); // whatever happens, the veil never stays up
+    function lift() {
+      UI.settle(); v.classList.add('gone');
+      setTimeout(free, VEIL_DEAF); setTimeout(remove, 230);
+    }
+    setTimeout(function () {
+      UI.holdVeil = null; // a screen that paints in pieces sets this while change() runs
+      try { change(); } finally {
+        var since = performance.now(), ready = UI.holdVeil;
+        (function wait() {
+          if (ready && !ready() && performance.now() - since < VEIL_HOLD) { setTimeout(wait, 16); return; }
+          UI.settle(); drawn(lift);
+        })();
+      }
+    }, VEIL_DOWN);
+  };
+  // overlay buttons that lead to another place (the pause menu's buttons are matched here too); Restart only on the tap that restarts
+  var PLACES = /^#(o-nights|o-vil|o-log|o-again|o-storm|o-see|lg-back|ns-vil|ns-log|ns-back|rv-go|rv-nights|rv-daily|rv-storm)$/;
+  function on(sel, fn) {
+    var el = $('overlay').querySelector(sel);
+    if (el) el.addEventListener('click', function (ev) {
+      ev.stopPropagation(); LCA.play('tap');
+      if (PLACES.test(sel) || (sel === '#o-rst' && /again/i.test(el.textContent))) UI.go(ev, function () { fn(ev); }); else fn(ev);
+    });
+  }
   UI.overlay = overlay; UI.on = on; UI.ic = ic;
 
   // ---------- analytics helpers (events are defined in src/analytics.js) ----------
@@ -1014,7 +1064,7 @@
     on('#o-see', function () { UI.showNights(); });
     on('#o-sharecard', function () { UI.share(G, r, $('o-sharecard')); });
     on('#o-again', function () { UI.startRun(G.endless ? 'endless' : G.daily ? (G.daily.weekly ? 'weekly' : 'daily') : G.storm ? 'storm' : 'night', G.night || 12); });
-    on('#o-next', function () { if (G.firstWin && !G.revealShown && UI.showReveal) { G.revealShown = true; UI.showReveal(G, r); return; } UI.startRun('night', nxt); });
+    on('#o-next', function (ev) { if (G.firstWin && !G.revealShown && UI.showReveal) { G.revealShown = true; UI.showReveal(G, r); return; } UI.go(ev, function () { UI.startRun('night', nxt); }); });
     on('#o-storm', function () { if (stormUnlocked()) UI.startRun('storm', 12); });
     on('#o-nights', function () { UI.showNights(); });
     on('#o-vil', function () { UI.showVillage(showResults); });
@@ -1246,7 +1296,7 @@ html += '<div class="brs" id="lo">';
         paint();
       });
     });
-    on('#lo-go', function () { if (pick.length !== LOADOUT) return; d.loadout = pick.slice(); LCS.save(); UI.closeOverlay(); go(pick.slice()); });
+    on('#lo-go', function (ev) { if (pick.length !== LOADOUT) return; UI.go(ev, function () { d.loadout = pick.slice(); LCS.save(); UI.closeOverlay(); go(pick.slice()); }); });
     paint();
   };
   UI.showBranch = function (t) {

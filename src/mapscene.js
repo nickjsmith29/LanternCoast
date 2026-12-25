@@ -469,7 +469,7 @@
     hand.classList.add('full'); // no tap reaches the board until it shows
     function arrive() {
       sc.hand = null;
-      try { if (sc.ctx.el.isConnected) sc.ctx.go(); } // else something else has taken the screen
+      try { if (sc.ctx.el.isConnected) { sc.ctx.go(); UI.settle(); } } // else something else has taken the screen
       finally {
         finish(sc, true);
         // the battle (or the tower pick) has drawn before the veil lifts; without frames it lifts all the same

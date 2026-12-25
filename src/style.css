@@ -1058,3 +1058,15 @@ body.boss #pv *,body.tpo #pv *{pointer-events:none}
 /* a fog-bank banner sits well below the giant's name */
 body.boss #big{top:52px}
 body.boss.bigon #tops{top:calc(90px - var(--oy))}
+
+/* the veil between places (UI.go): the same soft navy as the map scene's hand-over, with a little lamp glow */
+.vl{position:fixed;inset:0;z-index:60;opacity:0;transition:opacity .09s ease-in;will-change:opacity;
+  background:radial-gradient(ellipse at 50% 60%,rgba(255,186,90,.14),rgba(255,186,90,0) 55%),radial-gradient(ellipse at 50% 85%,#1b2a5c,#081024 70%)}
+.vl.on{opacity:1}
+.vl.gone{opacity:0;transition:opacity .2s ease-out}
+.ns.still .ns-coast{transition:none}
+body.ovl #paused{display:none} /* the card says it; the word must not show through it as it comes in */
+/* a card over the battle dims the board gently, not all at once */
+#overlay.show:not(.full):not(.reveal-bg){animation:ovin .18s ease-out}
+@keyframes ovin{from{background-color:rgba(3,6,18,0)}}
+@media (prefers-reduced-motion:reduce){.vl{background:#081024;transition-duration:.06s}.vl.gone{transition-duration:.08s}}

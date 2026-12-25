@@ -897,6 +897,41 @@ await page.evaluate(() => { LCUI.startRun('night', 1); });
 // Night 28 replayed and lost while the homecoming still waits on the map: the normal "Try again", no "See the coast"
 check(await page.evaluate(() => { const w = {}; for (let i = 1; i <= 28; i++) w[i] = 3; LCS.data.campaign.won = w; LCS.data.pendingScene = 28; LCUI.startRun('night', 28); const G = App.G; G.phase = 'defeat'; G.lives = 0; LCUI.showResults(); const lost = !document.getElementById('o-see') && /Try again/.test(document.getElementById('o-again').textContent) && !!document.getElementById('o-nights'); delete LCS.data.pendingScene; return lost; }), 'a lost replay of Night 28 offers Try again, not See the coast');
 
+// ---- the opening, and the veil between places
+{
+  const url = 'file://' + path.join(root, 'dist/lantern-coast.html');
+  const save = JSON.stringify({ v: 2, tutorialDone: true, runs: 3, analyticsOff: true, campaign: { won: { 1: 3, 2: 3, 3: 3 }, log: { enemies: {}, towers: {} }, v: 1 } });
+  // with no scripts at all, the first paint is the opening with its title
+  const bare = await browser.newContext({ viewport: { width: W, height: H }, javaScriptEnabled: false });
+  const q = await bare.newPage(); await q.goto(url);
+  check(await q.locator('#boot .bt-fg[aria-label^="Lantern Coast"]').isVisible() && !await q.locator('#boot-slow').isVisible(), 'the opening shows the title with no script, and no "taking longer" line yet');
+  await bare.close();
+  const c = await browser.newContext({ viewport: { width: W, height: H }, hasTouch: W < 1000, isMobile: W < 1000 });
+  await c.addInitScript((s) => { if (!localStorage.getItem('lantern-coast-v1')) localStorage.setItem('lantern-coast-v1', s); }, save);
+  const p = await c.newPage(), errs = []; p.on('pageerror', (e) => errs.push(e.message));
+  await p.goto(url);
+  await p.waitForFunction(() => !document.getElementById('boot'), null, { timeout: 15000 });
+  check(await p.evaluate(() => LCBoot.goneAt >= LCBoot.readyAt && LCBoot.goneAt >= 850 && !!document.querySelector('#overlay .ns')), 'the opening stays until the map is up (and about 900 ms), then leaves');
+  // a double tap on a button that changes place: one change only, and the veil goes
+  await p.evaluate(() => { window.__n = 0; const o = LCUI.showLog; LCUI.showLog = function (b) { window.__n++; return o.call(LCUI, b); }; });
+  const b = await p.locator('#ns-log').boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2;
+  await p.mouse.click(x, y); await sleep(40); await p.mouse.click(x, y);
+  await p.waitForFunction(() => !document.querySelector('.vl'), null, { timeout: 4000 }).catch(() => {});
+  check(await p.evaluate(() => window.__n === 1 && !!document.querySelector('#overlay .log') && !document.querySelector('.vl')), 'a double tap changes the screen once, and the veil lifts');
+  await p.evaluate(() => { window.__starts = 0; const o = LCUI.startRun; LCUI.startRun = function () { window.__starts++; return o.apply(LCUI, arguments); }; document.getElementById('lg-back').click(); });
+  check(await p.evaluate(() => !!document.querySelector('#overlay .ns') && !document.querySelector('.vl')), 'a button clicked by a script changes the screen at once, with no veil');
+  const d = await p.locator('#m-daily').boundingBox();
+  await p.mouse.click(d.x + d.width / 2, d.y + d.height / 2); await sleep(40); await p.mouse.click(d.x + d.width / 2, d.y + d.height / 2);
+  await sleep(700);
+  check(await p.evaluate(() => window.__starts === 1 && !document.querySelector('.vl')), 'a double tap on a mode button starts it once');
+  check(errs.length === 0, 'no page errors through the opening and the veil' + (errs.length ? ': ' + errs.join(' | ') : ''));
+  // even a screen that throws can't leave the veil up (its error is expected here)
+  await p.evaluate(() => { LCUI.go({ isTrusted: true }, () => { throw new Error('screen failed'); }); });
+  await sleep(800);
+  check(await p.evaluate(() => !document.querySelector('.vl')), 'the veil lifts when the new screen throws');
+  await c.close();
+}
+
 // a large window: the game opens and the night map draws, without freezing (it once did, in the boats' path search)
 const bigErrors = [];
 {
