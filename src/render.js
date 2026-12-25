@@ -199,7 +199,7 @@
   R.init = function (canvas) {
     cv = canvas; scene2 = document.createElement('canvas'); scene2.id = 'scene'; scene2.setAttribute('aria-hidden', 'true');
     document.body.insertBefore(scene2, document.body.firstChild); scene = scene2; ctx = scene.getContext('2d'); night2 = night = document.createElement('canvas'); nctx2 = nctx = night.getContext('2d');
-    // the same picture can be painted with WebGL (Menu > Drawing, or ?gl=1 / ?gl=0); classic canvas drawing stays the default
+    // the same picture can be painted with WebGL (Settings > Smooth drawing, or ?gl=1 / ?gl=0); classic canvas drawing stays the default
     var want = R.wantedBackend(); if (want === 'gl') R.setBackend('gl'); };
   var scene2, night2, nctx2, sceneGL = null, backend = '2d', lastDraw = null;
   R.wantedBackend = function () {
@@ -207,7 +207,7 @@
     try { return root.localStorage.getItem('lc-drawing') === 'gl' ? 'gl' : '2d'; } catch (e) { return '2d'; }
   };
   R.backend = function () { return backend; };
-  // a small frame-rate readout for comparing the two drawings (Menu > Frame rate)
+  // a small frame-rate readout for comparing the two drawings (Settings > Show frame rate)
   var fpsEl = null, fpsT = [], fpsOn = false;
   try { fpsOn = root.localStorage.getItem('lc-fps') === '1' || /[?&]fps=1/.test(root.location.search || ''); } catch (e) { /* optional */ }
   R.fpsOn = function () { return fpsOn; };

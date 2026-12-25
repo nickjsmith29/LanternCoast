@@ -82,12 +82,31 @@
     ev.length = 0;
   }
 
+  // resolves once the two fonts are in (or can't be had)
   function loadFonts() {
-    try {
-      var l = document.createElement('link');
-      l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap';
-      document.head.appendChild(l);
-    } catch (e) { /* offline is fine */ }
+    return new Promise(function (res) {
+      try {
+        var l = document.createElement('link');
+        l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap';
+        l.onload = function () { if (document.fonts) Promise.all([document.fonts.load('700 16px Fredoka'), document.fonts.load('700 14px Nunito')]).then(res, res); else res(); };
+        l.onerror = res;
+        document.head.appendChild(l);
+      } catch (e) { res(); /* offline is fine */ }
+    });
+  }
+  // The opening (index.html) stays over the game until the first real screen has been drawn, its pictures decoded.
+  // Fonts are waited for only inside the opening's minimum time: they never make it longer.
+  function reveal(fonts) {
+    var B = root.LCBoot;
+    if (!B) return;
+    var shown = Array.prototype.filter.call(document.querySelectorAll('#app img[src]'), function (i) { return i.offsetParent && i.decode; });
+    var pics = Promise.all(shown.map(function (i) { return i.decode().catch(function () { /* shown as it is */ }); }));
+    var cap = function (p, ms) { return Promise.race([p, new Promise(function (r) { setTimeout(r, ms); })]); };
+    Promise.all([cap(pics, 800), cap(fonts, B.left())]).then(function () {
+      var done = false, go = function () { if (!done) { done = true; B.ready(); } };
+      root.requestAnimationFrame(function () { root.requestAnimationFrame(go); });
+      setTimeout(go, 200);
+    });
   }
 
   function boot() {
@@ -101,7 +120,7 @@
     document.addEventListener('visibilitychange', function () { if (!document.hidden) LCA.resume(); if (document.hidden) { LCA.suspend(); App.ui.paused = true; UI.trackQuit(App.G, 'hidden'); } });
     root.addEventListener('pagehide', function () { UI.trackQuit(App.G, 'hidden'); });
     root.requestAnimationFrame(function (ts) { last = ts / 1000; frame(ts); });
-    loadFonts();
+    reveal(fonts);
   }
   // offline play: the built game registers its service worker (never on file:// or the dev server)
   function registerSW() {
@@ -112,5 +131,6 @@
     } catch (e) { /* optional */ }
   }
   registerSW();
+  var fonts = loadFonts();
   LCArt.load().then(boot);
 })(window);

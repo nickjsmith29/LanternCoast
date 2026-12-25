@@ -179,11 +179,11 @@
     function step() {
       if (art !== token || !el.parentNode) return;
       var t0 = performance.now();
-      do { jobs.shift()(); } while (jobs.length && performance.now() - t0 < 12);
+      do { jobs.shift()(); } while (jobs.length && performance.now() - t0 < (document.querySelector('.vl.on:not(.gone)') ? 60 : 12)); // bigger pieces while the veil hides it anyway
       if (jobs.length) setTimeout(step, 0);
       else { over.classList.add('in'); el.setAttribute('data-painted', '1'); }
     }
-    setTimeout(step, 30);
+    setTimeout(step, 0);
   }
 
   // ---------- the screen ----------
@@ -473,7 +473,7 @@
     }
     if (!b) { if (cur.panel && !ev.target.closest('.vg-panel')) { cur.panel = false; refresh(); } return; }
     var early = ev.isTrusted && performance.now() - cur.openedAt < 350; // a double tap on the button that opened the Village buys nothing
-    if (b.id === 'o-back') { LCA.play('tap'); var back = cur.back; leave(); if (back) back(); else UI.closeOverlay(); return; }
+    if (b.id === 'o-back') { LCA.play('tap'); var back = cur.back; UI.go(ev, function () { leave(); if (back) back(); else UI.closeOverlay(); }); return; }
     var id = b.getAttribute('data-spot');
     if (id) { LCA.unlock(); LCA.play('tap'); select(id); return; }
     if (b.id === 'vg-see') { LCA.play('tap'); cur.panel = true; refresh(); return; }
@@ -517,6 +517,7 @@
     refresh();
     paint(el, o);
     var me = cur;
+    UI.holdVeil = function () { return !!el.getAttribute('data-painted') || !el.isConnected; }; // don't show the flat sketch if the painting is nearly there
     if (root.MutationObserver) { me.watch = new root.MutationObserver(function () { if (cur === me && !el.parentNode) leave(); }); me.watch.observe($('overlay'), { childList: true }); }
   };
 

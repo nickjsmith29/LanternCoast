@@ -688,7 +688,7 @@
   function startHints(G, sailed) { // sailed: the map has just shown the night's name
     var d = G.nightDef, seen = LCS.data.seen;
     if (!d || G.daily) return;
-    if (G.tutorial && d.n === 1) UI.toast(Story.before(1), 'tide hold', 4500);
+    if (G.tutorial && d.n === 1) UI.toast(Story.before(1), 'tide hold', 2400); // short: the first hint follows it
     else if (!sailed) UI.toast('Night ' + d.n + ' \u00B7 ' + d.name, 'tide', 3200);
     if (G.tutorial) return;
     if (d.newTower && d.newTower !== 'harpoon' && !seen['t-' + d.newTower]) {
@@ -765,20 +765,118 @@
     var G = App.G; clearTimeout(endTimer);
     endTimer = setTimeout(function () {
       if (App.G !== G) return;
+      if ($('lo-go')) { queueEnd(400); return; } // the tower pick is up, and Back may return to this run
       if (G.phase === 'defeat' && LC.canRewind(G)) showRewind(); else showResults();
     }, ms);
   }
 
   // ---------- overlays ----------
   function overlay(html, cls) {
-    var o = $('overlay'); UI.closeRing(); App.ui.burstArmed = false; o.innerHTML = html; o.classList.add('show'); o.className = 'show' + (cls ? ' ' + cls : '');
+    var o = $('overlay'); clearTimeout(leaveT); UI.closeRing(); App.ui.burstArmed = false; o.innerHTML = html; o.classList.add('show'); o.className = 'show' + (cls ? ' ' + cls : '');
     App.ui.overlayOpen = true; App.ui.covered = /\bfull\b/.test(cls || ''); document.body.classList.add('ovl'); // the hint bubble waits behind overlays
   }
+  var leaveT = 0, LEAVE = 110; // ms a card takes to fade away
   UI.closeOverlay = function () {
+    clearTimeout(leaveT);
     var o = $('overlay'); o.classList.remove('show'); o.className = ''; o.innerHTML = ''; App.ui.overlayOpen = App.ui.covered = false; document.body.classList.remove('ovl');
   };
-  function on(sel, fn) { var el = $('overlay').querySelector(sel); if (el) el.addEventListener('click', function (ev) { ev.stopPropagation(); LCA.play('tap'); fn(ev); }); }
-  UI.overlay = overlay; UI.on = on; UI.ic = ic;
+  // the same, seen: the game and its taps are back at once, while the card and the dimming fade out over the top
+  function fadeOverlay() {
+    var o = $('overlay'); clearTimeout(leaveT); o.classList.add('leaving');
+    App.ui.overlayOpen = App.ui.covered = false; document.body.classList.remove('ovl');
+    leaveT = setTimeout(UI.closeOverlay, LEAVE);
+  }
+  // the screen on show, set aside whole (buttons, state and all); returns how to put it back
+  function keepOverlay() {
+    var o = $('overlay'); if (!o.classList.contains('show')) return null;
+    var cls = o.className.replace(/^show ?/, ''), kids = Array.prototype.slice.call(o.childNodes), size = root.innerWidth + 'x' + root.innerHeight;
+    return function () {
+      overlay('', cls); kids.forEach(function (k) { o.appendChild(k); });
+      menuAt = performance.now();
+      if (size !== root.innerWidth + 'x' + root.innerHeight) root.dispatchEvent(new Event('resize')); // the map repaints for the new size
+    };
+  }
+  // a card: in the sheet over the map when one is open, else as the overlay itself
+  function card(html) { var s = $('sheet'); if (s) s.innerHTML = html; else overlay(html); }
+  // ---------- the change-of-place veil: the old screen dims into soft navy, the new one is painted beneath, then it lifts ----------
+  // Only a player's own tap (a trusted event) gets it; tests and tools that call a screen directly, or click() a button, stay synchronous.
+  var veil = null, veilBusy = false;
+  var VEIL_DOWN = 90, VEIL_HOLD = 250, VEIL_DEAF = 40; // ms: dim, most we wait for a screen still painting, taps swallowed once it starts to lift
+  // finish the new screen's own entrances (card pop-in, fades) while it is still covered, so it arrives whole
+  UI.settle = function () {
+    var o = $('overlay');
+    if (!o.getAnimations) return;
+    o.getAnimations({ subtree: true }).forEach(function (a) { try { if (a.effect.getTiming().iterations !== Infinity) a.finish(); } catch (e) { /* leave it running */ } });
+  };
+  // two frames: whatever was just put up has been drawn (without frames, e.g. a hidden tab, carry on all the same)
+  function drawn(fn) {
+    var done = false, go = function () { if (!done) { done = true; fn(); } };
+    root.requestAnimationFrame(function () { root.requestAnimationFrame(go); });
+    setTimeout(go, 120);
+  }
+  UI.go = function (ev, change) {
+    if (!ev || !ev.isTrusted) return change();
+    if (veilBusy) return; // a second tap on the old button never fires twice
+    veilBusy = true;
+    if (veil) veil.remove();
+    var v = veil = document.createElement('div');
+    v.className = 'vl'; document.body.appendChild(v);
+    void v.offsetWidth; v.classList.add('on');
+    function free() { if (veil === v) veilBusy = false; v.style.pointerEvents = 'none'; }
+    function remove() { clearTimeout(safety); free(); v.remove(); if (veil === v) veil = null; }
+    var safety = setTimeout(remove, 2500); // whatever happens, the veil never stays up
+    function lift() {
+      UI.settle(); v.classList.add('gone');
+      setTimeout(free, VEIL_DEAF); setTimeout(remove, 230);
+    }
+    setTimeout(function () {
+      UI.holdVeil = null; // a screen that paints in pieces sets this while change() runs
+      try { change(); } finally {
+        var since = performance.now(), ready = UI.holdVeil;
+        (function wait() {
+          if (ready && !ready() && performance.now() - since < VEIL_HOLD) { setTimeout(wait, 16); return; }
+          UI.settle(); drawn(lift);
+        })();
+      }
+    }, VEIL_DOWN);
+  };
+  // overlay buttons that lead to another place (the pause menu's buttons are matched here too); Restart only on the tap that restarts
+  var PLACES = /^#(lo-back|o-nights|o-vil|o-log|o-again|o-storm|o-see|lg-back|ns-vil|ns-log|ns-back|rv-go|rv-nights|rv-daily|rv-storm)$/;
+  // ---------- buttons that ask once more (Restart, Restore) ----------
+  var ARM_DEAF = 450, ARM_FOR = 3000; // ms: a tap this soon after the last is the end of a double tap; the question is withdrawn after this
+  function calm(el) {
+    if (!el.classList.contains('armed')) return;
+    clearTimeout(el.armT); el.classList.remove('armed'); el.textContent = el.idle; if (el.onCalm) el.onCalm();
+  }
+  function wait(el) { el.armedAt = performance.now(); clearTimeout(el.armT); el.armT = setTimeout(function () { calm(el); }, ARM_FOR); }
+  // true: this tap confirms. false: it has armed the button, which now reads `ask` in red-orange.
+  function confirmTap(el, ask, onCalm) {
+    if (el.classList.contains('armed')) { calm(el); return true; }
+    el.idle = el.textContent; el.textContent = ask; el.classList.add('armed'); el.onCalm = onCalm; wait(el);
+    return false;
+  }
+  UI.confirmTap = confirmTap; UI.calm = calm;
+  // ---------- a tap that has just closed something: for `ms`, another on the same spot isn't meant for what was underneath ----------
+  var HUSH_R = 40, hushed = null;
+  function hushSpot(ev, ms, hit) { // a click from the keyboard or a script has no spot
+    if (ev && (ev.clientX || ev.clientY)) hushed = { x: ev.clientX, y: ev.clientY, until: performance.now() + ms, hit: hit };
+  }
+  document.addEventListener('click', function (ev) {
+    if (hushed && performance.now() < hushed.until && Math.hypot(ev.clientX - hushed.x, ev.clientY - hushed.y) <= HUSH_R && hushed.hit(ev.target)) ev.stopPropagation();
+  }, true);
+  function onMap(t) { return !!t.closest('.ns') && !t.closest('.ns-gear'); } // the gear stays quick to tap again
+  function besidePause(t) { return t === $('overlay') && !!t.querySelector('.modal.mn'); }
+  function on(sel, fn) {
+    var el = $('overlay').querySelector(sel);
+    if (el) el.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      var armed = el.classList.contains('armed'), sure = armed && sel === '#o-rst';
+      if (armed && performance.now() - el.armedAt < ARM_DEAF) { wait(el); return; } // each one starts the wait again: mashing never confirms
+      LCA.play('tap');
+      if (PLACES.test(sel) || sure) UI.go(ev, function () { fn(ev); }); else fn(ev);
+    });
+  }
+  UI.overlay = overlay; UI.on = on; UI.ic = ic; UI.card = card;
 
   // ---------- analytics helpers (events are defined in src/analytics.js) ----------
   function track(name, props) { if (root.LCAn) root.LCAn.track(name, props); }
@@ -883,7 +981,7 @@
     var d = LCS.data;
     if (d.seen.homeTip || !root.LCAn || root.LCAn.platform() !== 'ios' || root.LCAn.standalone()) return '';
     d.seen.homeTip = true; LCS.save();
-    return '<div class="addhome"><b>Keep your progress</b> Tap Share, then Add to Home Screen. Otherwise Safari may clear your save if you\'re away for 7 days. You can also back it up from the menu with a save code.</div>';
+    return '<div class="addhome"><b>Keep your progress</b> Tap Share, then Add to Home Screen. Otherwise Safari may clear your save if you\'re away for 7 days. You can also back it up with a save code, in Settings (the gear on the map).</div>';
   };
 
   function showRewind() {
@@ -1014,7 +1112,7 @@
     on('#o-see', function () { UI.showNights(); });
     on('#o-sharecard', function () { UI.share(G, r, $('o-sharecard')); });
     on('#o-again', function () { UI.startRun(G.endless ? 'endless' : G.daily ? (G.daily.weekly ? 'weekly' : 'daily') : G.storm ? 'storm' : 'night', G.night || 12); });
-    on('#o-next', function () { if (G.firstWin && !G.revealShown && UI.showReveal) { G.revealShown = true; UI.showReveal(G, r); return; } UI.startRun('night', nxt); });
+    on('#o-next', function (ev) { if (G.firstWin && !G.revealShown && UI.showReveal) { G.revealShown = true; UI.showReveal(G, r); return; } UI.go(ev, function () { UI.startRun('night', nxt); }); });
     on('#o-storm', function () { if (stormUnlocked()) UI.startRun('storm', 12); });
     on('#o-nights', function () { UI.showNights(); });
     on('#o-vil', function () { UI.showVillage(showResults); });
@@ -1043,39 +1141,83 @@
     LC.KEEPER_TREE.forEach(function (n) { if (ks[n.id]) m[n.id] = 1; });
     return m;
   };
-  function showMenu() {
-    var ui = App.ui; ui.paused = true;
-    var G = App.G, html = '<div class="modal mn"><h2>Lantern Coast</h2>';
-    if (G.daily) html += '<p class="sub">You\'ve paused the ' + tideName(G.daily) + '.<br>' + G.daily.rules.map(function (x) { return '<span class="rule">' + LC.ruleName(x) + '</span>'; }).join('') + '</p>';
-    else html += '<p class="sub">You\'ve paused ' + (G.endless ? 'the ' : '') + title(G).replace(' \u00B7 ', ', ') + '.</p>';
-    html += '<button class="btn" id="o-res">Resume</button><button class="btn alt" id="o-rst">Restart</button>' +
-      '<button class="btn alt" id="o-nights">All nights</button>' +
-      '<div class="row2"><button class="btn alt" id="o-vil">Village</button><button class="btn alt" id="o-log">Keeper\'s Log</button></div>' +
-      '<div class="row2"><button class="btn dim" id="o-snd">Sound: ' + (LCA.muted ? 'off' : 'on') + '</button><button class="btn dim" id="o-mus">Music: ' + (LCS.data.musicOff ? 'off' : 'on') + '</button></div>' +
-      '<div class="row2"><button class="btn dim" id="o-hap">Vibration: ' + (LCA.hapticsOn ? 'on' : 'off') + '</button><button class="btn dim" id="o-an">Analytics: ' + (LCS.data.analyticsOff ? 'off' : 'on') + '</button></div>' +
-      (root.LCGL && root.LCGL.available() ? '<div class="row2"><button class="btn dim" id="o-drw" style="font-size:.9em">Drawing: ' + (LCR.backend() === 'gl' ? 'Smooth' : 'Classic') + '</button><button class="btn dim" id="o-fps" style="font-size:.9em">Frame rate: ' + (LCR.fpsOn() ? 'on' : 'off') + '</button></div>' : '') +
-      (Camp.won(5) >= 1 ? '<div class="row2"><button class="btn dim" id="o-keep">Auto-Burst: ' + (LCS.data.keeper ? 'on' : 'off') + '</button></div>' : '') +
-      '<button class="btn dim' + (Camp.won(5) >= 1 ? '' : ' wide') + '" id="o-save">Save code<small>Back up your progress or move it to another phone</small></button></div>';
-    overlay(html);
-    var armed = false;
-    on('#o-res', function () { ui.paused = false; UI.closeOverlay(); });
+  // ---------- pause card, and Settings one tap behind it ----------
+  var GEAR = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#FFD98A" stroke-width="2.2"><circle cx="12" cy="12" r="3.4"/><circle cx="12" cy="12" r="7.4" stroke-dasharray="3.6 2.2" stroke-width="3.4"/></svg>';
+  var menuAt = 0, outsideBound = false;
+  function resume() { App.ui.paused = false; fadeOverlay(); }
+  // Settings from the map: a sheet laid over it, so the map is still there underneath
+  var sheetAt = 0, sheetSize = '';
+  function openMapSettings() {
+    var o = $('overlay');
+    Array.prototype.forEach.call(o.querySelectorAll('.sheet'), function (q) { q.remove(); });
+    var s = document.createElement('div'), from = null;
+    s.className = 'sheet'; s.id = 'sheet'; o.appendChild(s);
+    sheetAt = performance.now(); sheetSize = root.innerWidth + 'x' + root.innerHeight;
+    s.addEventListener('pointerdown', function (e) { from = e.target; });
+    s.addEventListener('click', function (e) {
+      if (e.target !== s || from !== s || !s.querySelector('.modal.prefs') || performance.now() - sheetAt < 300) return;
+      LCA.play('tap'); closeSheet(e);
+    });
+    showSettings();
+  }
+  function closeSheet(ev) {
+    var s = $('sheet'); if (!s) return;
+    hushSpot(ev, 350, onMap);
+    s.id = ''; s.classList.add('leaving');
+    setTimeout(function () { s.remove(); }, LEAVE);
+    if (sheetSize !== root.innerWidth + 'x' + root.innerHeight) root.dispatchEvent(new Event('resize'));
+  }
+  UI.mapSettings = openMapSettings;
+  // a tap that starts and ends beside the pause card resumes, once the card has been up long enough not to catch a double tap
+  function bindOutside() {
+    if (outsideBound) return; outsideBound = true;
+    var o = $('overlay'), from = null;
+    o.addEventListener('pointerdown', function (e) { from = e.target; });
+    o.addEventListener('click', function (e) {
+      if (e.target !== o || from !== o || !o.querySelector('.modal.mn') || performance.now() - menuAt < 300) return;
+      LCA.play('tap'); resume();
+    });
+  }
+  function showMenu() { pauseCard(false); }
+  // back: returning from Settings, where the card must not fade in again and show the board for a moment
+  function pauseCard(back) {
+    var G = App.G; App.ui.paused = true;
+    var disc = function (id, face, label) { return '<button class="mn-disc" id="' + id + '"><i>' + face + '</i>' + label + '</button>'; };
+    overlay('<div class="modal mn' + (back ? ' still' : '') + '"><h2>Paused</h2><p class="sub">' + title(G).replace(' \u00B7 ', ', ') + '</p>' +
+      (G.daily ? '<div class="mn-twists">' + G.daily.rules.map(function (x) { return '<span class="rule">' + LC.ruleName(x) + '</span>'; }).join('') + '</div>' : '') +
+      '<div class="mn-main"><button class="btn" id="o-res">Resume</button><button class="btn alt" id="o-rst">Restart</button><button class="btn alt" id="o-nights">All nights</button></div>' +
+      '<div class="mn-more">' + disc('o-vil', ic('decor-house'), 'Village') + disc('o-log', ic('ui-book'), 'Keeper\'s Log') + disc('o-set', GEAR, 'Settings') + '</div></div>');
+    menuAt = performance.now(); bindOutside();
+    on('#o-res', resume);
     on('#o-rst', function () {
-      if (!armed) { armed = true; $('o-rst').textContent = 'Tap again to restart'; return; }
-      UI.startRun(App.mode, App.night);
+      if (confirmTap($('o-rst'), 'Tap again to restart')) UI.startRun(App.mode, App.night); // calm again first: Back from the tower pick returns here
     });
     on('#o-nights', function () { UI.showNights(showMenu); });
     on('#o-vil', function () { UI.showVillage(showMenu); });
     on('#o-log', function () { UI.showLog(showMenu); });
-    on('#o-an', function () { LCS.data.analyticsOff = !LCS.data.analyticsOff; LCS.save(); $('o-an').textContent = 'Analytics: ' + (LCS.data.analyticsOff ? 'off' : 'on'); });
-    on('#o-save', function () { UI.showSaveCode(showMenu); });
-    on('#o-drw', function () { LCR.setBackend(LCR.backend() === 'gl' ? '2d' : 'gl', true); $('o-drw').textContent = 'Drawing: ' + (LCR.backend() === 'gl' ? 'Smooth' : 'Classic'); });
-    on('#o-fps', function () { LCR.showFps(!LCR.fpsOn()); $('o-fps').textContent = 'Frame rate: ' + (LCR.fpsOn() ? 'on' : 'off'); });
-    on('#o-mus', function () { LCS.data.musicOff = !LCS.data.musicOff; LCA.setMusic(!LCS.data.musicOff); LCS.save(); $('o-mus').textContent = 'Music: ' + (LCS.data.musicOff ? 'off' : 'on'); });
-    on('#o-keep', function () { LCS.data.keeper = !LCS.data.keeper; LCS.save(); $('o-keep').textContent = 'Auto-Burst: ' + (LCS.data.keeper ? 'on' : 'off'); });
-    on('#o-hap', function () { LCA.hapticsOn = !LCA.hapticsOn; LCS.data.haptics = LCA.hapticsOn; LCS.save(); $('o-hap').textContent = 'Vibration: ' + (LCA.hapticsOn ? 'on' : 'off'); LCA.haptic('build'); });
-    on('#o-snd', function () { LCA.setMuted(!LCA.muted); LCS.data.muted = LCA.muted; LCS.save(); $('o-snd').textContent = 'Sound: ' + (LCA.muted ? 'off' : 'on'); });
+    on('#o-set', function () { showSettings(); });
   }
-  UI.showMenu = showMenu;
+  function showSettings() {
+    var d = LCS.data, list = [];
+    var add = function (id, label, get, flip) { list.push({ id: id, label: label, get: get, flip: flip }); };
+    add('o-snd', 'Sound', function () { return !LCA.muted; }, function () { LCA.setMuted(!LCA.muted); d.muted = LCA.muted; LCS.save(); });
+    add('o-mus', 'Music', function () { return !d.musicOff; }, function () { d.musicOff = !d.musicOff; LCA.setMusic(!d.musicOff); LCS.save(); });
+    add('o-hap', 'Vibration', function () { return !!LCA.hapticsOn; }, function () { LCA.hapticsOn = !LCA.hapticsOn; d.haptics = LCA.hapticsOn; LCS.save(); LCA.haptic('build'); });
+    if (Camp.won(5) >= 1) add('o-keep', 'Auto-Burst', function () { return !!d.keeper; }, function () { d.keeper = !d.keeper; LCS.save(); });
+    if (root.LCGL && root.LCGL.available()) {
+      add('o-drw', 'Smooth drawing', function () { return LCR.backend() === 'gl'; }, function () { LCR.setBackend(LCR.backend() === 'gl' ? '2d' : 'gl', true); });
+      add('o-fps', 'Show frame rate', function () { return LCR.fpsOn(); }, function () { LCR.showFps(!LCR.fpsOn()); });
+    }
+    add('o-an', 'Share play data', function () { return !d.analyticsOff; }, function () { d.analyticsOff = !d.analyticsOff; LCS.save(); });
+    // two columns: the backup button takes the last free cell, or a whole row of its own when the switches come out even
+    card('<div class="modal prefs"><div class="pf-top"><button class="pf-back" id="o-sback" aria-label="Back"><i>\u2039</i></button><h2>Settings</h2></div><div class="pf-grid">' +
+      list.map(function (s) { return '<button class="pf-row" id="' + s.id + '" role="switch" aria-checked="' + s.get() + '"><span>' + s.label + '</span><i></i></button>'; }).join('') +
+      '<button class="btn alt' + (list.length % 2 ? '' : ' wide') + '" id="o-save">Back up your progress</button></div></div>');
+    list.forEach(function (s) { on('#' + s.id, function () { s.flip(); $(s.id).setAttribute('aria-checked', String(s.get())); }); });
+    on('#o-sback', function (ev) { if ($('sheet')) closeSheet(ev); else pauseCard(true); });
+    on('#o-save', function () { UI.showSaveCode(showSettings); });
+  }
+  UI.showMenu = showMenu; UI.GEAR = GEAR;
 
   // ---------- run lifecycle ----------
   function todayStr() {
@@ -1085,17 +1227,17 @@
   // mode: 'night' (with night 1-12), 'storm' (The Long Night, harder) or 'daily'. 'normal' is the old name for The Long Night.
   UI.startRun = function (mode, night, opts) {
     opts = opts || {};
-    clearTimeout(endTimer);
-    trackQuit(App.G, 'left');
     var d = LCS.data, ui = App.ui;
     if (mode === 'normal') { mode = 'night'; night = 12; }
     if (mode === 'storm') night = night >= 1 && night <= Camp.last() ? night : 12;
     if (!opts.quiet && !opts.loadout && mode !== 'endless') {
       var pool = null, lock = null, nd = LC.NIGHTS[night];
       if (mode === 'daily' || mode === 'weekly') pool = LC.TOWER_ORDER.filter(function (t) { return Camp.tower(t) || t === 'bell'; });
-      else if (nd && night >= 7) { pool = nd.towers.slice(); lock = night < 12 ? nd.newTower : null; }
-      if (pool && pool.length > LOADOUT) { UI.showLoadout(pool, lock, nd && mode === 'night' ? nd.tides : null, function (pick) { var o2 = {}; for (var k in opts) o2[k] = opts[k]; o2.loadout = pick; UI.startRun(mode, night, o2); }, nd && mode === 'night' ? night : 0); return; }
+      else if (picksTonight(night)) { pool = nd.towers.slice(); lock = night < 12 ? nd.newTower : null; }
+      if (pool && pool.length > LOADOUT) { UI.showLoadout(pool, lock, nd && mode === 'night' ? nd.tides : null, function (pick) { var o2 = {}; for (var k in opts) o2[k] = opts[k]; o2.loadout = pick; UI.startRun(mode, night, o2); }, nd && mode === 'night' ? night : 0, opts.sailed); return; }
     }
+    clearTimeout(endTimer);
+    trackQuit(App.G, 'left');
     // the campaign has moved on past a win whose map scene was never shown: it won't be
     if (mode === 'night' && !opts.quiet && d.pendingScene && night > d.pendingScene) { delete d.pendingScene; LCS.save(); }
     var daily = mode === 'daily' ? LC.dailyInfo(todayStr()) : mode === 'weekly' ? LC.weeklyInfo(LC.weekStart(Date.now())) : null, endless = mode === 'endless';
@@ -1209,14 +1351,18 @@
   // called every frame: long-press -> beam on tower tiles
   // final upgrade: pick one of two capstones (the sim's upgrade(G, t, branch))
   var LOADOUT = 6;
+  function picksTonight(n) { var nd = LC.NIGHTS[n]; return !!nd && n >= 7 && nd.towers.length > LOADOUT; }
+  UI.picksTonight = picksTonight;
   // Loadout: from Night 7 pick six towers before the night, with the tide forecast in view. The night's new tower is locked in.
   var FOG_COUNTER = { puff: ['net', 'mortar'], crawler: ['mortar', 'net'], snuffer: ['bell', 'lamppost'], drifter: ['net', 'bell'], shellback: ['mortar', 'crabpot', 'kelp'], fogwhale: ['net', 'foghorn'], oldfog: ['net', 'foghorn'] };
-  UI.showLoadout = function (pool, lock, tides, go, nightN) {
+  // fromMap: the pick followed the map's own scene, so Back goes to the map; otherwise it goes to whatever was on show
+  UI.showLoadout = function (pool, lock, tides, go, nightN, fromMap) {
+    var back = fromMap ? function () { UI.showNights(); } : keepOverlay() || UI.closeOverlay;
     var d = LCS.data, saved = (d.loadout || []).filter(function (t) { return pool.indexOf(t) >= 0 && t !== lock; });
     var pick = lock ? [lock] : [];
     saved.forEach(function (t) { if (pick.length < LOADOUT) pick.push(t); });
     pool.forEach(function (t) { if (pick.length < LOADOUT && pick.indexOf(t) < 0) pick.push(t); });
-    var html = '<div class="modal br lo"><h2>Pick six towers</h2><p class="sub">' + (lock ? LC.TOWER_DEFS[lock].name + ' is new, so it\'s coming along. ' : '') + 'You can pick again before every night.</p>';
+    var html = '<div class="modal br lo"><button class="pf-back lo-back" id="lo-back" aria-label="Back"><i>\u2039</i></button><h2>Pick six towers</h2><p class="sub">' + (lock ? LC.TOWER_DEFS[lock].name + ' is new, so it\'s coming along. ' : '') + 'You can pick again before every night.</p>';
     var fresh = {}, ndn = nightN && LC.NIGHTS[nightN], wv = function (o) { return o && (o.waves || (o.n >= 8 ? LC.WAVES : null)); };
     if (ndn && wv(ndn)) {
       var seenBefore = {}, tonight = [];
@@ -1246,7 +1392,8 @@ html += '<div class="brs" id="lo">';
         paint();
       });
     });
-    on('#lo-go', function () { if (pick.length !== LOADOUT) return; d.loadout = pick.slice(); LCS.save(); UI.closeOverlay(); go(pick.slice()); });
+    on('#lo-back', function (ev) { back(); hushSpot(ev, 700, besidePause); });
+    on('#lo-go', function (ev) { if (pick.length !== LOADOUT) return; UI.go(ev, function () { d.loadout = pick.slice(); LCS.save(); UI.closeOverlay(); go(pick.slice()); }); });
     paint();
   };
   UI.showBranch = function (t) {
@@ -1327,6 +1474,14 @@ html += '<div class="brs" id="lo">';
     $('b-sell').addEventListener('click', function () {
       var G = App.G, t = App.ui.selected;
       if (t) { LC.sell(G, t); App.ui.selected = null; }
+    });
+    document.addEventListener('keydown', function (ev) {
+      if ((ev.key !== 'Escape' && ev.key !== 'Esc') || ev.repeat || veilBusy || $('boot') || $('rotate').classList.contains('show') || document.querySelector('.mx-hand')) return;
+      if (App.ui.overlayOpen) {
+        var b = $('sc-back') || $('o-sback'); // the save code goes back to Settings, Settings to where it came from
+        if (b) b.click();
+        else if ($('overlay').querySelector('.modal.mn')) { LCA.play('tap'); resume(); }
+      } else if (App.G && (App.G.phase === 'prep' || App.G.phase === 'wave')) { LCA.play('tap'); showMenu(); }
     });
     bindPreview();
     $('pvstar').addEventListener('click', tapStar);

@@ -409,3 +409,28 @@ Each battle house is its building from the Village (`HOUSE_ART` in `src/render.j
 - **Ruins** get a little moonlight at night so they read as houses.
 - **Sea Wall.** Its map art is a bridge over water and no battle spot is by the sea, so inland it is a cottage behind that wall (`assets/house-seawall.svg`, `-old.svg`).
 - Harbor Village has four house spots, so the Shipwright doesn't stand on that map.
+
+## The opening, and moving between places (2026-12-25)
+
+Owner: judge transitions as strictly as screens. The page opened white, then navy with loose HUD buttons and broken pictures, and most screen changes were hard cuts.
+
+- **Opening.** Static SVG and a few lines of critical CSS at the top of `index.html`: no script, font or picture file is needed for the first paint (the title is drawn as Fredoka and Nunito outlines). The game's stylesheet now comes after it, so it doesn't delay that paint. It stays at least 900 ms from first paint (a tap skips that), then dissolves into the first real screen. After 10 s it offers "Try again", by CSS alone.
+- **Veil.** `UI.go(event, change)` dims to soft navy, changes the screen underneath, waits for it to be drawn (the Village: up to 250 ms for its painting), and lifts. Used for every full change of place; cards over the battle keep their pop-in. Only a player's tap (a trusted event) gets it, so tests and tools stay synchronous. `UI.on` adds it for the pause menu's All nights, Village, Keeper's Log and second-tap Restart by their ids; if those ids change, update `PLACES` in `src/ui.js`.
+- **Cost.** A change of place is first visible about 130 ms after the tap (before: about 20 ms) and takes taps at about 170 ms. The Village is about 300 ms, and arrives painted.
+- **Filming.** `node tools/critic/flows.mjs URL OUTDIR` films the flows, the opening (`--open`, with slow 4G) and tests taps (`--taps`).
+
+## Pause card and Settings (2026-12-25)
+
+- The pause menu had grown to 13 look-alike buttons. It is now one card: a gold Resume, Restart (two taps, forgets after 3 s) and All nights, then three brass discs for Village, Keeper's Log and Settings. A tap outside resumes, except in the first 300 ms.
+- Settings holds real switches (the whole row is the button) and "Back up your progress". Rows that don't apply (Auto-Burst before Night 5, the drawing rows without WebGL) are left out and the grid closes up.
+- Pause, Settings and the save code swap without fading, so the board never shows between them. Saved values and defaults are unchanged.
+
+## Review fixes: ways out, double taps and Settings (2026-12-25)
+
+- Restart's "Tap again" ignores taps for 450 ms and turns warm red-orange, so a double tap can't end a run.
+- The tower pick has a back arrow to where the player came from (`keepOverlay` sets that screen aside whole). `startRun` leaves the old run alone until the night starts. After the map's own scene, back is the map.
+- Resume (and Settings on the map) fade out in 110 ms; the game and taps are back at once. `UI.closeOverlay` is still immediate.
+- Settings is also a gear on the map, shown in a sheet over it. The save code screen is "Back up your progress" with the same arrow.
+- Escape closes Settings or the save code, resumes from the pause card, and pauses a battle.
+- The night's name plate fades with the veil when the tower pick follows.
+- The opening line is "A cozy tower defense by lantern light." (outlines), the slow line comes at 14 s, and Night 1's story line lasts 2.4 s.

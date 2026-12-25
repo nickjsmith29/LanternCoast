@@ -205,7 +205,7 @@ await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3, 3: 3 }; LCUI.s
 await sleep(700); await page.evaluate(() => document.getElementById('o-next').click()); await sleep(500);
 check(await page.evaluate(() => !window.__bellN4 && !!document.querySelector('#overlay .reveal') && /Storm Bell/.test(document.querySelector('.reveal').innerText) && /Play Night 5/.test(document.querySelector('.reveal').innerText)), 'Night 4 has no Storm Bell, and winning it reveals the Storm Bell');
 await page.evaluate(() => { document.getElementById('rv-go').click(); }); await sleep(400);
-check(await page.evaluate(() => !!LCUI.mapScene.active && !!document.querySelector('#overlay .ns.auto') && getComputedStyle(document.getElementById('ns-card')).visibility === 'hidden' && getComputedStyle(document.querySelector('.ns-bar')).visibility === 'hidden'), 'Play Night 5 passes through the map, with no card or buttons');
+check(await page.evaluate(() => !!LCUI.mapScene.active && !!document.querySelector('#overlay .ns.auto') && getComputedStyle(document.getElementById('ns-card')).visibility === 'hidden' && getComputedStyle(document.querySelector('.ns-bar')).visibility === 'hidden' && getComputedStyle(document.getElementById('ns-set')).visibility === 'hidden'), 'Play Night 5 passes through the map, with no card or buttons');
 await page.waitForFunction(() => App.G.night === 5 && !App.ui.overlayOpen, null, { timeout: 12000 }).catch(() => {}); await sleep(900);
 check(await page.evaluate(() => App.G.night === 5 && App.G.ab.bellOK && !App.ui.overlayOpen && !document.querySelector('.mx-hand')), 'and goes straight on into Night 5, with the Storm Bell and no other tap');
 check(await page.evaluate(() => !LCS.data.pendingScene && !JSON.parse(localStorage.getItem('lantern-coast-v1')).pendingScene), 'the shown scene is cleared from the save');
@@ -260,13 +260,88 @@ const cnt = await page.evaluate(() => { const n = LCAn.recent.length; LCAn.track
 check(cnt === 0, 'analytics off: nothing is recorded');
 await page.evaluate(() => { LCS.data.analyticsOff = false; });
 await page.evaluate(() => { LCUI.showMenu(); });
-check(await page.evaluate(() => /Analytics: on/.test(document.getElementById('o-an').textContent)), 'menu has an Analytics toggle');
+// the pause card: a few big choices, and the switches one tap away
+const sw = (id) => page.evaluate((id) => { const e = document.getElementById(id); return e && e.getAttribute('role') === 'switch' ? e.getAttribute('aria-checked') : null; }, id);
+check(await page.evaluate(() => [...document.querySelectorAll('#overlay .modal button')].map((e) => e.id).join() === 'o-res,o-rst,o-nights,o-vil,o-log,o-set' && App.ui.paused), 'the pause card holds Resume, Restart, All nights, Village, Log and Settings');
+await click('#o-rst');
+check(await page.evaluate(() => document.getElementById('o-rst').textContent === 'Tap again to restart'), 'Restart asks once first');
+await sleep(3200);
+check(await page.evaluate(() => document.getElementById('o-rst').textContent === 'Restart'), 'Restart goes back to asking nothing after a few seconds');
+await click('#o-set'); await sleep(250); await shot(page, '10b-settings');
+check(await page.evaluate(() => [...document.querySelectorAll('.pf-row, #o-save')].every((e) => e.getBoundingClientRect().height >= 44)), 'every Settings row is at least 44 px high');
+check(await sw('o-an') === 'true', 'Settings has a Share play data switch');
 await click('#o-an');
-check(await page.evaluate(() => LCS.data.analyticsOff === true && /Analytics: off/.test(document.getElementById('o-an').textContent)), 'the Analytics toggle turns events off and persists it');
+check(await sw('o-an') === 'false' && await page.evaluate(() => LCS.data.analyticsOff === true), 'the Share play data switch turns events off and persists it');
 await click('#o-an');
 await click('#o-save'); await sleep(150);
 await shot(page, '21-save-code');
 check(await page.evaluate(() => /^LC1\./.test(document.getElementById('sc-out').value)), 'Save code screen shows an exportable code');
+const go = () => page.evaluate(() => { const b = document.getElementById('sc-go'); return { text: b.textContent, armed: b.classList.contains('armed'), msg: document.getElementById('sc-msg').textContent }; });
+await page.fill('#sc-in', 'LC1.not-a-code'); // a confirmed tap answers with an error instead of reloading the page
+await click('#sc-go'); await sleep(100); await click('#sc-go'); await sleep(100);
+let g = await go();
+check(g.armed && g.text === 'Tap again to replace this save' && /replace your progress/.test(g.msg), 'a double tap on Restore only arms it');
+for (let i = 0; i < 4; i++) { await sleep(150); await click('#sc-go'); }
+check((await go()).armed, 'mashing Restore never confirms');
+await sleep(600); await click('#sc-go'); await sleep(100);
+g = await go();
+check(!g.armed && g.text === 'Restore' && g.msg !== '' && !/replace your progress/.test(g.msg), 'one calm second tap on Restore goes through');
+await click('#sc-go'); await sleep(3200);
+g = await go();
+check(!g.armed && g.text === 'Restore' && g.msg === '', 'an unconfirmed Restore disarms after 3 s');
+await click('#sc-back'); await sleep(250);
+check(await page.evaluate(() => !!document.getElementById('o-save') && App.ui.paused), 'the save code screen goes back to Settings');
+await click('#o-sback'); await sleep(350);
+check(await page.evaluate(() => !!document.getElementById('o-res') && App.ui.paused), 'the back arrow returns to the pause card, still paused');
+await page.mouse.click(8, H / 2); await sleep(150);
+check(await page.evaluate(() => !App.ui.overlayOpen && !App.ui.paused), 'a tap outside the pause card resumes');
+
+// ---- a double tap on Restart, the way out of the tower pick, Settings from the map, Escape
+{
+  // the real startRun here: the pick must stay up
+  const real = () => page.evaluate(() => { window.__wr = LCUI.startRun; LCUI.startRun = window.__sr; });
+  const has = (sel) => page.evaluate((q) => !!document.querySelector(q), sel);
+  await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3, 3: 3, 4: 3, 5: 3, 6: 3, 7: 3 }; LCS.data.loadout = null; });
+  await real();
+  await page.evaluate(() => { LCUI.startRun('night', 3); LCUI.showMenu(); window.__g = App.G; });
+  await sleep(350); await click('#o-rst'); await sleep(150); await click('#o-rst'); await sleep(550); // the ignored tap starts the 450 ms again
+  check(await page.evaluate(() => App.G === window.__g && document.getElementById('o-rst').classList.contains('armed')), 'a double tap on Restart does not restart the run');
+  await click('#o-rst'); await sleep(500);
+  check(await page.evaluate(() => App.G !== window.__g && !App.ui.overlayOpen), 'a later second tap does');
+
+  await page.evaluate(() => { LCUI.startRun('night', 8, { loadout: ['harpoon', 'mortar', 'net', 'bell', 'lamppost', 'kelp'] }); App.G.wave = 2; LCUI.showMenu(); window.__g = App.G; });
+  await sleep(350); await click('#o-rst'); await sleep(600); await click('#o-rst'); await sleep(600);
+  check(await has('#lo-go') && await has('#lo-back'), 'Restart on a later night opens the tower pick, with a back arrow');
+  await click('#lo-back'); await sleep(600);
+  check(await page.evaluate(() => App.G === window.__g && App.G.wave === 2 && App.ui.paused && !!document.getElementById('o-res') && document.getElementById('o-rst').textContent === 'Restart'), 'back from the pick is the pause card, the old run intact and paused');
+  await page.evaluate(() => LCUI.showNights()); await click('#ns-play'); await sleep(600);
+  await click('#lo-back'); await sleep(600);
+  check(await has('#overlay .ns #ns-play') && !await has('#lo-go') && await page.evaluate(() => App.G === window.__g), 'back from a pick opened on the map is the map');
+  await page.evaluate(() => { const G = App.G; G.enemies.length = 0; G.lives = 0; G.phase = 'defeat'; LCUI.showResults(); });
+  await sleep(400); await click('#o-again'); await sleep(600); await click('#lo-back'); await sleep(600);
+  check(await has('.modal.res #o-again'), 'back from the pick after Try again is the results card');
+  await page.evaluate(() => LCUI.startRun('night', 8, { sailed: true })); await click('#lo-back'); await sleep(600);
+  check(await has('#overlay .ns #ns-play'), 'back from a pick that followed the map scene is the map with its Play card');
+
+  check(await page.evaluate(() => { const r = document.getElementById('ns-set').getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return [[0, -19], [0, 19], [-19, 0], [19, 0]].every(([a, b]) => document.elementFromPoint(x + a, y + b).closest('#ns-set')); }), 'the map has a Settings gear with a tap area of 40 px');
+  await click('#ns-set'); await sleep(250);
+  check(await has('#sheet .modal.prefs #o-snd') && await has('#overlay .ns'), 'it opens Settings over the map');
+  await click('#o-save'); await sleep(150); await click('#sc-back'); await sleep(150);
+  check(await has('#sheet #o-save'), 'the save code screen goes back to Settings there too');
+  await click('#o-sback'); await sleep(200);
+  check(!await has('.sheet') && await has('#overlay .ns #ns-play'), 'its back arrow closes it to the map');
+  await click('#ns-set'); await sleep(350); await page.mouse.click(8, H / 2); await sleep(200);
+  check(!await has('.sheet') && await has('#overlay .ns'), 'a tap outside closes it to the map');
+  await click('#ns-set'); await sleep(150); await page.keyboard.press('Escape'); await sleep(200);
+  check(!await has('.sheet') && await has('#overlay .ns'), 'Escape closes it to the map');
+  await page.evaluate(() => LCUI.startRun('night', 3)); await page.keyboard.press('Escape'); await sleep(100);
+  check(await page.evaluate(() => App.ui.paused && !!document.getElementById('o-res')), 'Escape pauses a battle');
+  await click('#o-set'); await sleep(150); await page.keyboard.press('Escape'); await sleep(100);
+  check(await has('#o-res'), 'Escape on Settings goes back to the pause card');
+  await page.keyboard.press('Escape'); await sleep(200);
+  check(await page.evaluate(() => !App.ui.paused && !App.ui.overlayOpen), 'Escape on the pause card resumes');
+  await page.evaluate(() => { LCUI.startRun = window.__wr; LCUI.showMenu(); });
+}
 await page.evaluate(() => { LCS.data.pearls = 5; });
 const rt = await page.evaluate(() => { const c = LCS.exportCode(); LCS.data.pearls = 999; return [LCS.importCode(c).ok, LCS.data.pearls]; });
 check(rt[0] && rt[1] === 5, 'export then import restores the saved values');
@@ -309,7 +384,7 @@ check(await page.evaluate(() => LCA.hapticsOn === false), 'haptics are off by de
 await page.mouse.click(5, 5); await page.evaluate(() => LCA.unlock()); await sleep(900);
 const ms = await page.evaluate(() => LCA.musicState());
 check(ms.timer && ms.ctx === 'running' && ms.step > 0, 'music loop runs after the first tap (' + JSON.stringify(ms) + ')');
-await page.evaluate(() => { LCUI.showMenu(); }); await click('#o-mus'); await sleep(100);
+await page.evaluate(() => { LCUI.showMenu(); }); await click('#o-set'); await sleep(250); await click('#o-mus'); await sleep(100);
 check(await page.evaluate(() => LCS.data.musicOff === true && !LCA.musicState().timer), 'Music toggle stops the loop and is saved');
 await click('#o-mus');
 check(await page.evaluate(() => LCA.musicState().timer), 'Music toggle starts it again, sound effects stay separate');
@@ -896,6 +971,68 @@ await page.evaluate(() => { LCUI.startRun('night', 1); });
 
 // Night 28 replayed and lost while the homecoming still waits on the map: the normal "Try again", no "See the coast"
 check(await page.evaluate(() => { const w = {}; for (let i = 1; i <= 28; i++) w[i] = 3; LCS.data.campaign.won = w; LCS.data.pendingScene = 28; LCUI.startRun('night', 28); const G = App.G; G.phase = 'defeat'; G.lives = 0; LCUI.showResults(); const lost = !document.getElementById('o-see') && /Try again/.test(document.getElementById('o-again').textContent) && !!document.getElementById('o-nights'); delete LCS.data.pendingScene; return lost; }), 'a lost replay of Night 28 offers Try again, not See the coast');
+
+// ---- the opening, and the veil between places
+{
+  const url = 'file://' + path.join(root, 'dist/lantern-coast.html');
+  const save = JSON.stringify({ v: 2, tutorialDone: true, runs: 3, analyticsOff: true, campaign: { won: { 1: 3, 2: 3, 3: 3 }, log: { enemies: {}, towers: {} }, v: 1 } });
+  // with no scripts at all, the first paint is the opening with its title
+  const bare = await browser.newContext({ viewport: { width: W, height: H }, javaScriptEnabled: false });
+  const q = await bare.newPage(); await q.goto(url);
+  check(await q.locator('#boot .bt-fg[aria-label^="Lantern Coast"]').isVisible() && !await q.locator('#boot-slow').isVisible(), 'the opening shows the title with no script, and no "taking longer" line yet');
+  await bare.close();
+  const c = await browser.newContext({ viewport: { width: W, height: H }, hasTouch: W < 1000, isMobile: W < 1000 });
+  await c.addInitScript((s) => { if (!localStorage.getItem('lantern-coast-v1')) localStorage.setItem('lantern-coast-v1', s); }, save);
+  const p = await c.newPage(), errs = []; p.on('pageerror', (e) => errs.push(e.message));
+  await p.goto(url);
+  await p.waitForFunction(() => !document.getElementById('boot'), null, { timeout: 15000 });
+  check(await p.evaluate(() => LCBoot.goneAt >= LCBoot.readyAt && LCBoot.goneAt >= 850 && !!document.querySelector('#overlay .ns')), 'the opening stays until the map is up (and about 900 ms), then leaves');
+  // a double tap on a button that changes place: one change only, and the veil goes
+  await p.evaluate(() => { window.__n = 0; const o = LCUI.showLog; LCUI.showLog = function (b) { window.__n++; return o.call(LCUI, b); }; });
+  const b = await p.locator('#ns-log').boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2;
+  await p.mouse.click(x, y); await sleep(40); await p.mouse.click(x, y);
+  await p.waitForFunction(() => !document.querySelector('.vl'), null, { timeout: 4000 }).catch(() => {});
+  check(await p.evaluate(() => window.__n === 1 && !!document.querySelector('#overlay .log') && !document.querySelector('.vl')), 'a double tap changes the screen once, and the veil lifts');
+  await p.evaluate(() => { window.__starts = 0; const o = LCUI.startRun; LCUI.startRun = function () { window.__starts++; return o.apply(LCUI, arguments); }; document.getElementById('lg-back').click(); });
+  check(await p.evaluate(() => !!document.querySelector('#overlay .ns') && !document.querySelector('.vl')), 'a button clicked by a script changes the screen at once, with no veil');
+  const d = await p.locator('#m-daily').boundingBox();
+  await p.mouse.click(d.x + d.width / 2, d.y + d.height / 2); await sleep(40); await p.mouse.click(d.x + d.width / 2, d.y + d.height / 2);
+  await sleep(700);
+  check(await p.evaluate(() => window.__starts === 1 && !document.querySelector('.vl')), 'a double tap on a mode button starts it once');
+  check(errs.length === 0, 'no page errors through the opening and the veil' + (errs.length ? ': ' + errs.join(' | ') : ''));
+  // even a screen that throws can't leave the veil up (its error is expected here)
+  await p.evaluate(() => { LCUI.go({ isTrusted: true }, () => { throw new Error('screen failed'); }); });
+  await sleep(800);
+  check(await p.evaluate(() => !document.querySelector('.vl')), 'the veil lifts when the new screen throws');
+  await c.close();
+}
+
+// a small phone: the Settings sheet's back arrow reaches over the Night 1 lantern
+{
+  const c = await browser.newContext({ viewport: { width: 667, height: 375 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
+  await c.addInitScript(() => localStorage.setItem('lantern-coast-v1', JSON.stringify({ v: 2, tutorialDone: true, runs: 3, analyticsOff: true, campaign: { won: { 1: 3, 2: 3, 3: 3 }, log: { enemies: {}, towers: {} }, v: 1 } })));
+  const p = await c.newPage();
+  p.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+  await p.goto('file://' + path.join(root, 'dist/lantern-coast.html'));
+  await p.waitForFunction(() => window.App && window.App.G, null, { timeout: 15000 });
+  await p.evaluate(() => LCUI.showNights()); await sleep(700);
+  const at = (sel) => p.evaluate((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, sel);
+  const tap = async (xy) => { await p.touchscreen.tap(xy[0], xy[1]); };
+  const state = () => p.evaluate(() => ({ sel: (document.querySelector('.nc.sel') || { getAttribute: () => null }).getAttribute('data-n'), map: !!document.querySelector('#overlay .ns'), sheet: !!document.getElementById('sheet') }));
+  const gear = await at('#ns-set');
+  await tap(gear); await sleep(400);
+  const arrow = await at('#o-sback'), back = [arrow[0] - 3, arrow[1] + 12], before = await state();
+  const under = await p.evaluate(([x, y]) => document.elementsFromPoint(x, y).some((e) => e.matches('.nc[data-n="1"]')), back);
+  check(under, 'at 667x375 the lower part of the Settings back arrow is over the Night 1 lantern');
+  await tap(back); await sleep(100); await tap(back); await sleep(100); await tap(back); await sleep(250);
+  let s = await state();
+  check(s.map && !s.sheet && s.sel === before.sel && s.sel !== '1', 'a double tap on that arrow leaves the lantern alone (' + JSON.stringify(s) + ')');
+  await tap(back); await sleep(150);
+  check((await state()).sel === '1', 'a moment later the lantern answers again');
+  await tap(gear); await sleep(400); await tap(back); await sleep(50); await tap(gear); await sleep(200);
+  check((await state()).sheet, 'the gear answers a quick second tap');
+  await c.close();
+}
 
 // a large window: the game opens and the night map draws, without freezing (it once did, in the boats' path search)
 const bigErrors = [];
