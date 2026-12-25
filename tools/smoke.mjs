@@ -495,6 +495,8 @@ check(cap.reason === 'cap' || cap.reason === 'occupied' || cap.n <= 2, 'at most 
 await page.evaluate(() => { LCUI.startRun('night', 10, { quiet: true }); LCUI.closeOverlay(); const G = App.G; G.shells = 500; App.ui.placing = 'harpoon'; LCUI.tryPlace(11, 5); G.wave = 2; G.phase = 'wave'; G.queue = []; G.enemies = []; });
 await sleep(700);
 check(await page.evaluate(() => document.getElementById('bubble').classList.contains('show') ? document.querySelectorAll('#overlay .brb').length === 0 : true), 'the Flotsam card waits while a tip bubble is open');
+// (2026-12-25) the cards now also wait for the tide to finish sweeping in, and the tip follows the sweep
+await page.waitForFunction(() => !LCR.sweeping(), null, { timeout: 8000 }); await sleep(600);
 await page.evaluate(() => LCUI.hideBubble()); await sleep(1000);
 check(await page.evaluate(() => !!App.G.offer && document.querySelectorAll('#overlay .brb').length === 3), 'a tide turn washes up three Flotsam cards');
 const f0 = await page.evaluate(() => ({ s: App.G.shells, cd: App.G.countdown, n: App.G.wave }));
@@ -574,7 +576,7 @@ check(errors.length === 0, 'no console/page errors' + (errors.length ? ': ' + er
   await page.mouse.click(tx, ty); await sleep(150);
   check(await page.evaluate((c) => App.G.ab.charges === c - 1 && !App.ui.selected, ch1), 'tapping a doused tower mid-wave casts a Flash over it instead of opening its panel');
 }
-// ---- Night 4 teaches the tide and Haul only
+// ---- Night 4 (High Water): towers and tide together, Haul arrives; no Snuffers or Storm Bell yet
 {
   const r = await page.evaluate(() => {
     LCS.data.campaign.won = { 1: 3, 2: 3, 3: 3 }; LCUI.startRun('night', 4); const G = App.G;

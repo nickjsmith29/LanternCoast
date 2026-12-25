@@ -435,6 +435,21 @@ Owner: judge transitions as strictly as screens. The page opened white, then nav
 - The night's name plate fades with the veil when the tower pick follows.
 - The opening line is "A cozy tower defense by lantern light." (outlines), the slow line comes at 14 s, and Night 1's story line lasts 2.4 s.
 
+## Nights 1 to 4, the free part (2026-12-25)
+
+A stranger decides on these four nights whether to pay, so each one now has something to remember.
+
+- **Night 1** (tides LLLHH): three waves on dry sand, then the tide comes in for the first time. It leaves 60 shells, lights three good spots by the new route and gives one tip. The turn is not announced beforehand on this night. A small leak shows only the ring where it slipped by, not the red screen.
+- **Night 2** (LLLHLL): high water for one light wave. The first flooded wave was killing the browser newcomer, so it is small and the final wave stays the big one. A netted Puff loses its fluff, so Harpoons hit it for full damage.
+- **Night 3** (LLLHHH): Crawlers come in packs. A Mortar blast splits armor for good. The first Flotsam (three cards, keep one) comes at the tide turn, with easy gifts only.
+- **Night 4** is now "High Water": towers and tide together, and Haul starts here (it is off on Nights 1 to 3). On the last wave the Old Fog drifts past, high and faint at the back of the sea, behind the lane. It can't be hit. After the first win a short beat (tap to go on) points at Night 5.
+- **The tide turn** is about 2.5 s: the waterline sweeps the sand with foam, towers bob and get wet, the new route lights up, and a swell plays. Ebb is quicker. Any tap hurries it. Reduced motion keeps the fade.
+- **Flotsam cards** wait for the sweep and for a tip to be read, in the frame loop, so another panel only puts them off. Asking for the next wave shows them at once.
+- **The dark board** came from the defeat tint staying on after Second Tide. It is removed on rewind, and the flooded lane has some moonlight.
+- **Balance.** Night HP: N2 0.95, N3 0.98, N4 1.16. Harpoon-vs-netted-Puff and Mortar armor-splitting apply on every night, which made some later nights easier for newcomers, so HP on N5 0.72, N20 0.64, N22 1.23 and N28 0.765 takes that back (120-run lab, within about 5 points). Storm Tide on Nights 1 to 4 has the new tides too.
+- **Tests.** The smoke check for Flotsam now waits for the sweep to finish. The browser player taps through the story beat. The lab bots are unchanged.
+- **Not met.** A skilled player still gets three stars every time on Nights 2 and 3, and finishes them in under 4 minutes.
+
 ## Uncharted Coast, first playable (2026-12-25)
 
 - A replay mode meant to replace Daily and Weekly Tide later; both stay for now. No server: a run is a seed, shared as a six-character code.

@@ -38,7 +38,7 @@ fs.mkdirSync(OUT, { recursive: true });
 
 const log = { meta: { w: W, h: H, speed: SPEED, persona: PERSONA, night: NIGHT, maxWaves: MAX_WAVES, started: new Date().toISOString() }, timeline: [], waves: [], uiTexts: [], consoleErrors: [], pageErrors: [], ignoredConsole: 0, fps: { samples: [], avg: null }, failedInputs: [], screenshots: [], tti: {}, outcome: null };
 let last = { wave: 0, phase: '-', lives: null, shells: null };
-const addEv = (action, text) => { log.timeline.push({ t_real: now(), wave: last.wave, phase: last.phase, lives: last.lives, shells: last.shells, action, text: text === undefined ? '' : String(text) }); };
+const addEv = (action, text) => { if (process.env.BP_TRACE) console.log(now(), last.wave, last.phase, action, String(text).slice(0,120)); log.timeline.push({ t_real: now(), wave: last.wave, phase: last.phase, lives: last.lives, shells: last.shells, action, text: text === undefined ? '' : String(text) }); };
 const failInput = (what, reason) => { log.failedInputs.push({ t_real: now(), wave: last.wave, phase: last.phase, input: what, reason }); addEv('FAILED_INPUT', what + ' -> ' + reason); };
 
 let browser, ctx, page;
@@ -386,7 +386,7 @@ async function startWave(s) {
   let t = Date.now();
   while (Date.now() - t < 3000) { const x = await readState(); if (x.phase !== 'prep') break; await sleep(100); }
   const x = await readState();
-  if (x.phase !== 'wave') { failInput('tap start wave', 'phase still ' + x.phase + ' after 3s'); return false; }
+  if (x.phase !== 'wave') { failInput('tap start wave', 'phase still ' + x.phase + ' after 3s'); if (process.env.BP_TRACE) { console.log(await page.evaluate(() => JSON.stringify({ offer: !!App.G.offer, ov: App.ui.overlayOpen, sweep: LCR.sweeping(), bub: document.getElementById('bubble').className, ring: !!App.ui.ring, sel: !!App.ui.selected, top: (function(){var r=document.getElementById('b-next').getBoundingClientRect(); var e=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2); return e&&(e.id||e.className||e.tagName)})(), ovh: document.getElementById('overlay').innerText.slice(0,100), hold: App.G.turnHold }))); await page.screenshot({ path: '/tmp/stuck.png' }); } return false; }
   if (x.speed !== SPEED) {
     if (await clickSel('#b-fast')) { await sleep(200); const y = await readState(); addEv('tap', 'speed button -> ' + y.speed + 'x'); if (y.speed !== SPEED) failInput('tap speed', 'speed is ' + y.speed); }
   }
@@ -403,6 +403,8 @@ async function villageTour(back) {
 async function endSequence(s) {
   // wait for end overlay
   for (let i = 0; i < 40; i++) { const o = await page.evaluate(() => document.getElementById('overlay').classList.contains('show')); if (o) break; await sleep(250); }
+  // Night 4's first win shows a short story beat before the results: read it, then tap on
+  if (await page.evaluate(() => !!document.getElementById('bt-on')).catch(() => false)) { await sleep(2600); await shot('story-beat', 'Story beat before the results'); await clickSel('#bt-on'); await sleep(900); }
   const txt = await page.evaluate(() => document.getElementById('overlay').innerText).catch(() => '');
   const hasRw = await page.evaluate(() => !!document.getElementById('o-rw')).catch(() => false);
   if (hasRw && !rewound) {

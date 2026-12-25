@@ -943,6 +943,7 @@
   // ---------- what the card says ----------
   var NUM = ['', 'once', 'twice', 'three times', 'four times', 'five times', 'six times', 'seven times'];
   function tideLine(N) {
+    if (N.n === 1 && !Camp.won(1)) return ''; // the first flood is a surprise
     var turns = 0, i;
     if (!N.tides) return N.n === 12 ? 'The tide turns four times.' : '';
     for (i = 1; i < N.tides.length; i++) if (N.tides.charAt(i) !== N.tides.charAt(i - 1)) turns++;
@@ -1230,7 +1231,7 @@
     });
     Camp.logFog().forEach(function (t) {
       var def = LC.ENEMY_DEFS[t], ok = Camp.enemy(t);
-      all.push({ kind: 'enemy', id: t, art: 'enemy-' + t, ok: ok, name: def.name, desc: def.desc, tip: def.tip, note: Story.NOTES[t], hint: t === 'oldfog' ? 'You\'ll meet it on Night 12.' : 'You haven\'t met this one yet.' });
+      all.push({ kind: 'enemy', id: t, art: 'enemy-' + t, ok: ok, name: def.name, desc: def.desc, tip: def.tip, note: Story.NOTES[t], hint: t === 'oldfog' ? (LCS.data.seen.oldfogPass ? 'You\'ve seen it far out at sea. You\'ll meet it on Night 12.' : 'You\'ll meet it on Night 12.') : 'You haven\'t met this one yet.' });
     });
     function sketch(e) { return ic(e.art, e.ok ? '' : 'sil') + (e.ok ? '' : '<b>?</b>'); }
     function pinned(cls, html) { return '<div class="' + cls + '"><i class="pin"></i>' + html + '</div>'; }
