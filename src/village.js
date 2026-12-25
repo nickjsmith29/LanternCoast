@@ -221,7 +221,7 @@
     if (id === 'light') {
       var n = treeCount(), all = LC.KEEPER_TREE.length;
       return '<div class="vc-art">' + ic('tower-lighthouse') + '</div><div class="vc-main"><div class="vc-h"><b>Your lighthouse</b></div><p>' +
-        (n === all ? 'You own every upgrade, and your light has never been stronger.' : 'Upgrades bought here make the light you steer stronger. ' + (n ? 'You own\u00a0' + n + '\u00a0of\u00a0' + all + '.' : 'You don\'t own any yet.')) +
+        (n === all ? 'You own every upgrade, and your light has never been stronger.' : 'Upgrades you buy here make your Lantern Burst and Storm Bell stronger. ' + (n ? 'You own\u00a0' + n + '\u00a0of\u00a0' + all + '.' : 'You don\'t own any yet.')) +
         '</p></div><div class="vc-side"><button class="vc-gold" id="vg-see">See the upgrades</button></div>';
     }
     var u = LC.UPGRADES[id], own = !!d.upgrades[id], v = villagerOf(id), pk = d.perks[id] === 'b' ? 'b' : 'a';
@@ -240,7 +240,7 @@
   }
   function panelHtml() {
     var d = LCS.data;
-    return '<div class="vp-h"><span class="vp-lamp">' + ic('tower-lighthouse') + '<i></i></span><div class="vp-t"><b>Your lighthouse</b><small id="vp-msg">' + (cur.msg || 'These make the light you steer stronger.') + '</small></div>' +
+    return '<div class="vp-h"><span class="vp-lamp">' + ic('tower-lighthouse') + '<i></i></span><div class="vp-t"><b>Your lighthouse</b><small id="vp-msg">' + (cur.msg || 'These make your Lantern Burst and Storm Bell stronger.') + '</small></div>' +
       '<button class="vp-reset" id="o-respec">Reset and get your pearls back</button><button class="vp-x" id="vg-close" aria-label="Close">&times;</button></div><div class="vp-grid">' +
       LC.KEEPER_TREE.map(function (n) {
         var own = !!d.tree[n.id], poor = !own && d.pearls < n.cost;
