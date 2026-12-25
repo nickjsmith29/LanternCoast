@@ -576,7 +576,7 @@ check(errors.length === 0, 'no console/page errors' + (errors.length ? ': ' + er
   await page.mouse.click(tx, ty); await sleep(150);
   check(await page.evaluate((c) => App.G.ab.charges === c - 1 && !App.ui.selected, ch1), 'tapping a doused tower mid-wave casts a Flash over it instead of opening its panel');
 }
-// ---- Night 4 teaches the tide and Haul only
+// ---- Night 4 (High Water): towers and tide together, Haul arrives; no Snuffers or Storm Bell yet
 {
   const r = await page.evaluate(() => {
     LCS.data.campaign.won = { 1: 3, 2: 3, 3: 3 }; LCUI.startRun('night', 4); const G = App.G;
