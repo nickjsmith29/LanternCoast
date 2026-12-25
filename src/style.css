@@ -479,7 +479,7 @@ html,body{width:100%}
 .modal.mn .mn-main .btn{flex:1 1 0;min-width:0;min-height:64px;margin:0;padding:6px 8px;font-size:19px;text-wrap:balance}
 .modal.mn .mn-main #o-res{flex-grow:2.1;margin-right:8px;font-size:24px}
 .modal.mn .mn-main #o-nights{font-size:17px}
-.modal.mn .mn-main #o-rst.armed{font-size:15px;color:var(--cream);background:radial-gradient(ellipse at 50% 0%,#e8673a,#a52f1c 90%);box-shadow:0 4px 0 #0A1226,inset 0 0 0 1.5px var(--brass),inset 0 2px 0 rgba(255,231,163,.35),0 0 14px rgba(232,103,58,.45);text-shadow:0 1px 2px rgba(0,0,0,.5)}
+.modal.mn .mn-main #o-rst.armed,.modal.sc #sc-go.armed{font-size:15px;color:var(--cream);background:radial-gradient(ellipse at 50% 0%,#e8673a,#a52f1c 90%);box-shadow:0 4px 0 #0A1226,inset 0 0 0 1.5px var(--brass),inset 0 2px 0 rgba(255,231,163,.35),0 0 14px rgba(232,103,58,.45);text-shadow:0 1px 2px rgba(0,0,0,.5)}
 .mn-more{display:flex;justify-content:center;gap:36px}
 .mn-disc{display:flex;flex-direction:column;align-items:center;gap:5px;width:101px;padding:0;background:none;border:0;font:800 12.5px/1.2 Nunito,sans-serif;color:var(--cream)}
 .mn-disc i,.pf-back i{display:flex;align-items:center;justify-content:center;border-radius:50%;border:2px solid var(--brass);background:var(--enamel);box-shadow:var(--lift)}

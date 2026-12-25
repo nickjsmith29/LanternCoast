@@ -842,13 +842,36 @@
   };
   // overlay buttons that lead to another place (the pause menu's buttons are matched here too); Restart only on the tap that restarts
   var PLACES = /^#(lo-back|o-nights|o-vil|o-log|o-again|o-storm|o-see|lg-back|ns-vil|ns-log|ns-back|rv-go|rv-nights|rv-daily|rv-storm)$/;
-  var ARM_DEAF = 450; // ms after "Tap again to restart" appears in which a tap on it is taken for the end of a double tap
+  // ---------- buttons that ask once more (Restart, Restore) ----------
+  var ARM_DEAF = 450, ARM_FOR = 3000; // ms: a tap this soon after the last is the end of a double tap; the question is withdrawn after this
+  function calm(el) {
+    if (!el.classList.contains('armed')) return;
+    clearTimeout(el.armT); el.classList.remove('armed'); el.textContent = el.idle; if (el.onCalm) el.onCalm();
+  }
+  function wait(el) { el.armedAt = performance.now(); clearTimeout(el.armT); el.armT = setTimeout(function () { calm(el); }, ARM_FOR); }
+  // true: this tap confirms. false: it has armed the button, which now reads `ask` in red-orange.
+  function confirmTap(el, ask, onCalm) {
+    if (el.classList.contains('armed')) { calm(el); return true; }
+    el.idle = el.textContent; el.textContent = ask; el.classList.add('armed'); el.onCalm = onCalm; wait(el);
+    return false;
+  }
+  UI.confirmTap = confirmTap; UI.calm = calm;
+  // ---------- a tap that has just closed something: for `ms`, another on the same spot isn't meant for what was underneath ----------
+  var HUSH_R = 40, hushed = null;
+  function hushSpot(ev, ms, hit) { // a click from the keyboard or a script has no spot
+    if (ev && (ev.clientX || ev.clientY)) hushed = { x: ev.clientX, y: ev.clientY, until: performance.now() + ms, hit: hit };
+  }
+  document.addEventListener('click', function (ev) {
+    if (hushed && performance.now() < hushed.until && Math.hypot(ev.clientX - hushed.x, ev.clientY - hushed.y) <= HUSH_R && hushed.hit(ev.target)) ev.stopPropagation();
+  }, true);
+  function onMap(t) { return !!t.closest('.ns') && !t.closest('.ns-gear'); } // the gear stays quick to tap again
+  function besidePause(t) { return t === $('overlay') && !!t.querySelector('.modal.mn'); }
   function on(sel, fn) {
     var el = $('overlay').querySelector(sel);
     if (el) el.addEventListener('click', function (ev) {
       ev.stopPropagation();
-      var sure = sel === '#o-rst' && el.classList.contains('armed');
-      if (sure && performance.now() - el.armedAt < ARM_DEAF) return;
+      var armed = el.classList.contains('armed'), sure = armed && sel === '#o-rst';
+      if (armed && performance.now() - el.armedAt < ARM_DEAF) { wait(el); return; } // each one starts the wait again: mashing never confirms
       LCA.play('tap');
       if (PLACES.test(sel) || sure) UI.go(ev, function () { fn(ev); }); else fn(ev);
     });
@@ -1133,12 +1156,13 @@
     s.addEventListener('pointerdown', function (e) { from = e.target; });
     s.addEventListener('click', function (e) {
       if (e.target !== s || from !== s || !s.querySelector('.modal.prefs') || performance.now() - sheetAt < 300) return;
-      LCA.play('tap'); closeSheet();
+      LCA.play('tap'); closeSheet(e);
     });
     showSettings();
   }
-  function closeSheet() {
+  function closeSheet(ev) {
     var s = $('sheet'); if (!s) return;
+    hushSpot(ev, 350, onMap);
     s.id = ''; s.classList.add('leaving');
     setTimeout(function () { s.remove(); }, LEAVE);
     if (sheetSize !== root.innerWidth + 'x' + root.innerHeight) root.dispatchEvent(new Event('resize'));
@@ -1164,18 +1188,14 @@
       '<div class="mn-main"><button class="btn" id="o-res">Resume</button><button class="btn alt" id="o-rst">Restart</button><button class="btn alt" id="o-nights">All nights</button></div>' +
       '<div class="mn-more">' + disc('o-vil', ic('decor-house'), 'Village') + disc('o-log', ic('ui-book'), 'Keeper\'s Log') + disc('o-set', GEAR, 'Settings') + '</div></div>');
     menuAt = performance.now(); bindOutside();
-    var armed = 0, rst = $('o-rst');
-    function calm() { armed = 0; rst.textContent = 'Restart'; rst.classList.remove('armed'); }
     on('#o-res', resume);
     on('#o-rst', function () {
-      if (armed) { clearTimeout(armed); calm(); UI.startRun(App.mode, App.night); return; } // calm first: Back from the tower pick returns here
-      rst.textContent = 'Tap again to restart'; rst.classList.add('armed'); rst.armedAt = performance.now();
-      armed = setTimeout(calm, 3000);
+      if (confirmTap($('o-rst'), 'Tap again to restart')) UI.startRun(App.mode, App.night); // calm again first: Back from the tower pick returns here
     });
-    on('#o-nights', function () { clearTimeout(armed); UI.showNights(showMenu); });
-    on('#o-vil', function () { clearTimeout(armed); UI.showVillage(showMenu); });
-    on('#o-log', function () { clearTimeout(armed); UI.showLog(showMenu); });
-    on('#o-set', function () { clearTimeout(armed); showSettings(); });
+    on('#o-nights', function () { UI.showNights(showMenu); });
+    on('#o-vil', function () { UI.showVillage(showMenu); });
+    on('#o-log', function () { UI.showLog(showMenu); });
+    on('#o-set', function () { showSettings(); });
   }
   function showSettings() {
     var d = LCS.data, list = [];
@@ -1194,7 +1214,7 @@
       list.map(function (s) { return '<button class="pf-row" id="' + s.id + '" role="switch" aria-checked="' + s.get() + '"><span>' + s.label + '</span><i></i></button>'; }).join('') +
       '<button class="btn alt' + (list.length % 2 ? '' : ' wide') + '" id="o-save">Back up your progress</button></div></div>');
     list.forEach(function (s) { on('#' + s.id, function () { s.flip(); $(s.id).setAttribute('aria-checked', String(s.get())); }); });
-    on('#o-sback', function () { if ($('sheet')) closeSheet(); else pauseCard(true); });
+    on('#o-sback', function (ev) { if ($('sheet')) closeSheet(ev); else pauseCard(true); });
     on('#o-save', function () { UI.showSaveCode(showSettings); });
   }
   UI.showMenu = showMenu; UI.GEAR = GEAR;
@@ -1372,7 +1392,7 @@ html += '<div class="brs" id="lo">';
         paint();
       });
     });
-    on('#lo-back', function () { back(); });
+    on('#lo-back', function (ev) { back(); hushSpot(ev, 700, besidePause); });
     on('#lo-go', function (ev) { if (pick.length !== LOADOUT) return; UI.go(ev, function () { d.loadout = pick.slice(); LCS.save(); UI.closeOverlay(); go(pick.slice()); }); });
     paint();
   };

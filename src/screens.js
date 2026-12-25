@@ -1205,13 +1205,12 @@
       try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(out.value).then(function () { say('Copied.'); }, function () { say('Select the text above and copy it.'); }); ok = true; } } catch (e) { ok = false; }
       if (!ok) say('Select the text above and copy it.');
     });
-    var armed = false;
     UI.on('#sc-go', function () {
-      var v = $('sc-in').value;
-      if (!v.trim()) { say('Paste a save code first.', true); return; }
-      if (!armed) { armed = true; $('sc-go').textContent = 'Tap again to replace this save'; say('This will replace your progress on this device.'); return; }
+      var v = $('sc-in').value, b = $('sc-go');
+      if (!v.trim()) { UI.calm(b); say('Paste a save code first.', true); return; }
+      if (!UI.confirmTap(b, 'Tap again to replace this save', function () { say(''); })) { say('This will replace your progress on this device.'); return; }
       var res = LCS.importCode(v);
-      if (!res.ok) { armed = false; $('sc-go').textContent = 'Restore'; say(res.error, true); return; }
+      if (!res.ok) { say(res.error, true); return; }
       say('Got it. Loading your save...');
       setTimeout(function () { try { root.location.reload(); } catch (e) { UI.boot(); } }, 500);
     });

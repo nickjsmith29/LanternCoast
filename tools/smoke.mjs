@@ -276,6 +276,19 @@ await click('#o-an');
 await click('#o-save'); await sleep(150);
 await shot(page, '21-save-code');
 check(await page.evaluate(() => /^LC1\./.test(document.getElementById('sc-out').value)), 'Save code screen shows an exportable code');
+const go = () => page.evaluate(() => { const b = document.getElementById('sc-go'); return { text: b.textContent, armed: b.classList.contains('armed'), msg: document.getElementById('sc-msg').textContent }; });
+await page.fill('#sc-in', 'LC1.not-a-code'); // a confirmed tap answers with an error instead of reloading the page
+await click('#sc-go'); await sleep(100); await click('#sc-go'); await sleep(100);
+let g = await go();
+check(g.armed && g.text === 'Tap again to replace this save' && /replace your progress/.test(g.msg), 'a double tap on Restore only arms it');
+for (let i = 0; i < 4; i++) { await sleep(150); await click('#sc-go'); }
+check((await go()).armed, 'mashing Restore never confirms');
+await sleep(600); await click('#sc-go'); await sleep(100);
+g = await go();
+check(!g.armed && g.text === 'Restore' && g.msg !== '' && !/replace your progress/.test(g.msg), 'one calm second tap on Restore goes through');
+await click('#sc-go'); await sleep(3200);
+g = await go();
+check(!g.armed && g.text === 'Restore' && g.msg === '', 'an unconfirmed Restore disarms after 3 s');
 await click('#sc-back'); await sleep(250);
 check(await page.evaluate(() => !!document.getElementById('o-save') && App.ui.paused), 'the save code screen goes back to Settings');
 await click('#o-sback'); await sleep(350);
@@ -291,7 +304,7 @@ check(await page.evaluate(() => !App.ui.overlayOpen && !App.ui.paused), 'a tap o
   await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3, 3: 3, 4: 3, 5: 3, 6: 3, 7: 3 }; LCS.data.loadout = null; });
   await real();
   await page.evaluate(() => { LCUI.startRun('night', 3); LCUI.showMenu(); window.__g = App.G; });
-  await sleep(350); await click('#o-rst'); await sleep(150); await click('#o-rst'); await sleep(350);
+  await sleep(350); await click('#o-rst'); await sleep(150); await click('#o-rst'); await sleep(550); // the ignored tap starts the 450 ms again
   check(await page.evaluate(() => App.G === window.__g && document.getElementById('o-rst').classList.contains('armed')), 'a double tap on Restart does not restart the run');
   await click('#o-rst'); await sleep(500);
   check(await page.evaluate(() => App.G !== window.__g && !App.ui.overlayOpen), 'a later second tap does');
@@ -991,6 +1004,33 @@ check(await page.evaluate(() => { const w = {}; for (let i = 1; i <= 28; i++) w[
   await p.evaluate(() => { LCUI.go({ isTrusted: true }, () => { throw new Error('screen failed'); }); });
   await sleep(800);
   check(await p.evaluate(() => !document.querySelector('.vl')), 'the veil lifts when the new screen throws');
+  await c.close();
+}
+
+// a small phone: the Settings sheet's back arrow reaches over the Night 1 lantern
+{
+  const c = await browser.newContext({ viewport: { width: 667, height: 375 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
+  await c.addInitScript(() => localStorage.setItem('lantern-coast-v1', JSON.stringify({ v: 2, tutorialDone: true, runs: 3, analyticsOff: true, campaign: { won: { 1: 3, 2: 3, 3: 3 }, log: { enemies: {}, towers: {} }, v: 1 } })));
+  const p = await c.newPage();
+  p.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+  await p.goto('file://' + path.join(root, 'dist/lantern-coast.html'));
+  await p.waitForFunction(() => window.App && window.App.G, null, { timeout: 15000 });
+  await p.evaluate(() => LCUI.showNights()); await sleep(700);
+  const at = (sel) => p.evaluate((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, sel);
+  const tap = async (xy) => { await p.touchscreen.tap(xy[0], xy[1]); };
+  const state = () => p.evaluate(() => ({ sel: (document.querySelector('.nc.sel') || { getAttribute: () => null }).getAttribute('data-n'), map: !!document.querySelector('#overlay .ns'), sheet: !!document.getElementById('sheet') }));
+  const gear = await at('#ns-set');
+  await tap(gear); await sleep(400);
+  const arrow = await at('#o-sback'), back = [arrow[0] - 3, arrow[1] + 12], before = await state();
+  const under = await p.evaluate(([x, y]) => document.elementsFromPoint(x, y).some((e) => e.matches('.nc[data-n="1"]')), back);
+  check(under, 'at 667x375 the lower part of the Settings back arrow is over the Night 1 lantern');
+  await tap(back); await sleep(100); await tap(back); await sleep(100); await tap(back); await sleep(250);
+  let s = await state();
+  check(s.map && !s.sheet && s.sel === before.sel && s.sel !== '1', 'a double tap on that arrow leaves the lantern alone (' + JSON.stringify(s) + ')');
+  await tap(back); await sleep(150);
+  check((await state()).sel === '1', 'a moment later the lantern answers again');
+  await tap(gear); await sleep(400); await tap(back); await sleep(50); await tap(gear); await sleep(200);
+  check((await state()).sheet, 'the gear answers a quick second tap');
   await c.close();
 }
 
