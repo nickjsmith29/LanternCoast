@@ -434,3 +434,11 @@ Owner: judge transitions as strictly as screens. The page opened white, then nav
 - Escape closes Settings or the save code, resumes from the pause card, and pauses a battle.
 - The night's name plate fades with the veil when the tower pick follows.
 - The opening line is "A cozy tower defense by lantern light." (outlines), the slow line comes at 14 s, and Night 1's story line lasts 2.4 s.
+
+## Uncharted Coast, first playable (2026-12-25)
+
+- A replay mode meant to replace Daily and Weekly Tide later; both stay for now. No server: a run is a seed, shared as a six-character code.
+- The coast maker builds on a coarse lattice and rejects anything that fails `checkCoast`, so lanes never touch, always fork after a short shared start and have room to build.
+- 40 finds in five families. Offers lean toward families you hold and always include one other. One free "Look again" a run.
+- Lamp Post and Bell Buoy are lent in this mode so every family can be built. Village perks and Flotsam are off, so a shared code plays the same for both players. Pearls are half the waves survived.
+- Wave 1 is six Puffs: with ten, two Harpoons lost most of the lives before the player had done anything wrong.
