@@ -340,7 +340,7 @@
     if (cache.shells !== undefined && sh > cache.shells + 0 && G.phase !== 'prep') { /* quiet */ }
     setText($('v-shells'), sh, 'shells'); cache.shells = sh; setCls($('c-shells'), 'long', sh > 999, 'shlong');
     var nw = G.phase === 'wave' ? G.wave : Math.min(G.total, G.wave + 1);
-    setHtml($('v-wave'), nw + (G.endless ? '' : '<span>/' + G.total + '</span>'), 'wave');
+    setHtml($('v-wave'), nw + (G.endless || (G.un && G.un.keep) ? '' : '<span>/' + G.total + '</span>'), 'wave');
     var high = G.tide === 'high';
     setText($('v-tide'), high ? 'High' : 'Low', 'tide');
     if (cache.tideIc !== high) { cache.tideIc = high; $('i-tide').src = LCArt.src(high ? 'ui-tide-high' : 'ui-tide-low'); }
@@ -503,6 +503,7 @@
   }
   // small chips for the Flotsam cards still working this night
   function updateHeld(G) {
+    if (G.un) { UI.unchartedTick(G); return; }
     var h = LC.heldCards(G), key = h.map(function (x) { return x.id; }).join(',');
     if (cache.heldKey === key) return; cache.heldKey = key;
     $('held').innerHTML = h.map(function (x) { var d = LC.FLOTSAM[x.id]; return '<i title="' + d.name + ': ' + d.desc + '">' + ic('flot-' + x.id) + '</i>'; }).join('');
@@ -521,7 +522,8 @@
     });
     $('pvc').innerHTML = html;
     var dots = '';
-    for (var w2 = 1; w2 <= G.total && nx <= G.total; w2++) {
+    var far = G.un && G.un.keep; // past the fifteenth wave, only the stretch around now
+    for (var w2 = far ? nx - 2 : 1; w2 <= (far ? nx + 9 : G.total) && nx <= G.total; w2++) {
       var boss = (G.waves[w2] || []).some(function (q) { return LC.ENEMY_DEFS[q[0]].boss; });
       dots += '<i class="' + (LC.tideFor(G, w2) === 'high' ? 'h ' : '') + (boss ? 'b ' : '') + (w2 < nx ? 'c ' : '') + (w2 === nx ? 'n' : '') + '"></i>';
     }
@@ -706,6 +708,7 @@
   // ---------- events ----------
   UI.onEvent = function (e) {
     var G = App.G;
+    if (G.un) { UI.unchartedEvent(e, G); if (e.k === 'offer') return; }
     switch (e.k) {
       case 'clear':
         track('wave_end', { mode: runMode(G), night: G.night || 0, wave: e.w, lives_lost: Math.max(0, (G._wl == null ? G.lives : G._wl) - G.lives), lives: G.lives, shells: G.shells });
@@ -881,7 +884,7 @@
   // ---------- analytics helpers (events are defined in src/analytics.js) ----------
   function track(name, props) { if (root.LCAn) root.LCAn.track(name, props); }
   UI.track = track;
-  function runMode(G) { return G.daily ? 'daily' : G.storm ? 'storm' : 'night'; }
+  function runMode(G) { return G.un ? 'uncharted' : G.daily ? 'daily' : G.storm ? 'storm' : 'night'; }
   function towerCounts(G) { var o = {}; G.towers.forEach(function (t) { o[t.type] = (o[t.type] || 0) + 1; }); return o; }
   // a run that was started and then left before it finished
   function trackQuit(G, why) {
@@ -987,7 +990,7 @@
   function showRewind() {
     var G = App.G, w = LC.rewindTarget(G);
     LCA.play('lose');
-    overlay('<div class="modal"><h2 class="bad">The fog reached the village</h2><p class="sub">Wave ' + G.wave + ' got the better of you. Once a night, you can turn back the tide and try again from wave ' + w + '.</p>' +
+    overlay('<div class="modal"><h2 class="bad">The fog reached the village</h2><p class="sub">Wave ' + G.wave + ' got the better of you. Once a ' + (G.un ? 'run' : 'night') + ', you can turn back the tide and try again from wave ' + w + '.</p>' +
       '<button class="btn" id="o-rw">' + ic('ui-rewind') + 'Rewind to wave ' + w + '</button><button class="btn alt" id="o-end">Give up</button></div>');
     on('#o-rw', function () {
       if (LC.rewind(G)) { UI.closeOverlay(); App.ui.selected = null; App.ui.placing = null; LCR.clearFx(); UI.toast('The tide turns back. Wave '  + (G.wave + 1) + ' again', 'tide', 2800); UI.fillAfter(); }
@@ -1008,6 +1011,7 @@
     return '<button class="btn alt storm" id="o-storm"' + (u ? '' : ' disabled') + '><span>Storm Tide<small>' + (u ? 'The Long Night, but tougher. ' + (d.stormStars ? 'Best ' + d.stormStars + '/3 stars' : 'You haven\'t earned a star here yet.') : 'Win Night 12 to unlock') + '</small></span></button>';
   }
   function title(G) {
+    if (G.un) return 'Uncharted Coast ' + G.un.code;
     if (G.endless) return 'Endless Long Night';
     if (G.daily) return tideName(G.daily);
     if (G.night) return 'Night ' + G.night + ' \u00B7 ' + (G.storm ? 'Storm Tide' : G.nightDef.name);
@@ -1055,7 +1059,9 @@
   }
   UI.resultGoal = resultGoal;
   function showResults() {
-    var G = App.G, r = LC.result(G), d = LCS.data;
+    var G = App.G;
+    if (G.un) { UI.unchartedEnd(G); return; }
+    var r = LC.result(G), d = LCS.data;
     if (!G.paid) pay(G, r);
     var html = '<div class="modal res"><div class="rl"><h2 class="' + (r.won ? '' : 'bad') + '">' + (r.won ? 'Victory!' : 'The fog won this time') + '</h2>';
     html += '<div class="ntag">' + title(G) + '</div>';
@@ -1227,27 +1233,29 @@
   // mode: 'night' (with night 1-12), 'storm' (The Long Night, harder) or 'daily'. 'normal' is the old name for The Long Night.
   UI.startRun = function (mode, night, opts) {
     opts = opts || {};
-    var d = LCS.data, ui = App.ui;
+    var d = LCS.data, ui = App.ui, unc = mode === 'uncharted';
+    if (unc && opts.seed != null) App.coast = opts.seed; // Uncharted Coast: the pause menu's Restart sails the same one
     if (mode === 'normal') { mode = 'night'; night = 12; }
     if (mode === 'storm') night = night >= 1 && night <= Camp.last() ? night : 12;
     if (!opts.quiet && !opts.loadout && mode !== 'endless') {
       var pool = null, lock = null, nd = LC.NIGHTS[night];
-      if (mode === 'daily' || mode === 'weekly') pool = LC.TOWER_ORDER.filter(function (t) { return Camp.tower(t) || t === 'bell'; });
+      if (unc) pool = UI.unchartedTowers();
+      else if (mode === 'daily' || mode === 'weekly') pool = LC.TOWER_ORDER.filter(function (t) { return Camp.tower(t) || t === 'bell'; });
       else if (picksTonight(night)) { pool = nd.towers.slice(); lock = night < 12 ? nd.newTower : null; }
-      if (pool && pool.length > LOADOUT) { UI.showLoadout(pool, lock, nd && mode === 'night' ? nd.tides : null, function (pick) { var o2 = {}; for (var k in opts) o2[k] = opts[k]; o2.loadout = pick; UI.startRun(mode, night, o2); }, nd && mode === 'night' ? night : 0, opts.sailed); return; }
+      if (pool && pool.length > LOADOUT) { App.picking = mode; UI.showLoadout(pool, lock, nd && mode === 'night' ? nd.tides : null, function (pick) { var o2 = {}; for (var k in opts) o2[k] = opts[k]; o2.loadout = pick; UI.startRun(mode, night, o2); }, nd && mode === 'night' ? night : 0, opts.sailed); return; }
     }
     clearTimeout(endTimer);
     trackQuit(App.G, 'left');
     // the campaign has moved on past a win whose map scene was never shown: it won't be
     if (mode === 'night' && !opts.quiet && d.pendingScene && night > d.pendingScene) { delete d.pendingScene; LCS.save(); }
     var daily = mode === 'daily' ? LC.dailyInfo(todayStr()) : mode === 'weekly' ? LC.weeklyInfo(LC.weekStart(Date.now())) : null, endless = mode === 'endless';
-    night = daily || endless ? 0 : Math.max(1, Math.min(Camp.last(), night || 1));
+    night = daily || endless || unc ? 0 : Math.max(1, Math.min(Camp.last(), night || 1));
     App.mode = mode; App.night = night || App.night;
     var seed = daily ? daily.seed : ((Date.now() / 1000) | 0);
-    var tutorial = !daily && night === 1 && !d.tutorialDone && !opts.quiet;
+    var tutorial = !daily && !unc && night === 1 && !d.tutorialDone && !opts.quiet;
     var storm = mode === 'storm' && !daily;
     var towers = opts.loadout || (daily ? LC.TOWER_ORDER.filter(function (t) { return Camp.tower(t) || t === 'bell'; }) : null);
-    var G = LC.newGame({ seed: seed, noBargains: (daily || endless) && Camp.won(6) < 1, meta: daily ? {} : UI.meta(d), daily: daily, tutorial: tutorial, storm: storm, night: night, towers: towers || undefined, endless: endless, keeper: !!d.keeper && Camp.won(5) >= 1 });
+    var G = unc ? LC.UN.newRun({ seed: App.coast, towers: towers || UI.unchartedTowers(), keeper: !!d.keeper && Camp.won(5) >= 1 }) : LC.newGame({ seed: seed, noBargains: (daily || endless) && Camp.won(6) < 1, meta: daily ? {} : UI.meta(d), daily: daily, tutorial: tutorial, storm: storm, night: night, towers: towers || undefined, endless: endless, keeper: !!d.keeper && Camp.won(5) >= 1 });
     document.body.classList.remove('dawn', 'dusk'); ui.slowUntil = 0;
     G.lit = d.upgrades;
     App.G = G;
@@ -1259,7 +1267,9 @@
     UI.closeRing(); ui.burstArmed = false;
     $('pvg').textContent = hasGoal(G) ? '\u2605 ' + LC.challengeText(G.night) + '.' : ''; // the third-star goal
     hideRules();
+    UI.unchartedClear();
     if (opts.quiet) return;
+    if (unc) { UI.unchartedStart(G); return; }
     if (endless) UI.toast('The waves never stop. How long can you last?\n' + Story.MODES.endless, 'tide two', 4800);
     if (daily) track('daily_start', { date: daily.date }); else track('night_start', { mode: mode, night: night, tutorial: !!tutorial });
     if (daily) showRules(daily.weekly ? 'This week\'s twists' : 'Today\'s twists', daily.rules.map(function (x) { return [LC.ruleName(x), ruleDef(x).desc + '.']; }));
@@ -1283,6 +1293,7 @@
     var n = Camp.next();
     UI.startRun('night', n, { quiet: true });
     UI.showNights();
+    UI.unchartedLink();
   };
 
   // ---------- input ----------
@@ -1362,7 +1373,7 @@
     var pick = lock ? [lock] : [];
     saved.forEach(function (t) { if (pick.length < LOADOUT) pick.push(t); });
     pool.forEach(function (t) { if (pick.length < LOADOUT && pick.indexOf(t) < 0) pick.push(t); });
-    var html = '<div class="modal br lo"><button class="pf-back lo-back" id="lo-back" aria-label="Back"><i>\u2039</i></button><h2>Pick six towers</h2><p class="sub">' + (lock ? LC.TOWER_DEFS[lock].name + ' is new, so it\'s coming along. ' : '') + 'You can pick again before every night.</p>';
+    var html = '<div class="modal br lo"><button class="pf-back lo-back" id="lo-back" aria-label="Back"><i>\u2039</i></button><h2>Pick six towers</h2><p class="sub">' + (lock ? LC.TOWER_DEFS[lock].name + ' is new, so it\'s coming along. ' : '') + 'You can pick again ' + (App.picking === 'uncharted' ? 'before every run.' : 'before every night.') + '</p>';
     var fresh = {}, ndn = nightN && LC.NIGHTS[nightN], wv = function (o) { return o && (o.waves || (o.n >= 8 ? LC.WAVES : null)); };
     if (ndn && wv(ndn)) {
       var seenBefore = {}, tonight = [];
@@ -1382,7 +1393,7 @@ html += '<div class="brs" id="lo">';
         var t = b.getAttribute('data-t'), on_ = pick.indexOf(t) >= 0;
         b.style.opacity = on_ ? 1 : 0.45; b.style.outline = on_ ? '2px solid #f4c15d' : 'none';
       });
-      var go_ = $('lo-go'); go_.disabled = pick.length !== LOADOUT; go_.textContent = pick.length === LOADOUT ? 'Start the night' : 'Pick ' + (LOADOUT - pick.length) + ' more';
+      var go_ = $('lo-go'); go_.disabled = pick.length !== LOADOUT; go_.textContent = pick.length === LOADOUT ? (App.picking === 'uncharted' ? 'Set sail' : 'Start the night') : 'Pick ' + (LOADOUT - pick.length) + ' more';
     }
     Array.prototype.forEach.call($('overlay').querySelectorAll('button[data-t]'), function (b) {
       b.addEventListener('click', function (ev) {

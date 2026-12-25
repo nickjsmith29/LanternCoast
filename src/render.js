@@ -10,7 +10,7 @@
     'enemy-wisp', 'enemy-puff', 'enemy-crawler', 'enemy-snuffer', 'enemy-fogwhale', 'enemy-oldfog', 'enemy-drifter', 'enemy-shellback',
     'fx-harpoon', 'fx-net', 'fx-burst', 'fx-bell-ring', 'fx-flare', 'fx-beam',
     'ui-beam', 'ui-daily', 'ui-fast', 'ui-lives', 'ui-pause', 'ui-play', 'ui-rewind', 'ui-sell', 'ui-shell', 'ui-tide-high', 'ui-tide-low', 'ui-upgrade', 'ui-wave',
-    'ui-pearl', 'ui-stormbell', 'ui-haul', 'ui-storm', 'ui-weekly', 'ui-endless', 'ui-book', 'ui-moonlamp',
+    'ui-pearl', 'ui-stormbell', 'ui-haul', 'ui-storm', 'ui-weekly', 'ui-endless', 'ui-compass', 'ui-book', 'ui-moonlamp',
     'flot-salvage', 'flot-driftwood', 'flot-whetstone', 'flot-lampoil', 'flot-slack', 'flot-tar', 'flot-fuse', 'flot-lamps',
     'flot-bellmetal', 'flot-thick', 'flot-swift', 'flot-wrecker', 'bld-chapel', 'bld-netloft', 'bld-lamp', 'bld-seawall',
     'bld-shipwright', 'lens-flash3', 'lens-recharge', 'lens-cone', 'lens-burn', 'lens-lens', 'lens-bell', 'lens-stun',
@@ -448,6 +448,11 @@
       case 'crack': for (i = 0; i < cnt(8); i++) { a = Math.random() * 6.283; R.addPart(e.x, e.y, Math.cos(a) * 2, Math.sin(a) * 2, 0.45, 0.07, '#D8E6FF', false); } break;
       case 'split': for (i = 0; i < cnt(8); i++) { a = i / 8 * 6.283; R.addPart(e.x, e.y, Math.cos(a) * 1.6, Math.sin(a) * 1.6, 0.4, 0.06, '#BFF3FF', true); } R.addFx('ring', e.x, e.y, 0.7, 0.4); break;
       case 'leak': leakText(e); break;
+      // Uncharted Coast finds: explosions, breaking surf and shells they pay
+      case 'boom': R.addFx('burst', e.x, e.y, e.r, 0.45); addZone(e.x, e.y, e.r + 0.3, '#FF9A55'); addLight(e.x, e.y, e.r * 1.8, 0.3, 0.7); break;
+      case 'surf': R.addFx('ring', e.x, e.y, 0.7, 0.5); for (i = 0; i < cnt(4); i++) addBlob('water', e.x + rnd(-0.2, 0.2), e.y, rnd(-0.4, 0.4), -rnd(0.5, 1), 0.5, 0.12, 0.3, 0.7, true); break;
+      case 'pay': R.addText(e.x, e.y - 0.3, '+' + e.v, '#FFC1A8', 16); break;
+      case 'finds': R.addText(COLS / 2, ROWS * 0.5 + 0.6, 'Your finds paid ' + e.v + ' shells', '#E9B8FF', 15); break;
       case 'clear': R.addText(COLS / 2, ROWS * 0.5, 'Wave ' + e.w + ' cleared!  +' + e.bonus, '#FFE9B0', 18); break;
       case 'snuff': break;
     }

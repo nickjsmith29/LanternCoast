@@ -1114,3 +1114,49 @@ body.ovl #paused{display:none} /* the card says it; the word must not show throu
 #overlay.show:not(.full):not(.reveal-bg){animation:ovin .18s ease-out}
 @keyframes ovin{from{background-color:rgba(3,6,18,0)}}
 @media (prefers-reduced-motion:reduce){.vl{background:#081024;transition-duration:.06s}.vl.gone{transition-duration:.08s}}
+
+/* ---------- Uncharted Coast ---------- */
+.modal .btn small{display:block;width:100%;font:700 11px/1.2 Nunito,sans-serif;opacity:.85}
+.modal .btn:has(small){flex-direction:column;gap:1px}
+.modal.un-in{position:relative;max-width:440px}
+.un-back{position:absolute;left:10px;top:10px;padding:0;border:0;background:none}.un-back i{width:36px;height:36px;font:700 24px/1 Fredoka,sans-serif;font-style:normal;color:var(--warm)}
+.modal.un-in h2{padding:0 40px;margin-bottom:20px}
+.modal.un-in .un-best{margin-bottom:0;color:var(--warm)}
+.modal.un-in .un-msg{margin:6px 0 0;min-height:0}.un-msg:empty{display:none}
+.un-code{display:flex;gap:8px;align-items:center;margin-top:9px}.un-code[hidden]{display:none}
+.un-code input{flex:1 1 auto;min-width:0;height:46px;padding:0 12px;border-radius:13px;border:2.5px solid #0A1226;background:#0A1226;color:var(--cream);font:700 18px/1 ui-monospace,Menlo,monospace;letter-spacing:2px;text-transform:uppercase;box-shadow:inset 0 0 0 1.5px #3b5aa0}
+.un-code input::placeholder{font:700 12px Nunito,sans-serif;letter-spacing:0;text-transform:none;color:#8a98c4}
+.un-code .btn{flex:0 0 auto;width:auto;margin:0}
+.un-art{display:flex;align-items:center;justify-content:center;width:44px;height:44px;flex:0 0 auto;border-radius:50%;background:radial-gradient(circle at 50% 35%,#3b55a0,#0f1838);border:2px solid var(--fam);box-shadow:0 0 0 1.5px #0A1226,0 0 10px -2px var(--fam)}
+.un-art img{width:32px;height:32px;object-fit:contain}
+.modal.br .brs>.brb.un-card{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;text-align:center;padding:10px 8px 8px;border-color:var(--fam);background:linear-gradient(#2c467f,#182750);box-shadow:0 0 0 2px #0A1226}
+.un-card b{font-size:16px;line-height:1.1}
+.un-card em{font:800 10.5px/1 Nunito,sans-serif;font-style:normal;color:var(--fam)}
+.un-card>span:not(.un-art){font:700 12.5px/1.25 Nunito,sans-serif;text-wrap:balance}
+.un-card small{margin-top:auto;padding-top:3px;font-size:10.5px;line-height:1.2;text-wrap:balance}
+.un-card.rare{background:linear-gradient(#4a3c7a,#241b4c)!important}
+.un-foot{display:flex;align-items:center;justify-content:center;gap:12px;min-height:0}
+.un-foot .btn{width:200px;margin:0;min-height:42px;font-size:15px}
+.un-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:5px}
+.un-chip{display:flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border-radius:50%;border:2px solid var(--fam);background:rgba(10,18,38,.88);box-shadow:0 0 0 1px #0A1226}
+.un-chip img{width:22px;height:22px;object-fit:contain}
+.modal .un-read{margin:6px 0 0;color:var(--cream)}.modal .un-read[hidden]{display:none}.un-read b{color:var(--warm)}
+#held.un{top:4px;right:4px;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;max-width:min(52%,300px);gap:3px}
+#held.un .un-chip{pointer-events:auto;position:relative;width:26px;height:26px}
+#held.un .un-chip::after{content:'';position:absolute;inset:-3px -1px}
+#held.un .un-chip img{width:18px;height:18px}
+.modal.un-held{max-width:560px;display:flex;flex-direction:column;overflow:hidden}
+.un-list{flex:1 1 auto;min-height:0;overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:3px;text-align:left}
+.un-row{display:flex;gap:8px;align-items:flex-start;padding:7px 8px;border-radius:12px;background:rgba(5,10,30,.45);border:1.5px solid rgba(160,175,220,.2)}
+.un-row.on{border-color:var(--fam);background:rgba(5,10,30,.75)}
+.un-row .un-art{width:36px;height:36px}.un-row .un-art img{width:26px;height:26px}
+.un-row b{font:700 14px/1.1 Fredoka,sans-serif;color:var(--warm)}.un-row em{margin-left:6px;font:800 10px Nunito,sans-serif;font-style:normal;color:var(--fam)}
+.un-row p{margin:2px 0 0;font:700 11.5px/1.25 Nunito,sans-serif;color:#eaf0ff}
+.un-held .btn{flex:0 0 auto}
+.modal.un-won{max-width:440px}
+.modal.res.un-end .un-mine{margin:6px 0 4px;font-size:12px}
+@media (max-width:700px){.un-card b{font-size:14.5px}.un-card>span:not(.un-art){font-size:11.5px}}
+@media (max-height:400px){
+  .modal.un-in{padding:10px 14px 12px}.modal.un-in .btn{min-height:42px;margin-top:7px}.modal.un-in .sub{margin-bottom:4px}
+  .modal.un-pick .un-art{width:38px;height:38px}.modal.un-pick .un-art img{width:28px;height:28px}
+}

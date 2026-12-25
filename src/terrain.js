@@ -127,8 +127,8 @@
 
   function build(env) {
     var L = env.L, T = L.T, dpr = L.dpr, LC = env.LC, COLS = env.COLS, ROWS = env.ROWS, spr = env.spr;
-    var mapId = LC.curMap(), kelp = mapId === 'kelp', ice = mapId === 'ice';
-    var pal = env.pal || PAL[mapId] || PAL.harbor, seed = hashStr(mapId);
+    var mapId = LC.curMap(), mdef = root.LC && root.LC.MAPS[mapId], look = mdef && mdef.look || mapId, kelp = look === 'kelp', ice = look === 'ice'; // made coasts name their look
+    var pal = env.pal || PAL[look] || PAL.harbor, seed = hashStr(mapId);
     var low = LC.ROUTE.low.cells, high = LC.ROUTE.high.cells;
     var BW = env.BW, BH = env.BH;
     var X = env.X, Y = env.Y, Y0 = Y * T, H0 = env.H0 * T, W0 = env.W0, area = (COLS * ROWS) / (W0 * env.H0); // the board sits at cell (X, Y) of the painted area

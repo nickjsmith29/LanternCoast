@@ -1043,6 +1043,7 @@
       barBtn('ns-vil', 'decor-house', 'Village', true) + barBtn('ns-log', 'ui-book', 'Keeper\'s Log', true) +
       barBtn('m-daily', 'ui-daily', 'Daily', Camp.daily(), Camp.daily() && !UI.dailyDone(0) ? '<i class="dot"></i>' : '') +
       barBtn('m-weekly', 'ui-weekly', 'Weekly', Camp.daily()) +
+      barBtn('m-uncharted', 'ui-compass', 'Uncharted', Camp.won(4) >= 1) +
       barBtn('m-endless', 'ui-endless', 'Endless', Camp.won(8) >= 1) +
       barBtn('m-storm', 'ui-storm', 'Storm', Camp.storm()) +
       (streak ? '<small class="streak">' + streak + '-day streak</small>' : '') + '</div>' +
@@ -1151,6 +1152,7 @@
     UI.on('.ns-arrow.prev', function () { show(cur - 1); });
     UI.on('.ns-arrow.nxt', function () { show(cur + 1); });
     function mode(sel, open, args, locked) { UI.on(sel, function (ev) { if (open) leave(sel, function () { UI.startRun.apply(UI, args); }, ev); else msg(locked); }); }
+    UI.on('#m-uncharted', function () { if (Camp.won(4) >= 1) UI.showUncharted(); else msg('Win Night 4 to sail to uncharted coasts.'); });
     mode('#m-storm', Camp.storm(), ['storm', 12], 'Win Night 12 to unlock Storm Tide.');
     mode('#m-daily', Camp.daily(), ['daily'], 'Win Night 3 to unlock the Daily Tide.');
     mode('#m-weekly', Camp.daily(), ['weekly'], 'Win Night 3 to unlock the Weekly Tide.');
