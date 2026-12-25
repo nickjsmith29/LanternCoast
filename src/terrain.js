@@ -1202,7 +1202,9 @@
     var L = env.L, anim = G.tideAnim || 0, pad = L.pad;
     var key = env.LC.curMap() + '|' + L.T + '|' + L.dpr + '|' + (env.spr['tile-path'] ? 1 : 0) + (env.spr['tile-rock'] ? 1 : 0) + '|' + pad.l + ',' + pad.r + ',' + pad.t + ',' + pad.b;
     if (!cache || cache.key !== key) { var ext = extend(env, pad); ext.key = key; cache = build(ext); cache.view = { MAP: ext.LC.MAP, X: ext.X, Y: ext.Y, cols: ext.COLS, T: L.T }; later(cache); }
-    if (!cache.high && (anim > 0 || G.tide === 'high')) cache.addHigh();
+    var sw0 = env.sweep; // the tide is sweeping across: render.js gives the waterline
+    if (!cache.high && (anim > 0 || G.tide === 'high' || sw0)) cache.addHigh();
+    if (sw0) anim = 0;
     var C = cache, T = L.T, ox = -pad.l * T, oy = -pad.t * T, bw = C.bw, bh = C.bh, rm = !!(root.App && root.App.ui && root.App.ui.reduceMotion);
     ctx.save(); ctx.translate(ox, oy);
     if (anim < 0.999) ctx.drawImage(C.low.base, 0, 0, bw, bh);
@@ -1215,6 +1217,18 @@
     function deck(k, a) { if (k && a > 0.001) { ctx.globalAlpha = a; ctx.drawImage(k.cv, k.x, k.y, k.w, k.h); } }
     deck(C.low.deck, anim < 0.999 ? 1 : 0); if (C.high) deck(C.high.deck, wh);
     ctx.globalAlpha = 1;
+    if (sw0) { // the flooded picture, cut off at the waterline: upright strips, since a plain rectangle is a cheap clip on both kinds of drawing
+      var wdt = 0.4, n = Math.ceil((bw / T) / wdt);
+      for (var si = 0; si < n; si++) {
+        var tx = si * wdt - pad.l, fy = (sw0.front(tx + wdt / 2) + pad.t) * T;
+        if (fy <= 0) continue;
+        ctx.save(); ctx.beginPath(); ctx.rect(si * wdt * T, 0, wdt * T + 0.6, Math.min(bh, fy)); ctx.clip();
+        ctx.drawImage(C.high.base, 0, 0, bw, bh);
+        ctx.globalAlpha = aA; ctx.drawImage(C.high.ovA, dx, 0, bw, C.high.fh);
+        ctx.globalAlpha = 1; deck(C.high.deck, 1); ctx.globalAlpha = 1;
+        ctx.restore();
+      }
+    }
     // sparkles
     ctx.fillStyle = '#FFFFFF';
     var gl = C.glints, s = Math.max(1.2, T * 0.04), i;

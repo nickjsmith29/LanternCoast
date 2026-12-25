@@ -42,6 +42,19 @@
     var g = c.createGain(); g.gain.value = vol || 0.2;
     s.connect(f); f.connect(g); g.connect(master); s.start(t);
   }
+  // a swell of water: noise that rises, breaks and draws back
+  function swell(dur, vol, f0, f1, when) {
+    var c = ensure(); if (!c || A.muted) return;
+    var t = c.currentTime + (when || 0), n = Math.floor(c.sampleRate * dur);
+    var buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0);
+    for (var i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    var s = c.createBufferSource(); s.buffer = buf;
+    var f = c.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 0.7;
+    f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur * 0.65); f.frequency.exponentialRampToValueAtTime(f0, t + dur);
+    var g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + dur * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f); f.connect(g); g.connect(master); s.start(t);
+  }
   function throttle(k, ms) {
     var n = Date.now();
     if (lastPlay[k] && n - lastPlay[k] < ms) return false;
@@ -120,7 +133,9 @@
       case 'stormbell': tone(523, 1.4, 'sine', 0.2); tone(784, 1.2, 'sine', 0.12); tone(1046, 1.0, 'sine', 0.08, 0.05); noise(0.5, 0.1, 500, 0, 2400); break;
       case 'ready': tone(988, 0.22, 'sine', 0.1); tone(1319, 0.3, 'sine', 0.08, 0.08); break;
       case 'leak': tone(110, 0.3, 'sine', 0.4, 0, 45); noise(0.2, 0.15, 200); break;
-      case 'tide': noise(1.4, 0.2, 300, 0, 1400); break;
+      case 'tide': swell(2.6, 0.45, 220, 2200); swell(1.6, 0.18, 600, 4200, 0.7); [196, 294, 392, 587].forEach(function (f, i) { tone(f, 1.3, 'sine', 0.07, 0.5 + i * 0.22); }); break;
+      case 'ebb': swell(1.8, 0.3, 1600, 300); [392, 294].forEach(function (f, i) { tone(f, 0.9, 'sine', 0.06, 0.2 + i * 0.3); }); break;
+      case 'deep': tone(73, 3.2, 'sine', 0.22, 0, 55); tone(110, 2.8, 'sine', 0.1, 0.3, 98); swell(3.5, 0.12, 150, 600); break;
       case 'wave': tone(262, 0.2, 'triangle', 0.18); tone(392, 0.3, 'triangle', 0.18, 0.15); break;
       case 'clear': tone(523, 0.15, 'triangle', 0.18); tone(659, 0.15, 'triangle', 0.18, 0.12); tone(784, 0.3, 'triangle', 0.2, 0.24); break;
       case 'boss': tone(70, 1.2, 'sawtooth', 0.22, 0, 40); noise(0.8, 0.12, 150); break;

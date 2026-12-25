@@ -163,7 +163,7 @@
       name: 'Net', cost: 60, water: false,
       desc: 'Slows down a whole group at once.',
       blurb: 'It slows a whole group, so your other towers get more time to hit them',
-      tip: 'It\'s great against bunched-up Puffs and Wisps. Armor doesn\'t help against a net.',
+      tip: 'It\'s great against bunched-up fog. A netted Puff can\'t puff up, so Harpoons hit it for full damage.',
       levels: [
         { dmg: 4, rate: 0.8, range: 2.2, splash: 0.8, slow: 0.45, slowT: 1.6 },
         { dmg: 4, rate: 0.8, range: 2.2, splash: 1.0, slow: 0.55, slowT: 2.0, cost: 60 },
@@ -175,7 +175,7 @@
       name: 'Mortar', cost: 100, water: false,
       desc: 'It\'s slow to fire, but the blast is big.',
       blurb: 'Its big blasts hit everything nearby and crack open armor and shells',
-      tip: 'It\'s best against crowds, Crawlers and Shellbacks. Wisps are too quick for it and take only half damage.',
+      tip: 'It\'s best against crowds, and its blasts split Crawler armor for good. Wisps are too quick for it and take only half damage.',
       levels: [
         { dmg: 35, rate: 0.45, range: 3.6, minRange: 1.0, splash: 1.1 },
         { dmg: 60, rate: 0.45, range: 3.6, minRange: 1.0, splash: 1.1, cost: 90 },
@@ -265,9 +265,9 @@
     wisp: { name: 'Wisp', hp: 30, speed: 1.6, reward: 4, lives: 1, armor: 0, r: 0.3, size: 48, nimble: true,
       desc: 'They\'re small, quick and fragile, and they come in swarms.', tip: 'Use Harpoons and Nets. Mortars are too slow to hit them well.' },
     puff: { name: 'Puff', hp: 110, speed: 0.75, reward: 9, lives: 2, armor: 0, r: 0.36, size: 48, fluffy: true,
-      desc: 'It\'s slow, tough and fluffy, and it costs you 2 lives if it gets through.', tip: 'Harpoons sink into the fluff and do less damage. Use Nets, Mortars or a Burst.' },
+      desc: 'It\'s slow, tough and fluffy, and it costs you 2 lives if it gets through.', tip: 'Harpoons sink into the fluff unless a Net has it. Mortars and your Burst work too.' },
     crawler: { name: 'Crawler', hp: 60, speed: 1.1, reward: 7, lives: 1, armor: 6, r: 0.32, size: 48,
-      desc: 'It wears armor, so small hits barely scratch it.', tip: 'Mortars, Nets, your Burst and the Harpoon\'s level 3 Lance get through the armor.' },
+      desc: 'It wears armor, so small hits barely scratch it.', tip: 'A Mortar blast splits the armor. Nets, your Burst and the Harpoon\'s level 3 Lance get through it too.' },
     snuffer: { name: 'Snuffer', hp: 45, speed: 1.3, reward: 8, lives: 1, armor: 0, r: 0.3, size: 48, hidden: true,
       desc: 'It hides in the dark, where towers can\'t see it, and snuffs out their lamps so they stop firing.', tip: 'Light it up with a Burst, a Bell Buoy or a Lamp Post.' },
     drifter: { name: 'Drifter', hp: 80, speed: 1.0, reward: 6, lives: 1, armor: 0, r: 0.34, size: 48, splits: 2,
@@ -305,7 +305,7 @@
   // Each night: short level with a fixed tower set. Winning unlocks `reward`, usable from the next night.
   // tides: one char per wave, L low / H high (null = the classic 15-wave schedule). waves: explicit groups per wave (null = classic table).
   var NIGHTS = [null,
-    { n: 1, name: 'First Light', sub: 'Wisps drift in from the sea', towers: ['harpoon'], lens: false, tides: 'LLLLL', shells: 130, hpGrow: 0.10, bonus: 1.0, cmul: 1.5,
+    { n: 1, name: 'First Light', sub: 'Wisps drift in from the sea', towers: ['harpoon'], lens: false, tides: 'LLLHH', tideGift: 60, shells: 130, hpGrow: 0.10, bonus: 1.0, cmul: 1.5,
       newTower: 'harpoon', newEnemy: 'wisp',
       reward: { kind: 'tower', id: 'net' },
       waves: [null,
@@ -314,27 +314,29 @@
         [['wisp', 10, 1.1]],
         [['wisp', 12, 1.0]],
         [['wisp', 15, 0.9]]] },
-    { n: 2, name: 'Puffs Drift In', sub: 'Puffs are slow, fluffy and hard to pop', towers: ['harpoon', 'net'], lens: false, tides: 'LLLLLL', shells: 130, hpGrow: 0.12, bonus: 1.0, cmul: 1.2,
+    { n: 2, name: 'Puffs Drift In', sub: 'Puffs are slow, fluffy and hard to pop', towers: ['harpoon', 'net'], lens: false, tides: 'LLLHHL', shells: 130, hpGrow: 0.12, bonus: 1.0, cmul: 1.2,
       newTower: 'net', newEnemy: 'puff',
       reward: { kind: 'tower', id: 'mortar' },
       waves: [null,
-        [['wisp', 8, 1.1], ['puff', 1, 2]],
-        [['wisp', 8, 1.0], ['puff', 2, 2]],
-        [['wisp', 10, 0.9], ['puff', 3, 2]],
-        [['wisp', 10, 0.9], ['puff', 4, 1.8]],
-        [['wisp', 12, 0.8], ['puff', 5, 1.8]],
-        [['wisp', 12, 0.8], ['puff', 6, 1.6]]] },
-    { n: 3, name: 'Armored Crawlers', sub: 'Crawlers wear armor that shrugs off hits', towers: ['harpoon', 'net', 'mortar'], lens: false, tides: 'LLLLLL', shells: 130, hpGrow: 0.13, bonus: 1.0, cmul: 1.6,
+        // fog comes in tight bunches: that is what the new Net is for
+        [['wisp', 9, 1.3], ['puff', 2, 0.9]],
+        [['wisp', 10, 1.1], ['puff', 4, 0.7], ['wisp', 5, 0.8]],
+        [['wisp', 14, 0.7], ['puff', 5, 0.65], ['wisp', 6, 0.7]],
+        [['wisp', 12, 0.8], ['puff', 4, 0.7], ['wisp', 8, 0.7]], // first wave of high water: lighter, while the new lane is learned
+        [['wisp', 16, 0.6], ['puff', 6, 0.65], ['wisp', 10, 0.6]],
+        [['wisp', 20, 0.45], ['puff', 12, 0.55], ['wisp', 14, 0.4], ['puff', 16, 0.3]]] },
+    { n: 3, name: 'Armored Crawlers', sub: 'Crawlers wear armor that shrugs off hits', towers: ['harpoon', 'net', 'mortar'], lens: false, tides: 'LLLHHH', shells: 130, hpGrow: 0.14, bonus: 1.0, cmul: 1.2,
       newTower: 'mortar', newEnemy: 'crawler',
       reward: { kind: 'mode', id: 'daily' },
       waves: [null,
-        [['wisp', 8, 1.0], ['crawler', 2, 1.6]],
-        [['wisp', 8, 1.0], ['crawler', 3, 1.5], ['puff', 2, 2]],
-        [['wisp', 10, 0.9], ['crawler', 4, 1.5], ['puff', 3, 2]],
-        [['crawler', 5, 1.4], ['puff', 4, 1.9]],
-        [['wisp', 12, 0.8], ['crawler', 6, 1.3], ['puff', 4, 1.8]],
-        [['crawler', 8, 1.2], ['puff', 4, 1.8], ['wisp', 8, 0.7]]] },
-    { n: 4, name: 'First Tide', sub: 'The tide comes in, and the sea lane opens', towers: ['harpoon', 'net', 'mortar'], lens: true, tides: 'LLLHHHH', shells: 130, hpGrow: 0.14, bonus: 1.0, cmul: 1.3,
+        // Crawlers march in tight packs: that is what the new Mortar is for
+        [['wisp', 6, 1.2], ['crawler', 5, 0.3]],
+        [['wisp', 6, 1.1], ['crawler', 8, 0.3], ['puff', 3, 1.2], ['wisp', 3, 0.8]],
+        [['wisp', 7, 0.8], ['crawler', 12, 0.3], ['puff', 4, 1.1], ['wisp', 3, 0.7]],
+        [['crawler', 12, 0.3], ['puff', 4, 1.0], ['wisp', 6, 0.7], ['crawler', 5, 0.3]],
+        [['wisp', 7, 0.7], ['crawler', 16, 0.3], ['puff', 5, 1.0], ['wisp', 6, 0.6]],
+        [['crawler', 13, 0.3], ['puff', 5, 1.0], ['wisp', 7, 0.55], ['crawler', 8, 0.3], ['puff', 10, 0.3]]] },
+    { n: 4, name: 'High Water', sub: 'Keep your towers out of the wet as the tide comes and goes', towers: ['harpoon', 'net', 'mortar'], lens: true, tides: 'LLLHHHH', shells: 130, hpGrow: 0.14, bonus: 1.0, cmul: 1.3,
       newTower: null, newEnemy: null,
       reward: { kind: 'lens' },
       waves: [null,
@@ -691,7 +693,7 @@
       nextId: 1, countdown: 0, countdownOn: false, countdownHold: false,
       beam: { want: false, on: false, auto: false, autoOn: true, angle: -Math.PI / 2, heat: 0, over: false },
       ab: { max: FLASH.charges + (meta.k_flash3 ? 1 : 0), bellCd: BELL.cooldown - (meta.k_bell ? 15 : 0) - (meta.chapelB ? 8 : 0), charges: FLASH.charges + (meta.k_flash3 ? 1 : 0), rech: 0, end: 0, power: 1, bell: 0, bellOK: nightDef && !nightDef.endless ? nightDef.n >= 5 : true, keeper: !!opts.keeper },
-      fl: { dur: FLASH.dur + (meta.k_burn ? 1 : 0), half: 4, dps: FLASH.dps * (meta.k_lens ? 1.3 : 1), r: SPOT.r + (meta.k_cone ? 0.3 : 0), lit: SPOT.lit + (meta.k_burn ? 2 : 0), dmg: SPOT.dmg * (meta.k_lens ? 1.3 : 1), recharge: (FLASH.recharge - (meta.k_recharge ? 3 : 0) - (meta.lampA ? 1 : 0)) * (rules.bright ? 0.5 : 1), stun: BELL.stun + (meta.k_stun ? 1 : 0) }, leakBy: {}, shifts: null, offer: null, fSeen: {}, offers: 0, freeTower: null, whet: 0, boost: {}, thickUntil: 0, attempt: opts.attempt || 0, haul: meta.netloftB ? 2 : 1, banks: [], rtScale: 1, dmgT: 0, dmgAb: 0, waveN: 0, waveK0: 0,
+      fl: { dur: FLASH.dur + (meta.k_burn ? 1 : 0), half: 4, dps: FLASH.dps * (meta.k_lens ? 1.3 : 1), r: SPOT.r + (meta.k_cone ? 0.3 : 0), lit: SPOT.lit + (meta.k_burn ? 2 : 0), dmg: SPOT.dmg * (meta.k_lens ? 1.3 : 1), recharge: (FLASH.recharge - (meta.k_recharge ? 3 : 0) - (meta.lampA ? 1 : 0)) * (rules.bright ? 0.5 : 1), stun: BELL.stun + (meta.k_stun ? 1 : 0) }, leakBy: {}, shifts: null, offer: null, fSeen: {}, offers: 0, freeTower: null, whet: 0, boost: {}, thickUntil: 0, attempt: opts.attempt || 0, haul: meta.netloftB ? 2 : (nightDef && nightDef.n >= 1 && nightDef.n <= 3 ? 0 : 1), banks: [], rtScale: 1, dmgT: 0, dmgAb: 0, waveN: 0, waveK0: 0,
       waves: buildWaves(daily, nightDef), snaps: [], rewound: false, wavesCleared: 0,
       leaks: 0, kills: 0, lampLit: LAMPS.map(function () { return true; }),
       clearedFlags: [], noEvents: !!opts.noEvents, waveT: 0,
@@ -811,7 +813,7 @@
     return v;
   }
 
-  // ---- Flotsam: at every tide turn from Night 4 the sea washes up three cards and the player keeps one ----
+  // ---- Flotsam: at every tide turn from Night 3 the sea washes up three cards and the player keeps one ----
   var FLOTSAM = {
     salvage: { name: 'Salvage', kind: 'gift', desc: '90 shells, yours to spend' },
     driftwood: { name: 'Driftwood', kind: 'gift', desc: 'Your next tower of this kind is free' },
@@ -826,6 +828,7 @@
     swift: { name: 'Swift fog', kind: 'bargain', desc: 'Fog moves 15% faster tonight, but pays 25% more' },
     wrecker: { name: 'Wrecker\'s lantern', kind: 'bargain', desc: 'Get 150 shells, but lose 3 lives' }
   };
+  var EASY_GIFTS = ['salvage', 'driftwood', 'whetstone', 'lampoil'];
   var FLOTSAM_ORDER = ['salvage', 'driftwood', 'whetstone', 'lampoil', 'slack', 'tar', 'fuse', 'lamps', 'bellmetal', 'thick', 'swift', 'wrecker'];
   function flotsamOK(G, id) {
     if (G.fSeen[id] || (G.fDeclined && G.fDeclined[id])) return false;
@@ -848,6 +851,7 @@
     var pool = FLOTSAM_ORDER.filter(function (id) { return flotsamOK(G, id); }), cards = [], bargain = false, guard = 0;
     // newcomers and anyone short on lives only see gifts: a bargain is a trap before Night 6 or at 12 lives or fewer
     if ((G.night && G.night < 6) || G.noBargains || G.lives <= 12) pool = pool.filter(function (id) { return FLOTSAM[id].kind !== 'bargain'; });
+    if (G.night === 3) pool = pool.filter(function (id) { return EASY_GIFTS.indexOf(id) >= 0; }); // the first time: only gifts that need no thought
     while (cards.length < 3 && pool.length && guard++ < 50) {
       var i = Math.floor(rng() * pool.length), id = pool[i];
       if (FLOTSAM[id].kind === 'bargain' && bargain) { pool.splice(i, 1); continue; }
@@ -933,7 +937,7 @@
   }
 
   // per-night fog HP multiplier on top of hpGrow (core-fun retune: abilities made the old numbers too soft)
-  var HPM = { 1: 1.0, 2: 1.5, 3: 1.42, 4: 1.22, 5: 0.7, 6: 0.9, 7: 0.61, 8: 0.68, 9: 0.69, 10: 0.67, 11: 0.49, 12: 0.55, 13: 1.22, 14: 0.9, 15: 0.85, 16: 1.25, 17: 0.9, 18: 1.07, 19: 1.2, 20: 0.65, 21: 1.39, 22: 1.2, 23: 0.96, 24: 0.94, 25: 0.68, 26: 0.416, 27: 0.95, 28: 0.75 };
+  var HPM = { 1: 1.0, 2: 1.0, 3: 0.98, 4: 1.16, 5: 0.7, 6: 0.9, 7: 0.61, 8: 0.68, 9: 0.69, 10: 0.67, 11: 0.49, 12: 0.55, 13: 1.22, 14: 0.9, 15: 0.85, 16: 1.25, 17: 0.9, 18: 1.07, 19: 1.2, 20: 0.65, 21: 1.39, 22: 1.2, 23: 0.96, 24: 0.94, 25: 0.68, 26: 0.416, 27: 0.95, 28: 0.75 };
   if (typeof process !== 'undefined' && process.env && process.env.LC_HPM) { try { Object.assign(HPM, JSON.parse(process.env.LC_HPM)); } catch (e) { /* tuning only */ } }
   function hpScale(G) {
     return (G.thickUntil >= G.wave && G.thickUntil ? 1.3 : 1) * (G.night && HPM[G.night] || 1) * (1 + G.hpGrow * (G.wave - 1) + G.hpGrow2 * (G.wave - 1) * (G.wave - 1)) * G.hpMul * (G.storm ? STORM.base + STORM.perWave * Math.max(0, G.wave - (G.night === 12 ? STORM.from : Math.max(3, G.total - STORM.lead))) : 1);
@@ -981,7 +985,7 @@
   // crack: Mortar blasts and Crab Pots break Shellback shells at double
   function damage(G, e, amt, ignoreArmor, crack) {
     if (e.dead) return;
-    var a = ignoreArmor ? 0 : e.d.armor;
+    var a = ignoreArmor || e.cracked ? 0 : e.d.armor;
     var dmg = Math.max(1, amt - a);
     if (e.snare > 0) dmg *= 1.25; // kelp squeezes: snared fog takes 25% more
     if (e.litUntil > G.t) dmg *= 1 + (e.litMul || 0); // Searchlight: lit fog takes more
@@ -1280,6 +1284,7 @@
       if (dx * dx + dy * dy <= r2 + e.d.r * e.d.r * 0.5) {
         damage(G, e, !slow ? dmg * (e.d.nimble ? NIMBLE_SPLASH : 1) * (1 - SPLASH_FALLOFF * Math.min(1, Math.sqrt(dx * dx + dy * dy) / r)) : dmg, !!slow, !slow); // nets are nets: their splash ignores armor; wisps slip out of mortar blasts
         if (slow) applySlow(e, slow, slowT);
+        else if (e.d.armor && !e.dead && !e.cracked) { e.cracked = true; ev(G, { k: 'crack', x: e.x, y: e.y }); } // a Mortar blast splits armor for good
       }
     }
   }
@@ -1302,7 +1307,7 @@
         p.ang = Math.atan2(dy, dx);
         if (d <= stp + 0.05) {
           if (tgt && !tgt.dead) {
-            if (p.kind === 'harpoon') { damage(G, tgt, (!p.pierce && tgt.d.fluffy) ? p.dmg * FLUFFY_HARPOON : p.dmg, p.pierce); ev(G, { k: 'hit', x: tgt.x, y: tgt.y }); }
+            if (p.kind === 'harpoon') { damage(G, tgt, (!p.pierce && tgt.d.fluffy && !(tgt.slowT > 0)) ? p.dmg * FLUFFY_HARPOON : p.dmg, p.pierce); ev(G, { k: 'hit', x: tgt.x, y: tgt.y }); }  // a netted Puff can't puff up
           }
           if (p.kind === 'net') {
             splash(G, p.tx, p.ty, p.L.splash, p.L.dmg, p.L.slow + (G.boost.tar || 0), p.L.slowT);
@@ -1444,8 +1449,9 @@
     G.phase = 'prep';
     var nt = tideFor(G, w + 1);
     if (nt !== G.tide) {
-      G.tide = nt; G.tideTurns++; G.haul = G.meta.netloftB ? 2 : 1; G.turnHold = true; ev(G, { k: 'tide', tide: nt });
-      if ((G.night >= 4 || G.daily || G.endless) && !G.noOffers && offerTurn(G)) { var cards = makeOffer(G); if (cards.length) { G.offer = { cards: cards }; ev(G, { k: 'offer' }); } }
+      G.tide = nt; G.tideTurns++; G.haul = G.meta.netloftB ? 2 : (G.night >= 1 && G.night <= 3 ? 0 : 1); G.turnHold = true; ev(G, { k: 'tide', tide: nt });
+      if (nt === 'high' && G.nightDef && G.nightDef.tideGift) { G.shells += G.nightDef.tideGift; ev(G, { k: 'gift', n: G.nightDef.tideGift }); } // the first tide leaves shells behind
+      if ((G.night >= 3 || G.daily || G.endless) && !G.noOffers && offerTurn(G)) { var cards = makeOffer(G); if (cards.length) { G.offer = { cards: cards }; ev(G, { k: 'offer' }); } }
     }
     var manual = (w + 1) === 1 || (G.tutorial && w + 1 <= 3);
     G.countdownOn = !manual; G.countdown = COUNTDOWN;
