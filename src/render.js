@@ -524,7 +524,7 @@
 
   // ---------- the Old Fog drifts past on the last wave of Night 4: far out, behind the lane and everything on it ----------
   var far = null, farS = null;
-  var FAR = { in: 6.5, look: 11.5, end: 18, x0: COLS + 3.2, x1: 9.2, x2: 4.2, y: 0.95, w: 5.6 };
+  var FAR = { in: 6.5, look: 11.5, end: 18, x0: COLS + 3.2, x1: 9.2, x2: 4.2, y: 0.72, w: 4.8 };
   R.oldFogStart = function () { far = { t: 0, x: FAR.x0, y: FAR.y, a: 0, look: 0 }; };
   R.oldFog = function () { return far; };
   R.oldFogLeave = function () { if (far && far.t < FAR.look) { far.t = FAR.look; far.from = far.x; } }; // the night is won: it has seen enough
@@ -548,7 +548,7 @@
   function drawFar(now) { // before the lane, the towers and the fog, so it can never cover them
     if (!far) return;
     var b = farBox(now);
-    ctx.globalAlpha = 0.78 * far.a;
+    ctx.globalAlpha = 0.72 * far.a;
     ctx.drawImage(farSprite(), b.x, b.y, b.w, b.h);
     ctx.globalAlpha = 1;
   }
@@ -1424,14 +1424,13 @@
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     fillScreen('#081024');
     drawTerrain(G, now); if (PF) PF('drawTerrain');
-    drawFar(now);
+    drawFar(now); drawFarGlow(now);
     drawRoutes(G, now); if (PF) PF('drawRoutes');
     if (sweep) drawFoam(now);
     drawScene(G, ui, now); if (PF) PF('drawScene');
     drawAmbientLow(G, ui, now); if (PF) PF('drawAmbientLow');
     drawNight(G, now); if (PF) PF('drawNight');
     drawGlowAdds(G, now); if (PF) PF('drawGlowAdds');
-    drawFarGlow(now);
     if (ui.spots) drawSpots(G, ui, now);
     drawFireflies(G, ui, now); if (PF) PF('drawFireflies');
     if (ui.placing) drawPlacing(G, ui, now);
