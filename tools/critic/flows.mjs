@@ -106,6 +106,17 @@ if (process.argv.includes('--open')) {
     await act('lose', () => finish(page, false)); await tap('try-again', '#o-again', 1300); if (await page.$('#lo-go')) await tap('start-again', '#lo-go', 1300);
     await act('win', () => finish(page, true)); await tap('see-won', '#o-next'); await tap('play-next', '#rv-go', 5200, [-30, 40, 100, 160, 250, 350, 900, 2800, 3600, 3900, 4200]);
   });
+  await film('back', save(9), async ({ page, tap, act }) => {
+    await tap('play', playBtn, 1300); await tap('pick-back', '#lo-back'); await tap('play-again', playBtn, 1300); await tap('start', '#lo-go', 1500);
+    await tap('pause', '#b-pause'); await tap('restart', '#o-rst', 700); await tap('sure', '#o-rst', 1300); await tap('pick-back', '#lo-back');
+    await tap('resume', '#o-res', 600, [-30, 20, 50, 80, 110, 160, 250, 500]); await tap('pause2', '#b-pause');
+    await act('outside', () => page.touchscreen.tap(20, 196), 600, [-30, 20, 50, 80, 110, 160, 250, 500]);
+    await act('lose', () => finish(page, false)); await tap('try-again', '#o-again', 1300); await tap('pick-back', '#lo-back');
+  });
+  await film('settings', save(9), async ({ page, tap, act }) => {
+    await tap('gear', '#ns-set'); await tap('backup', '#o-save'); await tap('sc-back', '#sc-back'); await tap('back', '#o-sback', 600, [-30, 20, 50, 80, 110, 160, 250, 500]);
+    await tap('gear2', '#ns-set'); await act('outside', () => page.touchscreen.tap(20, 196), 600, [-30, 20, 50, 80, 110, 160, 250, 500]);
+  });
   await film('boss', save(11), async ({ page, tap, act }) => {
     await tap('play', playBtn, 1300); if (await page.$('#lo-go')) await tap('start-night', '#lo-go', 1500);
     await act('win', () => finish(page, true)); await tap('see-won', '#o-next'); await tap('to-map', '#rv-go', 8500, [-30, 40, 100, 160, 250, 900, 3000, 5000, 7000, 8400]);

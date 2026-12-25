@@ -424,3 +424,13 @@ Owner: judge transitions as strictly as screens. The page opened white, then nav
 - The pause menu had grown to 13 look-alike buttons. It is now one card: a gold Resume, Restart (two taps, forgets after 3 s) and All nights, then three brass discs for Village, Keeper's Log and Settings. A tap outside resumes, except in the first 300 ms.
 - Settings holds real switches (the whole row is the button) and "Back up your progress". Rows that don't apply (Auto-Burst before Night 5, the drawing rows without WebGL) are left out and the grid closes up.
 - Pause, Settings and the save code swap without fading, so the board never shows between them. Saved values and defaults are unchanged.
+
+## Review fixes: ways out, double taps and Settings (2026-12-25)
+
+- Restart's "Tap again" ignores taps for 450 ms and turns warm red-orange, so a double tap can't end a run.
+- The tower pick has a back arrow to where the player came from (`keepOverlay` sets that screen aside whole). `startRun` leaves the old run alone until the night starts. After the map's own scene, back is the map.
+- Resume (and Settings on the map) fade out in 110 ms; the game and taps are back at once. `UI.closeOverlay` is still immediate.
+- Settings is also a gear on the map, shown in a sheet over it. The save code screen is "Back up your progress" with the same arrow.
+- Escape closes Settings or the save code, resumes from the pause card, and pauses a battle.
+- The night's name plate fades with the veil when the tower pick follows.
+- The opening line is "A cozy tower defense by lantern light." (outlines), the slow line comes at 14 s, and Night 1's story line lasts 2.4 s.

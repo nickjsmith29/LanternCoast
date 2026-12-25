@@ -413,6 +413,7 @@
     // ---- one tap anywhere goes straight to the finished map; the tap stops here
     var shield = sc.shield = div('mx-catch'); el.appendChild(shield);
     if (ctx.go) { // the night's name and the veil live outside the map, so they stay while the battle opens underneath
+      sc.pick = UI.picksTonight(ctx.next); // a card follows, not the board
       var N = root.LC.NIGHTS[ctx.next], hand = sc.hand = div('mx-hand');
       hand.innerHTML = '<div class="mx-veil"></div><div class="mx-name"><small>Night ' + ctx.next + '</small><b>' + N.name + '</b></div>';
       // it stands where the Play card would: the one part of the screen the coast already keeps clear of lanterns
@@ -469,6 +470,7 @@
     hand.classList.add('full'); // no tap reaches the board until it shows
     function arrive() {
       sc.hand = null;
+      if (sc.pick) hand.lastChild.style.visibility = 'hidden';
       try { if (sc.ctx.el.isConnected) { sc.ctx.go(); UI.settle(); } } // else something else has taken the screen
       finally {
         finish(sc, true);
@@ -484,7 +486,11 @@
         setTimeout(lift, 600);
       }
     }
-    if (quick) { veil.style.transition = 'opacity .14s'; veil.style.opacity = '1'; setTimeout(arrive, 150); }
+    if (quick) {
+      veil.style.transition = 'opacity .14s'; veil.style.opacity = '1';
+      if (sc.pick) { hand.lastChild.style.transition = 'opacity .12s'; hand.lastChild.style.opacity = '0'; }
+      setTimeout(arrive, 150);
+    }
     else arrive();
   }
 
@@ -1087,7 +1093,8 @@
     sc.dirty = sc.next;
     if (sc.hand) {
       var u2 = ph(t, HAND.name, HAND.name + 420), name = sc.hand.lastChild;
-      fade(name, ph(t, HAND.name, HAND.name + 260));
+      // before the tower pick the plate leaves as the veil closes, so it never lies over the card
+      fade(name, ph(t, HAND.name, HAND.name + 260) * (sc.pick ? 1 - smooth(ph(t, HAND.veil, HAND.end - 60)) : 1));
       name.style.transform = 'translate(-50%,' + (18 * (1 - back(u2, 1.6))).toFixed(1) + 'px) scale(var(--k))';
       sc.hand.firstChild.style.opacity = smooth(ph(t, HAND.veil, HAND.end)).toFixed(3);
     }

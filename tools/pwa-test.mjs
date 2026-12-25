@@ -114,7 +114,7 @@ check(!bad.ok, 'a damaged code is refused: ' + bad.error);
 check(!(await p2.evaluate(() => LCS.importCode('hello'))).ok, 'garbage is refused');
 // through the UI
 await p2.evaluate(() => { LCUI.showMenu(); });
-await p2.click('#o-save'); await sleep(200);
+await p2.click('#o-set'); await p2.click('#o-save'); await sleep(200);
 await p2.fill('#sc-in', code);
 await p2.click('#sc-go'); await sleep(150);
 check(await p2.evaluate(() => /replace/i.test(document.getElementById('sc-go').textContent + document.getElementById('sc-msg').textContent)), 'restore asks to confirm before replacing');

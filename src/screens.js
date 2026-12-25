@@ -203,7 +203,7 @@
     var cardH = (g.narrow ? 172 : inner < 760 ? 152 : 138) * k;
     var out = [
       [0, 0, g.l + 200 * k, g.t + 47 * k], [0, g.t + 24 * k, g.l + 282 * k, g.t + 45 * k], // the coast's name and the boat count
-      [g.w - g.r - 196 * k, 0, g.w, g.t + 38 * k], [g.w / 2 - 24, 0, g.w / 2 + 24, g.t + 25], // chips and coast dots
+      [g.w - g.r - (g.narrow ? 198 : 224) * k, 0, g.w, g.t + 38 * k], [g.w / 2 - 24, 0, g.w / 2 + 24, g.t + 25], // chips and coast dots
       [0, g.h - g.b - 68 * k, g.l + (g.narrow ? 268 : 306) * k, g.h], [0, g.h - g.b - 86 * k, g.l + 98 * k, g.h], // buttons and streak
       [g.cardX - 14, g.h - g.b - cardH, g.w, g.h]
     ];
@@ -362,7 +362,7 @@
   function seaGrid(ci, g, L, o, avoid) {
     var C = COASTS[ci], T = g.T, s = o.spots.length ? o.spots[0].size : 30, k = g.k, W = g.w, H = g.h;
     var pad = Math.ceil(s * 1.6 / CELL), cols = Math.ceil(W / CELL) + pad * 2, rows = Math.ceil(H / CELL) + pad, cost = new Float32Array(cols * rows), exit = new Uint8Array(cols * rows);
-    var hud = [[0, 0, g.l + 200 * k, g.t + 47 * k], [0, g.t + 24 * k, g.l + 282 * k, g.t + 45 * k], [g.w - g.r - 196 * k, 0, g.w, g.t + 38 * k], [g.w / 2 - 30, 0, g.w / 2 + 30, g.t + 28]];
+    var hud = [[0, 0, g.l + 200 * k, g.t + 47 * k], [0, g.t + 24 * k, g.l + 282 * k, g.t + 45 * k], [g.w - g.r - 230 * k, 0, g.w, g.t + 38 * k], [g.w / 2 - 30, 0, g.w / 2 + 30, g.t + 28]];
     var hard = o.solid.concat(lanternBoxes(C, L.F, g)), boats = o.spots.map(function (b) { return boatBox(b.x, b.y, b.size); }), r, c;
     function wet(x, y) { return L.wet(Math.max(1, Math.min(W - 2, x)), Math.max(1, y)); }
     for (r = 0; r < rows; r++) for (c = 0; c < cols; c++) {
@@ -995,7 +995,7 @@
   var navBack = null, resizing = 0, builtFor = '';
   root.addEventListener('resize', function () {
     clearTimeout(resizing);
-    resizing = setTimeout(function () { if (document.querySelector('#overlay .ns') && root.innerWidth > root.innerHeight && geom().key !== builtFor) UI.showNights(navBack); }, 250); // phones send resizes that change nothing
+    resizing = setTimeout(function () { if (document.querySelector('#overlay .ns') && !$('sheet') && root.innerWidth > root.innerHeight && geom().key !== builtFor) UI.showNights(navBack); }, 250); // phones send resizes that change nothing
   });
 
   // "Play Night N" on the unlock card: the map plays the win by itself and goes straight on into the night. Where the scene
@@ -1035,7 +1035,7 @@
     var tot = Camp.stars(), homeBoats = Story.home(d.campaign.won), streak = Camp.daily() ? UI.streak() : 0;
     html += '</div><div class="ns-top">' + (back ? '<button class="bk-btn" id="ns-back" aria-label="Back">&lsaquo;</button>' : '') +
       '<div class="tt"><h1 id="ns-name"></h1><small class="boats">' + homeBoats + ' of ' + Story.FLEET + ' boats ' + (homeBoats === 1 ? 'is' : 'are') + ' home</small></div>' +
-      '<div class="ns-chips"><span class="chip"><b>' + tot + '</b> of ' + (LAST * 3) + STAR1 + '</span><span class="chip">' + ic('ui-pearl') + '<b>' + d.pearls + '</b></span></div></div>' +
+      '<div class="ns-chips"><span class="chip"><b>' + tot + '</b> of ' + (LAST * 3) + STAR1 + '</span><span class="chip">' + ic('ui-pearl') + '<b>' + d.pearls + '</b></span><button class="ns-gear" id="ns-set" aria-label="Settings">' + UI.GEAR + '</button></div></div>' +
       '<div class="ns-dots"><i></i><i></i><i></i></div>' +
       '<button class="ns-arrow prev" aria-label="Previous coast"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>' +
       '<button class="ns-arrow nxt" aria-label="Next coast"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>' +
@@ -1129,7 +1129,7 @@
     if (scene) scene.start();
     if (go) { if (!scene) go(); return; } // nothing to press, and nothing to paint ahead for
     // while nothing is happening: first the board behind Play, then the other coasts, so both open at once
-    ahead([function () { if (!back) root.LCR.draw(App.G, App.ui, performance.now() / 1000); }].concat([0, 1, 2].filter(function (ci) { return ci !== start; }).sort(function (a, b) { return Math.abs(a - start) - Math.abs(b - start); }).map(function (ci) { return function () { paint(ci); }; })), function () { return el.parentNode; });
+    ahead([function () { if (!back) root.LCR.draw(App.G, App.ui, performance.now() / 1000); }].concat([0, 1, 2].filter(function (ci) { return ci !== start; }).sort(function (a, b) { return Math.abs(a - start) - Math.abs(b - start); }).map(function (ci) { return function () { paint(ci); }; })), function () { return el.isConnected; });
     var swiped = false, from = null;
     el.addEventListener('pointerdown', function (ev) { from = { x: ev.clientX, y: ev.clientY }; swiped = false; });
     el.addEventListener('pointerup', function (ev) {
@@ -1158,6 +1158,7 @@
     UI.on('#ns-vil', function () { UI.showVillage(function () { UI.showNights(back); }); });
     UI.on('#ns-log', function () { UI.showLog(function () { UI.showNights(back); }); });
     UI.on('#ns-back', function () { if (back) back(); });
+    UI.on('#ns-set', function () { UI.mapSettings(); });
   };
 
   // ---------- unlock reveal ----------
@@ -1190,11 +1191,11 @@
 
   // ---------- save code (export / import) ----------
   UI.showSaveCode = function (back) {
-    var html = '<div class="modal sc"><h2>Save code</h2><p class="sub">This code holds all your progress. Keep a copy as a backup, or paste it on another phone or browser to pick up where you left off.</p>' +
+    var html = '<div class="modal sc"><div class="pf-top"><button class="pf-back" id="sc-back" aria-label="Back"><i>\u2039</i></button><h2>Back up your progress</h2></div><p class="sub">This code holds all your progress. Keep a copy as a backup, or paste it on another phone or browser to pick up where you left off.</p>' +
       '<div class="sccols"><div class="scc"><p class="sub">Your code</p><textarea class="share" id="sc-out" readonly rows="3"></textarea><button class="btn alt" id="sc-copy">Copy my code</button></div>' +
       '<div class="scc"><p class="sub">Restore from a code</p><textarea class="share" id="sc-in" rows="3" placeholder="Paste a code that starts with LC1."></textarea>' +
-      '<button class="btn alt" id="sc-go">Restore</button></div></div><div class="scmsg" id="sc-msg"></div><button class="btn dim" id="sc-back">Back</button></div>';
-    UI.overlay(html);
+      '<button class="btn alt" id="sc-go">Restore</button></div></div><div class="scmsg" id="sc-msg"></div></div>';
+    UI.card(html);
     var out = $('sc-out'), msg = $('sc-msg');
     out.value = LCS.exportCode();
     function say(t, bad) { msg.textContent = t; msg.className = 'scmsg' + (bad ? ' bad' : ''); }

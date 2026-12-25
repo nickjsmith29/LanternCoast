@@ -688,7 +688,7 @@
   function startHints(G, sailed) { // sailed: the map has just shown the night's name
     var d = G.nightDef, seen = LCS.data.seen;
     if (!d || G.daily) return;
-    if (G.tutorial && d.n === 1) UI.toast(Story.before(1), 'tide hold', 4500);
+    if (G.tutorial && d.n === 1) UI.toast(Story.before(1), 'tide hold', 2400); // short: the first hint follows it
     else if (!sailed) UI.toast('Night ' + d.n + ' \u00B7 ' + d.name, 'tide', 3200);
     if (G.tutorial) return;
     if (d.newTower && d.newTower !== 'harpoon' && !seen['t-' + d.newTower]) {
@@ -765,18 +765,39 @@
     var G = App.G; clearTimeout(endTimer);
     endTimer = setTimeout(function () {
       if (App.G !== G) return;
+      if ($('lo-go')) { queueEnd(400); return; } // the tower pick is up, and Back may return to this run
       if (G.phase === 'defeat' && LC.canRewind(G)) showRewind(); else showResults();
     }, ms);
   }
 
   // ---------- overlays ----------
   function overlay(html, cls) {
-    var o = $('overlay'); UI.closeRing(); App.ui.burstArmed = false; o.innerHTML = html; o.classList.add('show'); o.className = 'show' + (cls ? ' ' + cls : '');
+    var o = $('overlay'); clearTimeout(leaveT); UI.closeRing(); App.ui.burstArmed = false; o.innerHTML = html; o.classList.add('show'); o.className = 'show' + (cls ? ' ' + cls : '');
     App.ui.overlayOpen = true; App.ui.covered = /\bfull\b/.test(cls || ''); document.body.classList.add('ovl'); // the hint bubble waits behind overlays
   }
+  var leaveT = 0, LEAVE = 110; // ms a card takes to fade away
   UI.closeOverlay = function () {
+    clearTimeout(leaveT);
     var o = $('overlay'); o.classList.remove('show'); o.className = ''; o.innerHTML = ''; App.ui.overlayOpen = App.ui.covered = false; document.body.classList.remove('ovl');
   };
+  // the same, seen: the game and its taps are back at once, while the card and the dimming fade out over the top
+  function fadeOverlay() {
+    var o = $('overlay'); clearTimeout(leaveT); o.classList.add('leaving');
+    App.ui.overlayOpen = App.ui.covered = false; document.body.classList.remove('ovl');
+    leaveT = setTimeout(UI.closeOverlay, LEAVE);
+  }
+  // the screen on show, set aside whole (buttons, state and all); returns how to put it back
+  function keepOverlay() {
+    var o = $('overlay'); if (!o.classList.contains('show')) return null;
+    var cls = o.className.replace(/^show ?/, ''), kids = Array.prototype.slice.call(o.childNodes), size = root.innerWidth + 'x' + root.innerHeight;
+    return function () {
+      overlay('', cls); kids.forEach(function (k) { o.appendChild(k); });
+      menuAt = performance.now();
+      if (size !== root.innerWidth + 'x' + root.innerHeight) root.dispatchEvent(new Event('resize')); // the map repaints for the new size
+    };
+  }
+  // a card: in the sheet over the map when one is open, else as the overlay itself
+  function card(html) { var s = $('sheet'); if (s) s.innerHTML = html; else overlay(html); }
   // ---------- the change-of-place veil: the old screen dims into soft navy, the new one is painted beneath, then it lifts ----------
   // Only a player's own tap (a trusted event) gets it; tests and tools that call a screen directly, or click() a button, stay synchronous.
   var veil = null, veilBusy = false;
@@ -820,15 +841,19 @@
     }, VEIL_DOWN);
   };
   // overlay buttons that lead to another place (the pause menu's buttons are matched here too); Restart only on the tap that restarts
-  var PLACES = /^#(o-nights|o-vil|o-log|o-again|o-storm|o-see|lg-back|ns-vil|ns-log|ns-back|rv-go|rv-nights|rv-daily|rv-storm)$/;
+  var PLACES = /^#(lo-back|o-nights|o-vil|o-log|o-again|o-storm|o-see|lg-back|ns-vil|ns-log|ns-back|rv-go|rv-nights|rv-daily|rv-storm)$/;
+  var ARM_DEAF = 450; // ms after "Tap again to restart" appears in which a tap on it is taken for the end of a double tap
   function on(sel, fn) {
     var el = $('overlay').querySelector(sel);
     if (el) el.addEventListener('click', function (ev) {
-      ev.stopPropagation(); LCA.play('tap');
-      if (PLACES.test(sel) || (sel === '#o-rst' && /again/i.test(el.textContent))) UI.go(ev, function () { fn(ev); }); else fn(ev);
+      ev.stopPropagation();
+      var sure = sel === '#o-rst' && el.classList.contains('armed');
+      if (sure && performance.now() - el.armedAt < ARM_DEAF) return;
+      LCA.play('tap');
+      if (PLACES.test(sel) || sure) UI.go(ev, function () { fn(ev); }); else fn(ev);
     });
   }
-  UI.overlay = overlay; UI.on = on; UI.ic = ic;
+  UI.overlay = overlay; UI.on = on; UI.ic = ic; UI.card = card;
 
   // ---------- analytics helpers (events are defined in src/analytics.js) ----------
   function track(name, props) { if (root.LCAn) root.LCAn.track(name, props); }
@@ -933,7 +958,7 @@
     var d = LCS.data;
     if (d.seen.homeTip || !root.LCAn || root.LCAn.platform() !== 'ios' || root.LCAn.standalone()) return '';
     d.seen.homeTip = true; LCS.save();
-    return '<div class="addhome"><b>Keep your progress</b> Tap Share, then Add to Home Screen. Otherwise Safari may clear your save if you\'re away for 7 days. You can also back it up from the menu with a save code.</div>';
+    return '<div class="addhome"><b>Keep your progress</b> Tap Share, then Add to Home Screen. Otherwise Safari may clear your save if you\'re away for 7 days. You can also back it up with a save code, in Settings (the gear on the map).</div>';
   };
 
   function showRewind() {
@@ -1096,7 +1121,29 @@
   // ---------- pause card, and Settings one tap behind it ----------
   var GEAR = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#FFD98A" stroke-width="2.2"><circle cx="12" cy="12" r="3.4"/><circle cx="12" cy="12" r="7.4" stroke-dasharray="3.6 2.2" stroke-width="3.4"/></svg>';
   var menuAt = 0, outsideBound = false;
-  function resume() { App.ui.paused = false; UI.closeOverlay(); }
+  function resume() { App.ui.paused = false; fadeOverlay(); }
+  // Settings from the map: a sheet laid over it, so the map is still there underneath
+  var sheetAt = 0, sheetSize = '';
+  function openMapSettings() {
+    var o = $('overlay');
+    Array.prototype.forEach.call(o.querySelectorAll('.sheet'), function (q) { q.remove(); });
+    var s = document.createElement('div'), from = null;
+    s.className = 'sheet'; s.id = 'sheet'; o.appendChild(s);
+    sheetAt = performance.now(); sheetSize = root.innerWidth + 'x' + root.innerHeight;
+    s.addEventListener('pointerdown', function (e) { from = e.target; });
+    s.addEventListener('click', function (e) {
+      if (e.target !== s || from !== s || !s.querySelector('.modal.prefs') || performance.now() - sheetAt < 300) return;
+      LCA.play('tap'); closeSheet();
+    });
+    showSettings();
+  }
+  function closeSheet() {
+    var s = $('sheet'); if (!s) return;
+    s.id = ''; s.classList.add('leaving');
+    setTimeout(function () { s.remove(); }, LEAVE);
+    if (sheetSize !== root.innerWidth + 'x' + root.innerHeight) root.dispatchEvent(new Event('resize'));
+  }
+  UI.mapSettings = openMapSettings;
   // a tap that starts and ends beside the pause card resumes, once the card has been up long enough not to catch a double tap
   function bindOutside() {
     if (outsideBound) return; outsideBound = true;
@@ -1118,11 +1165,12 @@
       '<div class="mn-more">' + disc('o-vil', ic('decor-house'), 'Village') + disc('o-log', ic('ui-book'), 'Keeper\'s Log') + disc('o-set', GEAR, 'Settings') + '</div></div>');
     menuAt = performance.now(); bindOutside();
     var armed = 0, rst = $('o-rst');
+    function calm() { armed = 0; rst.textContent = 'Restart'; rst.classList.remove('armed'); }
     on('#o-res', resume);
     on('#o-rst', function () {
-      if (armed) { clearTimeout(armed); UI.startRun(App.mode, App.night); return; }
-      rst.textContent = 'Tap again to restart'; rst.classList.add('armed');
-      armed = setTimeout(function () { armed = 0; rst.textContent = 'Restart'; rst.classList.remove('armed'); }, 3000);
+      if (armed) { clearTimeout(armed); calm(); UI.startRun(App.mode, App.night); return; } // calm first: Back from the tower pick returns here
+      rst.textContent = 'Tap again to restart'; rst.classList.add('armed'); rst.armedAt = performance.now();
+      armed = setTimeout(calm, 3000);
     });
     on('#o-nights', function () { clearTimeout(armed); UI.showNights(showMenu); });
     on('#o-vil', function () { clearTimeout(armed); UI.showVillage(showMenu); });
@@ -1142,14 +1190,14 @@
     }
     add('o-an', 'Share play data', function () { return !d.analyticsOff; }, function () { d.analyticsOff = !d.analyticsOff; LCS.save(); });
     // two columns: the backup button takes the last free cell, or a whole row of its own when the switches come out even
-    overlay('<div class="modal prefs"><div class="pf-top"><button class="pf-back" id="o-sback" aria-label="Back"><i>\u2039</i></button><h2>Settings</h2></div><div class="pf-grid">' +
+    card('<div class="modal prefs"><div class="pf-top"><button class="pf-back" id="o-sback" aria-label="Back"><i>\u2039</i></button><h2>Settings</h2></div><div class="pf-grid">' +
       list.map(function (s) { return '<button class="pf-row" id="' + s.id + '" role="switch" aria-checked="' + s.get() + '"><span>' + s.label + '</span><i></i></button>'; }).join('') +
       '<button class="btn alt' + (list.length % 2 ? '' : ' wide') + '" id="o-save">Back up your progress</button></div></div>');
     list.forEach(function (s) { on('#' + s.id, function () { s.flip(); $(s.id).setAttribute('aria-checked', String(s.get())); }); });
-    on('#o-sback', function () { pauseCard(true); });
+    on('#o-sback', function () { if ($('sheet')) closeSheet(); else pauseCard(true); });
     on('#o-save', function () { UI.showSaveCode(showSettings); });
   }
-  UI.showMenu = showMenu;
+  UI.showMenu = showMenu; UI.GEAR = GEAR;
 
   // ---------- run lifecycle ----------
   function todayStr() {
@@ -1159,17 +1207,17 @@
   // mode: 'night' (with night 1-12), 'storm' (The Long Night, harder) or 'daily'. 'normal' is the old name for The Long Night.
   UI.startRun = function (mode, night, opts) {
     opts = opts || {};
-    clearTimeout(endTimer);
-    trackQuit(App.G, 'left');
     var d = LCS.data, ui = App.ui;
     if (mode === 'normal') { mode = 'night'; night = 12; }
     if (mode === 'storm') night = night >= 1 && night <= Camp.last() ? night : 12;
     if (!opts.quiet && !opts.loadout && mode !== 'endless') {
       var pool = null, lock = null, nd = LC.NIGHTS[night];
       if (mode === 'daily' || mode === 'weekly') pool = LC.TOWER_ORDER.filter(function (t) { return Camp.tower(t) || t === 'bell'; });
-      else if (nd && night >= 7) { pool = nd.towers.slice(); lock = night < 12 ? nd.newTower : null; }
-      if (pool && pool.length > LOADOUT) { UI.showLoadout(pool, lock, nd && mode === 'night' ? nd.tides : null, function (pick) { var o2 = {}; for (var k in opts) o2[k] = opts[k]; o2.loadout = pick; UI.startRun(mode, night, o2); }, nd && mode === 'night' ? night : 0); return; }
+      else if (picksTonight(night)) { pool = nd.towers.slice(); lock = night < 12 ? nd.newTower : null; }
+      if (pool && pool.length > LOADOUT) { UI.showLoadout(pool, lock, nd && mode === 'night' ? nd.tides : null, function (pick) { var o2 = {}; for (var k in opts) o2[k] = opts[k]; o2.loadout = pick; UI.startRun(mode, night, o2); }, nd && mode === 'night' ? night : 0, opts.sailed); return; }
     }
+    clearTimeout(endTimer);
+    trackQuit(App.G, 'left');
     // the campaign has moved on past a win whose map scene was never shown: it won't be
     if (mode === 'night' && !opts.quiet && d.pendingScene && night > d.pendingScene) { delete d.pendingScene; LCS.save(); }
     var daily = mode === 'daily' ? LC.dailyInfo(todayStr()) : mode === 'weekly' ? LC.weeklyInfo(LC.weekStart(Date.now())) : null, endless = mode === 'endless';
@@ -1283,14 +1331,18 @@
   // called every frame: long-press -> beam on tower tiles
   // final upgrade: pick one of two capstones (the sim's upgrade(G, t, branch))
   var LOADOUT = 6;
+  function picksTonight(n) { var nd = LC.NIGHTS[n]; return !!nd && n >= 7 && nd.towers.length > LOADOUT; }
+  UI.picksTonight = picksTonight;
   // Loadout: from Night 7 pick six towers before the night, with the tide forecast in view. The night's new tower is locked in.
   var FOG_COUNTER = { puff: ['net', 'mortar'], crawler: ['mortar', 'net'], snuffer: ['bell', 'lamppost'], drifter: ['net', 'bell'], shellback: ['mortar', 'crabpot', 'kelp'], fogwhale: ['net', 'foghorn'], oldfog: ['net', 'foghorn'] };
-  UI.showLoadout = function (pool, lock, tides, go, nightN) {
+  // fromMap: the pick followed the map's own scene, so Back goes to the map; otherwise it goes to whatever was on show
+  UI.showLoadout = function (pool, lock, tides, go, nightN, fromMap) {
+    var back = fromMap ? function () { UI.showNights(); } : keepOverlay() || UI.closeOverlay;
     var d = LCS.data, saved = (d.loadout || []).filter(function (t) { return pool.indexOf(t) >= 0 && t !== lock; });
     var pick = lock ? [lock] : [];
     saved.forEach(function (t) { if (pick.length < LOADOUT) pick.push(t); });
     pool.forEach(function (t) { if (pick.length < LOADOUT && pick.indexOf(t) < 0) pick.push(t); });
-    var html = '<div class="modal br lo"><h2>Pick six towers</h2><p class="sub">' + (lock ? LC.TOWER_DEFS[lock].name + ' is new, so it\'s coming along. ' : '') + 'You can pick again before every night.</p>';
+    var html = '<div class="modal br lo"><button class="pf-back lo-back" id="lo-back" aria-label="Back"><i>\u2039</i></button><h2>Pick six towers</h2><p class="sub">' + (lock ? LC.TOWER_DEFS[lock].name + ' is new, so it\'s coming along. ' : '') + 'You can pick again before every night.</p>';
     var fresh = {}, ndn = nightN && LC.NIGHTS[nightN], wv = function (o) { return o && (o.waves || (o.n >= 8 ? LC.WAVES : null)); };
     if (ndn && wv(ndn)) {
       var seenBefore = {}, tonight = [];
@@ -1320,6 +1372,7 @@ html += '<div class="brs" id="lo">';
         paint();
       });
     });
+    on('#lo-back', function () { back(); });
     on('#lo-go', function (ev) { if (pick.length !== LOADOUT) return; UI.go(ev, function () { d.loadout = pick.slice(); LCS.save(); UI.closeOverlay(); go(pick.slice()); }); });
     paint();
   };
@@ -1401,6 +1454,14 @@ html += '<div class="brs" id="lo">';
     $('b-sell').addEventListener('click', function () {
       var G = App.G, t = App.ui.selected;
       if (t) { LC.sell(G, t); App.ui.selected = null; }
+    });
+    document.addEventListener('keydown', function (ev) {
+      if ((ev.key !== 'Escape' && ev.key !== 'Esc') || ev.repeat || veilBusy || $('boot') || $('rotate').classList.contains('show') || document.querySelector('.mx-hand')) return;
+      if (App.ui.overlayOpen) {
+        var b = $('sc-back') || $('o-sback'); // the save code goes back to Settings, Settings to where it came from
+        if (b) b.click();
+        else if ($('overlay').querySelector('.modal.mn')) { LCA.play('tap'); resume(); }
+      } else if (App.G && (App.G.phase === 'prep' || App.G.phase === 'wave')) { LCA.play('tap'); showMenu(); }
     });
     bindPreview();
     $('pvstar').addEventListener('click', tapStar);

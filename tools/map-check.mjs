@@ -10,7 +10,7 @@ try { playwright = require('playwright'); } catch (e) { playwright = createRequi
 const { chromium } = playwright;
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const url = 'file://' + path.join(process.env.LC_OUT || path.join(root, 'dist'), 'lantern-coast.html');
-const SIZES = [[844, 390, 0], [667, 375, 0], [932, 430, 0], [844, 390, 59], [932, 430, 59], [667, 375, 59], [1280, 800, 0], [852, 393, 0], [852, 393, 59]];
+const SIZES = [[1920, 1080, 0], [844, 390, 0], [667, 375, 0], [932, 430, 0], [844, 390, 59], [932, 430, 59], [667, 375, 59], [1280, 800, 0], [852, 393, 0], [852, 393, 59]];
 const MIN_AIR = 4, MAX_STEP = 6; // px of clear water between boats; px between a villager and their own building
 const PROGRESS = [0, 1, 3, 5, 7, 8, 11, 12, 16, 20, 25, 27, 28];
 const browser = await chromium.launch();
@@ -25,7 +25,7 @@ async function check([W, H, notch]) {
     const page = await ctx.newPage();
     page.on('pageerror', (e) => bad.add('page error: ' + e.message));
     await page.goto(url);
-    await page.waitForFunction(() => window.App && window.App.G, null, { timeout: 30000 });
+    await page.waitForFunction(() => window.App && window.App.G && !document.getElementById('boot'), null, { timeout: 30000 }); // the opening lies over everything until it has gone
     await page.evaluate(() => LCUI.showNights());
     for (let ci = 0; ci < 3; ci++) {
       await page.evaluate((ci) => {
@@ -44,12 +44,21 @@ async function check([W, H, notch]) {
         // stars hang under a lantern once it's won, so their place is kept from the start
         const k = g.k; K.frameOf(C, g).nodes.forEach((p, i) => solid.push(['stars-to-be ' + (C.first + i), [p.x - 21 * k, p.y + 18 * k, p.x + 21 * k, p.y + 35 * k]]));
         const hud = [];
-        document.querySelectorAll('.ns-top h1, .ns-top .boats, .ns-chips, .ns-bar, .ns-bar .streak, .ns-arrow:not([hidden]), .ns-dots').forEach((e) => hud.push([e.className || e.tagName, box(e)]));
+        document.querySelectorAll('.ns-top h1, .ns-top .boats, .ns-chips, #ns-set, .ns-bar, .ns-bar .streak, .ns-arrow:not([hidden]), .ns-dots').forEach((e) => hud.push([e.className || e.tagName, box(e)]));
         // every card this coast can show (the tallest matters)
         const cards = [];
         const nodes = [...pane.querySelectorAll('.nc')];
         nodes.concat(nodes[0]).forEach((b) => { if (b.classList.contains('sel')) return; b.click(); cards.push(['card ' + b.dataset.n, box(document.getElementById('ns-card'))]); });
         const all = solid.concat(hud, cards);
+        // the Settings gear: there, 40px to the finger, and clear of the title, the boat count and the coast dots
+        const gear = document.getElementById('ns-set');
+        if (!gear) out.push(`coast ${ci}: no Settings gear`);
+        else {
+          const q = box(gear), x = (q[0] + q[2]) / 2, y = (q[1] + q[3]) / 2;
+          if (![[0, -19.5], [0, 19.5], [-19.5, 0], [19.5, 0]].every(([a, b]) => { const e = document.elementFromPoint(x + a, y + b); return e && e.closest('#ns-set'); })) out.push(`coast ${ci}: the gear's tap area is under 40px (${[[0, -19.5], [0, 19.5], [-19.5, 0], [19.5, 0]].map(([a, b]) => { const e = document.elementFromPoint(x + a, y + b); return e ? e.id || e.getAttribute('class') || e.tagName : 'none'; }).join('|')} at ${Math.round(q[0])},${Math.round(q[1])},${Math.round(q[2])})`);
+          if (q[2] > W || q[1] < 0) out.push(`coast ${ci}: the gear is off screen`);
+          document.querySelectorAll('.ns-top h1, .ns-top .boats, .ns-dots').forEach((e) => { if (over(q, box(e))) out.push(`coast ${ci}: the gear is on ${e.className || e.tagName}`); });
+        }
         const spots = K.spots(ci, g), bb = (b) => [b.x - 0.54 * b.size, b.y - 0.78 * b.size, b.x + 0.58 * b.size, b.y + 0.13 * b.size];
         if (spots.length !== C.at.length) out.push(`coast ${ci}: ${spots.length} of ${C.at.length} moorings`);
         const wet = (x, y) => { const row = L.rows[Math.floor(y / g.T)], ch = row && row.charAt(Math.floor(x / g.T)); return ch === 'W' || ch === 'D'; };
