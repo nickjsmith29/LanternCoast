@@ -15,11 +15,14 @@ const st = () => p.evaluate(() => LCR.backend());
 console.log('start', await st());
 await p.locator('#b-pause').click({ force: true }); await sleep(500);
 await p.screenshot({ path: OUT + '/menu.png' });
-await p.locator('#o-drw').click(); await sleep(300); console.log('after tap', await st(), await p.locator('#o-drw').textContent());
+await p.locator('#o-set').click(); await sleep(300);
+await p.locator('#o-drw').click(); await sleep(300); console.log('after tap', await st(), 'switch on:', await p.locator('#o-drw').getAttribute('aria-checked'));
+await p.screenshot({ path: OUT + '/settings.png' });
 await p.locator('#o-fps').click(); await sleep(200);
+await p.locator('#o-sback').click(); await sleep(300);
 await p.locator('#o-res').click(); await sleep(1500); await p.screenshot({ path: OUT + '/gl-852.png' });
 for (const [w, h] of [[1280, 800], [1920, 1080], [667, 375]]) { await p.setViewportSize({ width: w, height: h }); await sleep(1500); await p.screenshot({ path: OUT + '/gl-' + w + '.png' }); console.log(w, await p.evaluate(() => [...document.querySelectorAll('canvas')].map((c) => c.id + ':' + c.width + 'x' + c.height).join(' '))); }
 await p.setViewportSize({ width: 852, height: 393 }); await sleep(800);
-await p.locator('#b-pause').click({ force: true }); await sleep(400); await p.locator('#o-drw').click(); await sleep(300); console.log('toggled back', await st()); await p.locator('#o-res').click(); await sleep(1000);
+await p.locator('#b-pause').click({ force: true }); await sleep(400); await p.locator('#o-set').click(); await sleep(300); await p.locator('#o-drw').click(); await sleep(300); console.log('toggled back', await st()); await p.locator('#o-sback').click(); await sleep(300); await p.locator('#o-res').click(); await sleep(1000);
 console.log('reload keeps choice:'); await p.reload(); await p.waitForFunction(() => window.App && window.App.G); console.log(await st());
 console.log('errors', errs); await b.close(); srv.close(); process.exit(0);

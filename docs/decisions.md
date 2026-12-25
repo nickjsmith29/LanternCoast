@@ -409,3 +409,9 @@ Each battle house is its building from the Village (`HOUSE_ART` in `src/render.j
 - **Ruins** get a little moonlight at night so they read as houses.
 - **Sea Wall.** Its map art is a bridge over water and no battle spot is by the sea, so inland it is a cottage behind that wall (`assets/house-seawall.svg`, `-old.svg`).
 - Harbor Village has four house spots, so the Shipwright doesn't stand on that map.
+
+## Pause card and Settings (2026-12-25)
+
+- The pause menu had grown to 13 look-alike buttons. It is now one card: a gold Resume, Restart (two taps, forgets after 3 s) and All nights, then three brass discs for Village, Keeper's Log and Settings. A tap outside resumes, except in the first 300 ms.
+- Settings holds real switches (the whole row is the button) and "Back up your progress". Rows that don't apply (Auto-Burst before Night 5, the drawing rows without WebGL) are left out and the grid closes up.
+- Pause, Settings and the save code swap without fading, so the board never shows between them. Saved values and defaults are unchanged.

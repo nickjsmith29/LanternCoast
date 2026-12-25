@@ -1043,37 +1043,61 @@
     LC.KEEPER_TREE.forEach(function (n) { if (ks[n.id]) m[n.id] = 1; });
     return m;
   };
-  function showMenu() {
-    var ui = App.ui; ui.paused = true;
-    var G = App.G, html = '<div class="modal mn"><h2>Lantern Coast</h2>';
-    if (G.daily) html += '<p class="sub">You\'ve paused the ' + tideName(G.daily) + '.<br>' + G.daily.rules.map(function (x) { return '<span class="rule">' + LC.ruleName(x) + '</span>'; }).join('') + '</p>';
-    else html += '<p class="sub">You\'ve paused ' + (G.endless ? 'the ' : '') + title(G).replace(' \u00B7 ', ', ') + '.</p>';
-    html += '<button class="btn" id="o-res">Resume</button><button class="btn alt" id="o-rst">Restart</button>' +
-      '<button class="btn alt" id="o-nights">All nights</button>' +
-      '<div class="row2"><button class="btn alt" id="o-vil">Village</button><button class="btn alt" id="o-log">Keeper\'s Log</button></div>' +
-      '<div class="row2"><button class="btn dim" id="o-snd">Sound: ' + (LCA.muted ? 'off' : 'on') + '</button><button class="btn dim" id="o-mus">Music: ' + (LCS.data.musicOff ? 'off' : 'on') + '</button></div>' +
-      '<div class="row2"><button class="btn dim" id="o-hap">Vibration: ' + (LCA.hapticsOn ? 'on' : 'off') + '</button><button class="btn dim" id="o-an">Analytics: ' + (LCS.data.analyticsOff ? 'off' : 'on') + '</button></div>' +
-      (root.LCGL && root.LCGL.available() ? '<div class="row2"><button class="btn dim" id="o-drw" style="font-size:.9em">Drawing: ' + (LCR.backend() === 'gl' ? 'Smooth' : 'Classic') + '</button><button class="btn dim" id="o-fps" style="font-size:.9em">Frame rate: ' + (LCR.fpsOn() ? 'on' : 'off') + '</button></div>' : '') +
-      (Camp.won(5) >= 1 ? '<div class="row2"><button class="btn dim" id="o-keep">Auto-Burst: ' + (LCS.data.keeper ? 'on' : 'off') + '</button></div>' : '') +
-      '<button class="btn dim' + (Camp.won(5) >= 1 ? '' : ' wide') + '" id="o-save">Save code<small>Back up your progress or move it to another phone</small></button></div>';
-    overlay(html);
-    var armed = false;
-    on('#o-res', function () { ui.paused = false; UI.closeOverlay(); });
-    on('#o-rst', function () {
-      if (!armed) { armed = true; $('o-rst').textContent = 'Tap again to restart'; return; }
-      UI.startRun(App.mode, App.night);
+  // ---------- pause card, and Settings one tap behind it ----------
+  var GEAR = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#FFD98A" stroke-width="2.2"><circle cx="12" cy="12" r="3.4"/><circle cx="12" cy="12" r="7.4" stroke-dasharray="3.6 2.2" stroke-width="3.4"/></svg>';
+  var menuAt = 0, outsideBound = false;
+  function resume() { App.ui.paused = false; UI.closeOverlay(); }
+  // a tap that starts and ends beside the pause card resumes, once the card has been up long enough not to catch a double tap
+  function bindOutside() {
+    if (outsideBound) return; outsideBound = true;
+    var o = $('overlay'), from = null;
+    o.addEventListener('pointerdown', function (e) { from = e.target; });
+    o.addEventListener('click', function (e) {
+      if (e.target !== o || from !== o || !o.querySelector('.modal.mn') || performance.now() - menuAt < 300) return;
+      LCA.play('tap'); resume();
     });
-    on('#o-nights', function () { UI.showNights(showMenu); });
-    on('#o-vil', function () { UI.showVillage(showMenu); });
-    on('#o-log', function () { UI.showLog(showMenu); });
-    on('#o-an', function () { LCS.data.analyticsOff = !LCS.data.analyticsOff; LCS.save(); $('o-an').textContent = 'Analytics: ' + (LCS.data.analyticsOff ? 'off' : 'on'); });
-    on('#o-save', function () { UI.showSaveCode(showMenu); });
-    on('#o-drw', function () { LCR.setBackend(LCR.backend() === 'gl' ? '2d' : 'gl', true); $('o-drw').textContent = 'Drawing: ' + (LCR.backend() === 'gl' ? 'Smooth' : 'Classic'); });
-    on('#o-fps', function () { LCR.showFps(!LCR.fpsOn()); $('o-fps').textContent = 'Frame rate: ' + (LCR.fpsOn() ? 'on' : 'off'); });
-    on('#o-mus', function () { LCS.data.musicOff = !LCS.data.musicOff; LCA.setMusic(!LCS.data.musicOff); LCS.save(); $('o-mus').textContent = 'Music: ' + (LCS.data.musicOff ? 'off' : 'on'); });
-    on('#o-keep', function () { LCS.data.keeper = !LCS.data.keeper; LCS.save(); $('o-keep').textContent = 'Auto-Burst: ' + (LCS.data.keeper ? 'on' : 'off'); });
-    on('#o-hap', function () { LCA.hapticsOn = !LCA.hapticsOn; LCS.data.haptics = LCA.hapticsOn; LCS.save(); $('o-hap').textContent = 'Vibration: ' + (LCA.hapticsOn ? 'on' : 'off'); LCA.haptic('build'); });
-    on('#o-snd', function () { LCA.setMuted(!LCA.muted); LCS.data.muted = LCA.muted; LCS.save(); $('o-snd').textContent = 'Sound: ' + (LCA.muted ? 'off' : 'on'); });
+  }
+  function showMenu() { pauseCard(false); }
+  // back: returning from Settings, where the card must not fade in again and show the board for a moment
+  function pauseCard(back) {
+    var G = App.G; App.ui.paused = true;
+    var disc = function (id, face, label) { return '<button class="mn-disc" id="' + id + '"><i>' + face + '</i>' + label + '</button>'; };
+    overlay('<div class="modal mn' + (back ? ' still' : '') + '"><h2>Paused</h2><p class="sub">' + title(G).replace(' \u00B7 ', ', ') + '</p>' +
+      (G.daily ? '<div class="mn-twists">' + G.daily.rules.map(function (x) { return '<span class="rule">' + LC.ruleName(x) + '</span>'; }).join('') + '</div>' : '') +
+      '<div class="mn-main"><button class="btn" id="o-res">Resume</button><button class="btn alt" id="o-rst">Restart</button><button class="btn alt" id="o-nights">All nights</button></div>' +
+      '<div class="mn-more">' + disc('o-vil', ic('decor-house'), 'Village') + disc('o-log', ic('ui-book'), 'Keeper\'s Log') + disc('o-set', GEAR, 'Settings') + '</div></div>');
+    menuAt = performance.now(); bindOutside();
+    var armed = 0, rst = $('o-rst');
+    on('#o-res', resume);
+    on('#o-rst', function () {
+      if (armed) { clearTimeout(armed); UI.startRun(App.mode, App.night); return; }
+      rst.textContent = 'Tap again to restart'; rst.classList.add('armed');
+      armed = setTimeout(function () { armed = 0; rst.textContent = 'Restart'; rst.classList.remove('armed'); }, 3000);
+    });
+    on('#o-nights', function () { clearTimeout(armed); UI.showNights(showMenu); });
+    on('#o-vil', function () { clearTimeout(armed); UI.showVillage(showMenu); });
+    on('#o-log', function () { clearTimeout(armed); UI.showLog(showMenu); });
+    on('#o-set', function () { clearTimeout(armed); showSettings(); });
+  }
+  function showSettings() {
+    var d = LCS.data, list = [];
+    var add = function (id, label, get, flip) { list.push({ id: id, label: label, get: get, flip: flip }); };
+    add('o-snd', 'Sound', function () { return !LCA.muted; }, function () { LCA.setMuted(!LCA.muted); d.muted = LCA.muted; LCS.save(); });
+    add('o-mus', 'Music', function () { return !d.musicOff; }, function () { d.musicOff = !d.musicOff; LCA.setMusic(!d.musicOff); LCS.save(); });
+    add('o-hap', 'Vibration', function () { return !!LCA.hapticsOn; }, function () { LCA.hapticsOn = !LCA.hapticsOn; d.haptics = LCA.hapticsOn; LCS.save(); LCA.haptic('build'); });
+    if (Camp.won(5) >= 1) add('o-keep', 'Auto-Burst', function () { return !!d.keeper; }, function () { d.keeper = !d.keeper; LCS.save(); });
+    if (root.LCGL && root.LCGL.available()) {
+      add('o-drw', 'Smooth drawing', function () { return LCR.backend() === 'gl'; }, function () { LCR.setBackend(LCR.backend() === 'gl' ? '2d' : 'gl', true); });
+      add('o-fps', 'Show frame rate', function () { return LCR.fpsOn(); }, function () { LCR.showFps(!LCR.fpsOn()); });
+    }
+    add('o-an', 'Share play data', function () { return !d.analyticsOff; }, function () { d.analyticsOff = !d.analyticsOff; LCS.save(); });
+    // two columns: the backup button takes the last free cell, or a whole row of its own when the switches come out even
+    overlay('<div class="modal prefs"><div class="pf-top"><button class="pf-back" id="o-sback" aria-label="Back"><i>\u2039</i></button><h2>Settings</h2></div><div class="pf-grid">' +
+      list.map(function (s) { return '<button class="pf-row" id="' + s.id + '" role="switch" aria-checked="' + s.get() + '"><span>' + s.label + '</span><i></i></button>'; }).join('') +
+      '<button class="btn alt' + (list.length % 2 ? '' : ' wide') + '" id="o-save">Back up your progress</button></div></div>');
+    list.forEach(function (s) { on('#' + s.id, function () { s.flip(); $(s.id).setAttribute('aria-checked', String(s.get())); }); });
+    on('#o-sback', function () { pauseCard(true); });
+    on('#o-save', function () { UI.showSaveCode(showSettings); });
   }
   UI.showMenu = showMenu;
 
