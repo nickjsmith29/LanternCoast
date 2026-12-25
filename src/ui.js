@@ -543,6 +543,7 @@
   UI.callWave = function () {
     var G = App.G;
     if (!G || (G.phase !== 'prep' && !LC.canCallEarly(G)) || App.ui.paused) return;
+    if (G.offer) { afterSweep = null; UI.showOffer(); return; } // asking for the next wave brings the cards up at once
     if (G.phase === 'prep' && G.wave === 0 && !G.towers.length) {
       // the answer to this tap can't wait behind a tip: it takes the tip's place (the tutorial's build spots stay lit)
       var hint = App.ui.hint;
@@ -708,6 +709,7 @@
 
   // ---------- the tide turns ----------
   var afterSweep = null; // what waits for the water to settle: a tip, never anything the player needs
+  var offerAt = 0; // when the Flotsam cards may come up
   function onTide(to) {
     var G = App.G, seen = LCS.data.seen, first = !seen.tideSwept, night1 = G.night === 1 && !G.daily;
     seen.tideSwept = true; LCS.save();
@@ -778,8 +780,7 @@
           UI.toast('Something very big is drifting by, far out at sea.', 'tide', 4200);
         }
         break;
-      case 'offer': // Flotsam waits until a tip bubble (the first-flood tip) has been read
-        (function wait(n) { setTimeout(function () { if (!(App.G && App.G.offer && !App.ui.overlayOpen)) return; var bb = $('bubble'); if ((LCR.sweeping() || afterSweep || (bb && bb.classList.contains('show'))) && n < 40) return wait(n + 1); UI.showOffer(); }, n ? 400 : 450); })(0); break;
+      case 'offer': offerAt = performance.now() + 450; break; // UI.tick shows the cards once the board is free
       case 'picked': LCA.play('upgrade'); break;
       case 'flash': LCA.play('tap'); break;
       case 'lburst': LCA.play('lburst'); LCA.haptic('medium'); break;
@@ -1501,6 +1502,9 @@ html += '<div class="brs" id="lo">';
   };
   UI.tick = function () {
     if (afterSweep && !LCR.sweeping() && !App.ui.overlayOpen) { var f = afterSweep; afterSweep = null; f(); }
+    // Flotsam waits for the sweep and for a tip to be read (not for ever). Anything else that opens meanwhile only puts it off.
+    var Go = App.G, t = performance.now();
+    if (Go && Go.offer && Go.phase === 'prep' && !App.ui.overlayOpen && !afterSweep && !LCR.sweeping() && t >= offerAt && (!bubbleOn() || t >= offerAt + 8000)) UI.showOffer();
     var fog = LCR.oldFog();
     if (fog && !fog.said && fog.t > 6.8 && fog.t < 9) { fog.said = true; UI.toast('It has stopped to look at your light.', 'tide', 3600); }
     // Night 1: show the signature verb in wave 1, as soon as the sturdy Wisp is on the board

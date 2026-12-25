@@ -314,7 +314,7 @@
         [['wisp', 10, 1.1]],
         [['wisp', 12, 1.0]],
         [['wisp', 15, 0.9]]] },
-    { n: 2, name: 'Puffs Drift In', sub: 'Puffs are slow, fluffy and hard to pop', towers: ['harpoon', 'net'], lens: false, tides: 'LLLHHL', shells: 130, hpGrow: 0.12, bonus: 1.0, cmul: 1.2,
+    { n: 2, name: 'Puffs Drift In', sub: 'Puffs are slow, fluffy and hard to pop', towers: ['harpoon', 'net'], lens: false, tides: 'LLLHLL', shells: 130, hpGrow: 0.12, bonus: 1.0, cmul: 1.2,
       newTower: 'net', newEnemy: 'puff',
       reward: { kind: 'tower', id: 'mortar' },
       waves: [null,
@@ -322,9 +322,9 @@
         [['wisp', 9, 1.3], ['puff', 2, 0.9]],
         [['wisp', 10, 1.1], ['puff', 4, 0.7], ['wisp', 5, 0.8]],
         [['wisp', 14, 0.7], ['puff', 5, 0.65], ['wisp', 6, 0.7]],
-        [['wisp', 12, 0.8], ['puff', 4, 0.7], ['wisp', 8, 0.7]], // first wave of high water: lighter, while the new lane is learned
-        [['wisp', 16, 0.6], ['puff', 6, 0.65], ['wisp', 10, 0.6]],
-        [['wisp', 20, 0.45], ['puff', 12, 0.55], ['wisp', 14, 0.4], ['puff', 16, 0.3]]] },
+        [['wisp', 7, 1.2], ['puff', 2, 1.4], ['wisp', 4, 1.0]], // first wave of high water: light, while the new lane is learned
+        [['wisp', 14, 0.65], ['puff', 5, 0.7], ['wisp', 9, 0.65]],
+        [['wisp', 20, 0.45], ['puff', 11, 0.55], ['wisp', 14, 0.4], ['puff', 14, 0.3]]] },
     { n: 3, name: 'Armored Crawlers', sub: 'Crawlers wear armor that shrugs off hits', towers: ['harpoon', 'net', 'mortar'], lens: false, tides: 'LLLHHH', shells: 130, hpGrow: 0.14, bonus: 1.0, cmul: 1.2,
       newTower: 'mortar', newEnemy: 'crawler',
       reward: { kind: 'mode', id: 'daily' },
@@ -937,7 +937,7 @@
   }
 
   // per-night fog HP multiplier on top of hpGrow (core-fun retune: abilities made the old numbers too soft)
-  var HPM = { 1: 1.0, 2: 1.0, 3: 0.98, 4: 1.16, 5: 0.7, 6: 0.9, 7: 0.61, 8: 0.68, 9: 0.69, 10: 0.67, 11: 0.49, 12: 0.55, 13: 1.22, 14: 0.9, 15: 0.85, 16: 1.25, 17: 0.9, 18: 1.07, 19: 1.2, 20: 0.65, 21: 1.39, 22: 1.2, 23: 0.96, 24: 0.94, 25: 0.68, 26: 0.416, 27: 0.95, 28: 0.75 };
+  var HPM = { 1: 1.0, 2: 0.95, 3: 0.98, 4: 1.16, 5: 0.7, 6: 0.9, 7: 0.61, 8: 0.68, 9: 0.69, 10: 0.67, 11: 0.49, 12: 0.55, 13: 1.22, 14: 0.9, 15: 0.85, 16: 1.25, 17: 0.9, 18: 1.07, 19: 1.2, 20: 0.65, 21: 1.39, 22: 1.2, 23: 0.96, 24: 0.94, 25: 0.68, 26: 0.416, 27: 0.95, 28: 0.75 };
   if (typeof process !== 'undefined' && process.env && process.env.LC_HPM) { try { Object.assign(HPM, JSON.parse(process.env.LC_HPM)); } catch (e) { /* tuning only */ } }
   function hpScale(G) {
     return (G.thickUntil >= G.wave && G.thickUntil ? 1.3 : 1) * (G.night && HPM[G.night] || 1) * (1 + G.hpGrow * (G.wave - 1) + G.hpGrow2 * (G.wave - 1) * (G.wave - 1)) * G.hpMul * (G.storm ? STORM.base + STORM.perWave * Math.max(0, G.wave - (G.night === 12 ? STORM.from : Math.max(3, G.total - STORM.lead))) : 1);
