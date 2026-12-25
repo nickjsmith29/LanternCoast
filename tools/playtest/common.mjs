@@ -157,6 +157,7 @@ export function rankCells(G, type, opts = {}) {
       // sand towers are waterlogged (x0.6 fire rate) while the tide is high; a tide-aware player discounts that
       s = LC.terrain(c, r) === 'S' && opts.tideAware ? cov.low + 0.6 * cov.high : cov.low + cov.high;
     }
+    if (opts.solo && SHOOTERS.includes(type) && G.towers.some(t => Math.abs(t.c - c) <= 1 && Math.abs(t.r - r) <= 1)) s *= 0.6; // holding a find that pays for elbow room
     if (lamps.length && SHOOTERS.includes(type)) {
       let n = 0;
       for (const t of lamps) if (Math.abs(t.c - c) <= 1 && Math.abs(t.r - r) <= 1) n++;

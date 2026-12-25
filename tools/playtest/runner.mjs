@@ -23,12 +23,13 @@ export function runGame(persona, runIdx, opts = {}) {
     for (const t of keep) if (pick.length < 6 && towers.includes(t) && !pick.includes(t)) pick.push(t);
     towers = pick;
   }
-  const G = LC.newGame({ seed, meta: persona.meta, daily, storm: !!persona.storm, noEvents: true, night: opts.night || 0, towers: opts.endless ? undefined : towers, keeper: !!opts.keeper, endless: !!opts.endless });
+  const G = opts.make ? opts.make(towers) : LC.newGame({ seed, meta: persona.meta, daily, storm: !!persona.storm, noEvents: true, night: opts.night || 0, towers: opts.endless ? undefined : towers, keeper: !!opts.keeper, endless: !!opts.endless });
   if (opts.hp) G.hpMul *= opts.hp;
   if (opts.bell) G.ab.bellOK = true;
   const st = { idx: 0, upg: 0, run: runIdx, safe: false, lastMid: 0, beamSt: {} };
+  if (opts.make) towers = G.towerSet;
   const act = makeAct(G);
-  const cfgFor = () => { const c = opts.noLens ? Object.assign({}, persona.cfg(st), { lens: 'none' }) : persona.cfg(st); return goalCap < Infinity ? Object.assign({}, c, { maxTowers: Math.min(c.maxTowers, goalCap) }) : c; };
+  const cfgFor = () => { let c = opts.noLens ? Object.assign({}, persona.cfg(st), { lens: 'none' }) : persona.cfg(st); if (opts.tilt) c = opts.tilt(G, c); return goalCap < Infinity ? Object.assign({}, c, { maxTowers: Math.min(c.maxTowers, goalCap) }) : c; };
   const prep = persona.prep || ((g, s, a, r) => build(g, s, a, r, cfgFor()));
 
   const run = { persona: persona.id, run: runIdx, waves: [], rewind: null };
@@ -40,7 +41,8 @@ export function runGame(persona, runIdx, opts = {}) {
     const entry = { w, replay: w <= maxStarted, tide: G.tide, lives0: G.lives };
     entry.tideChanged = w > 1 && LC.tideFor(G, w) !== LC.tideFor(G, w - 1);
 
-    if (G.offer) { entry.offer = G.offer.cards.map(c => c.id); flotsamPick(G, rng, persona.id === 'newcomer' ? 'newcomer' : 'skilled'); entry.pick = G.fSeen && Object.keys(G.fSeen).pop(); }
+    if (G.offer && opts.pick) { while (G.offer) opts.pick(G, rng); }
+    else if (G.offer) { entry.offer = G.offer.cards.map(c => c.id); flotsamPick(G, rng, persona.id === 'newcomer' ? 'newcomer' : 'skilled'); entry.pick = G.fSeen && Object.keys(G.fSeen).pop(); }
     // ---- prep phase: snapshot options, then let the bot build
     entry.shells0 = G.shells;
     entry.rich = richness(G);
