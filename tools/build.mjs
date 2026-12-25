@@ -45,7 +45,7 @@ const pwaFiles = fs.readdirSync(path.join(root, 'pwa')).filter((f) => f.endsWith
 for (const f of pwaFiles) fs.copyFileSync(path.join(root, 'pwa', f), path.join(OUT, f));
 fs.writeFileSync(path.join(OUT, 'manifest.webmanifest'), JSON.stringify({
   id: './', name: 'Lantern Coast', short_name: 'Lantern Coast',
-  description: 'A cozy night-time tower defense game. Steer the lighthouse beam and keep the harbor lit.',
+  description: 'A cozy night-time tower defense game. Tap the fog to hit it with a burst of light from your lighthouse, and keep the harbor lit.',
   start_url: './', scope: './', display: 'standalone', orientation: 'landscape',
   background_color: '#0A1226', theme_color: '#0A1226', categories: ['games'],
   icons: [
