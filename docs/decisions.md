@@ -418,3 +418,9 @@ Owner: judge transitions as strictly as screens. The page opened white, then nav
 - **Veil.** `UI.go(event, change)` dims to soft navy, changes the screen underneath, waits for it to be drawn (the Village: up to 250 ms for its painting), and lifts. Used for every full change of place; cards over the battle keep their pop-in. Only a player's tap (a trusted event) gets it, so tests and tools stay synchronous. `UI.on` adds it for the pause menu's All nights, Village, Keeper's Log and second-tap Restart by their ids; if those ids change, update `PLACES` in `src/ui.js`.
 - **Cost.** A change of place is first visible about 130 ms after the tap (before: about 20 ms) and takes taps at about 170 ms. The Village is about 300 ms, and arrives painted.
 - **Filming.** `node tools/critic/flows.mjs URL OUTDIR` films the flows, the opening (`--open`, with slow 4G) and tests taps (`--taps`).
+
+## Pause card and Settings (2026-12-25)
+
+- The pause menu had grown to 13 look-alike buttons. It is now one card: a gold Resume, Restart (two taps, forgets after 3 s) and All nights, then three brass discs for Village, Keeper's Log and Settings. A tap outside resumes, except in the first 300 ms.
+- Settings holds real switches (the whole row is the button) and "Back up your progress". Rows that don't apply (Auto-Burst before Night 5, the drawing rows without WebGL) are left out and the grid closes up.
+- Pause, Settings and the save code swap without fading, so the board never shows between them. Saved values and defaults are unchanged.

@@ -1,4 +1,4 @@
-/* Lantern Coast - WebGL drawing layer for the battle screen (opt-in: Menu > Drawing, or ?gl=1).
+/* Lantern Coast - WebGL drawing layer for the battle screen (opt-in: Settings > Smooth drawing, or ?gl=1).
    It stands in for the canvas 2D context that render.js draws with, so the battle picture is painted by the same code in the same order,
    but the pictures (sprites, glows, the night mask) are batched quads drawn on the graphics chip. Anything that is not a picture
    (outlines, gradients, text) is painted on a small 2D scratch canvas and laid in at the exact point in the order it was drawn, so

@@ -170,6 +170,7 @@ if (want('menus')) {
   await p.evaluate(() => LCUI.showLog(() => {})); await sleep(500); await shot(p, 'log');
   for (const [i, nm] of [[2, 'tower'], [10, 'fog']]) { await p.evaluate((i) => { const c = document.querySelectorAll('.lc'); if (c[i]) c[i].click(); }, i); await sleep(300); await shot(p, 'log-' + nm); }
   await start(p, 'night', 5); await sleep(400); await p.locator('#b-pause').click({ force: true }); await sleep(450); await shot(p, 'pause-menu');
+  await p.locator('#o-set').click(); await sleep(350); await shot(p, 'settings');
   await p.evaluate(() => LCUI.showSaveCode(() => {})); await sleep(450); await shot(p, 'save-code');
   await start(p, 'night', 8); await calm(p); await p.evaluate(() => { const G = App.G; LC.startWave(G); if (LCUI.showRewind) LCUI.showRewind(); else { G.lives = 0; } }); await run(p, 90, 'G.phase==="defeat"||G.lives<=0'); await sleep(900); await shot(p, 'rewind');
   await p.setViewportSize({ width: H, height: W }); await sleep(500); await shot(p, 'turn-your-phone'); await p.context().close();

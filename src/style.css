@@ -419,14 +419,6 @@ html,body{width:100%}
   .hint{margin:6px 2px 0;padding:6px 8px;font-size:12px}
   .dly{margin-top:4px}
   .goal{margin:5px 0 0;font-size:12.5px}
-  /* pause menu: two columns of buttons */
-  .modal.mn{display:grid;grid-template-columns:1fr 1fr;column-gap:10px;align-content:start}
-  .modal.mn>h2,.modal.mn>.sub{grid-column:1/-1}
-  .modal.mn>.btn,.modal.mn>.row2{grid-column:auto;margin-top:0}
-  .modal.mn>*{margin-bottom:8px}.modal.mn>h2{margin-bottom:2px}
-  .modal.mn .btn{margin-top:0;min-height:46px}
-  .modal.mn>#o-save{white-space:nowrap}.modal.mn>#o-save small{white-space:normal;line-height:1.15;text-wrap:balance}
-  .modal.mn>#o-save.wide{grid-column:1/-1}
   /* results: numbers on the left; story and buttons on the right */
   .modal.res{display:grid;grid-template-columns:1.1fr .9fr;column-gap:18px;max-width:700px;padding:12px 16px 14px}
   .modal.res .rl,.modal.res .rr{display:flex;flex-direction:column;justify-content:center;min-width:0}
@@ -473,6 +465,44 @@ html,body{width:100%}
   #tinfo .ti,#tinfo .tw{width:40px;height:40px}
   #tinfo .tn{font-size:14px}#tinfo .ts{font-size:10.5px}#tinfo .tu{font-size:10px}
 }
+
+/* ===== Pause card, Settings and the save code behind it: navy enamel with a brass rim ===== */
+/* These three swap places over a paused battle, so they grow into place without fading (a fade shows the board for a moment). */
+@keyframes cardin{from{transform:scale(.96)}to{transform:none}}
+.modal.sc,.modal.prefs,.modal.mn.still{animation:cardin .18s ease-out}
+.modal.mn,.modal.prefs{max-width:560px;border:2px solid var(--brass);border-radius:20px;box-shadow:0 0 0 1.5px var(--navy),0 14px 40px rgba(0,0,0,.6)}
+.modal.mn{padding:16px 28px 18px}
+.modal.mn h2{margin:0;font-size:26px;text-align:left}
+.modal.mn .sub{margin:2px 0 0;font-size:15px;color:var(--cream);text-align:left}
+.mn-twists{margin:6px -3px 0;text-align:left}
+.mn-main{display:flex;gap:10px;margin:16px 0 20px}
+.modal.mn .mn-main .btn{flex:1 1 0;min-width:0;min-height:64px;margin:0;padding:6px 8px;font-size:19px;text-wrap:balance}
+.modal.mn .mn-main #o-res{flex-grow:2.1;margin-right:8px;font-size:24px}
+.modal.mn .mn-main #o-nights{font-size:17px}
+.modal.mn .mn-main #o-rst.armed{font-size:15px}
+.mn-more{display:flex;justify-content:center;gap:36px}
+.mn-disc{display:flex;flex-direction:column;align-items:center;gap:5px;width:101px;padding:0;background:none;border:0;font:800 12.5px/1.2 Nunito,sans-serif;color:var(--cream)}
+.mn-disc i,.pf-back i{display:flex;align-items:center;justify-content:center;border-radius:50%;border:2px solid var(--brass);background:var(--enamel);box-shadow:var(--lift)}
+.mn-disc i{width:54px;height:54px}
+.mn-disc img,.mn-disc svg{width:32px;height:32px}
+.mn-disc:active i,.pf-back:active i{transform:scale(.93)}
+.modal.prefs{padding:12px 24px 18px}
+.pf-top{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.modal.prefs h2{margin:0;font-size:24px}
+.pf-back{flex:0 0 44px;height:44px;padding:0;background:none;border:0;font:700 26px/1 Fredoka,sans-serif;color:var(--warm)}
+.pf-back i{width:40px;height:40px;margin:2px;padding-bottom:4px;box-sizing:border-box;font-style:normal}
+.pf-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 20px}
+.pf-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:46px;padding:6px 14px 6px 15px;border-radius:12px;border:1px solid var(--line);background:var(--navy3);font:800 15px/1.2 Nunito,sans-serif;color:var(--cream);text-align:left}
+.pf-row:active{filter:brightness(1.2)}
+.pf-row i{position:relative;flex:0 0 50px;height:26px;box-sizing:border-box;border-radius:13px;border:1.5px solid var(--brass);background:var(--navy);box-shadow:inset 0 2px 4px rgba(0,0,0,.5);transition:background-color .15s}
+.pf-row i::after{content:"";position:absolute;left:2px;top:1.5px;width:20px;height:20px;border-radius:50%;background:var(--cream);box-shadow:0 1px 3px rgba(0,0,0,.6);transition:transform .15s}
+.pf-row[aria-checked="true"] i{background:linear-gradient(var(--warm),var(--warm2))}
+.pf-row[aria-checked="true"] i::after{transform:translateX(23px)}
+.modal.prefs .pf-grid .btn{min-height:46px;margin:0;padding:5px 10px;font-size:16px}
+.pf-grid .btn.wide{grid-column:1/-1}
+@media (min-width:1100px) and (min-height:700px){.modal.mn,.modal.prefs{zoom:1.25}}
+@media (min-width:1700px) and (min-height:1000px){.modal.mn,.modal.prefs{zoom:1.5}}
+@media (prefers-reduced-motion:reduce){.modal.sc,.modal.prefs,.modal.mn,.modal.mn.still{animation:none}.pf-row i,.pf-row i::after{transition:none}}
 
 /* ===== Battle HUD v2: round enamel buttons in the side rails, a build ring around the tapped tile =====
    One material for every control: navy enamel, brass rim, soft drop shadow. Gold is kept for the Call wave button alone.
