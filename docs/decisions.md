@@ -512,3 +512,9 @@ The owner does not want to keep putting out new things after release, so the two
 - After "Keep going" the finds come 2.5 s after the tap (or when the tide has finished turning), so the message is read first.
 - A rewind clears what was still queued from the lost wave, says so first, and drops that line when the next wave starts.
 - Board taps are ignored for 350 ms after "Back to your coast", "Back to the coast" or a find closes its card. The build ring closes when the window is resized.
+
+## Uncharted: a waiting coast is never dropped by one tap, and small resizes are ignored
+- While a run waits, New coast, Friend's coast, "Try CODE again" and "Sail there" each ask with a second tap. The waiting coast's own code, typed or from a friend, leads back to the run.
+- A message said only once (`must`, now including the twist lines) that a card covers before it has been read is said again when the card closes.
+- A height change under 8 px (same width) neither lays the board out again nor closes the build ring.
+- Computer-size windows only: the Night 1 suggested pad's light sits under its arrow, and the marker's lines grow with the window.
