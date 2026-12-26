@@ -801,7 +801,11 @@
   var EASY_GIFTS = ['salvage', 'driftwood', 'whetstone', 'lampoil'];
   var FLOTSAM_ORDER = ['salvage', 'driftwood', 'whetstone', 'lampoil', 'slack', 'tar', 'fuse', 'lamps', 'bellmetal', 'thick', 'swift', 'wrecker'];
   var SALVAGE = 90;
-  function dearestTower(G) { var m = 0; G.towerSet.forEach(function (q) { if (q !== 'kelp' || true) m = Math.max(m, towerCost(G, q)); }); return m; }
+  function dearestTower(G) { // the dearest tower the player can actually build tonight (not one a star goal rules out)
+    var ch = G.nightDef && G.nightDef.challenge, ban = ch && ch.kind === 'noTower' ? ch.type : null, m = 0;
+    G.towerSet.forEach(function (q) { if (q !== ban) m = Math.max(m, towerCost(G, q)); });
+    return m;
+  }
   function dearestUpgrade(G) { var m = 0; G.towers.forEach(function (t) { var c = upgradeCost(G, t); if (c !== null) m = Math.max(m, c); }); return m; }
   function flotsamOK(G, id) {
     if (G.fSeen[id] || (G.fDeclined && G.fDeclined[id])) return false;

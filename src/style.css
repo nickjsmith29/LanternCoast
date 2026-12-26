@@ -1316,3 +1316,6 @@ body.cine #hud,body.cine #bottom,body.cine #tops,body.cine #pv,body.cine #pvg,bo
 .modal.rw #o-rw{flex:1 1 0;min-width:0;font-size:19px}
 /* a long list of finds is sized from the window's height, which a zoomed card sees magnified */
 .wide .modal.res .un-did{max-height:max(100px,calc(100vh / var(--z) - 225px))}
+
+/* the fog chips wrap before they reach the tip bubble in the middle of the top row */
+#pv{max-width:min(56%,max(120px,calc(50vw - 140px)))}

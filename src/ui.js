@@ -301,7 +301,7 @@
     }
     var hr = LC.haulReady(G) && G.tideTurns > 0; // Haul stays hidden until the first tide turn
     setCls($('b-haul'), 'hide', !hr, 'haulh');
-    setText($('b-haul').querySelector('span'), G.haul > 1 ? 'Move (' + G.haul + ')' : 'Move', 'hault'); // moves left, when there is more than one
+    setText($('b-haul').querySelector('span'), G.haul > 1 || (G.haul === 1 && G.meta && G.meta.netloftB) ? 'Move (' + G.haul + ')' : 'Move', 'hault'); // moves left, when there is more than one
     var uc2 = LC.upgradeCost(G, t);
     var dis = uc2 === null || G.shells < uc2;
     if (cache.upDis !== dis) { cache.upDis = dis; $('b-up').disabled = dis; }
@@ -818,7 +818,7 @@
 
   // ---------- events ----------
   function tideWarning(G) {
-    if (LC.tideTurnsIn(G) === 1 && !surprise(G)) UI.toast(G.tide === 'low' ? 'The tide comes in after the next wave. The dotted line shows the new way the fog will come in.' : 'The tide goes out after the next wave. The dotted line shows the way the fog will come in across the beach.', 'tide', 4200);
+    if (LC.tideTurnsIn(G) === 1 && !surprise(G)) UI.toast(G.tide === 'low' ? 'The tide comes in after the next wave. The dotted line shows the new route the fog will take.' : 'The tide goes out after the next wave. The dotted line shows the new route the fog will walk across the beach.', 'tide', 4200);
   }
   // the rewind message is about the wait before the wave: it goes once one starts
   function dropRewound() {
@@ -1653,7 +1653,7 @@ html += '<div class="brs" id="lo">';
     $('b-haul').addEventListener('click', function () {
       var t = App.ui.selected; if (!t || !LC.haulReady(App.G)) return;
       App.ui.hauling = t; App.ui.placing = t.type; App.ui.selected = null; App.ui.hover = null;
-      UI.toast('Tap a free spot to move this tower. It\'s free, once per tide', 'tide', 2400);
+      UI.toast('Tap a free spot to move this tower. Moving is free.', 'tide', 2400);
     });
     $('b-sell').addEventListener('click', function () {
       var G = App.G, t = App.ui.selected;
