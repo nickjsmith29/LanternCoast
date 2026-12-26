@@ -762,7 +762,7 @@
         LCA.play('clear');
         if (G.phase === 'prep') {
           UI.tutorialNext(e.w + 1);
-          if (LC.tideTurnsIn(G) === 1 && !surprise(G)) UI.toast('The tide turns next wave, and the fog will change its path', 'tide', 3600);
+          if (LC.tideTurnsIn(G) === 1 && !surprise(G)) UI.toast(G.tide === 'low' ? 'The tide comes in after this wave. The dotted line shows where the fog will swim.' : 'The tide goes out after this wave. The dotted line shows where the fog will walk.', 'tide', 4200);
         }
         break;
       case 'tide': onTide(e.tide); break;

@@ -904,7 +904,8 @@
   function snapshot(G, w) {
     return {
       wave: w, shells: G.shells, lives: G.lives, tide: G.tide, wavesCleared: G.wavesCleared, lens: G.lens,
-      towers: G.towers.map(function (t) { return { type: t.type, c: t.c, r: t.r, level: t.level, branch: t.branch || 0, spent: t.spent }; })
+      towers: G.towers.map(function (t) { return { type: t.type, c: t.c, r: t.r, level: t.level, branch: t.branch || 0, spent: t.spent, sellPct: t.sellPct }; }),
+      un: G.un ? LC.UN.runState(G) : undefined
     };
   }
   function liveCount(G) { var n = 0; for (var i = 0; i < G.enemies.length; i++) if (!G.enemies[i].dead) n++; return n; }
@@ -927,7 +928,7 @@
     G.snaps[w] = snapshot(G, w);
     G.wave = w; G.phase = 'wave'; G.waveT = 0;
     // build spawn queue
-    var q = [], tm = 0, groups = G.waves[w] || (G.endless ? (G.waves[w] = endlessWave(G, w)) : G.un ? (G.waves[w] = LC.UN.makeWave(G.un.seed, w)) : null), bank = G.night > 0 && !G.daily && w === G.total && w > 1;
+    var q = [], tm = 0, groups = G.waves[w] || (G.endless ? (G.waves[w] = endlessWave(G, w)) : G.un ? ((LC.UN.extend(G, w), G.waves[w])) : null), bank = G.night > 0 && !G.daily && w === G.total && w > 1;
     groups.forEach(function (g) {
       var cnt = bank && !ENEMY_DEFS[g[0]].boss ? Math.ceil(g[1] * FOGBANK) : g[1];
       for (var i = 0; i < cnt; i++) { q.push({ t: tm, type: g[0] }); if (i < cnt - 1) tm += g[2] * (G.night === 12 && !G.storm ? 0.4 : 1); }
@@ -958,6 +959,7 @@
       flash: 0, hidden: !!d.hidden, ph: (G.nextId * 1.7) % 6.28, dead: false, speedMul: 1,
       shell: d.shell ? d.shell * sc : 0, maxshell: d.shell ? d.shell * sc : 0
     };
+    if (G.un) LC.UN.foe(G, e);
     pointAt(e.R, e.s, e);
     G.enemies.push(e);
     return e;
@@ -1173,7 +1175,7 @@
       t.flash = Math.max(0, t.flash - dt * 3);
       t.wet = isWaterlogged(G, t);
       var range = towerRange(G, t);
-      t.cd -= dt * (t.wet ? (G.un ? LC.UN.wetRate(G) : 0.6) : 1) * (1 + (t.buff || 0));
+      t.cd -= dt * (t.wet ? (G.un ? LC.UN.wetRate(G) : 0.6) : 1) * (1 + (t.buff || 0)) * (G.un ? LC.UN.fireRate(G, t) : 1);
       if (t.doused > G.t) { if (t.cd < 0.3) t.cd = 0.3; continue; } // doused: dark until it relights
       if (t.type === 'tidemill' && L.sluice && G.tide === 'high') { // Sluice: slows fog near the mill at high tide
         for (j = 0; j < G.enemies.length; j++) { e = G.enemies[j]; if (!e.dead && (e.x - t.x) * (e.x - t.x) + (e.y - t.y) * (e.y - t.y) <= 4) applySlow(e, L.sluice, 0.5); }
@@ -1270,7 +1272,7 @@
         if (G.un) LC.UN.fired(G, t, G.projs[G.projs.length - 1]);
         ev(G, { k: 'shoot', type: 'harpoon', t: t });
       } else if (t.type === 'net') {
-        G.projs.push({ kind: 'net', x: t.x, y: t.y, tid: e.id, tx: e.x, ty: e.y, speed: 9, L: G.un ? LC.UN.netSpec(G, L) : L, ang: t.angle, p: 0 });
+        G.projs.push({ kind: 'net', x: t.x, y: t.y, tid: e.id, tx: e.x, ty: e.y, speed: 9, L: L, ang: t.angle, p: 0 });
         if (G.un) LC.UN.fired(G, t, G.projs[G.projs.length - 1]);
         ev(G, { k: 'shoot', type: 'net', t: t });
       } else if (t.type === 'mortar') {
@@ -1483,6 +1485,13 @@
 
   function setBeam(G, want, angle) { if (want && angle !== undefined) steerFlash(G, angle); }
 
+  function restoreTowers(G, list) {
+    list.forEach(function (o) {
+      var t = { id: G.nextId++, type: o.type, c: o.c, r: o.r, x: o.c + 0.5, y: o.r + 0.5, level: o.level, branch: o.branch || 0, spent: o.spent, cd: 0.3, angle: -Math.PI / 2, flash: 0, born: G.t };
+      if (o.sellPct) t.sellPct = o.sellPct;
+      G.towers.push(t); G.grid[o.r][o.c] = t;
+    });
+  }
   // Second Tide: restore the snapshot from the start of wave max(1, N-1)
   function canRewind(G) { return G.phase === 'defeat' && !G.rewound && G.wave >= 1; }
   function rewindTarget(G) { return Math.max(1, G.wave - 1); }
@@ -1493,10 +1502,7 @@
     G.rewound = true;
     for (var r = 0; r < ROWS; r++) G.grid[r].fill(null);
     G.towers = []; G.enemies = []; G.projs = []; G.queue = []; G.spot = null;
-    s.towers.forEach(function (o) {
-      var t = { id: G.nextId++, type: o.type, c: o.c, r: o.r, x: o.c + 0.5, y: o.r + 0.5, level: o.level, branch: o.branch || 0, spent: o.spent, cd: 0.3, angle: -Math.PI / 2, flash: 0, born: G.t };
-      G.towers.push(t); G.grid[o.r][o.c] = t;
-    });
+    restoreTowers(G, s.towers);
     // Second Tide adds 50 shells (100 with the Sea Wall B perk) so the retry can change something
     G.shells = s.shells + (G.meta.seawallB || G.storm ? 100 : 50); G.lens = s.lens || 0;
     G.lives = Math.max(s.lives, 8); G.wave = w - 1; G.wavesCleared = s.wavesCleared;
@@ -1505,6 +1511,7 @@
     G.beam.heat = 0; G.beam.over = false; G.beam.want = false; G.beam.on = false; G.beam.auto = false; G.beam.autoOn = true;
     for (var k = 0; k < G.lampLit.length; k++) G.lampLit[k] = true;
     G.banks.length = 0; // a fog bank from the lost wave does not carry over
+    if (G.un) LC.UN.rewound(G, s);
     ev(G, { k: 'rewind' });
     return true;
   }
@@ -1543,7 +1550,7 @@
     canRewind: canRewind, rewindTarget: rewindTarget, rewind: rewind, result: result, shareText: shareText, challengeText: challengeText, challengeMet: challengeMet,
     dailyInfo: dailyInfo, weekStart: weekStart, weeklyInfo: weeklyInfo, ENDLESS: ENDLESS, ruleName: ruleName, isTargetable: isTargetable, isWaterlogged: isWaterlogged,
     LENS: LENS, lensCost: lensCost, buyLens: buyLens, beamStats: beamStats,
-    UN: null, hit: function (G, e, amt) { damage(G, e, amt, true); }, burn: rawDamage, splash: splash, landSpot: landSpot, // used by src/uncharted.js
+    UN: null, snapshot: snapshot, restoreTowers: restoreTowers, hit: function (G, e, amt) { damage(G, e, amt, true); }, burn: rawDamage, splash: splash, landSpot: landSpot, // used by src/uncharted.js
     curMap: function () { return CUR_MAP; }, MAPS: MAPS, useMap: useMap, stormRule: stormRule, NIGHTS: NIGHTS, ENEMY_ORDER: ENEMY_ORDER, CLASSIC_TOWERS: CLASSIC_TOWERS, ALL_TOWERS: ALL_TOWERS, hasTower: hasTower
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = LC;

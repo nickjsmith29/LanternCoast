@@ -188,6 +188,7 @@
       g.scale(dpr, dpr);
       var rg = mulberry(seed ^ 0x51ed), c, r, i;
       var overgrown = kelp && tide === 'low'; // its stub from off screen to the water would read as a second way in
+      var live = tide === 'high' ? high : low, idle = tide === 'high' ? 'low' : 'high'; // only the way the fog takes at this tide is built as a lane
       function kd(c, r) { return K.at(c, r); }
       function isLand(c, r) { return K.land(c, r); }
       function isGrass(c, r) {
@@ -198,7 +199,7 @@
       function laneCell(c, r) {
         var k = r * COLS + c, kk = kd(c, r);
         if (c < 0 || r < 0 || c >= COLS || r >= ROWS) { c = c < 0 ? 0 : c >= COLS ? COLS - 1 : c; r = r < 0 ? 0 : r >= ROWS ? ROWS - 1 : r; k = r * COLS + c; kk = kd(c, r); }
-        if (kk === 'G') return !!(low[k] || (!overgrown && high[k]));
+        if (kk === 'G') return !!live[k];
         if (kk === 'S' || kk === 'I') return !!low[k];
         return false;
       }
@@ -510,11 +511,12 @@
       HW = T * 0.36; gEdge = new Path2D(); sEdge = new Path2D(); gPoly = new Path2D(); sPoly = new Path2D(); allPoly = new Path2D(); cline = new Path2D(); sline = new Path2D();
       ['low', 'high'].forEach(function (rn, ri) {
         var sm = RS[rn], ty = [], i, j;
+        if (rn === idle) return;
         for (i = 0; i < sm.length; i++) {
           var qc = Math.floor(sm[i].x / T), qr = Math.floor(sm[i].y / T), kq = kd(qc, qr);
-          ty[i] = kq === 'G' ? (overgrown && rn === 'high' && !low[qr * COLS + qc] ? 0 : 1) : (kq === 'S' || kq === 'I') && (rn === 'low' || ice) ? 2 : 0; // on the ice map the high-tide lane shows on the tidal flats too, so its dry stub reads as a causeway into the sea
+          ty[i] = kq === 'G' ? 1 : (kq === 'S' || kq === 'I') ? 2 : 0;
         }
-        if (!(overgrown && rn === 'high')) cline.addPath(polyPath(sm, 0));
+        cline.addPath(polyPath(sm, 0));
         for (i = 0; i < sm.length;) {
           if (!ty[i]) { i++; continue; }
           j = i; while (j + 1 < sm.length && ty[j + 1] === ty[i]) j++;
@@ -524,7 +526,19 @@
           i = j + 1;
         }
       });
-      var worn = rgba(pal.earth, 1);
+      // the other tide's way: only a faint washed-out trace on the grass, so it never looks like a road that is in use
+      g.save(); g.clip(landPath); g.clip(grassPath);
+      g.lineCap = 'round'; g.lineJoin = 'round';
+      (function () {
+        var sm = RS[idle], p = new Path2D(), pen = false;
+        for (var q = 0; q < sm.length; q++) {
+          var qc = Math.floor(sm[q].x / T), qr = Math.floor(sm[q].y / T);
+          if (kd(qc, qr) === 'G' && !live[qr * COLS + qc]) { if (pen) p.lineTo(sm[q].x, sm[q].y); else p.moveTo(sm[q].x, sm[q].y); pen = true; } else pen = false;
+        }
+        g.strokeStyle = rgba(pal.earth, 0.16); g.lineWidth = T * 0.5; g.stroke(p);
+        g.setLineDash([T * 0.06, T * 0.3]); g.strokeStyle = rgba(pal.earth, 0.3); g.lineWidth = T * 0.16; g.stroke(p); g.setLineDash([]);
+      })();
+      g.restore();
       // worn earth / damp ground hugging the path
       g.save(); g.clip(landPath);
       softStroke(g, cline, T * 1.0, T * 0.6, rgba(pal.earth, 0.3), BW, dpr);
@@ -594,7 +608,7 @@
       });
       // footprints: alternating left/right pairs along the lane
       (function () {
-        var lo = RS.low, st = 0, side = 1;
+        var lo = RS[tide], st = 0, side = 1;
         for (var q = 1; q < lo.length - 1; q++) {
           if (Math.hypot(lo[q].x - (lo[q - 1].x), lo[q].y - lo[q - 1].y) < 0.001) continue;
           st += Math.hypot(lo[q].x - lo[q - 1].x, lo[q].y - lo[q - 1].y);
@@ -607,7 +621,7 @@
       })();
       function sPolyOff(o) {
         var pth = new Path2D();
-        ['low'].forEach(function (rn) { RS[rn].forEach(function (q, i) { var x = q.x + q.nx * o * T, y = q.y + q.ny * o * T; if (i) pth.lineTo(x, y); else pth.moveTo(x, y); }); });
+        [tide].forEach(function (rn) { RS[rn].forEach(function (q, i) { var x = q.x + q.nx * o * T, y = q.y + q.ny * o * T; if (i) pth.lineTo(x, y); else pth.moveTo(x, y); }); });
         return pth;
       }
       for (r = 0; r < ROWS; r++) for (c = 0; c < COLS; c++) {
@@ -648,7 +662,7 @@
       stages.push(function () {
       // where the sand track meets the cobbles: sand dust drifts over the first stones, stones and mortar creep onto the sand
       g.save(); g.clip(landPath); g.clip(allPoly);
-      ['low', 'high'].forEach(function (rn) {
+      [tide].forEach(function (rn) {
         var sm = RS[rn], tyAt = function (q) { var kq = kd(Math.floor(q.x / T), Math.floor(q.y / T)); return kq === 'G' ? 1 : (kq === 'S' || kq === 'I') ? 2 : 0; };
         for (var i = 2; i < sm.length - 2; i++) {
           var a = tyAt(sm[i - 1]), b = tyAt(sm[i]);
@@ -673,7 +687,7 @@
       });
       g.restore();
       // tufts and pebbles spilling over the rim
-      ['low', 'high'].forEach(function (rn) {
+      [tide].forEach(function (rn) {
         var sm = RS[rn];
         for (var j = 0; j < sm.length; j += 2) {
           var q = sm[j], side = rg() < 0.5 ? 1 : -1, off = HW * (0.95 + rg() * 0.3) * side;
@@ -692,6 +706,35 @@
       g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = T * 0.04; g.stroke(landPath);
       g.restore();
 
+      return base;
+      });
+      stages.push(function () {
+      // ----- the sea lane: a lit channel through the water, marked out with little buoys -----
+      if (tide !== 'high') return base;
+      var sm = RS.high, runs = [], run = null, q, i, wet = function (p) { var k = kd(Math.floor(p.x / T), Math.floor(p.y / T)); return k === 'W' || k === 'D'; };
+      for (i = 0; i < sm.length; i++) { if (wet(sm[i])) { if (!run) runs.push(run = []); run.push(sm[i]); } else run = null; }
+      var mid = new Path2D(), left = new Path2D(), right = new Path2D();
+      runs.forEach(function (a) { mid.addPath(polyPath(a, 0)); left.addPath(polyPath(a, T * 0.4)); right.addPath(polyPath(a, -T * 0.4)); });
+      g.save(); g.clip(waterPath, 'evenodd'); g.lineCap = 'round'; g.lineJoin = 'round';
+      [[1.12, 'rgba(3,14,40,0.45)'], [0.86, 'rgba(120,225,240,0.20)'], [0.62, 'rgba(140,235,245,0.20)'], [0.3, 'rgba(205,250,255,0.16)']].forEach(function (w) { g.strokeStyle = w[1]; g.lineWidth = T * w[0]; g.stroke(mid); });
+      g.setLineDash([T * 0.16, T * 0.18]); g.strokeStyle = 'rgba(226,252,255,0.62)'; g.lineWidth = Math.max(1.2, T * 0.05); g.stroke(left); g.stroke(right); g.setLineDash([]);
+      var next = 0.5, side = 1;
+      for (i = 0; i < sm.length; i++) {
+        q = sm[i]; if (q.s < next) continue; next = q.s + 1.7; if (!wet(q)) continue;
+        side = -side;
+        var bx = q.x + q.nx * side * T * 0.44, by = q.y + q.ny * side * T * 0.44;
+        if (!wet({ x: bx, y: by })) continue;
+        var gl = g.createRadialGradient(bx, by - T * 0.1, 0, bx, by - T * 0.1, T * 0.34);
+        gl.addColorStop(0, 'rgba(255,214,120,0.6)'); gl.addColorStop(1, 'rgba(255,214,120,0)');
+        g.fillStyle = gl; g.fillRect(bx - T * 0.34, by - T * 0.44, T * 0.68, T * 0.68);
+        g.fillStyle = 'rgba(3,10,30,0.5)'; g.beginPath(); g.ellipse(bx, by + T * 0.09, T * 0.13, T * 0.05, 0, 0, 6.283); g.fill();
+        g.strokeStyle = '#0A1226'; g.lineWidth = Math.max(1, T * 0.028);
+        g.fillStyle = '#D75A46'; g.beginPath(); g.ellipse(bx, by, T * 0.1, T * 0.085, 0, 0, 6.283); g.fill(); g.stroke();
+        g.fillStyle = '#FFF4DC'; g.fillRect(bx - T * 0.09, by - T * 0.012, T * 0.18, T * 0.03);
+        g.strokeStyle = '#3b2414'; g.lineWidth = Math.max(1, T * 0.025); g.beginPath(); g.moveTo(bx, by - T * 0.08); g.lineTo(bx, by - T * 0.14); g.stroke();
+        g.strokeStyle = '#0A1226'; g.fillStyle = '#FFE39A'; g.beginPath(); g.arc(bx, by - T * 0.16, T * 0.045, 0, 6.283); g.fill(); g.stroke();
+      }
+      g.restore();
       return base;
       });
       stages.push(function () {

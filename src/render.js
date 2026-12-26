@@ -615,7 +615,8 @@
           ctx.restore();
         }
       }
-      var alpha = ghost ? 0.3 + 0.12 * Math.sin(now * 3) : A * 0.75;
+      if (ghost) { drawComing(name, now); return; }
+      var alpha = A * 0.75;
       var gap = 0.55, off = (now * 0.9) % gap;
       if (sweep && name === sweep.to && lit > 0.05) { // a warm trail runs along the new way, brightest at its head
         ctx.globalCompositeOperation = 'lighter';
@@ -648,6 +649,29 @@
         ctx.restore();
       }
     });
+  }
+
+  // the way the fog takes after the next turn: a faint dotted line where it will differ, and a ring where it comes in
+  function drawComing(name, now) {
+    var T = L.T, R2 = LC.ROUTE[name], other = LC.ROUTE[name === 'high' ? 'low' : 'high'], p = {}, s, first = null;
+    var col = name === 'high' ? '150,232,255' : '255,214,140', flow = reduced() ? 0 : (now * 0.5) % 0.5;
+    ctx.lineCap = 'round';
+    for (s = flow; s < R2.len; s += 0.5) {
+      LC.pointAt(R2, s, p);
+      if (p.x < 0.1 || p.x > COLS - 0.1 || p.y < 0.15 || p.y > ROWS - 0.15) continue;
+      var k = Math.floor(p.y) * COLS + Math.floor(p.x);
+      if (other.cells[k]) continue;
+      if (!first) first = { x: p.x, y: p.y };
+      var dx = p.dx * T * 0.11, dy = p.dy * T * 0.11;
+      ctx.strokeStyle = 'rgba(8,16,40,0.45)'; ctx.lineWidth = T * 0.13; ctx.beginPath(); ctx.moveTo(p.x * T - dx, p.y * T - dy); ctx.lineTo(p.x * T + dx, p.y * T + dy); ctx.stroke();
+      ctx.strokeStyle = 'rgba(' + col + ',0.72)'; ctx.lineWidth = T * 0.07; ctx.stroke();
+    }
+    if (first) {
+      var beat = reduced() ? 0.5 : (now * 0.7) % 1;
+      ctx.strokeStyle = 'rgba(' + col + ',' + (0.8 * (1 - beat)).toFixed(3) + ')'; ctx.lineWidth = T * 0.06;
+      ctx.beginPath(); ctx.arc(first.x * T, first.y * T, T * (0.14 + 0.34 * beat), 0, 6.283); ctx.stroke();
+    }
+    ctx.lineCap = 'butt';
   }
 
   function drawTowerSprite(G, t, now, alpha, x, y, landSq) {

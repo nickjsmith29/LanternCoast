@@ -18,12 +18,11 @@ export const coastSeed = (i) => ((i + 7) * 2654435761) >>> 2;
 // ---- how each strategy takes a find ----
 const famOf = (id) => UN.CARDS[id].fam;
 const rank = { rare: 3, combo: 2, start: 1 };
-// which finds feed each other, read off the card texts
-const PAIRS = [['sealegs', 'saltpay'], ['sealegs', 'undertow'], ['sealegs', 'stilts'], ['stilts', 'saltpay'], ['gift', 'rising'], ['kegs', 'chain'], ['kegs', 'wreck'], ['third', 'cluster'], ['cluster', 'bigger'],
-  ['tar', 'knots'], ['tar', 'cold'], ['tar', 'allsnag'], ['cold', 'knots'], ['cold', 'drag'], ['haul', 'wide'], ['glue', 'tar'], ['sunfire', 'glue'], ['sunfire', 'biglens'], ['twin', 'catch'], ['twin', 'sunfire'], ['keen', 'biglens'], ['keen', 'sunfire'], ['lonely', 'elbow'], ['interest', 'purse'], ['twin', 'fusep']];
+// which finds feed each other: the game's own list of combinations
+const PAIRS = UN.COMBOS;
 // how strong each find has proved on its own (1 weak to 4 strong), as a player who has seen them all would rank them
-const WORTH = { rising: 4, wreck: 4, richc: 4, sunfire: 4, haul: 4, cluster: 4, knots: 3.5, tar: 3.5, allsnag: 3.5, gift: 3.5, lonely: 3.5, twofor: 3, cold: 3, twin: 3, third: 2.5, glue: 2.5, chain: 2.5, kegs: 2.5, tips: 2.5, biglens: 2.5,
-  keen: 2, interest: 2, breakers: 2, bigger: 2, drag: 2, catch: 2, sealegs: 2, saltpay: 1.5, refund: 1.5, bulk: 1.5, elbow: 1.5, purse: 1.5, wide: 1.5, deepw: 1.5, fusep: 1.5, holdfast: 1.5, network: 1, undertow: 1, stilts: 1, warm: 1 };
+const WORTH = { rising: 4, wreck: 4, richc: 4, sunfire: 4, haul: 4, cluster: 4, knots: 3.5, tar: 3.5, allsnag: 3.5, gift: 3.5, lonely: 3.5, twofor: 3, cold: 3, twin: 3, crossfire: 2.5, glue: 2.5, chain: 2.5, kegs: 2.5, tips: 2.5, biglens: 2.5,
+  keen: 2, crew: 2, breakers: 2, bigger: 2, drag: 2, catch: 2, sealegs: 2, saltpay: 1.5, refund: 1.5, bulk: 1.5, elbow: 1.5, purse: 1.5, spear: 2, deepw: 1.5, fusep: 1.5, holdfast: 1.5, network: 1, undertow: 1, stilts: 1, warm: 1 };
 function score(G, id) { // what a player who plans would value: it works with what they hold and with the towers they have
   const c = UN.CARDS[id], held = G.un.list.filter((q) => famOf(q) === c.fam).length;
   let s = WORTH[id] + held * 0.3;
