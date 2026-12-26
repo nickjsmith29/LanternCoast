@@ -1396,42 +1396,19 @@
     ctx.lineWidth = 2; ctx.strokeStyle = col || 'rgba(255,240,200,0.7)'; ctx.setLineDash([6, 5]); ctx.stroke(); ctx.setLineDash([]);
   }
 
-  // Which spots get a light: those that can reach the road, thinned so no two lit spots are closer than about two tiles and picked in a scattered order, so they never line up in rows and columns
+  // Every spot you can build on gets its own light, centred on the spot. Spots close to the road glow fully; farther ones glow softer, so the road side reads first and the coast is not a flat carpet of dots.
   var nearMemo = { id: '', m: null };
-  function padNearRoad(c, r) {
+  function padStrength(c, r) {
     var id = LC.curMap();
     if (nearMemo.id !== id || !nearMemo.m) {
       nearMemo.id = id; nearMemo.m = {};
-      var cand = [], rr, cc, dr, dc, ok, i, q;
-      for (rr = 0; rr < ROWS; rr++) for (cc = 0; cc < COLS; cc++) {
-        ok = false;
-        for (dr = -2; dr <= 2 && !ok; dr++) for (dc = -2; dc <= 2; dc++) { if (dr * dr + dc * dc <= 5 && cc + dc >= 0 && cc + dc < COLS && rr + dr >= 0 && rr + dr < ROWS && LC.isRouteCell(cc + dc, rr + dr)) { ok = true; break; } }
-        var tch = LC.terrain(cc, rr); // grass and sand only: no lights on boulders, planks or the sea rock (those spots still work when tapped)
-        if (ok && !LC.isRouteCell(cc, rr) && (tch === 'G' || tch === 'S')) cand.push({ c: cc, r: rr, k: ((cc * 7919 + rr * 104729 + 13) * 2654435761 >>> 0) % 1000 });
-      }
-      cand.sort(function (a, b) { return a.k - b.k; });
-      var kept = [];
-      for (i = 0; i < cand.length; i++) {
-        q = cand[i]; ok = true;
-        for (var j = 0; j < kept.length; j++) if (Math.pow(kept[j].c - q.c, 2) + Math.pow(kept[j].r - q.r, 2) < 3.6) { ok = false; break; }
-        if (ok) { kept.push(q); nearMemo.m[q.r * 32 + q.c] = true; }
-      }
-      // any stretch of road still without a light within about two tiles gets the closest candidate, so no part of the lane looks unserved
-      for (rr = 0; rr < ROWS; rr++) for (cc = 0; cc < COLS; cc++) {
-        if (!LC.isRouteCell(cc, rr)) continue;
-        var best = null, bd = 1e9, covered = false;
-        for (i = 0; i < kept.length; i++) { var dd = Math.pow(kept[i].c - cc, 2) + Math.pow(kept[i].r - rr, 2); if (dd <= 5.3) { covered = true; break; } }
-        if (covered) continue;
-        for (i = 0; i < cand.length; i++) {
-          q = cand[i]; if (nearMemo.m[q.r * 32 + q.c]) continue;
-          var d2 = Math.pow(q.c - cc, 2) + Math.pow(q.r - rr, 2), tooNear = false;
-          for (var j2 = 0; j2 < kept.length; j2++) if (Math.pow(kept[j2].c - q.c, 2) + Math.pow(kept[j2].r - q.r, 2) < 2.1) { tooNear = true; break; }
-          if (!tooNear && d2 < bd) { bd = d2; best = q; }
-        }
-        if (best && bd <= 5.3) { kept.push(best); nearMemo.m[best.r * 32 + best.c] = true; }
+      for (var rr = 0; rr < ROWS; rr++) for (var cc = 0; cc < COLS; cc++) {
+        var best = 99, dr, dc;
+        for (dr = -4; dr <= 4; dr++) for (dc = -4; dc <= 4; dc++) { if (cc + dc >= 0 && cc + dc < COLS && rr + dr >= 0 && rr + dr < ROWS && LC.isRouteCell(cc + dc, rr + dr)) best = Math.min(best, dr * dr + dc * dc); }
+        nearMemo.m[rr * 32 + cc] = best <= 5 ? 1 : best <= 10 ? 0.7 : 0.5;
       }
     }
-    return !!nearMemo.m[r * 32 + c];
+    return nearMemo.m[r * 32 + c];
   }
   function drawPlacing(G, ui, now) {
     var T = L.T, type = ui.placing, def = LC.TOWER_DEFS[type];
@@ -1444,19 +1421,18 @@
       var ok = LC.cellAllows(G, type, c, r);
       if (!ok) continue;
       var cx = c * T + T / 2, cy = r * T + T / 2, hv = ui.hover, near = hv && hv.c >= 0 && hv.c < COLS && hv.r >= 0 && hv.r < ROWS;
-      if ((ui.subtle || !near) && !padNearRoad(c, r)) continue; // only spots that can reach the road get a light: the rest of the coast stays painted, not dotted
+      var pk = padStrength(c, r);
       if (ui.subtle || !near) { // the painted coast stays the hero: each build spot is a small lantern light that breathes, with no tile boxes. Bright enough to find at 640 px wide.
         var hj = ((c * 37 + r * 91) % 17) / 17, z = (root.App && root.App.uiZ) || 1, sg = root.App && root.App.ui.suggest; // computer-size windows: thicker rings
-        if (!(sg && sg.c === c && sg.r === r)) { cx += (hj - 0.5) * T * 0.45; cy += (((c * 53 + r * 29) % 13) / 13 - 0.5) * T * 0.4; } // the suggested pad's light sits under its arrow; a little scatter, so the lights don't line up like a grid
-        var ph = 0.5 + 0.5 * Math.sin(now * (2.0 + ((c * 7 + r * 13) % 5) * 0.3) + c * 1.9 + r * 2.7), gk = LC.terrain(c, r) === 'S' ? 1 : 1.35, gs = Math.max(T * (0.4 + 0.16 * hj), 13) * (gk > 1 ? 1.12 : 1), rr0 = ((now * 0.45 + (c * 3 + r * 5) % 7 * 0.14) % 1);
+        var ph = 0.5 + 0.5 * Math.sin(now * (2.0 + ((c * 7 + r * 13) % 5) * 0.3) + c * 1.9 + r * 2.7), gk = LC.terrain(c, r) === 'S' ? 1 : 1.35, gs = Math.max(T * (0.36 + 0.08 * hj), 12) * (gk > 1 ? 1.12 : 1), rr0 = ((now * 0.45 + (c * 3 + r * 5) % 7 * 0.14) % 1);
         ctx.globalCompositeOperation = 'lighter';
         var gr = ctx.createRadialGradient(cx, cy, 0, cx, cy, gs);
-        gr.addColorStop(0, 'rgba(255,222,140,' + Math.min(0.95, (0.5 + 0.25 * ph) * gk).toFixed(3) + ')'); gr.addColorStop(0.45, 'rgba(255,196,96,' + Math.min(0.6, (0.22 + 0.12 * ph) * gk).toFixed(3) + ')'); gr.addColorStop(1, 'rgba(255,180,80,0)');
+        gr.addColorStop(0, 'rgba(255,222,140,' + Math.min(0.95, (0.5 + 0.25 * ph) * gk) * pk + ')'); gr.addColorStop(0.45, 'rgba(255,196,96,' + Math.min(0.6, (0.22 + 0.12 * ph) * gk) * pk.toFixed(3) + ')'); gr.addColorStop(1, 'rgba(255,180,80,0)');
         ctx.fillStyle = gr; ctx.fillRect(cx - gs, cy - gs, gs * 2, gs * 2);
         ctx.globalCompositeOperation = 'source-over';
-        ctx.strokeStyle = 'rgba(255,216,120,' + (0.8 * (1 - rr0)).toFixed(3) + ')'; ctx.lineWidth = 1.6 * z; ctx.beginPath(); ctx.arc(cx, cy, T * (0.12 + 0.3 * rr0), 0, 6.283); ctx.stroke();
-        ctx.fillStyle = 'rgba(40,24,6,0.55)'; ctx.beginPath(); ctx.arc(cx, cy, Math.max(4, T * 0.14), 0, 6.283); ctx.fill();
-        ctx.fillStyle = 'rgba(255,248,214,' + (0.85 + 0.15 * ph).toFixed(3) + ')'; ctx.beginPath(); ctx.arc(cx, cy, Math.max(3, T * 0.1), 0, 6.283); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,216,120,' + (0.8 * pk * (1 - rr0)).toFixed(3) + ')'; ctx.lineWidth = 1.6 * z; ctx.beginPath(); ctx.arc(cx, cy, T * (0.12 + 0.3 * rr0), 0, 6.283); ctx.stroke();
+        ctx.fillStyle = 'rgba(40,24,6,0.55)'; ctx.beginPath(); ctx.arc(cx, cy, Math.max(4, T * 0.14) * (0.7 + 0.3 * pk), 0, 6.283); ctx.fill();
+        ctx.fillStyle = 'rgba(255,248,214,' + (0.85 + 0.15 * ph).toFixed(3) + ')'; ctx.beginPath(); ctx.arc(cx, cy, Math.max(3, T * 0.1) * (0.7 + 0.3 * pk), 0, 6.283); ctx.fill();
         continue;
       }
       // placing a tower: thin outlines only near the finger, fading out with distance
