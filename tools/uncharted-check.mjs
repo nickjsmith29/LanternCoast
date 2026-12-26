@@ -31,5 +31,21 @@ console.log(`${N} coasts: ${mean(times).toFixed(1)} ms each on average, median $
 console.log(`variety: ${shapes.size} different lane layouts; looks ${JSON.stringify(looks)}; entries ${JSON.stringify(entries)}; exits ${JSON.stringify(exits)}; lane length ${Math.min(...lens)}-${Math.max(...lens)}, mean ${mean(lens).toFixed(1)}`);
 if (mean(times) > 50) bad.push(`too slow: ${mean(times).toFixed(1)} ms a coast`);
 if (shapes.size < N * 0.95) bad.push('not enough variety');
+// every find keeps its effect through Second Tide, and nothing it had built up is counted twice
+{
+  const LC = require('../src/sim.js'), U = require('../src/uncharted.js');
+  for (const id of U.CARD_ORDER) {
+    const G = U.newRun({ seed: 1234, towers: ['harpoon', 'net', 'mortar', 'lamppost', 'bell', 'foghorn'], noEvents: true });
+    G.shells = 2000;
+    for (let r = 0; r < 8 && G.towers.length < 4; r++) for (let c = 0; c < 16 && G.towers.length < 4; c++) if (LC.cellAllows(G, 'harpoon', c, r)) LC.place(G, 'harpoon', c, r);
+    G.offer = { un: true, cards: [{ id }] }; U.pickCard(G, 0);
+    const look = () => JSON.stringify([G.un.list, G.un.cards, G.un.rise, G.un.turns, G.towers.map((t) => [t.c, t.r, t.level, LC.sellValue(t)]), LC.towerCost(G, 'harpoon'), U.wetRate(G), U.burstR(G), U.recharge(G)]);
+    LC.startWave(G);
+    const before = look();
+    G.phase = 'defeat';
+    if (!LC.rewind(G)) { bad.push(id + ': could not rewind'); continue; }
+    if (look() !== before) bad.push(id + ': changed by a rewind ' + before + ' -> ' + look());
+  }
+}
 if (bad.length) { console.log('FAIL\n' + bad.slice(0, 30).join('\n')); process.exit(1); }
 console.log('all rules hold');
