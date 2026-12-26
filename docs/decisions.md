@@ -530,3 +530,11 @@ Rules changed only where a promise was broken: Bell metal takes 15 s off the cur
 - The hint lights (prep on Nights 1-4, and after a wrong tap) mark every spot where a tap opens the build ring, so water spots and Kelp's path spots are included, as quiet specks in their own colours.
 - While placing or moving a tower, the same lights mark where that tower can go. For Kelp, the spots both tides' routes cross are the gold ones (this replaces the gold rings).
 - Circles come from the rules: the tower's own level, capstone and ground; for a Lamp Post the speed-up reach, with its own light as a glow inside; the Mortar's blind spot in the middle; the Burst's real radius.
+
+## 2026-12-26 Screens say what the game does (words and HUD)
+- A tower panel always shows the tower's real description; "waterlogged" is added after it. Crab Pot damage is quoted as dealt to ordinary fog (held fog takes 25% more).
+- A tip that asks for something no longer possible leaves. A tip waits (hidden) while the tower panel is open.
+- A repeated reply ("Now tap the fog", "still recharging") is said twice a night, then the Burst button shakes.
+- Auto-Burst and Move two towers count at once; a move already used stays used when the perk is switched.
+- Waves without an end show a 12-dot window around the wave at hand.
+- Storm Tide stars are explained by its own rule: winning, 15 lives or more, never rewound.

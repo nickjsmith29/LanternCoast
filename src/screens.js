@@ -14,7 +14,8 @@
       case 'lens':
         return { art: 'ui-stormbell', name: 'Storm Bell', line: 'Ring it to stun all the fog, reveal what\'s hiding and relight any towers that went dark. It takes a while to recharge.', tag: 'New ability', short: 'Storm Bell' };
       case 'village':
-        return { art: 'bld-netloft', name: 'The Village', line: 'The mail boat brought the villagers\' savings, ' + rw.n + ' pearls. That\'s enough to rebuild your first house.', tag: 'Your village', short: 'The Village' };
+        var cheapest = Math.min.apply(null, Object.keys(LC.UPGRADES).map(function (id) { return LC.UPGRADES[id].cost; }));
+        return { art: 'bld-netloft', name: 'The Village', line: 'The mail boat brought the villagers\' savings, ' + rw.n + ' pearls. ' + (LCS.data.pearls >= cheapest ? 'With yours, that\'s enough to rebuild your first house.' : 'That\'s a start on your first house.'), tag: 'Your village', short: 'The Village' };
       case 'pearls':
         return { art: null, name: '+' + rw.n + ' pearls', line: 'Pearls have washed ashore. Spend them in the village on upgrades you keep.', tag: 'Reward', short: '+' + rw.n + ' pearls' };
       case 'lamp':

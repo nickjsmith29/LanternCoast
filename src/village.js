@@ -8,10 +8,10 @@
   var ORDER = ['chapel', 'netloft', 'lamp', 'seawall', 'shipwright'];
   var PITCH = {
     chapel: 'Rebuild it and pick one: your Bell Buoys cost 20% less, or your Storm Bell recharges 8 seconds faster.',
-    netloft: 'Rebuild it and pick one: you start each night with 30 extra shells, or you can move two towers each tide.',
+    netloft: 'Rebuild it and pick one: you start with 30 extra shells on most nights, or you can move two towers each tide.',
     lamp: 'Rebuild it and pick one: your Burst recharges 1 second faster, or your Lamp Posts give a 10% bigger boost.',
-    seawall: 'Rebuild it and pick one: you start each night with 5 extra lives, or rewinding a wave gives you 100 shells instead of 50.',
-    shipwright: 'Rebuild it and pick one: your towers on docks and rocks reach 15% farther, or you sell towers for 80% of their cost.'
+    seawall: 'Rebuild it and pick one: you start each night with 5 extra lives, or rewinding outside Storm Tide gives you 100 shells, not 50.',
+    shipwright: 'Rebuild it and pick one: your towers on docks and rocks shoot 15% farther, or you sell towers for 80% of their cost.'
   };
   // where the windows are on each rebuilt drawing (in its 96px box): x, y, width, height, round
   var WINDOWS = {
@@ -510,7 +510,7 @@
     for (i = 0; i < 9; i++) html += '<i class="vg-fly" style="left:' + (o.l + rnd(i * 5) * (o.w - o.l - o.r)).toFixed(0) + 'px;top:' + (o.shore + 10 + rnd(i * 9) * (o.cardTop - o.shore - 30)).toFixed(0) + 'px;animation-delay:-' + (i * 0.9).toFixed(1) + 's"></i>';
     html += '<div class="vg-spots">' + o.spots.map(function (p) { return spotHtml(p, o); }).join('') + lightHtml(o) + '</div>' +
       '<div class="vg-top"><button class="vg-back" id="o-back" aria-label="' + (back ? 'Back' : 'Close') + '">' + (back ? '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>' : '&times;') + '</button>' +
-      '<div class="vg-tt"><h1>Lantern Village</h1><small><span id="vg-count"></span>' + (during ? '<em>Changes start on your next night.</em>' : '') + '</small></div>' +
+      '<div class="vg-tt"><h1>Lantern Village</h1><small><span id="vg-count"></span>' + (during ? '<em>' + (G.un ? 'Changes start on your next run.' : 'Changes start next night, except Move two towers.') + '</em>' : '') + '</small></div>' +
       '<span class="vg-chip">' + ic('ui-pearl', 'pearl') + '<b id="pc"></b> pearls</span></div>' +
       '<div class="vg-card" id="vg-card"></div><div class="vg-panel" id="vg-panel"></div><div class="vg-flare"></div><canvas class="vg-fx"></canvas><div class="vg-pip" role="status"></div></div>';
     UI.overlay(html, 'full village');

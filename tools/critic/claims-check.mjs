@@ -34,13 +34,11 @@ const grab = (file, re) => { const m = re.exec(srcText[file]); if (!m) throw new
 const box = { LC, App: {}, LCS: { data: {}, save() {} }, LCA: { play() {} }, Camp: { won: () => 1 }, UI: {}, cur: {}, refresh() {} };
 vm.createContext(box);
 vm.runInContext([
-  ...['function num(', 'function tiles(', 'function secs(', 'function pct(', 'function tstats(', 'function nextDesc(', 'function listOr(', 'function fogAdvice(', 'function reasonMsg(', 'UI.applyPerksLive = ', 'UI.meta = ', 'var LOADOUT', 'var FOG_COUNTER', 'function picksTonight('].map((s) => lift('ui', s)),
-  lift('screens', 'var NUM = '), lift('screens', 'function tideLine('), lift('village', 'function respec('),
-  'function panelText(G, t) { return ' + grab('ui', /\$\('tp-s'\)\.textContent = (.*);/) + '; }',
-  'function banner(G, to) { var wet = ' + grab('ui', /var wet = (to === 'high' \? G\.towers\.filter.*);/) + '; return ' + grab('ui', /UI\.toast\((to === 'high' \? \(wet .*?), 'tide'/) + '; }'
+  ...['function num(', 'function tiles(', 'function secs(', 'function pct(', 'function wetRate(', 'function lampBoost(', 'function netSlow(', 'function tstats(', 'function panelLine(', 'function onBeach(', 'function tideBanner(', 'function nextDesc(', 'function listOr(', 'function fogAdvice(', 'function reasonMsg(', 'UI.applyPerksLive = ', 'UI.meta = ', 'var LOADOUT', 'var FOG_COUNTER', 'function picksTonight('].map((s) => lift('ui', s)),
+  lift('screens', 'var NUM = '), lift('screens', 'function tideLine('), lift('village', 'function respec(')
 ].join('\n'), box);
 const ui = {
-  tstats: box.tstats, nextDesc: box.nextDesc, fogAdvice: box.fogAdvice, tideLine: box.tideLine, panelText: box.panelText, banner: box.banner,
+  tstats: box.tstats, nextDesc: box.nextDesc, fogAdvice: box.fogAdvice, tideLine: box.tideLine, panelText: box.panelLine, banner: box.tideBanner,
   picksTonight: box.picksTonight, LOADOUT: box.LOADOUT, FOG_COUNTER: box.FOG_COUNTER,
   reasonMsg: (G, res, type) => { box.App.G = G; return box.reasonMsg(res, type); },
   applyPerksLive: (G, d) => { box.App.G = G; G.meta = Object.assign({}, G.meta); box.LCS.data = d; box.UI.applyPerksLive(); },
