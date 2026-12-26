@@ -404,8 +404,9 @@ html,body{width:100%}
 @keyframes rot{0%,20%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
 @media (prefers-reduced-motion:reduce){.rot-ic{animation:none}}
 
-/* ===== Short screens (landscape phones, about 340-420 px tall): menus, cards and panels in two columns, nothing cut off ===== */
-@media (max-height:600px){
+/* ===== Every landscape window: menus, cards and panels in two columns, nothing cut off. Designed on phones (about 340-420 px tall);
+   computer-size windows show the same cards scaled up (--z, set by main.js) ===== */
+@media (max-height:600px),(orientation:landscape){
   #overlay{padding:8px}
   .modal{max-width:620px;padding:10px 14px 10px;border-radius:18px}
   .modal h2{font-size:22px;margin:0 0 2px}
@@ -500,8 +501,8 @@ html,body{width:100%}
 .pf-row[aria-checked="true"] i::after{transform:translateX(23px)}
 .modal.prefs .pf-grid .btn{min-height:46px;margin:0;padding:5px 10px;font-size:16px}
 .pf-grid .btn.wide{grid-column:1/-1}
-@media (min-width:1100px) and (min-height:700px){.modal.mn,.modal.prefs,.modal.sc{zoom:1.25}}
-@media (min-width:1700px) and (min-height:1000px){.modal.mn,.modal.prefs,.modal.sc{zoom:1.5}}
+/* computer-size windows: every card grows by the same amount (--z is 1 on phones) */
+.modal,.reveal{zoom:var(--z,1)}
 @media (prefers-reduced-motion:reduce){.modal.sc,.modal.prefs,.modal.mn,.modal.mn.still{animation:none}.pf-row i,.pf-row i::after{transition:none}}
 
 /* ===== Battle HUD v2: round enamel buttons in the side rails, a build ring around the tapped tile =====
@@ -623,7 +624,7 @@ html,body{width:100%}
 .bk-btn{background:var(--enamel);border:2px solid var(--brass);box-shadow:var(--lift);border-radius:50%;width:40px;height:40px;flex:0 0 40px;padding:0;color:var(--cream)}
 .bk-btn:active{transform:translateY(1px)}
 .brb{border-color:rgba(196,138,50,.5)}
-@media (max-height:600px){
+@media (max-height:600px),(orientation:landscape){
   .modal.sc{max-width:720px}
   .sccols{display:grid;grid-template-columns:1fr 1fr;gap:14px;text-align:left}
   .sccols .sub{margin:0 0 4px;font-size:13px}
@@ -711,7 +712,7 @@ body{background:#081024}
 .rbtn,#stats,#bonus,#b-next{z-index:5}
 #overlay{position:fixed;--ov:10px;padding:calc(var(--appt,0px) + var(--ov)) calc(var(--appr,0px) + var(--ov) + var(--insr,0px)) calc(var(--appb,0px) + var(--ov)) calc(var(--appl,0px) + var(--ov) + var(--insl,0px))}
 #overlay.full{padding:var(--appt,0px) calc(var(--appr,0px) + var(--insr,0px)) var(--appb,0px) calc(var(--appl,0px) + var(--insl,0px))}
-@media (max-height:600px){#overlay{--ov:8px}}
+@media (max-height:600px),(orientation:landscape){#overlay{--ov:8px}}
 
 /* ===== HUD clarity pass (ui.js): star goal, named build ring, rule card, bigger choice cards. Keep this block last. ===== */
 /* third-star goal: a sentence before wave 1, then a star beside the wave dots */
@@ -869,11 +870,11 @@ body.boss #pv *,body.tpo #pv *{pointer-events:none}
 .ns-arrow.prev{left:var(--l)}.ns-arrow.nxt{right:var(--r)}
 .ns-arrow svg{width:24px;height:24px;fill:none;stroke:#ffd98a;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
 .ns-arrow.home{animation:nsglow 1.4s ease-in-out infinite;border-color:#ffd98a}
-.ns-bar{position:absolute;z-index:2;left:var(--l);bottom:var(--b);display:flex;align-items:flex-start;gap:3px;height:62px}
-.ns .mode{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:46px;padding:0;border:0;background:none;color:var(--cream)}
+.ns-bar{position:absolute;z-index:2;left:var(--l);bottom:var(--b);display:flex;align-items:flex-start;gap:2px;height:62px}
+.ns .mode{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:44px;padding:0;border:0;background:none;color:var(--cream)}
 .ns .mode .mi{position:relative;display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;border:2px solid var(--brass);background:var(--enamel);box-shadow:var(--lift)}
 .ns .mode .mi img{width:29px;height:29px;object-fit:contain}
-.ns .mode b{font:600 11px/1.15 Fredoka,sans-serif;text-align:center;white-space:nowrap;text-shadow:0 1px 2px #000,0 0 5px #000}
+.ns .mode b{padding:0 2px;font:600 11px/1.15 Fredoka,sans-serif;text-align:center;white-space:nowrap;text-shadow:0 1px 2px #000,0 0 5px #000}
 .ns .mode:active .mi{transform:translateY(2px)}
 .ns .mode.lock .mi{border-color:rgba(196,138,50,.45);background:#141b33}
 .ns .mode.lock img{opacity:.4;filter:grayscale(.8)}
@@ -924,8 +925,8 @@ body.boss #pv *,body.tpo #pv *{pointer-events:none}
 @media (max-width:700px){#ns-msg{top:calc(var(--t) + 46px)}} /* small phones: clear of the boats line on the left */
 .ns.narrow .ns-top h1{font-size:20px}
 .ns.narrow .ns-chips{gap:5px}.ns.narrow .chip{padding:0 8px}
-.ns.narrow .mode{min-width:42px}.ns.narrow .mode .mi{width:40px;height:40px}.ns.narrow .mode b{white-space:normal;max-width:44px;line-height:1.05}
-.ns.narrow .ns-bar{gap:2px}
+.ns.narrow .mode{min-width:42px}.ns.narrow .mode .mi{width:40px;height:40px}.ns.narrow .mode b{white-space:normal;box-sizing:content-box;max-width:44px;padding:0 1px;line-height:1.05}
+.ns.narrow .ns-bar{gap:4px}
 .ns.narrow #ns-card{gap:6px;padding:5px 6px 5px 9px}.ns.narrow #ns-card .cd-t{gap:1px}.ns.narrow #ns-card .nsb{font-size:11.5px;line-height:1.2}.ns.narrow #ns-card .chl,.ns.narrow #ns-card .wv{line-height:1.18}
 .ns.narrow #ns-card .cd-go{flex-basis:58px}.ns.narrow #ns-card .cd-go.lock{flex-basis:66px}
 .ns.narrow #ns-card .cd-t>b{font-size:14px}
@@ -1227,3 +1228,28 @@ body.cine #hud,body.cine #bottom,body.cine #tops,body.cine #pv,body.cine #pvg,bo
 @media (max-height:420px){.modal.gate{padding:10px 20px 10px}.gt-pip{flex-basis:84px;gap:0}.gt-pip .pf-back{height:36px;flex-basis:36px}.gt-pip .pf-back i{width:34px;height:34px}.gt-pip .face{width:84px;height:84px}.gt-body{margin-bottom:10px}.gt-text p{font-size:13.5px}.modal.gate h2{font-size:22px}.gt-act .btn{min-height:48px}}
 @media (min-width:1100px) and (min-height:700px){.modal.gate{zoom:1.25}}
 @media (prefers-reduced-motion:reduce){.modal.gate{animation:none}}
+
+/* ===== Computer-size windows (main.js sets --z above 1, --k with it, and .wide): the battle HUD grows too.
+   Phones have --z 1, so nothing here changes them. Keep this block last. ===== */
+#tops>*,#pv,#pvg,#held,#rules,#bossbar,#big,#bonus,#ring,#tp,#lp,#b-fast i,#beamauto{zoom:var(--z,1)}
+#paused{font-size:calc(34px * var(--z,1))}
+.wide body.boss #bossbar{top:calc(8px - var(--oy) / var(--z))}
+.wide body.bigon #tops{top:calc(48px * var(--z) - var(--oy))}
+.wide body.boss #tops{top:calc(48px * var(--z) - var(--oy))}
+.wide body.boss:not(.bigon) #tops{top:4px}
+.wide body.boss.bigon #tops{top:calc(90px * var(--z) - var(--oy))}
+.wide #stats{max-width:calc(56px * var(--k))}
+.wide .pips i{width:calc(6px * var(--k));height:calc(6px * var(--k))}
+/* rewind offer: a worried Pip beside the words, then one row with a small Give up and a wide gold Rewind */
+.modal.rw{max-width:520px;padding:14px 18px 18px}
+.rw-top{display:flex;align-items:center;gap:14px;text-align:left}
+.rw-top .face{flex:0 0 auto;width:86px;height:86px}
+.rw-top>div{min-width:0}
+.modal.rw h2{font-size:22px;text-wrap:balance}
+.modal.rw .sub{margin:4px 0 0;text-wrap:pretty}
+.rw-row{display:flex;align-items:stretch;gap:12px;margin-top:12px}
+.modal.rw .rw-row .btn{margin:0;min-height:52px}
+.modal.rw #o-end{flex:0 0 auto;width:auto;padding:6px 16px;font-size:14px}
+.modal.rw #o-rw{flex:1 1 0;min-width:0;font-size:19px}
+/* a long list of finds is sized from the window's height, which a zoomed card sees magnified */
+.wide .modal.res .un-did{max-height:max(100px,calc(100vh / var(--z) - 225px))}

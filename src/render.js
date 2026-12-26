@@ -1359,7 +1359,7 @@
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     // while a banner shows, floating numbers that would cross it are held just under it
     var ban = texts.length && R.banner, pill = ban && document.querySelector('#tops .pill'); // a message steps down under the banner: stay below that too
-    var under = ban ? (pill ? pill.getBoundingClientRect().bottom : ban.offsetTop + ban.offsetHeight) - L.oy + L.cy : 0;
+    var under = ban ? (pill ? pill.getBoundingClientRect().bottom : (root.App && root.App.uiZ > 1 ? ban.getBoundingClientRect().bottom : ban.offsetTop + ban.offsetHeight)) - L.oy + L.cy : 0;
     for (i = texts.length - 1; i >= 0; i--) {
       var tx = texts[i]; tx.t += dt;
       if (tx.t > tx.max) { texts.splice(i, 1); continue; }

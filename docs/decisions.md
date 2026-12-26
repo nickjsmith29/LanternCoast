@@ -490,3 +490,11 @@ The owner does not want to keep putting out new things after release, so the two
 - **Coasts** never end beside the Burst or Start buttons, and a slow one is charted in slices behind the change of place.
 - **Keep going:** past wave 15 no wave takes more than 6 lives, so a run fades over two or three waves.
 - **Tests.** The map-scene smoke check now sets the Uncharted line as already seen, because that line now follows the scene on Night 4's map view; new checks cover the line itself and text reading "undefined".
+
+## Computer-size windows, the rewind offer and the map buttons (2026-12-26)
+
+- **One design, scaled up.** Cards are laid out once, on landscape phones, and every landscape window uses that two-column layout. On windows of at least 1000 x 600, `main.js` sets `--z` (up to 1.75) and cards, ring, tower panel, tips and banners are zoomed by it; rails and HUD buttons grow through `--k` (up to 1.6). Phones keep `--z` 1. Code that positions zoomed things from screen rectangles divides by `App.uiZ`.
+- **Map** lanterns and controls are larger again from 1700 x 950.
+- **Rewind offer:** Pip beside the words, a small Give up and a wide Rewind in one row. Both ignore taps for the first 450 ms, because the card can appear under a finger still tapping the board.
+- **Map buttons:** a little padding around the labels and narrower minimum widths, so "Keeper's Log" and "Uncharted" stay apart without the card moving.
+- **Not checked:** Safari and Firefox at computer sizes. CSS zoom measures differently in older Safari.

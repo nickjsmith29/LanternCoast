@@ -111,6 +111,8 @@
     return { R: R, pts: out, full: false };
   }
   function ringBuildable(G, c, r) { return ringFits(G, c, r).length > 0; }
+  // on computer-size windows the ring, panels and cards are CSS-zoomed (main.js): their own px are screen px divided by this
+  function uiZ() { return App.uiZ || 1; }
   function ringClasses(on, hi) { document.body.classList.toggle('ring', on); document.body.classList.toggle('ringhi', !!hi); }
   UI.closeRing = function () {
     var ui = App.ui; ringClasses(false); if (!ui.ring && !cache.ringOn) return;
@@ -123,7 +125,8 @@
     hideRules();
     ui.selected = null; ui.placing = null; ui.lensOpen = false; ui.hauling = null; ui.burstArmed = false;
     var nt = G.nightDef && G.nightDef.newTower, firstTime = G.night && !Camp.won(G.night); // NEW only until the night has been won once
-    var W = cv.clientWidth, H = cv.clientHeight, cx = (c + 0.5) * T, cy = (r + 0.5) * T - (LCR.L.cy || 0);
+    var Z = uiZ(), W = cv.clientWidth / Z, H = cv.clientHeight / Z, cx = (c + 0.5) * T / Z, cy = ((r + 0.5) * T - (LCR.L.cy || 0)) / Z;
+    T /= Z; // the ring is laid out in its own zoomed px
     var lay = ringLayout(types.length, cx, cy, W, H, T);
     var html = lay.full ? '<i class="rg" style="left:' + (cx - lay.R) + 'px;top:' + (cy - lay.R) + 'px;width:' + 2 * lay.R + 'px;height:' + 2 * lay.R + 'px"></i>' : '';
     types.forEach(function (type, i) {
@@ -239,17 +242,17 @@
       if (v) { c = cellBox(cc + 0.5, cr + 0.5, 0.5, 0.5, 0.5); c.v = v; soft.push(c); }
     }
     // every width at which the words still fit in two lines; a narrow one can slip in beside a tower or the path
-    var room = Math.floor(topR - topL), sizes = [], w, h, i;
-    function size(px) { el.classList.toggle('slim', px < ($('b-haul').classList.contains('hide') ? 420 : 510)); el.style.width = px + 'px'; return el.offsetHeight; }
-    for (w = 300; w <= Math.min(room, 500); w += 10) { h = size(w); if (h <= 64) sizes.push({ w: w, h: h }); }
-    if (!sizes.length) sizes.push({ w: room, h: size(room) });
+    var Z = uiZ(), room = Math.floor((topR - topL) / Z), sizes = [], w, h, i; // w is in the panel's own px, sizes are on screen
+    function size(px) { el.classList.toggle('slim', px < ($('b-haul').classList.contains('hide') ? 420 : 510)); el.style.width = px + 'px'; return el.offsetHeight * Z; }
+    for (w = 300; w <= Math.min(room, 500); w += 10) { h = size(w); if (h <= 64 * Z) sizes.push({ w: w * Z, h: h }); }
+    if (!sizes.length) sizes.push({ w: room * Z, h: size(room) });
     function search(y, z, l, r, best) {
       var mid = (l + r - z.w) / 2, span = r - l - z.w;
       function area(x, q) { return Math.max(0, Math.min(x + z.w, q.x1) - Math.max(x, q.x0)) * Math.max(0, Math.min(y + z.h, q.y1) - Math.max(y, q.y0)); }
       for (var j = 0, n = Math.ceil(span / 3); span >= 0 && j <= n; j++) {
         var x = l + Math.min(span, j * 3);
         if (keep.some(function (q) { return area(x, q) > 0.5; })) continue;
-        var sc = Math.abs(x - mid) / 1000 + Math.abs(z.w - 420) / 500 + (y < app.top + 8 ? 0.2 : 0);
+        var sc = Math.abs(x - mid) / 1000 + Math.abs(z.w / Z - 420) / 500 + (y < app.top + 8 ? 0.2 : 0);
         soft.forEach(function (q) { var a = area(x, q); if (a > 0.5) sc += q.v * (0.5 + a / (T * T)); });
         if (!best || sc < best.sc) best = { sc: sc, x: x, y: y, z: z };
       }
@@ -259,9 +262,9 @@
     for (i = 0; i < sizes.length; i++) at = search(app.top + 2, sizes[i], topL, topR, search(app.top + 8, sizes[i], topL, topR, at));
     if (!at) { for (i = 0; i < sizes.length; i++) at = search(app.bottom - sizes[i].h - 6, sizes[i], botL, botR, at); low = !!at; }
     at = at || { x: topL, y: app.top + 2, z: sizes[sizes.length - 1] };
-    w = at.z.w; h = size(w);
+    w = at.z.w; h = size(Math.round(w / Z));
     el.classList.remove('top', 'bot', 'lft', 'rgt'); el.classList.add(low ? 'bot' : 'top', at.x + w / 2 < app.left + app.width / 2 ? 'lft' : 'rgt');
-    el.style.left = Math.round(at.x - app.left) + 'px'; el.style.top = Math.round(at.y - app.top) + 'px';
+    el.style.left = Math.round((at.x - app.left) / Z) + 'px'; el.style.top = Math.round((at.y - app.top) / Z) + 'px';
     var under = low ? '' : Math.round(at.y + h + 4 - st.top) + 'px'; // toasts and tips step below it
     $('tops').style.top = under;
   }
@@ -427,14 +430,15 @@
   // tonight's rules sit in the open sea at the top, right of the wave preview and left of the stats
   function placeRules(el) {
     var st = box('stage'), pv = box('pv'), l = Math.max(box('b-pause').right, box('b-fast').right) + 6, r = box('stats').left - 6;
-    if (pv.width && pv.top < 120) l = Math.max(l, pv.right + 8);
-    var w = Math.min(el.classList.contains('three') ? 520 : 430, r - l), k = [w, l, r, st.top, st.left].join();
+    var Z = uiZ();
+    if (pv.width && pv.top < 120 * Z) l = Math.max(l, pv.right + 8);
+    var w = Math.min((el.classList.contains('three') ? 520 : 430) * Z, r - l), k = [w, l, r, st.top, st.left, Z].join();
     if (cache.atrules === k) return; cache.atrules = k;
-    el.style.width = w + 'px'; el.style.left = Math.round(Math.max(l, Math.min(r - w, (l + r - w) / 2)) - st.left) + 'px'; el.style.top = Math.round(8 - st.top) + 'px';
+    el.style.width = w / Z + 'px'; el.style.left = Math.round((Math.max(l, Math.min(r - w, (l + r - w) / 2)) - st.left) / Z) + 'px'; el.style.top = Math.round(8 - st.top / Z) + 'px';
   }
   // put a floating card where it hides the least: not the lane, not the build spots, not the wave preview
   function placeClear(el, G, key) {
-    var T = LCR.L.T, cv = $('cv'), W = cv.clientWidth, H = cv.clientHeight, cy = LCR.L.cy || 0, w = el.offsetWidth, h = el.offsetHeight;
+    var T = LCR.L.T, cv = $('cv'), W = cv.clientWidth, H = cv.clientHeight, cy = LCR.L.cy || 0, Z = uiZ(), w = el.offsetWidth * Z, h = el.offsetHeight * Z; // screen px
     var k = [G.seed, G.night, G.tide, G.towers.length, W, H, w, h].join();
     if (!w || cache['at' + key] === k) return; cache['at' + key] = k;
     var cost = [], r, c, other = G.tide === 'high' ? 'low' : 'high';
@@ -444,7 +448,7 @@
       if (Math.hypot(c + 0.5 - LC.LAMP_POS.x, r + 0.5 - LC.LAMP_POS.y) < 1.2) v += 20;
       if (v) cost.push({ x: c * T, y: r * T - cy, v: v });
     }
-    var pv = $('pv'), pw = pv.offsetParent ? pv.offsetWidth + 12 : 0, ph = pv.offsetHeight + 10, best = null;
+    var pv = $('pv'), pw = pv.offsetParent ? pv.offsetWidth * Z + 12 : 0, ph = pv.offsetHeight * Z + 10, best = null;
     function score(x, y, bias) {
       var s = bias;
       cost.forEach(function (q) { var ox = Math.min(x + w, q.x + T) - Math.max(x, q.x), oy = Math.min(y + h, q.y + T) - Math.max(y, q.y); if (ox > 0 && oy > 0) s += q.v * ox * oy / (T * T); });
@@ -453,7 +457,7 @@
     }
     var span = Math.max(0, W - w - 12);
     for (var i = 0; i <= 12; i++) { var x = 6 + span * i / 12; score(x, 6, (12 - i) * 0.05); score(x, H - h - 6, 4 + (12 - i) * 0.05); }
-    el.style.left = Math.round(best.x) + 'px'; el.style.top = Math.round(best.y) + 'px';
+    el.style.left = Math.round(best.x / Z) + 'px'; el.style.top = Math.round(best.y / Z) + 'px';
   }
   function tapStar() {
     var G = App.G; if (!G || !hasGoal(G)) return;
@@ -1075,14 +1079,17 @@
   };
 
   function showRewind() {
-    var G = App.G, w = LC.rewindTarget(G);
+    var G = App.G, w = LC.rewindTarget(G), at = performance.now();
     LCA.play('lose');
-    overlay('<div class="modal"><h2 class="bad">The fog reached the village</h2><p class="sub">Wave ' + G.wave + ' got the better of you. Once a ' + (G.un ? 'run' : 'night') + ', you can turn back the tide and try again from wave ' + w + '.</p>' +
-      '<button class="btn" id="o-rw">' + ic('ui-rewind') + 'Rewind to wave ' + w + '</button><button class="btn alt" id="o-end">Give up</button></div>');
+    overlay('<div class="modal rw"><div class="rw-top">' + ic('who-pip-worried', 'face') + '<div><h2 class="bad">The fog reached the village</h2><p class="sub">Wave ' + G.wave + ' got the better of you. Once a ' + (G.un ? 'run' : 'night') + ', you can turn back the tide and try again from wave ' + w + '.</p></div></div>' +
+      '<div class="rw-row"><button class="btn dim" id="o-end">Give up</button><button class="btn" id="o-rw">' + ic('ui-rewind') + 'Rewind to wave ' + w + '</button></div></div>');
+    // the card can land under a finger that is still tapping the board: it takes no taps for the first moment
+    function early() { return performance.now() - at < ARM_DEAF; }
     on('#o-rw', function () {
-      if (LC.rewind(G)) { document.body.classList.remove('dusk'); afterSweep = null; App.ui.spots = null; UI.closeOverlay(); App.ui.selected = null; App.ui.placing = null; LCR.clearFx(); UI.toast('The tide turns back. Wave '  + (G.wave + 1) + ' again', 'tide', 2800); UI.fillAfter(); }
+      if (early()) return;
+      if (LC.rewind(G)) { document.body.classList.remove('dusk'); afterSweep = null; App.ui.spots = null; UI.closeOverlay(); App.ui.selected = null; App.ui.placing = null; LCR.clearFx(); UI.toast('The tide turned back. Wave ' + (G.wave + 1) + ' is waiting whenever you\'re ready.', 'tide', 3400); UI.fillAfter(); }
     });
-    on('#o-end', showResults);
+    on('#o-end', function () { if (!early()) showResults(); });
   }
   UI.fillAfter = function () { cache = {}; };
 

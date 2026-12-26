@@ -106,7 +106,7 @@
     var w = root.innerWidth, h = root.innerHeight, ins = insets(), o = { w: w, h: h, dpr: Math.min(2, root.devicePixelRatio || 1) };
     o.l = Math.max(10, ins.l); o.r = Math.max(10, ins.r); o.t = Math.max(8, ins.t); o.b = Math.max(9, Math.round((ins.b || 0) * 0.6));
     o.narrow = w - o.l - o.r < 600;
-    var k = o.k = w >= 1000 && h >= 600 ? 1.35 : 1; // tablets and desktops: bigger lanterns and controls
+    var k = o.k = w >= 1700 && h >= 950 ? 1.7 : w >= 1000 && h >= 600 ? 1.35 : 1; // tablets and desktops: bigger lanterns and controls
     o.x0 = o.l + (o.narrow ? 68 : 76) * k; o.x1 = w - o.r - (o.narrow ? 68 : 76) * k;
     o.y0 = o.t + (o.narrow ? 70 : 76) * k;
     // the road may dip lower on the left (only the row of buttons is there) than on the right, where the card stands

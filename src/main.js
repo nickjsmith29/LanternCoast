@@ -24,7 +24,12 @@
   // Landscape board: T = min(width / COLS, height / ROWS) once the two rails have taken their share.
   function layout() {
     var ins = insets(), vw = root.innerWidth - ins.l - ins.r, vh = root.innerHeight - ins.t - ins.b; // keep clear of the notch, Dynamic Island and home indicator
-    var app = $('app'), k = Math.max(1, Math.min(1.12, vh / 390)), railMin = Math.round(RAIL_MIN * k); // HUD buttons grow a little on bigger phones, and so do the rails
+    // computer-size windows (and big tablets): cards, battle HUD and hints are the phone ones scaled up by z. 1 on phones.
+    var z = vw > vh && vw >= 1000 && vh >= 600 ? Math.max(1, Math.min(1.75, vw / 900, vh / 560)) : 1;
+    z = Math.round(z * 100) / 100;
+    App.uiZ = z;
+    var doc = document.documentElement; doc.style.setProperty('--z', z); doc.classList.toggle('wide', z > 1);
+    var app = $('app'), k = z > 1 ? Math.max(1.12, Math.min(1.6, z)) : Math.max(1, Math.min(1.12, vh / 390)), railMin = Math.round(RAIL_MIN * k); // HUD buttons grow a little on bigger phones, and so do the rails
     var fit = LCR.fit(vw - 2 * railMin, vh);
     var T = fit.T, rail = Math.max(railMin, Math.min(RAIL_MAX, Math.floor((vw - fit.bw) / 2)));
     var st = app.style;
