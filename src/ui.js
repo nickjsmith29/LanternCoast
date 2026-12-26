@@ -406,6 +406,10 @@
     setText($('v-bonus'), bonus > 0 ? '+' + bonus : '', 'bonus'); setCls($('bonus'), 'none', !(bonus > 0), 'bonusn');
     if (cache.nd !== !can) { cache.nd = !can; nb.disabled = !can; }
     setCls(nb, 'pulse', tut.on && tut.key === 'play' && can, 'nbp');
+    // a ring around the button runs down while the next wave is about to start by itself
+    var cdOn = G.phase === 'prep' && G.countdownOn && !G.turnHold && !G.offer && !G.countdownHold, cdp = cdOn ? Math.round(Math.max(0, Math.min(1, G.countdown / LC.COUNTDOWN)) * 100) / 100 : 0;
+    setCls(nb, 'cd', cdOn, 'nbcd');
+    if (cache.cdp !== cdp) { cache.cdp = cdp; nb.style.setProperty('--cdp', cdp); }
     updatePanel(G);
   };
 
@@ -602,7 +606,10 @@
       if (!LCS.data.seen.firstTower) { LCS.data.seen.firstTower = true; LCS.save(); track('first_tower', { type: type, night: G.night || 0 }); }
       LCA.play('place'); LCA.haptic('build');
       ui.placing = null;
-      if (tut.on && tut.key === 'build') { UI.showBubble(READY, 'play'); }
+      if (tut.on && tut.key === 'build') {
+        var more = Math.floor(G.shells / LC.towerCost(G, type));
+        UI.showBubble(more > 0 ? 'Nice! Your ' + G.shells + ' shells left are enough for ' + (more === 1 ? 'one more Harpoon' : more + ' more') + '. Build ' + (more === 1 ? 'it' : 'them') + ', then tap Start.' : READY, 'play');
+      }
     } else if (res.reason === 'occupied') {
       ui.placing = null; ui.selected = G.grid[r][c]; LCA.play('tap');
     } else if (res.reason !== 'off') {
@@ -645,7 +652,7 @@
 
   // ---------- tutorial ----------
   var TUT = {
-    1: ['Tap one of the little lights on the coast to build a tower.', 'build'],
+    1: ['Tap the bright light by the bend to build a Harpoon.', 'build'],
     2: ['Tap your tower to upgrade it.', 'upgrade'],
     3: ['Tap the fog to hit it with a Lantern Burst. You have two, and they recharge.', 'beam'],
     4: ['High tide! Fog comes by sea, and towers on the sand fire slower.', 'tide'],
@@ -662,6 +669,17 @@
     kelp: 'Build it on the path to hold a group of fog in place.',
     crabpot: 'It crushes fog in the sea lane at high tide.'
   };
+  // Night 1: the one pad that covers most of the lane, so the first tower goes somewhere good
+  function firstPad(G) {
+    var lo = LC.ROUTE.low, a = {}, range = LC.TOWER_DEFS.harpoon.levels[0].range, best = null, r, c, s, n;
+    for (r = 0; r < LC.ROWS; r++) for (c = 0; c < LC.COLS; c++) {
+      if (!LC.cellAllows(G, 'harpoon', c, r) || LC.terrain(c, r) === 'S') continue; // grass or rock: sand floods
+      n = 0;
+      for (s = 0; s < lo.len; s += 0.25) { LC.pointAt(lo, s, a); if (Math.pow(a.x - c - 0.5, 2) + Math.pow(a.y - r - 0.5, 2) <= range * range) n++; }
+      if (!best || n > best.n) best = { c: c, r: r, n: n };
+    }
+    return best;
+  }
   UI.showBubble = function (text, key) {
     var pri = key === 'tide' || key === 'hint' ? 2 : 3;
     // a 'hold' toast (Night 1's story line) is read out in full first; the bubble follows it
@@ -674,12 +692,13 @@
     var b = $('bubble'); $('bubble-t').textContent = text; b.classList.add('show'); tut.key = key; document.body.classList.add('bub');
     b.classList.toggle('low', key === 'build' || key === 'play' || key === 'upgrade' || key === 'tidespot'); // keep the top rows free while building
     App.ui.hint = key === 'upgrade' ? 'tower' : key === 'beam' ? 'beam' : key === 'build' ? 'build' : null;
+    App.ui.suggest = key === 'build' && App.G && App.G.night === 1 && !App.G.towers.length ? firstPad(App.G) : null;
     if (App.G) App.G.countdownHold = true;
   }
   UI.hideBubble = function () {
     $('bubble').classList.remove('show'); document.body.classList.remove('bub');
     if (App.G) App.G.countdownHold = false;
-    App.ui.hint = null;
+    App.ui.hint = null; App.ui.suggest = null;
     if (tut.key !== 'play' && tut.key !== 'build') tut.key = null;
     pump();
   };
@@ -730,7 +749,10 @@
     if (firstTide) { UI.messagesReset(); UI.hideBubble(); } // the tide line now, one tip after: nothing else
     if (to === 'high') LCA.haptic('medium');
     if (to === 'high' && (first || night1)) UI.big('The tide is coming in!');
-    else UI.toast(to === 'high' ? 'High tide! The fog is coming in by sea' : 'Low tide! The fog is back on the beach', 'tide', 3000);
+    else {
+      var wet = to === 'high' ? G.towers.filter(function (q) { return LC.terrain(q.c, q.r) === 'S'; }).length : 0;
+      UI.toast(to === 'high' ? (wet ? 'High tide! ' + (wet === 1 ? 'Your tower on the sand is' : 'Your ' + wet + ' towers on the sand are') + ' waterlogged and fire slower until the water goes out.' : 'High tide! The fog is coming in by sea.') : 'Low tide! The fog is back on the beach.', 'tide', wet ? 4200 : 3000);
+    }
     App.ui.spots = null;
     if (to === 'high' && night1) {
       App.ui.spots = tideSpots(G);
@@ -1374,6 +1396,22 @@
   function flashAt(p) {
     if (LC.castSpot(App.G, p.tx, p.ty) && tut.key === 'beam') UI.hideBubble();
   }
+  // a tap that can't build and isn't a Burst: say so, and light up every spot that works
+  var lastNope = 0;
+  function nopeTap(p) {
+    var G = App.G;
+    if (!G || p.c < 0 || p.r < 0 || p.c >= LC.COLS || p.r >= LC.ROWS || (G.phase !== 'prep' && G.phase !== 'wave')) return;
+    LCR.addFx('nope', p.c + 0.5, p.r + 0.5, 1, 0.5);
+    App.ui.padFlash = performance.now() / 1000 + 2.2;
+    var now = Date.now(); if (now - lastNope < 3000) return; lastNope = now;
+    var why = LC.canPlace(G, 'harpoon', p.c, p.r).reason, msg;
+    if (why === 'route') msg = 'That\'s the fog\'s road. Tap one of the glowing lights to build.';
+    else if (why === 'decor') msg = 'That spot is taken by a lamp post. Tap one of the glowing lights.';
+    else if (why === 'flooded') msg = 'The sea covers that spot right now. Tap one of the glowing lights.';
+    else if (why === 'terrain') msg = 'Towers can\'t stand there. Tap one of the glowing lights.';
+    else msg = 'You can\'t build there. Tap one of the glowing lights.';
+    UI.toast(msg, 'warn', 2400);
+  }
   function bindInput() {
     cv = $('cv');
     cv.addEventListener('pointerdown', function (ev) {
@@ -1404,7 +1442,7 @@
       if (d.tower && G.towers.indexOf(d.tower) >= 0) {
         UI.closeRing(); ui.burstArmed = false;
         ui.selected = d.tower; ui.placing = null; ui.lensOpen = false; LCA.play('tap');
-        if (tut.key === 'upgrade') { /* keep bubble until upgrade */ }
+        if (document.body.classList.contains('bub')) UI.hideBubble(); // the tower panel takes the same spot at the top, so the tip steps aside (the panel's Upgrade button is lit instead)
       } else {
         // a tap that only closes a panel or the build ring never fires; a tap on an empty buildable tile opens the ring,
         // unless the Burst is armed
@@ -1414,6 +1452,7 @@
         if (!d.tower && !closing) {
           if (ringBuildable(G, p.c, p.r)) UI.openRing(p.c, p.r); // a tap on a build spot always opens the ring; Burst only fires from the sea or when armed
           else if (G.enemies.length) flashAt(p);
+          else nopeTap(p);
         }
       }
     }
@@ -1490,8 +1529,8 @@ html += '<div class="brs" id="lo">';
     if (o.un) { UI.unchartedFinds(); return; } // Uncharted Coast has its own cards
     var html = '<div class="modal br"><h2>Something washed ashore</h2><p class="sub">The tide left these on the sand. Choose one to keep.</p><div class="brs">';
     o.cards.forEach(function (c, i) {
-      var d = LC.FLOTSAM[c.id], desc = c.id === 'driftwood' && c.type ? 'A free ' + LC.TOWER_DEFS[c.type].name + ', whenever you want it' : d.desc;
-      html += '<button class="brb pick ' + d.kind + '" data-i="' + i + '">' + ic(c.type ? 'tower-' + c.type : 'flot-' + c.id, 'ti') + '<b>' + d.name + '</b><span>' + desc + '</span><small>' + (d.kind === 'gift' ? 'Gift' : d.kind === 'boost' ? 'All night' : 'Bargain') + '</small></button>';
+      var d = LC.FLOTSAM[c.id], dw = c.id === 'driftwood' && c.type, tn = dw ? LC.TOWER_DEFS[c.type].name : '', desc = dw ? 'Your next ' + tn + ' costs nothing. Other towers still cost full price.' : d.desc;
+      html += '<button class="brb pick ' + d.kind + '" data-i="' + i + '">' + ic(c.type ? 'tower-' + c.type : 'flot-' + c.id, 'ti') + '<b>' + (dw ? 'Free ' + tn : d.name) + '</b><span>' + desc + '</span><small>' + (d.kind === 'gift' ? 'Gift' : d.kind === 'boost' ? 'All night' : 'Bargain') + '</small></button>';
     });
     html += '</div></div>';
     overlay(html);
@@ -1501,7 +1540,7 @@ html += '<div class="brs" id="lo">';
         ev.stopPropagation();
         if (performance.now() - upAt < 400) return; // a tap meant for the coast must not pick a card
         var c = o.cards[+b.getAttribute('data-i')];
-        if (LC.pickFlotsam(G, +b.getAttribute('data-i'))) { track('flotsam', { id: c.id, night: G.night || 0 }); UI.toast(LC.FLOTSAM[c.id].name + ': ' + LC.FLOTSAM[c.id].desc, 'tide', 2600); }
+        if (LC.pickFlotsam(G, +b.getAttribute('data-i'))) { track('flotsam', { id: c.id, night: G.night || 0 }); UI.toast(c.id === 'driftwood' && c.type ? 'Your next ' + LC.TOWER_DEFS[c.type].name + ' is free.' : LC.FLOTSAM[c.id].name + ': ' + LC.FLOTSAM[c.id].desc, 'tide', 2600); }
         UI.closeOverlay();
       });
     });

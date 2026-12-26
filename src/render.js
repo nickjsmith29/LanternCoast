@@ -1163,11 +1163,15 @@
         ctx.drawImage(s, -w / 2, -h / 2, w, h);
       }
       if (e.slowT > 0 || e.beamSlow) {
-        ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = al * 0.25;
+        ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = al * 0.4;
         ctx.drawImage(s, -w / 2, -h / 2, w, h);
       }
       ctx.restore();
       if (e.d.fluffy && e.slowT > 0 && !(e.shell > 0)) { ctx.globalAlpha = al * 0.85; ctx.drawImage(Art.spr['fx-net'], x - w * 0.46, y + bob - h * 0.42, w * 0.92, h * 0.92); ctx.globalAlpha = al; }
+      if (!e.d.fluffy && e.slowT > 0 && !(e.shell > 0) && !e.beamSlow) { // slowed by a Net: a teal ring and a scrap of netting at its feet, so the slow can be seen
+        var fy = y + bob + h * 0.3; ctx.globalAlpha = al * 0.55; ctx.drawImage(Art.spr['fx-net'], x - w * 0.5, fy - w * 0.36, w, w * 0.72);
+        ctx.globalAlpha = al * 0.95; ctx.strokeStyle = '#7FE6D2'; ctx.lineWidth = Math.max(2, T * 0.06); ctx.beginPath(); ctx.ellipse(x, fy, w * 0.46, w * 0.17, 0, 0, 6.283); ctx.stroke(); ctx.globalAlpha = al;
+      }
       if (e.cracked) drawCrack(x, y + bob, w, h);
       if (e.snare > 0) drawSnare(x, y + bob, h, now, e);
       if (e.shell > 0) { // intact shell: a pale arc over the sprite
@@ -1288,6 +1292,11 @@
           ctx.globalAlpha = 1 - lp2; ctx.lineWidth = Math.max(2, T * 0.1 * (1 - lp2));
           ctx.beginPath(); ctx.arc(x, y, f.r * T * (0.2 + 0.8 * lp2), 0, 6.283); ctx.stroke();
         }
+      } else if (f.kind === 'nope') {
+        // a tap that can't build: a small red ring that shrinks onto the spot, with a cross
+        ctx.globalAlpha = 1 - k; ctx.strokeStyle = '#FF8A7A'; ctx.lineWidth = Math.max(2, T * 0.07); ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.arc(x, y, T * (0.55 - 0.25 * k), 0, 6.283); ctx.stroke();
+        var cr = T * 0.14; ctx.beginPath(); ctx.moveTo(x - cr, y - cr); ctx.lineTo(x + cr, y + cr); ctx.moveTo(x + cr, y - cr); ctx.lineTo(x - cr, y + cr); ctx.stroke();
       } else if (f.kind === 'spotwarn') {
         // the delay before the burst lands: the real circle, drawn at its true radius, with a shrinking inner pulse
         ctx.globalAlpha = 0.9; ctx.strokeStyle = '#FFE9A0'; ctx.lineWidth = Math.max(2, T * 0.06); ctx.setLineDash([T * 0.18, T * 0.12]);
@@ -1392,12 +1401,16 @@
       var ok = LC.cellAllows(G, type, c, r);
       if (!ok) continue;
       var cx = c * T + T / 2, cy = r * T + T / 2, hv = ui.hover, near = hv && hv.c >= 0 && hv.c < COLS && hv.r >= 0 && hv.r < ROWS;
-      if (ui.subtle || !near) { // the painted coast stays the hero: a few dim lantern motes mark the spots (no finger yet, or the Night 1 hint), no tile boxes
-        var ph = 0.5 + 0.5 * Math.sin(now * (2.2 + ((c * 7 + r * 13) % 5) * 0.35) + c * 1.9 + r * 2.7);
-        var gr = ctx.createRadialGradient(cx, cy, 0, cx, cy, T * 0.26);
-        gr.addColorStop(0, 'rgba(255,236,170,' + (0.22 + 0.26 * ph).toFixed(3) + ')'); gr.addColorStop(1, 'rgba(255,220,130,0)');
-        ctx.fillStyle = gr; ctx.fillRect(cx - T * 0.26, cy - T * 0.26, T * 0.52, T * 0.52);
-        ctx.fillStyle = 'rgba(255,248,220,' + (0.4 + 0.35 * ph).toFixed(3) + ')'; ctx.beginPath(); ctx.arc(cx, cy, T * 0.04, 0, 6.283); ctx.fill();
+      if (ui.subtle || !near) { // the painted coast stays the hero: each build spot is a small lantern light that breathes, with no tile boxes. Bright enough to find at 640 px wide.
+        var ph = 0.5 + 0.5 * Math.sin(now * (2.0 + ((c * 7 + r * 13) % 5) * 0.3) + c * 1.9 + r * 2.7), gs = Math.max(T * 0.42, 12), rr0 = ((now * 0.45 + (c * 3 + r * 5) % 7 * 0.14) % 1);
+        ctx.globalCompositeOperation = 'lighter';
+        var gr = ctx.createRadialGradient(cx, cy, 0, cx, cy, gs);
+        gr.addColorStop(0, 'rgba(255,222,140,' + (0.34 + 0.22 * ph).toFixed(3) + ')'); gr.addColorStop(0.45, 'rgba(255,196,96,' + (0.14 + 0.1 * ph).toFixed(3) + ')'); gr.addColorStop(1, 'rgba(255,180,80,0)');
+        ctx.fillStyle = gr; ctx.fillRect(cx - gs, cy - gs, gs * 2, gs * 2);
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.strokeStyle = 'rgba(255,236,170,' + (0.55 * (1 - rr0)).toFixed(3) + ')'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(cx, cy, T * (0.12 + 0.3 * rr0), 0, 6.283); ctx.stroke();
+        ctx.fillStyle = 'rgba(40,24,6,0.55)'; ctx.beginPath(); ctx.arc(cx, cy, Math.max(3.4, T * 0.125), 0, 6.283); ctx.fill();
+        ctx.fillStyle = 'rgba(255,248,214,' + (0.85 + 0.15 * ph).toFixed(3) + ')'; ctx.beginPath(); ctx.arc(cx, cy, Math.max(2.4, T * 0.085), 0, 6.283); ctx.fill();
         continue;
       }
       // placing a tower: thin outlines only near the finger, fading out with distance
@@ -1503,6 +1516,18 @@
     }
   }
 
+  // the pad the first tower should take: a bigger pulse, a ring and a bobbing arrow above it
+  function drawSuggest(q, now) {
+    var T = L.T, x = q.c * T + T / 2, y = q.r * T + T / 2, t = reduced() ? 0 : now, ph = 0.5 + 0.5 * Math.sin(t * 3.2), k = (t * 0.8) % 1, bob = reduced() ? 0 : Math.sin(t * 4) * T * 0.07;
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.9;
+    var r = T * (0.85 + 0.15 * ph); ctx.drawImage(warmS, x - r, y - r, r * 2, r * 2);
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+    ctx.strokeStyle = 'rgba(255,231,163,' + (0.95 * (1 - k)).toFixed(2) + ')'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, y, T * (0.22 + 0.5 * k), 0, 6.283); ctx.stroke();
+    ctx.strokeStyle = '#FFE7A3'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, T * 0.3, 0, 6.283); ctx.stroke();
+    var ay = y - T * 0.62 + bob; ctx.fillStyle = '#FFE7A3'; ctx.strokeStyle = '#0A1226'; ctx.lineWidth = 2; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(x, ay + T * 0.2); ctx.lineTo(x - T * 0.17, ay - T * 0.08); ctx.lineTo(x + T * 0.17, ay - T * 0.08); ctx.closePath(); ctx.stroke(); ctx.fill();
+  }
+
   // Night 1 after the first flood: build lights at good places beside the new way
   function drawSpots(G, ui, now) {
     if (sweep || ui.ring || ui.placing) return;
@@ -1553,7 +1578,8 @@
     drawFireflies(G, ui, now); if (PF) PF('drawFireflies');
     if (ui.placing) drawPlacing(G, ui, now);
     else if (ui.ring) drawRing(G, ui, now);
-    else if (ui.hint === 'build') drawPlacing(G, { placing: 'harpoon', hover: null, subtle: true }, now); // Night 1: show where the first tower can go
+    else if (ui.hint === 'build' || ui.padFlash > now || (G.phase === 'prep' && G.night >= 1 && G.night <= 4 && !ui.selected && !ui.overlayOpen)) drawPlacing(G, { placing: 'harpoon', hover: null, subtle: true }, now); // Night 1: show where the first tower can go
+    if (ui.suggest && ui.hint === 'build' && !ui.ring && !ui.placing && !G.grid[ui.suggest.r][ui.suggest.c]) drawSuggest(ui.suggest, now);
     drawBeam(G, now); if (PF) PF('drawBeam');
     drawHaze(G, now);
     carryOn(G, ui.paused || ui.overlayOpen ? 0 : dt * (ui.speed || 1));
