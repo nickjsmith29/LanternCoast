@@ -119,7 +119,7 @@ export function makeTests(env) {
     const plain = hitOn('harpoon', 0, 0, 'drifter'), puff = hitOn('harpoon', 0, 0, 'puff'), netted = hitOn('harpoon', 0, 0, 'puff', true);
     if (!(puff < plain)) R('mismatch', 'Puff / Harpoon tips', 'Puffs shrug off some Harpoon damage', 'Puff takes ' + f1(puff) + ', others ' + f1(plain));
     if (Math.abs(netted - plain) > 0.01) R('mismatch', 'Harpoon tip / Net tip', 'a netted Puff takes full damage', 'netted Puff takes ' + f1(netted) + ' of ' + f1(plain));
-    if (puff > plain * 0.5) R('misleading', 'Night 2 card, Puff advice', 'Harpoons barely scratch/hurt Puffs', 'an unslowed Puff takes ' + pc(puff / plain) + ' of a Harpoon shot (' + f1(puff) + ' of ' + f1(plain) + ')');
+    if (puff > plain * 0.5 && /barely/.test(NIGHT(2).counter + srcText.ui.split('\n').filter((l) => /Harpoons barely/.test(l)).join(''))) R('misleading', 'Night 2 card, Puff advice', 'Harpoons barely scratch/hurt Puffs', 'an unslowed Puff takes ' + pc(puff / plain) + ' of a Harpoon shot (' + f1(puff) + ' of ' + f1(plain) + ')');
   };
   T.lance = (R) => {
     const lancePuff = hitOn('harpoon', 2, 0, 'puff'), lance = hitOn('harpoon', 2, 0, 'drifter'), lanceCr = hitOn('harpoon', 2, 0, 'crawler');
@@ -144,7 +144,9 @@ export function makeTests(env) {
     if (w > 0.35) R('mismatch', 'Weighted Net', 'drags fog almost to a stop', 'netted fog still moves at ' + pc(w));
     if (!(bar > w)) R('mismatch', 'Barbed Net', 'slows a bit less', 'netted speed ' + pc(bar) + ' against ' + pc(w));
     if (!(hitOn('net', 2, 1, 'drifter') > hitOn('net', 2, 0, 'drifter') * 1.5)) R('mismatch', 'Barbed Net', 'hurts much more', 'no clear damage gain');
-    if (bar > l2) R('misleading', 'Barbed Net card', 'slows a bit less', 'slows less than the level 2 net the player has now (' + pc(bar) + ' speed against ' + pc(l2) + ')');
+    const bd = LC.TOWER_DEFS.net.alt.bd;
+    if (bar > l2 && /a bit less/.test(bd)) R('misleading', 'Barbed Net card', bd, 'slows less than the level 2 net the player has now (' + pc(bar) + ' speed against ' + pc(l2) + ')');
+    if (/less than your net does now/.test(bd) && !(bar > l2)) R('mismatch', 'Barbed Net card', bd, 'netted speed ' + pc(bar) + ' against ' + pc(l2) + ' now');
   };
   T.cardTar = (R) => {
     for (const [l, b] of variants('net')) {
@@ -187,7 +189,9 @@ export function makeTests(env) {
     const lit = (l, b2) => { const g = mk(); const u = put(g, 'bell', l, b2); const e = foe(g, 'snuffer', u.x + 1.5, u.y); run(g, 2); g.towers.length = 0; let k = 0; while (LC.isTargetable(g, e) && k < 5) { LC.step(g, 0.05); k += 0.05; } return k; };
     const rings = (l, b2) => { const g = mk(); const u = put(g, 'bell', l, b2); return measureHits(g, foe(g, 'drifter', u.x + 1, u.y), 30).rate; };
     if (!(rings(2, 1) > rings(2, 0))) R('mismatch', 'Tolling Bell', 'rings more often', 'no faster');
-    if (lit(2, 1) <= lit(0, 0) + 0.05) R('misleading', 'Tolling Bell upgrade card', 'keeps Snuffers lit up', 'Snuffers stay lit ' + f1(lit(2, 1)) + ' s after leaving it, the same as every Bell Buoy (' + f1(lit(0, 0)) + ' s)');
+    const reaches = (l, b2) => { const g = mk(); const u = put(g, 'bell', l, b2); const e = foe(g, 'drifter', u.x + 2.1, u.y); run(g, 3); return e.hp < e.maxhp; };
+    if (/reaches farther/.test(LC.TOWER_DEFS.bell.alt.bd) && !(reaches(2, 1) && !reaches(1, 0))) R('mismatch', 'Tolling Bell', LC.TOWER_DEFS.bell.alt.bd, 'no farther than the level before');
+    if (/lit/.test(LC.TOWER_DEFS.bell.alt.bd) && lit(2, 1) <= lit(0, 0) + 0.05) R('misleading', 'Tolling Bell upgrade card', 'keeps Snuffers lit up', 'Snuffers stay lit ' + f1(lit(2, 1)) + ' s after leaving it, the same as every Bell Buoy (' + f1(lit(0, 0)) + ' s)');
   };
   T.bellDouse = (R) => {
     for (const map of Object.keys(LC.MAPS)) {
@@ -202,7 +206,17 @@ export function makeTests(env) {
         let dark = false; for (let k = 0; k < 900 && !e.dead && !dark; k++) { LC.step(g, 0.05); dark = t.doused > g.t; }
         if (dark) out++;
       }
-      if (spots.length && out > spots.length / 4) R('misleading', 'Bell Buoy tip (beside the sea lane, it catches Snuffers), map ' + map, 'finds Snuffers', 'on ' + out + ' of ' + spots.length + ' water tiles a passing Snuffer puts the Bell Buoy out, and a dark bell finds nothing for 5 s');
+      if (/Lamp Post helps/.test(LC.TOWER_DEFS.bell.tip)) { // the warning has to be true, and the advice has to work
+        let safe = 0;
+        for (const [c, r] of spots) {
+          const g = mk({ map }); g.tide = 'high'; const t = LC.place(g, 'bell', c, r);
+          const lamp = cells(g, 'lamppost', (c2, r2) => (c2 - c) * (c2 - c) + (r2 - r) * (r2 - r) <= 4)[0]; if (!lamp) continue; LC.place(g, 'lamppost', lamp[0], lamp[1]);
+          const e = foe(g, 'snuffer', 1, 1); e.R = LC.ROUTE.high; e.s = 1.6; e.speedMul = 1;
+          let dark = false; for (let k = 0; k < 900 && !e.dead && !dark; k++) { LC.step(g, 0.05); dark = t.doused > g.t; }
+          if (!dark) safe++;
+        }
+        if (!out || !safe) R('mismatch', 'Bell Buoy tip, map ' + map, LC.TOWER_DEFS.bell.tip, out + ' tiles get put out, ' + safe + ' stay lit with a Lamp Post');
+      } else if (spots.length && out > spots.length / 4) R('misleading', 'Bell Buoy tip (beside the sea lane, it catches Snuffers), map ' + map, 'finds Snuffers', 'on ' + out + ' of ' + spots.length + ' water tiles a passing Snuffer puts the Bell Buoy out, and a dark bell finds nothing for 5 s');
     }
   };
   // water cells from which a tower of this range reaches the stretch of a lane that is its own
@@ -245,16 +259,18 @@ export function makeTests(env) {
     if (h) {
       const dx = h.x - s.lamp.x, dy = h.y - s.lamp.y, k = 1 + 0.8 / Math.hypot(dx, dy);
       const sn = foe(s.G, 'snuffer', s.lamp.x + dx * k, s.lamp.y + dy * k); run(s.G, 3);
-      if (h.buff > 0 && sn.hp === sn.maxhp) R('mismatch', 'Lamp Post description (ring, Keeper\'s Log, new-tower card)', 'Snuffers can\'t hide from towers near it', 'a Harpoon ' + f1(Math.hypot(dx, dy)) + ' tiles from the lamp is sped up but cannot shoot a Snuffer 0.8 tiles past it: the light reaches only 1.5 tiles, the speed-up 2');
+      if (/can\'t hide/.test(LC.TOWER_DEFS.lamppost.desc + LC.TOWER_DEFS.lamppost.blurb) && h.buff > 0 && sn.hp === sn.maxhp) R('mismatch', 'Lamp Post description (ring, Keeper\'s Log, new-tower card)', 'Snuffers can\'t hide from towers near it', 'a Harpoon ' + f1(Math.hypot(dx, dy)) + ' tiles from the lamp is sped up but cannot shoot a Snuffer 0.8 tiles past it: the light reaches only 1.5 tiles, the speed-up 2');
       if (h.doused > s.G.t) R('mismatch', 'Lamp Post description', 'Snuffers can\'t put them out', 'sped-up tower was put out');
     }
+    const c = lampSetup(0, 0), close = foe(c.G, 'snuffer', c.lamp.x + 1, c.lamp.y); run(c.G, 0.1);
+    if (!LC.isTargetable(c.G, close)) R('mismatch', 'Lamp Post description', 'it shows Snuffers close by', 'a Snuffer 1 tile away stays hidden');
   };
   T.searchlight = (R) => {
     const dmg = (lampOn) => { const { G, lamp } = lampOn ? lampSetup(2, 1) : { G: mk({ night: 13 }), lamp: null }; const e = foe(G, 'drifter', lamp ? lamp.x + 1 : 8, lamp ? lamp.y : 4); run(G, 0.2); const h = e.hp; LC.hit(G, e, 100); return h - e.hp; };
     const lit = dmg(true);
     if (Math.abs(lit - 120) > 0.5) R('mismatch', 'Searchlight', 'fog in its light takes 20% more damage', 'a 100 hit did ' + f1(lit));
     const s = lampSetup(2, 1); const e = foe(s.G, 'drifter', s.lamp.x + 1, s.lamp.y); run(s.G, 0.2); const h = e.hp; e.snare = 2; e.sting = 100; run(s.G, 1);
-    if (h - e.hp < 110) R('misleading', 'Searchlight panel', 'fog in its light takes 20% more damage', 'Stinging Kelp (and the Burst) do no extra: 100/s sting did ' + Math.round(h - e.hp) + ' in 1 s');
+    if (h - e.hp < 110 && /light takes/.test(LC.TOWER_DEFS.lamppost.alt.bd + srcText.ui)) R('misleading', 'Searchlight panel', 'fog in its light takes 20% more damage', 'Stinging Kelp (and the Burst) do no extra: 100/s sting did ' + Math.round(h - e.hp) + ' in 1 s');
   };
   T.cardLamps = (R) => {
     const reach = (boost) => { let best = 0; for (const d of [1, 1.4, 2, 2.2, 2.8, 3]) { const s = lampSetup(0, 0, {}, boost); const h = harpoonNear(s.G, s.lamp, d); if (h) { run(s.G, 0.1); if (h.buff > 0) best = Math.max(best, Math.hypot(h.c - s.lamp.c, h.r - s.lamp.r)); } } return best; };
@@ -262,7 +278,7 @@ export function makeTests(env) {
     const ring = (boost) => { const s = lampSetup(0, 0, {}, boost); return LC.towerRange(s.G, s.lamp); };
     const [a, b] = [reach(false), reach(true)];
     if (!(b > a)) R('mismatch', 'Flotsam card Bright lamps', 'Lamp Posts reach farther', 'speed-up reach ' + f1(a) + ' -> ' + f1(b));
-    if (light(true) <= light(false) + 0.05 || ring(true) <= ring(false)) R('misleading', 'Flotsam card Bright lamps', 'Lamp Posts reach farther tonight', 'only the speed-up reaches farther (' + f1(a) + ' -> ' + f1(b) + ' tiles); the circle drawn on the board (' + f1(ring(true)) + ') and the light that reveals Snuffers (' + f1(light(true)) + ') do not change');
+    if (!/speed up towers/.test(LC.FLOTSAM.lamps.desc) && (light(true) <= light(false) + 0.05 || ring(true) <= ring(false))) R('misleading', 'Flotsam card Bright lamps', 'Lamp Posts reach farther tonight', 'only the speed-up reaches farther (' + f1(a) + ' -> ' + f1(b) + ' tiles); the circle drawn on the board (' + f1(ring(true)) + ') and the light that reveals Snuffers (' + f1(light(true)) + ') do not change');
   };
   T.foghorn = (R) => {
     const G = mk(); const t = put(G, 'foghorn'); const t2 = cells(G, 'foghorn', (c, r) => Math.hypot(c - t.c, r - t.r) <= 1.5)[0];
@@ -303,7 +319,7 @@ export function makeTests(env) {
     const h = a.hp; LC.hit(G, a, 100);
     if (Math.abs(h - a.hp - 125) > 1) R('mismatch', 'Kelp Snare tip', 'snared fog takes 25% more damage', f1(h - a.hp));
     const h2 = a.hp; LC.burn(G, a, 100);
-    if (h2 - a.hp < 120) R('misleading', 'Kelp Snare tip', 'snared fog takes 25% more damage', 'the Lantern Burst does no extra to snared fog (100 -> ' + Math.round(h2 - a.hp) + ')');
+    if (h2 - a.hp < 120 && /Snared fog takes/.test(LC.TOWER_DEFS.kelp.tip)) R('misleading', 'Kelp Snare tip', 'snared fog takes 25% more damage', 'the Lantern Burst does no extra to snared fog (100 -> ' + Math.round(h2 - a.hp) + ')');
     const g = mk(); const k = put(g, 'kelp'); const w = foe(g, 'fogwhale', k.x, k.y); run(g, 0.5);
     if (w.snare > 0 || !(w.slowT > 0)) R('mismatch', 'Kelp Snare tip', 'giants only slow down', 'giant snare ' + f1(w.snare));
     const hold = (l, br) => { const g2 = mk(); const q = put(g2, 'kelp', l, br); const e = foe(g2, 'drifter', q.x, q.y); run(g2, 0.4); return [e.snare, e]; };
@@ -312,7 +328,15 @@ export function makeTests(env) {
   };
   // does a Crab Pot take any fog at low tide: walk fog down the whole low-tide lane past a pot on every water tile
   T.crabTide = (R) => {
+    const onlyHigh = /only works at high tide/.test(LC.TOWER_DEFS.crabpot.blurb);
     for (const map of Object.keys(LC.MAPS)) {
+      let high = 0;
+      for (const [c, r] of cells(mk({ map }), 'crabpot')) {
+        const G = mk({ map }); G.tide = 'high'; LC.place(G, 'crabpot', c, r);
+        const e = foe(G, 'drifter', 1, 1); e.R = LC.ROUTE.high; e.s = 1.6; e.speedMul = 1;
+        for (let k = 0; k < 900 && !e.dead && e.hp === e.maxhp; k++) LC.step(G, 0.05);
+        if (e.hp < e.maxhp) high++;
+      }
       let got = null, tiles = 0;
       for (const [c, r] of cells(mk({ map }), 'crabpot')) {
         const G = mk({ map }); LC.place(G, 'crabpot', c, r);
@@ -320,7 +344,8 @@ export function makeTests(env) {
         for (let k = 0; k < 900 && !e.dead && e.hp === e.maxhp; k++) LC.step(G, 0.05);
         if (G.tide === 'low' && e.hp < e.maxhp) { tiles++; if (!got) got = [c, r]; }
       }
-      if (got) R('mismatch', 'Crab Pot description (ring, Keeper\'s Log, new-tower card), map ' + map, 'it only works at high tide', 'at low tide it grabs fog from ' + tiles + ' water tiles (e.g. tile ' + got + ')');
+      if (!onlyHigh && !(high > tiles)) R('mismatch', 'Crab Pot description, map ' + map, LC.TOWER_DEFS.crabpot.blurb, 'it reaches fog from ' + tiles + ' tiles at low tide and ' + high + ' at high');
+      if (onlyHigh && got) R('mismatch', 'Crab Pot description (ring, Keeper\'s Log, new-tower card), map ' + map, 'it only works at high tide', 'at low tide it grabs fog from ' + tiles + ' water tiles (e.g. tile ' + got + ')');
     }
   };
   T.crab = (R) => {
@@ -351,7 +376,7 @@ export function makeTests(env) {
     if (n < n0) R('mismatch', 'Crawler tip', 'Nets get through the armor', f1(n) + ' of ' + f1(n0));
     const ttk = (kind) => { const G = mk(); const t = put(G, kind); const e = foe(G, 'crawler', t.x + 1.5, t.y, 0); const hp = e.hp; e.hp = e.maxhp = 1e6; return measureHits(G, e, 30).total / 30; };
     const netDps = ttk('net'), harpDps = ttk('harpoon');
-    if (netDps < harpDps) R('misleading', 'Crawler advice (first-meeting message, defeat card)', 'their armor shrugs off small hits, so try ... Nets', 'a Net does ' + f1(netDps) + ' damage a second to a Crawler, a Harpoon (the "small hits") ' + f1(harpDps));
+    if (netDps < harpDps && /Nets[^.]*get through|\['net', 'Nets'\]\]\)\.concat\('a Burst'\)/.test(LC.ENEMY_DEFS.crawler.tip + srcText.ui)) R('misleading', 'Crawler advice (first-meeting message, defeat card)', 'their armor shrugs off small hits, so try ... Nets', 'a Net does ' + f1(netDps) + ' damage a second to a Crawler, a Harpoon (the "small hits") ' + f1(harpDps));
   };
   T.snuffer = (R) => {
     const G = mk(); const t = put(G, 'harpoon'); const e = foe(G, 'snuffer', t.x + 1, t.y); run(G, 0.1);
@@ -385,7 +410,9 @@ export function makeTests(env) {
         if (e.maxshell < lo) { lo = e.maxshell; atLo = where; } if (e.maxshell > hi) { hi = e.maxshell; at = where; }
       });
     }
-    if (off) R('mismatch', 'Shellback description (Keeper\'s Log, fog card)', 'its shell takes the first 60 damage', 'the shell is ' + Math.round(lo) + ' (' + atLo + ') to ' + Math.round(hi) + ' (' + at + '); 60 is wrong on ' + off + ' of ' + total + ' waves that have Shellbacks');
+    const S = mk(), q = foe(S, 'shellback', 8, 4); q.shell = q.maxshell = 100; LC.hit(S, q, 10);
+    if (!(q.shell < 100 && q.hp === q.maxhp)) R('mismatch', 'Shellback description', LC.ENEMY_DEFS.shellback.desc, 'the shell does not soak up the hit first');
+    if (off && /first 60/.test(LC.ENEMY_DEFS.shellback.desc)) R('mismatch', 'Shellback description (Keeper\'s Log, fog card)', 'its shell takes the first 60 damage', 'the shell is ' + Math.round(lo) + ' (' + atLo + ') to ' + Math.round(hi) + ' (' + at + '); 60 is wrong on ' + off + ' of ' + total + ' waves that have Shellbacks');
   };
   T.shellSlow = (R) => {
     const G = mk(); const t = put(G, 'net'); const e = foe(G, 'shellback', t.x + 1.5, t.y); e.shell = e.maxshell = 1e6; run(G, 4);
@@ -407,7 +434,7 @@ export function makeTests(env) {
     if (G.tide === tide) R('mismatch', 'The Old Fog tip', 'the tide turns at half health', 'it did not');
     const can = LC.haulReady(G);
     LC.hit(G, e, 1e12); for (const q of G.enemies) LC.hit(G, q, 1e12); G.queue = []; run(G, 0.5);
-    if (!can && lastWave === G.total && G.phase === 'victory') R('mismatch', 'The Old Fog tip and first-meeting advice', 'be ready to move a tower when the tide turns', 'towers can only be moved between waves; he comes on the last wave (' + lastWave + ' of ' + G.total + '), so the night ends without a chance to move one');
+    if (/move a tower/.test(LC.ENEMY_DEFS.oldfog.tip + srcText.ui.split('\n').filter((l) => /fog banks with a Burst/.test(l)).join('')) && !can && lastWave === G.total && G.phase === 'victory') R('mismatch', 'The Old Fog tip and first-meeting advice', 'be ready to move a tower when the tide turns', 'towers can only be moved between waves; he comes on the last wave (' + lastWave + ' of ' + G.total + '), so the night ends without a chance to move one');
   };
 
   // ---------- perks ----------
@@ -432,7 +459,7 @@ export function makeTests(env) {
   T.netShells = (R) => {
     for (const storm of [false, true]) {
       const bad = [];
-      for (const n of range(1, 28)) { const a = LC.newGame({ night: n, storm, meta: {}, noEvents: true }), b = LC.newGame({ night: n, storm, meta: { netloft: 1 }, noEvents: true }); if (b.shells - a.shells !== 30) bad.push([n, b.shells - a.shells]); }
+      for (const n of range(1, 28)) { const a = LC.newGame({ night: n, storm, meta: {}, noEvents: true }), b = LC.newGame({ night: n, storm, meta: { netloft: 1 }, noEvents: true }); const lean = storm && LC.stormRule(n) === 'lean' && /most nights/.test(LC.UPGRADES.netloft.a); if (lean ? !(b.shells - a.shells > 0) : b.shells - a.shells !== 30) bad.push([n, b.shells - a.shells]); }
       if (bad.length) R('mismatch', 'Net Loft perk A (Village), ' + (storm ? 'Storm Tide' : 'campaign'), 'start with 30 extra shells', 'only ' + bad[0][1] + ' extra on Lean Harvest nights ' + bad.map((q) => q[0]).join(','));
     }
   };
@@ -462,11 +489,13 @@ export function makeTests(env) {
   T.seawallRewind = (R) => {
     for (const storm of [false, true]) {
       const a = rewindShells({ night: 5, storm }), b = rewindShells({ night: 5, storm, meta: { seawallB: 1 } });
-      if (b !== 100 || a !== 50) R('mismatch', 'Sea Wall perk B (Village)' + (storm ? ', Storm Tide' : ''), 'rewinding a wave gives 100 shells, not 50', 'without the perk ' + a + ', with it ' + b);
+      const said = /outside Storm Tide/.test(LC.UPGRADES.seawall.b);
+      if (storm && said ? b < a : (b !== 100 || a !== 50)) R('mismatch', 'Sea Wall perk B (Village)' + (storm ? ', Storm Tide' : ''), 'rewinding a wave gives 100 shells, not 50', 'without the perk ' + a + ', with it ' + b);
     }
   };
   T.shipReach = (R) => {
     for (const kind of ['harpoon', 'net', 'mortar', 'foghorn', 'lamppost']) {
+      if (kind === 'lamppost' && / shoot /.test(LC.UPGRADES.shipwright.a)) continue; // it shoots nothing, and the card now says so
       const acts = (meta, c, r, d, type) => {
         for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
           const G = mk({ meta, map: acts.map }); const t = LC.place(G, kind, c, r); if (!t) return false;
@@ -521,16 +550,20 @@ export function makeTests(env) {
   T.cardLampOil = (R) => { const G = mk({ night: 13 }); card(G, 'lampoil'); let n = 0; while (n < 6 && LC.castSpot(G, 8, 4)) { n++; run(G, 0.5); } if (n !== 3) R('mismatch', 'Flotsam card Lamp oil', 'one extra Burst charge tonight', n + ' casts'); };
   T.cardSlack = (R) => {
     const never = [], wrong = [];
+    let shown = 0;
     for (const n of range(3, 28)) {
       const offers = []; const P = mk({ night: n }); P.noOffers = false;
       let prev = 0; const G0 = P; playNight(G0, (g) => { if (g.offer) offers.push(g.wave); });
       for (const w of offers) {
         const next = (slack) => { const G = mk({ night: n }); G.wave = w; G.tide = LC.tideFor(G, w + 1); if (LC.tideTurnsIn(G) === null) return undefined; if (slack) card(G, 'slack'); for (let k = w + 2; k <= G.total; k++) if (LC.tideFor(G, k) !== G.tide) return k; return null; };
         const a = next(false); if (a === undefined) continue;
+        const O = mk({ night: n }); O.noOffers = false; O.wave = w; O.tide = LC.tideFor(O, w + 1); let could = false; for (let i = 0; i < 60 && !could; i++) { O.offers = i; O.fSeen = {}; could = LC.makeOffer(O).some((c) => c.id === 'slack'); }
+        if (!could) continue; shown++;
         const b = next(true);
         if (b === null) never.push('Night ' + n + ' wave ' + w); else if (a !== null && b - a !== 2) wrong.push('Night ' + n + ' wave ' + w + ': ' + a + ' -> ' + b);
       }
     }
+    if (!shown) R('mismatch', 'Flotsam card Slack water', 'the tide turns 2 waves later', 'never offered at all');
     if (wrong.length) R('mismatch', 'Flotsam card Slack water', 'the tide turns 2 waves later', wrong.slice(0, 4).join('; '));
     if (never.length) R('misleading', 'Flotsam card Slack water', 'the tide turns 2 waves later', 'it never turns again (' + never.length + ' offers, e.g. ' + never.slice(0, 3).join(', ') + ')');
     const E = mk({ endless: true }); E.noOffers = false; let offered = false;
@@ -542,7 +575,8 @@ export function makeTests(env) {
     const wave = (thick, n) => { const G = mk({ night: 8 }); G.wave = n - 1; const s = G.shells; if (thick) card(G, 'thick'); const got = G.shells - s; LC.startWave(G); const q = G.queue.length; LC.step(G, 0.5); return { got, q, hp: G.enemies[0].maxhp, G }; };
     const a = wave(false, 3), b = wave(true, 3);
     if (b.got !== 100) R('mismatch', 'Flotsam card Thick fog', '100 shells now', b.got);
-    if (b.q <= a.q) R('mismatch', 'Flotsam card Thick fog', '30% more fog for 2 waves', 'the same ' + b.q + ' fog come; each just has ' + pc(b.hp / a.hp - 1) + ' more health');
+    if (/tougher/.test(LC.FLOTSAM.thick.desc) && Math.abs(b.hp / a.hp - 1.3) > 0.01) R('mismatch', 'Flotsam card Thick fog', LC.FLOTSAM.thick.desc, pc(b.hp / a.hp - 1) + ' more health');
+    if (/more fog/.test(LC.FLOTSAM.thick.desc) && b.q <= a.q) R('mismatch', 'Flotsam card Thick fog', '30% more fog for 2 waves', 'the same ' + b.q + ' fog come; each just has ' + pc(b.hp / a.hp - 1) + ' more health');
     const G = mk({ night: 8 }); G.wave = 2; card(G, 'thick'); const hp = [];
     for (const w of [3, 4, 5]) { G.wave = w; const H = mk({ night: 8 }); H.wave = w; hp.push(foe(G, 'drifter', 8, 4, 0).maxhp / foe(H, 'drifter', 8, 4, 0).maxhp); G.phase = 'prep'; G.enemies.length = 0; }
     if (!(hp[0] > 1.2 && hp[1] > 1.2 && hp[2] < 1.05)) R('mismatch', 'Flotsam card Thick fog', 'for 2 waves', 'waves 3-5: ' + hp.map(f1).join(', '));
@@ -556,7 +590,8 @@ export function makeTests(env) {
     const r = spd(true) / spd(false); if (Math.abs(r - 1.15) > 0.01) R('mismatch', 'Flotsam card Swift fog', 'fog moves 15% faster', pc(r - 1));
     const kill = (type, wave, s) => { const G = mk({ night: 13 }); if (s) card(G, 'swift'); G.wave = wave; const e = foe(G, type, 8, 4, 0); const h = G.shells; LC.hit(G, e, 1e12); return G.shells - h; };
     const a = nightIncome({ night: 8 }), b = nightIncome({ night: 8 }, 'swift');
-    if (b / a - 1 < 0.2) R('mismatch', 'Flotsam card Swift fog', 'but pays 25% more', 'only kill pay is raised, then rounded: Night 8 earns ' + a + ' -> ' + b + ' shells (' + pc(b / a - 1) + ' more); a Wisp on wave 8+ pays ' + kill('wisp', 8, false) + ' -> ' + kill('wisp', 8, true));
+    if (!(b > a)) R('mismatch', 'Flotsam card Swift fog', LC.FLOTSAM.swift.desc, 'Night 8 earns ' + a + ' -> ' + b);
+    if (/pays 25% more/.test(LC.FLOTSAM.swift.desc) && b / a - 1 < 0.2) R('mismatch', 'Flotsam card Swift fog', 'but pays 25% more', 'only kill pay is raised, then rounded: Night 8 earns ' + a + ' -> ' + b + ' shells (' + pc(b / a - 1) + ' more); a Wisp on wave 8+ pays ' + kill('wisp', 8, false) + ' -> ' + kill('wisp', 8, true));
   };
   T.cardWrecker = (R) => {
     const G = mk({ night: 8 }); const l = G.lives, s = G.shells; card(G, 'wrecker');
@@ -574,7 +609,8 @@ export function makeTests(env) {
     const r = LC.towerCost(mk({ night: 2, storm: true }), 'mortar') / LC.towerCost(mk({ night: 2 }), 'mortar');
     if (Math.abs(r - 1.2) > 0.01) R('mismatch', 'Storm rule Bountiful Sea', 'towers cost 20% more', pc(r - 1));
     const a = nightIncome({ night: 2 }), b = nightIncome({ night: 2, storm: true });
-    if (Math.abs(b / a - 1.3) > 0.05) R('mismatch', 'Storm rule Bountiful Sea (rules card)', 'you earn 30% more', 'only kill pay is raised: Night 2 earns ' + a + ' -> ' + b + ' shells (' + pc(b / a - 1) + ' more)');
+    if (!(b > a)) R('mismatch', 'Storm rule Bountiful Sea', LC.RULES[2].desc, 'Night 2 earns ' + a + ' -> ' + b);
+    if (/earn 30% more/.test(LC.RULES[2].desc) && Math.abs(b / a - 1.3) > 0.05) R('mismatch', 'Storm rule Bountiful Sea (rules card)', 'you earn 30% more', 'only kill pay is raised: Night 2 earns ' + a + ' -> ' + b + ' shells (' + pc(b / a - 1) + ' more)');
   };
   T.stormRules = (R) => {
     for (const meta of [{}, { seawall: 1 }]) { const s = LC.newGame({ night: 5, storm: true, meta, noEvents: true }), n = LC.newGame({ night: 5, meta, noEvents: true }); if (n.lives - s.lives !== 5) R('mismatch', 'Storm Tide rules card', 'you start with ' + s.lives + ' lives instead of ' + (s.lives + 5), 'normally ' + n.lives); }
@@ -625,20 +661,27 @@ export function makeTests(env) {
   T.n4 = sub(4, () => turnsIn(tideString(4)) > 0 && tideString(4).includes('H'), () => 'tides ' + tideString(4));
   T.n7 = sub(7, () => ['wisp', 'puff', 'crawler', 'snuffer', 'drifter'].every((t) => has(7, t)), () => list(7));
   const every = (n) => (R) => { const miss = LC.ENEMY_ORDER.filter((t) => !has(n, t)); if (miss.length) R('mismatch', 'Night ' + n + ' card / story / teaser', 'every kind of fog / all the fog there is', 'no ' + miss.map((t) => LC.ENEMY_DEFS[t].name).join(', no ') + ' tonight'); };
-  T.n11 = every(11); T.n27 = every(27);
+  const said = (n) => NIGHT(n).sub + ' ' + Story.before(n) + ' ' + Story.tomorrow(n);
+  const kinds = (n) => Object.keys(counts(n)).length;
+  T.n11 = every(11); T.n27 = (R) => { if (/every kind|all the fog there is/i.test(said(27))) every(27)(R); else if (/five kinds/i.test(said(27)) && kinds(27) !== 5) R('mismatch', 'Night 27 card', said(27), list(27)); };
   const twos = (n) => sub(n, () => tideString(n).match(/H+|L+/g).slice(0, -1).every((s) => s.length === 2), () => 'tides ' + tideString(n));
   T.n10 = twos(10); T.n14tide = twos(14);
   T.twoWays = (R) => {
     const m = LC.MAPS.kelp.routes;
-    if (String(m.low[0]) === String(m.high[0])) R('misleading', 'Night 14 name/story/teaser (Kelp Cove)', 'the fog has two ways in', 'both tides enter at the same tile ' + m.low[0] + '; the paths only split later and leave at different places');
+    const ends = (w) => String(w[w.length - 1]);
+    if (ends(m.low) === ends(m.high)) R('mismatch', 'Night 14 story (Kelp Cove)', said(14), 'there is only one path');
+    if (/two ways in/.test(said(14)) && String(m.low[0]) === String(m.high[0])) R('misleading', 'Night 14 name/story/teaser (Kelp Cove)', 'the fog has two ways in', 'both tides enter at the same tile ' + m.low[0] + '; the paths only split later and leave at different places');
   };
   T.n12 = (R) => { const G = LC.newGame({ night: 12, noEvents: true }); if (G.total !== 15) R('mismatch', 'Night 12 card', 'fifteen waves', G.total); };
-  T.loadout12 = (R) => { if (ui.picksTonight(12) && NIGHT(12).towers.length > ui.LOADOUT) R('mismatch', 'Night 12 card and teaser', 'everything you\'ve built', 'you may bring only ' + ui.LOADOUT + ' of your ' + NIGHT(12).towers.length + ' towers'); };
+  T.loadout12 = (R) => { if (/bring (your )?(six|best six)|six best/.test(said(12)) && ui.LOADOUT !== 6) R('mismatch', 'Night 12 card and teaser', said(12), 'you may bring ' + ui.LOADOUT);
+    if (/everything you\'ve built/.test(said(12) + srcText.ui.split('\n').filter((l) => /Long Night/.test(l)).join('')) && ui.picksTonight(12) && NIGHT(12).towers.length > ui.LOADOUT) R('mismatch', 'Night 12 card and teaser', 'everything you\'ve built', 'you may bring only ' + ui.LOADOUT + ' of your ' + NIGHT(12).towers.length + ' towers'); };
   T.n13 = sub(13, () => NIGHT(13).map === 'kelp' && LC.MAPS.kelp.lighthouse + '' !== LC.MAPS.harbor.lighthouse + '', () => 'same coast');
   T.n15 = sub(15, () => /^L{0,2}H+$/.test(tideString(15)), () => 'tides ' + tideString(15));
-  T.n16 = (R) => { for (const n of [16, 24]) { const w = wavesOf(n), k = w.filter((q) => q.some((g) => g[0] === 'snuffer')).length; const c = counts(n), all = Object.values(c).reduce((a, b) => a + b, 0); if (k / w.length < 0.6) R('mismatch', 'Night ' + n + ' card', 'Snuffers everywhere / in the blizzard', 'only ' + k + ' of ' + w.length + ' waves have any, ' + c.snuffer + ' of ' + all + ' fog'); } };
-  T.n18 = (R) => { const c = counts(18), all = Object.values(c).reduce((a, b) => a + b, 0), share = (c.drifter || 0) / all; if (share < 0.5) R('mismatch', 'Night 18 card / teaser', 'everything splits tonight', 'only Drifters split: ' + c.drifter + ' of ' + all + ' fog (' + pc(share) + ')'); };
-  T.n19 = sub(19, () => ['puff', 'crawler', 'snuffer', 'shellback', 'drifter'].every((t) => has(19, t)), () => list(19));
+  T.n16 = (R) => { for (const n of [16, 24]) { const w = wavesOf(n), k = w.filter((q) => q.some((g) => g[0] === 'snuffer')).length; const c = counts(n), all = Object.values(c).reduce((a, b) => a + b, 0); if (/half/.test(said(n)) ? Math.abs(k / w.length - 0.5) > 0.1 : /^Some/.test(NIGHT(n).sub) ? !(k > 0 && k < w.length) : k / w.length < 0.6) R('mismatch', 'Night ' + n + ' card', 'Snuffers everywhere / in the blizzard', 'only ' + k + ' of ' + w.length + ' waves have any, ' + c.snuffer + ' of ' + all + ' fog'); } };
+  T.n18 = (R) => { const c = counts(18), all = Object.values(c).reduce((a, b) => a + b, 0), share = (c.drifter || 0) / all; const dw = wavesOf(18).filter((q) => q.some((g) => g[0] === 'drifter')).length / wavesOf(18).length;
+    if (/keep coming/.test(NIGHT(18).sub) && dw < 0.5) R('mismatch', 'Night 18 card', NIGHT(18).sub, 'Drifters are in ' + pc(dw) + ' of the waves');
+    if (/everything splits/i.test(said(18)) && share < 0.5) R('mismatch', 'Night 18 card / teaser', 'everything splits tonight', 'only Drifters split: ' + c.drifter + ' of ' + all + ' fog (' + pc(share) + ')'); };
+  T.n19 = sub(19, () => ['puff', 'crawler', 'snuffer', 'shellback', 'drifter'].every((t) => has(19, t)) && (!/five kinds/i.test(NIGHT(19).sub) || Object.keys(counts(19)).length === 5), () => list(19));
   T.n21 = sub(21, () => cells(mk({ night: 21 }), 'harpoon', (c, r) => LC.MAPS.ice.rows[r][c] === 'I').length > 0, () => 'nothing can be built on ice');
   T.n22 = (R) => { const G = mk({ night: 22 }); const ice = []; LC.MAPS.ice.rows.forEach((row, r) => [...row].forEach((ch, c) => { if (ch === 'I') ice.push([c, r]); })); G.tide = 'high'; if (ice.some(([c, r]) => LC.canPlace(G, 'harpoon', c, r).ok) || !tideString(22).includes('H')) R('mismatch', 'Night 22 card', 'high tide melts the pier', 'ice still takes towers'); };
   T.n25 = sub(25, () => wavesOf(25).every((w) => w.every((g) => g[1] >= 2)), () => list(25));
@@ -816,7 +859,7 @@ export const REGISTER = {
     "A heavy net that drags fog almost to a stop": "net"
   },
   "sim:TOWER_DEFS.net.alt.bd": {
-    "It hurts much more, but slows a bit less": "net"
+    "It hurts much more, but slows less than your net does now": "net"
   },
   "sim:TOWER_DEFS.mortar.desc": {
     "It's slow to fire, but the blast is big.": "mortar"
@@ -840,19 +883,19 @@ export const REGISTER = {
     "It floats on the water, hits all the fog around it and reveals hidden Snuffers": "bell"
   },
   "sim:TOWER_DEFS.bell.tip": {
-    "Place it in shallow water beside the sea lane. It catches Snuffers while your Burst recharges.": "bellLane snuffer bellDouse"
+    "Put it by the sea lane. Passing Snuffers can put it out, so a Lamp Post helps.": "bellLane snuffer bellDouse"
   },
   "sim:TOWER_DEFS.bell.levels.2.bd": {
     "It rings hard enough to stun fog for a moment": "bell"
   },
   "sim:TOWER_DEFS.bell.alt.bd": {
-    "It rings more often and keeps Snuffers lit up": "bell"
+    "It rings more often and reaches farther": "bell"
   },
   "sim:TOWER_DEFS.lamppost.desc": {
     "Helps nearby towers fire faster and spot fog.": "lamp snuffer"
   },
   "sim:TOWER_DEFS.lamppost.blurb": {
-    "Towers near it fire 20% faster, and Snuffers can't hide from them or put them out. It doesn't attack": "lamp"
+    "Towers near it fire 20% faster and can't be put out. It shows Snuffers close by. It doesn't attack": "lamp"
   },
   "sim:TOWER_DEFS.lamppost.tip": {
     "Build your best towers around it. Each upgrade makes them fire even faster.": "lamp"
@@ -861,7 +904,7 @@ export const REGISTER = {
     "Nearby towers fire faster still": "lamp"
   },
   "sim:TOWER_DEFS.lamppost.alt.bd": {
-    "Fog in its light takes 20% more damage": "searchlight"
+    "Your towers hit fog in its light 20% harder": "searchlight"
   },
   "sim:TOWER_DEFS.foghorn.desc": {
     "Pushes fog back the way it came.": "foghorn"
@@ -900,7 +943,7 @@ export const REGISTER = {
     "It goes right on the fog's path. When something steps in, it grabs the whole bunch and holds them still": "kelp"
   },
   "sim:TOWER_DEFS.kelp.tip": {
-    "Put it where lots of your towers can reach. Snared fog takes 25% more damage. Giants only slow down.": "kelp"
+    "Put it where lots of your towers can reach. They hit snared fog 25% harder. Giants only slow down.": "kelp"
   },
   "sim:TOWER_DEFS.kelp.levels.2.bd": {
     "It holds on to fog for longer": "kelp"
@@ -912,7 +955,7 @@ export const REGISTER = {
     "Grabs fog from the sea lane and crushes it.": "crabTide crab"
   },
   "sim:TOWER_DEFS.crabpot.blurb": {
-    "It grabs fog from the sea lane, one at a time, and crushes it. It only works at high tide": "crabTide"
+    "It grabs fog wading in the water, one at a time, and crushes it. It's busiest at high tide": "crabTide"
   },
   "sim:TOWER_DEFS.crabpot.tip": {
     "Build it beside the sea lane before the tide comes in. It does double damage to Shellback shells.": "crab"
@@ -939,7 +982,7 @@ export const REGISTER = {
     "It wears armor, so small hits barely scratch it.": "crawlerArmor"
   },
   "sim:ENEMY_DEFS.crawler.tip": {
-    "A Mortar blast splits the armor. Nets, your Burst and the Harpoon's level 3 Lance get through it too.": "mortar crawlerArmor"
+    "A Mortar blast splits the armor. Your Burst and the Harpoon's level 3 Lance get through it too.": "mortar crawlerArmor"
   },
   "sim:ENEMY_DEFS.snuffer.desc": {
     "It hides in the dark, where towers can't see it, and snuffs out their lamps so they stop firing.": "snuffer"
@@ -954,7 +997,7 @@ export const REGISTER = {
     "Have Nets or Bell Buoys ready to catch the Wisps.": "drifter bell net"
   },
   "sim:ENEMY_DEFS.shellback.desc": {
-    "Its shell takes the first 60 damage, and you can't slow it until the shell breaks.": "shellPool shellSlow"
+    "Its shell soaks up damage first, and you can't slow it until the shell breaks.": "shellPool shellSlow"
   },
   "sim:ENEMY_DEFS.shellback.tip": {
     "Mortars and Crab Pots do double damage to the shell. A Kelp Snare can still hold it.": "mortar crab shellSlow"
@@ -969,7 +1012,7 @@ export const REGISTER = {
     "The fog that started it all. It changes as it weakens, and the tide turns mid-fight.": "oldFog"
   },
   "sim:ENEMY_DEFS.oldfog.tip": {
-    "Clear its fog banks with a Burst. The tide turns when it's down to half health, so be ready to move a tower.": "oldFog whale"
+    "Burst its fog banks. Towers can't move by then, so build on grass as well as beach.": "oldFog whale"
   },
   "sim:UPGRADES.chapel.a": {
     "Bell Buoys cost 20% less": "chapelCost"
@@ -978,7 +1021,7 @@ export const REGISTER = {
     "Storm Bell recharges 8 seconds faster": "chapelBell"
   },
   "sim:UPGRADES.netloft.a": {
-    "Start with 30 extra shells": "netShells"
+    "Start with 30 extra shells on most nights": "netShells"
   },
   "sim:UPGRADES.netloft.b": {
     "Move two towers each tide": "moveTwo"
@@ -993,10 +1036,10 @@ export const REGISTER = {
     "Start with 5 extra lives": "seawallLives"
   },
   "sim:UPGRADES.seawall.b": {
-    "Rewinding a wave gives 100 shells, not 50": "seawallRewind"
+    "Rewinding outside Storm Tide gives 100 shells, not 50": "seawallRewind"
   },
   "sim:UPGRADES.shipwright.a": {
-    "Towers on docks and rocks reach 15% farther": "shipReach"
+    "Towers on docks and rocks shoot 15% farther": "shipReach"
   },
   "sim:UPGRADES.shipwright.b": {
     "Sell towers for 80% of their cost": "shipSell"
@@ -1047,16 +1090,16 @@ export const REGISTER = {
     "Mortar blasts are wider tonight": "cardFuse"
   },
   "sim:FLOTSAM.lamps.desc": {
-    "Lamp Posts reach farther tonight": "cardLamps"
+    "Lamp Posts speed up towers from farther off tonight": "cardLamps"
   },
   "sim:FLOTSAM.bellmetal.desc": {
     "Storm Bell recharges 15 seconds faster tonight": "bellMetal"
   },
   "sim:FLOTSAM.thick.desc": {
-    "100 shells now, but 30% more fog for 2 waves": "cardThick"
+    "100 shells now, but the fog is 30% tougher for 2 waves": "cardThick"
   },
   "sim:FLOTSAM.swift.desc": {
-    "Fog moves 15% faster tonight, but pays 25% more": "cardSwift"
+    "Fog moves 15% faster tonight, but popping it pays more": "cardSwift"
   },
   "sim:FLOTSAM.wrecker.desc": {
     "Get 150 shells, but lose 3 lives": "cardWrecker"
@@ -1068,7 +1111,7 @@ export const REGISTER = {
     "You start with 25% fewer shells": "ruleLean"
   },
   "sim:RULES.2.desc": {
-    "You earn 30% more, but towers cost 20% more": "ruleBounty"
+    "Popping fog pays more, but towers cost 20% more": "ruleBounty"
   },
   "sim:LENS.0.desc": {
     "The beam does 12 damage a second and cools 40% faster": "lensDead"
@@ -1092,7 +1135,7 @@ export const REGISTER = {
     "Puffs are slow, fluffy and hard to pop": "n2"
   },
   "sim:NIGHTS.2.counter": {
-    "Harpoons barely scratch Puffs. Slow a Puff with a Net first, then your Harpoons can hit it.": "puffFluff"
+    "Puffs shrug off part of a Harpoon hit. Net one first and your Harpoons hit it full.": "puffFluff"
   },
   "sim:NIGHTS.3.name": {
     "Armored Crawlers": "flavour: a title or name, states no rule"
@@ -1158,7 +1201,7 @@ export const REGISTER = {
     "The Long Night": "flavour: a title or name, states no rule"
   },
   "sim:NIGHTS.12.sub": {
-    "You get fifteen waves and everything you've built": "n12 loadout12"
+    "You get fifteen waves, so bring your six best towers": "n12 loadout12"
   },
   "sim:NIGHTS.13.name": {
     "Low Tide Landing": "flavour: a title or name, states no rule"
@@ -1182,7 +1225,7 @@ export const REGISTER = {
     "Lights Out": "flavour: a title or name, states no rule"
   },
   "sim:NIGHTS.16.sub": {
-    "There are Snuffers everywhere": "n16"
+    "Snuffers slip into half of tonight's waves": "n16"
   },
   "sim:NIGHTS.17.name": {
     "Shell Garden": "flavour: a title or name, states no rule"
@@ -1194,13 +1237,13 @@ export const REGISTER = {
     "Drift and Pop": "flavour: a title or name, states no rule"
   },
   "sim:NIGHTS.18.sub": {
-    "Everything splits tonight": "n18"
+    "Drifters keep coming, and they split when popped": "n18"
   },
   "sim:NIGHTS.19.name": {
     "Fog Bank": "flavour: a title or name, states no rule"
   },
   "sim:NIGHTS.19.sub": {
-    "There's a little of everything, and plenty of it": "n19"
+    "Five kinds of fog come tonight, and plenty of each": "n19"
   },
   "sim:NIGHTS.20.name": {
     "The Cove Whale": "flavour: a title or name, states no rule"
@@ -1230,7 +1273,7 @@ export const REGISTER = {
     "White Out": "flavour: a title or name, states no rule"
   },
   "sim:NIGHTS.24.sub": {
-    "Snuffers are out in the blizzard": "n16"
+    "Some waves bring Snuffers through the snow": "n16"
   },
   "sim:NIGHTS.25.name": {
     "Floes": "flavour: a title or name, states no rule"
@@ -1248,7 +1291,7 @@ export const REGISTER = {
     "Midnight Pier": "flavour: a title or name, states no rule"
   },
   "sim:NIGHTS.27.sub": {
-    "Every kind of fog is out on the ice": "n27"
+    "Five kinds of fog are out on the ice": "n27"
   },
   "sim:NIGHTS.28.name": {
     "The Frozen Whale": "flavour: a title or name, states no rule"
@@ -1779,17 +1822,17 @@ export const REGISTER = {
     "The Old Fog slipped off down the coast, and the Long Story slipped home.": "flavour: story colour, no rule or number a player would plan around",
     "This is a new coast with an old lighthouse. Mind the spiders.": "n13",
     "The Soggy Biscuit saw a light in the cove for the first time in years.": "flavour: story colour, no rule or number a player would plan around",
-    "The fog has found two ways in.": "twoWays",
+    "The fog has found a second way to the village.": "twoWays",
     "The Both Ways came in backwards. Her captain says that was the plan.": "flavour: story colour, no rule or number a player would plan around",
     "The tide is staying in late tonight. Use it.": "tideLate",
     "The oyster boat Deep End is home. That's where the pearls come from.": "flavour: story colour, no rule or number a player would plan around",
-    "There are Snuffers everywhere. Where do they take all those lamps?": "n16",
+    "Snuffers are about tonight. Where do they take all those lamps?": "n16",
     "The Hush crept home without a lamp. She saw hundreds of them, glowing inside the fog.": "flavour: story colour, no rule or number a player would plan around",
     "There are Shellbacks in the kelp. Don't step on the salad.": "n17",
     "The Hard Bargain is home, and would like a receipt.": "flavour: story colour, no rule or number a player would plan around",
-    "Everything splits tonight.": "n18",
+    "Drifters again. Pop one and you get two.": "n18",
     "The Twice Shy followed Nan's lamp halfway home, and yours the rest of the way.": "flavour: story colour, no rule or number a player would plan around",
-    "There's a little of everything tonight, and a lot of it.": "n19",
+    "Five kinds of fog tonight, and a lot of each.": "n19",
     "The Full House is home: nine crew, one goat, no explanation.": "flavour: story colour, no rule or number a player would plan around",
     "The giant has a boat, and it won't share.": "n20",
     "The whale gave up the Big Regret. Nan's boat went north, to the ice.": "flavour: story colour, no rule or number a player would plan around",
@@ -1805,7 +1848,7 @@ export const REGISTER = {
     "The Loose Change is home. That's 25, and Pip is out of chalk.": "boatCounts",
     "The water is quiet now, but not for long.": "n26",
     "The Hot Soup is home. She left Nan a pot. Nan is close.": "flavour: story colour, no rule or number a player would plan around",
-    "All the fog there is has come, with one lamp behind it.": "n27",
+    "The fog has come out in force, with one lamp behind it.": "n27",
     "The Nearly There is home. One boat left.": "boatCounts",
     "The last giant has the last boat. Bring Nan home.": "n28",
     "Nan's boat, the Patience, is home. \"You kept it lit,\" she says. \"Budge over.\"": "flavour: story colour, no rule or number a player would plan around",
@@ -1841,22 +1884,22 @@ export const REGISTER = {
     "Tomorrow night you'll meet the Shellback. You can't slow it until its shell breaks.": "n9 shellSlow",
     "Tomorrow night the tide turns every two waves.": "n10",
     "Tomorrow night every kind of fog comes at once.": "n11",
-    "Tomorrow night is the Long Night: fifteen waves, with everything you've built.": "n12 loadout12",
+    "Tomorrow night is the Long Night: fifteen waves, so bring your best six towers.": "n12 loadout12",
     "Tomorrow night you move on to Kelp Cove, with a new lighthouse to guard.": "n13",
-    "Tomorrow night the fog keeps switching between two ways in.": "n14tide twoWays",
+    "Tomorrow night the fog keeps switching between two paths.": "n14tide twoWays",
     "Tomorrow night the tide stays in late, so make good use of the water.": "n15",
-    "Tomorrow night there are Snuffers everywhere.": "n16",
+    "Tomorrow night Snuffers slip into half of the waves.": "n16",
     "Tomorrow night the Shellbacks come crawling through the kelp.": "n17",
-    "Tomorrow night the Drifters come, and everything seems to split.": "n18",
-    "Tomorrow night there's a little of everything, and plenty of it.": "n19",
+    "Tomorrow night the Drifters come back in numbers.": "n18",
+    "Tomorrow night five kinds of fog come, and plenty of each.": "n19",
     "Tomorrow night a giant comes up the cove.": "n20",
     "Tomorrow night you move on to Ice Pier, where you can build on the ice until it thaws.": "n21",
     "Tomorrow night the high tide melts the pier.": "n22",
     "Tomorrow night the Shellbacks cross some very thin ice.": "n23",
-    "Tomorrow night the Snuffers come in with a blizzard.": "n16",
+    "Tomorrow night some Snuffers ride in on a blizzard.": "n16",
     "Tomorrow night the fog slides in by the bunch.": "n25",
     "Tomorrow night the tide stays out for a long while, then floods all at once.": "n26",
-    "Tomorrow night every kind of fog is out on the ice.": "n27",
+    "Tomorrow night five kinds of fog are out on the ice.": "n27",
     "Tomorrow night you face the last giant of the coast.": "n28",
     " boats home": "boatCounts"
   },

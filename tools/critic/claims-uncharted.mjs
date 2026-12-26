@@ -141,18 +141,25 @@ function burstDamage(cards, st = {}, prep) { const G = run(); if (st.wave) G.wav
 
 // ---------------------------------------------------------------- the register of finds
 const F = {};
+// Known by design: shares of a fog's full health wear off past wave 15, or endless runs would never end. The game says so
+// once, when you choose Keep going; a value may only go down, and only while that line is there. Each one is printed.
+const known = [];
+function fades(where, says, got, nominal, really) {
+  const told = read('src/uncharted-ui.js').includes('past wave 15 some finds lose strength');
+  if (claim(where, says, near(got, nominal) || (told && got > 0 && got < nominal), really) && !near(got, nominal)) known.push(where + ': ' + really);
+}
 const claimFind = (id, text, test) => { F[id] = { text, test }; };
 
-claimFind('tar', 'Slowed or held fog takes 30% more damage from everything.', (c) => {
+claimFind('tar', "Your towers hit slowed or held fog 30% harder.", (c) => {
   percentClaim('tar', { fog: slowedState }, 0.3, { with: [['deepw', {}], ['keen', { fog: (G, e) => { slowedState(G, e); litState(G, e); } }]] });
   const held = bonus({ fog: (G, e) => { e.snare = 1e9; } }, ['tar']);
   claim('find "' + c.name + '"', c.desc, near(held, 0.3), 'held (snared) fog gets ' + fx(held * 100) + '% more');
   const slow = (G, e) => { e.slowT = 1e9; e.slowF = 0.9; };
   const b0 = burstDamage([], {}, slow), b1 = burstDamage(['tar'], {}, slow);
-  claim('find "' + c.name + '"', c.desc, near(b1 / b0, 1.3), 'the Burst does ' + fx(b1) + ' to slowed fog with and without it (' + fx(b0) + '): not "from everything"');
+  if (/from everything/.test(c.desc)) claim('find "' + c.name + '"', c.desc, near(b1 / b0, 1.3), 'the Burst does ' + fx(b1) + ' to slowed fog with and without it (' + fx(b0) + '): not "from everything"');
   const fire = (cards) => { const G = give(run(), ...cards), e = fog(G, 5, 4); e.slowT = 1e9; e.slowF = 0.9; e.litUntil = 1e9; const h = e.hp; steps(G, 1); return h - e.hp; };
   const f0 = fire(['sunfire']), f1 = fire(['sunfire', 'tar']);
-  claim('find "' + c.name + '"', c.desc, near(f1 / f0, 1.3), 'Lantern fire burns slowed fog for the same ' + fx(f0 / 1e6) + ' of its health a second with and without it: not "from everything"');
+  if (/from everything/.test(c.desc)) claim('find "' + c.name + '"', c.desc, near(f1 / f0, 1.3), 'Lantern fire burns slowed fog for the same ' + fx(f0 / 1e6) + ' of its health a second with and without it: not "from everything"');
 });
 claimFind('cold', 'Every Harpoon hit slows the fog by 30% for a second and a half.', (c) => {
   lay();
@@ -186,7 +193,7 @@ claimFind('drag', 'When slowed fog pops, all the fog within two tiles is slowed 
     claim('find "' + c.name + '"', c.desc, near(b.slowF, 0.5) && near(b.slowT, 3) && !(far.slowT > 0), name + ': 1.9 tiles slowF ' + fx(b.slowF) + ' for ' + fx(b.slowT) + ' s; 2.2 tiles ' + fx(far.slowT) + ' s');
   }
 });
-claimFind('knots', 'Slowed fog takes 8% more damage for every Net you have, up to 40%.', (c) => {
+claimFind('knots', "Your towers hit slowed fog 8% harder for every Net you have, up to 40%.", (c) => {
   for (const [name, st] of STATES) for (const n of [1, 3, 7]) {
     const get = (cards) => {
       const G = run(1234); if (st.wave) G.wave = st.wave; give(G, ...cards);
@@ -229,7 +236,7 @@ claimFind('allsnag', 'Mortar shells, bell rings and your Burst all slow the fog 
   claim(where + ' with Cluster shot', c.desc, !(side.hp < h) || side.slowT > 0, 'fog hit only by a split blast takes damage but is not slowed');
 });
 
-claimFind('kegs', "Fog you pop explodes, hurting fog within a tile for a quarter of its own full health. Those blasts don't set off more without Chain reaction.", (c) => {
+claimFind('kegs', "Fog you pop explodes, hurting fog within a tile for a quarter of its health. Giants shrug off most of it, and only Chain reaction spreads it.", (c) => {
   const where = 'find "' + c.name + '"';
   const boom = (cards, wave, dist = 0.9, victim = 'drifter', byBlast) => {
     const G = run(); if (wave) G.wave = wave; give(G, ...cards);
@@ -239,8 +246,9 @@ claimFind('kegs', "Fog you pop explodes, hurting fog within a tile for a quarter
   claim(where, c.desc, near(boom(['kegs']), 0.25), 'a popped fog deals ' + fx(boom(['kegs'])) + ' of its health');
   claim(where, c.desc, boom(['kegs'], 0, 1.6) === 0, 'reaches past a tile');
   claim(where, c.desc, boom(['kegs'], 0, 0.9, 'drifter', true) === 0, 'blasts set off more without Chain reaction');
-  claim(where + ' past wave 15', c.desc, near(boom(['kegs'], 20), 0.25), 'at wave 20 the blast is ' + fx(boom(['kegs'], 20)) + ' of its full health, not a quarter (and ' + fx(boom(['kegs'], 25)) + ' at wave 25)');
-  mislead(where, c.desc, near(boom(['kegs'], 0, 0.9, 'fogwhale'), 0.25), 'a Fog Whale takes ' + fx(boom(['kegs'], 0, 0.9, 'fogwhale')) + ' of it: the card never says Giants take a quarter of every blast');
+  fades(where + ' past wave 15', c.desc, boom(['kegs'], 20), 0.25, 'at wave 20 the blast is ' + fx(boom(['kegs'], 20)) + ' of its full health, not a quarter (and ' + fx(boom(['kegs'], 25)) + ' at wave 25)');
+  const whale = boom(['kegs'], 0, 0.9, 'fogwhale');
+  mislead(where, c.desc, /Giants shrug off most of it/.test(c.desc) ? whale > 0 && whale < 0.1 : near(whale, 0.25), 'a Fog Whale takes ' + fx(boom(['kegs'], 0, 0.9, 'fogwhale')) + ' of it: the card never says Giants take a quarter of every blast');
 });
 claimFind('crossfire', 'A Mortar with a Harpoon right beside it fires 60% faster.', (c) => {
   lay();
@@ -264,12 +272,12 @@ function chainShare(cards, primed, wave) {
   const G = run(); if (wave) G.wave = wave; give(G, ...cards);
   const a = fog(G, 5, 4, 'wisp', 100), b = fog(G, 5.9, 4); a.primed = primed; G.un.depth = 1; LC.hit(G, a, 1000); G.un.depth = 0; const h = b.hp; steps(G, 0.5); return (h - b.hp) / 100;
 }
-claimFind('chain', 'Fog popped by an explosion explodes too, at half the strength.', (c) => {
+claimFind('chain', "Fog popped by an explosion explodes too, for an eighth of its own health.", (c) => {
   const where = 'find "' + c.name + '"';
   claim(where + ' with Powder kegs', c.desc, near(chainShare(['kegs', 'chain'], false), 0.125, 0.01), 'second blast ' + fx(chainShare(['kegs', 'chain'])) + ' of full health against a first blast of 0.25');
-  claim(where + ' past wave 15', c.desc, near(chainShare(['kegs', 'chain'], false, 20), 0.125, 0.01), 'at wave 20 the second blast is ' + fx(chainShare(['kegs', 'chain'], false, 20)) + ' of full health');
+  fades(where + ' past wave 15', c.desc, chainShare(['kegs', 'chain'], false, 20), 0.125, 'at wave 20 the second blast is ' + fx(chainShare(['kegs', 'chain'], false, 20)) + ' of full health');
   const v = chainShare(['fusep', 'chain'], false);
-  mislead(where + ' with Lit fuses', c.desc, near(v, 0.5, 0.05), 'the first blast is all of its health, the next ones are ' + fx(v) + ' of theirs, about an eighth and not half');
+  mislead(where + ' with Lit fuses', c.desc, near(v, /an eighth/.test(c.desc) ? 0.125 : 0.5, 0.05), 'the first blast is all of its health, the next ones are ' + fx(v) + ' of theirs, about an eighth and not half');
 });
 claimFind('wreck', 'Fog popped by an explosion or a Mortar shell drops double shells.', (c) => {
   lay();
@@ -316,7 +324,7 @@ claimFind('fusep', 'Fog your Burst hits is primed. When it pops, it explodes wit
   };
   claim(where, c.desc, near(boom(['fusep']), 1), 'a primed fog popped later deals ' + fx(boom(['fusep'])) + ' of its health');
   claim(where, c.desc, boom(['fusep'], 0, true) > 0, 'fog popped by the Burst itself does not explode at all (it is primed only after the damage)');
-  claim(where + ' past wave 15', c.desc, near(boom(['fusep'], 20), 1), 'at wave 20 it explodes with ' + fx(boom(['fusep'], 20)) + ' of its full health');
+  fades(where + ' past wave 15', c.desc, boom(['fusep'], 20), 1, 'at wave 20 it explodes with ' + fx(boom(['fusep'], 20)) + ' of its full health');
 });
 claimFind('cluster', 'Every Mortar shell splits, so two more blasts land beside the first for half damage.', (c) => {
   for (const [name, st] of STATES) {
@@ -362,7 +370,7 @@ claimFind('gift', 'Every time the tide turns, two of your towers that are still 
 });
 // play wave w to its end with no fog in it
 function endOf(G, w) { LC.useMap(G.map); G.tide = LC.tideFor(G, w); G.wave = w - 1; G.offer = null; const keep = G.waves[w]; G.waves[w] = []; G.phase = 'prep'; if (!LC.startWave(G)) throw new Error('cannot start wave'); LC.step(G, DT); G.waves[w] = keep; }
-claimFind('deepw', 'Fog wading through water takes 70% more damage. That matters most at high tide, when the fog comes in across the water.', (c) => {
+claimFind('deepw', "Your towers hit fog wading through water 70% harder. That matters most at high tide, when the fog comes in across the water.", (c) => {
   const G0 = run(); LC.useMap(G0.map);
   const water = cells.find(([x, y]) => terr(x, y) === 'W' && y > 0), grass = cells.find(([x, y]) => terr(x, y) === 'G'), sand = cells.find(([x, y]) => terr(x, y) === 'S');
   const get = (cards, at, high, wave) => { const G = run(); if (wave) G.wave = wave; give(G, ...cards); if (high) G.tide = 'high'; const e = fog(G, at[0] + 0.5, at[1] + 0.5); const h = e.hp; LC.hit(G, e, 100); return h - e.hp; };
@@ -372,7 +380,7 @@ claimFind('deepw', 'Fog wading through water takes 70% more damage. That matters
     claim('find "' + c.name + '"', c.desc, near(get(['deepw'], grass, true, st.wave), get([], grass, true, st.wave)), 'works on grass');
   }
   const b = (cards) => { const G = give(run(), ...cards), e = fog(G, water[0] + 0.5, water[1] + 0.5); const h = e.hp; burstAt(G, e.x, e.y); return h - e.hp; };
-  claim('find "' + c.name + '"', c.desc, near(b(['deepw']) / b([]), 1.7), 'your Burst does the same ' + fx(b([])) + ' to fog on water with and without it');
+  if (!/Your towers/.test(c.desc)) claim('find "' + c.name + '"', c.desc, near(b(['deepw']) / b([]), 1.7), 'your Burst does the same ' + fx(b([])) + ' to fog on water with and without it');
 });
 function waveShells(cards, st, setup, high) {
   const G = run(); if (st.first) give(G, ...cards); setup(G); if (!st.first) give(G, ...cards);
@@ -412,16 +420,16 @@ claimFind('rising', 'Each time the tide turns from now on, all your towers hit 1
   const G = run(); give(G, 'rising'); UN.turned(G); G.wave = 0; LC.startWave(G); UN.turned(G); G.phase = 'defeat'; LC.rewind(G);
   claim('find "' + c.name + '"', c.desc, G.un.rise === 1, 'after a rewind the bonus counts ' + G.un.rise + ' turns, not the 1 that happened before the wave');
 });
-claimFind('stilts', 'You can build on flooded sand at high tide, and every tower standing in the water hits twice as hard.', (c) => {
+claimFind('stilts', "At high tide you can build on flooded sand, except Tide Mills. Towers standing on it hit twice as hard.", (c) => {
   const where = 'find "' + c.name + '"';
   percentClaim('stilts', { sand: true, high: true }, 1);
   const can = (cards, type) => { const G = give(run(), ...cards); G.tide = 'high'; return spots(G, type, (x, y) => terr(x, y) === 'S').length; };
   for (const type of ['harpoon', 'net', 'mortar', 'lamppost', 'foghorn']) claim(where, c.desc, can(['stilts'], type) > 0 && can([], type) === 0, 'building a ' + type + ' on flooded sand: ' + can([], type) + ' -> ' + can(['stilts'], type) + ' tiles');
-  mislead(where, c.desc, can(['stilts'], 'tidemill') > 0, 'a Tide Mill still cannot be built on flooded sand');
+  mislead(where, c.desc, /except Tide Mills/.test(c.desc) ? can(['stilts'], 'tidemill') === 0 : can(['stilts'], 'tidemill') > 0, 'a Tide Mill still cannot be built on flooded sand');
   const bell = (cards) => { const G = give(run(), ...cards); G.tide = 'high'; const [x, y] = spots(G, 'bell')[0], t = build(G, 'bell', x, y), e = fog(G, t.x + 1, t.y); t.cd = 0.01; return firstHit(G, e); };
-  mislead(where, c.desc, near(bell(['stilts']) / bell([]), 2), 'a Bell Buoy floating in the water hits ' + fx(bell(['stilts']) / bell([])) + ' times as hard, not twice (only towers on flooded sand count)');
+  if (/standing in the water/.test(c.desc)) mislead(where, c.desc, near(bell(['stilts']) / bell([]), 2), 'a Bell Buoy floating in the water hits ' + fx(bell(['stilts']) / bell([])) + ' times as hard, not twice (only towers on flooded sand count)');
 });
-claimFind('breakers', 'At high tide the surf crashes every 4 seconds, taking 25% of the full health of all the fog on water.', (c) => {
+claimFind('breakers', "At high tide the surf crashes every 4 seconds, taking a quarter of the health of all fog on water. Giants lose much less.", (c) => {
   const G0 = run(); LC.useMap(G0.map); const water = cells.find(([x, y]) => terr(x, y) === 'W' && y > 0);
   const surf = (wave, high, type = 'drifter') => {
     const G = run(); if (wave) G.wave = wave; give(G, 'breakers'); if (high) G.tide = 'high'; const e = fog(G, water[0] + 0.5, water[1] + 0.5, type, 1000); const out = []; let h = e.hp;
@@ -429,10 +437,13 @@ claimFind('breakers', 'At high tide the surf crashes every 4 seconds, taking 25%
   };
   for (const [name, st] of STATES) {
     const s = surf(st.wave, true);
-    claim('find "' + c.name + '"' + (st.wave ? ' past wave 15' : ''), c.desc, s.length === 3 && near(s[1][0] - s[0][0], 4, 0.02) && near(s[0][1], 0.25), name + ': ' + s.length + ' crashes in 12 s, each ' + (s[0] ? fx(s[0][1]) : 0) + ' of full health');
+    const beat = s.length === 3 && near(s[1][0] - s[0][0], 4, 0.02), says = name + ': ' + s.length + ' crashes in 12 s, each ' + (s[0] ? fx(s[0][1]) : 0) + ' of full health';
+    if (st.wave) { claim('find "' + c.name + '" past wave 15', c.desc, beat, says); fades('find "' + c.name + '" past wave 15', c.desc, s[0] ? s[0][1] : 0, 0.25, says); }
+    else claim('find "' + c.name + '"', c.desc, beat && near(s[0][1], 0.25), says);
   }
   claim('find "' + c.name + '"', c.desc, surf(0, false).length === 0, 'crashes at low tide');
-  mislead('find "' + c.name + '"', c.desc, near((surf(0, true, 'fogwhale')[0] || [0, 0])[1], 0.25), 'Giants lose only ' + fx((surf(0, true, 'fogwhale')[0] || [0, 0])[1]) + ' and the card does not say so');
+  const big = (surf(0, true, 'fogwhale')[0] || [0, 0])[1];
+  mislead('find "' + c.name + '"', c.desc, /Giants lose much less/.test(c.desc) ? big > 0 && big < 0.1 : near(big, 0.25), 'Giants lose only ' + fx((surf(0, true, 'fogwhale')[0] || [0, 0])[1]) + ' and the card does not say so');
 });
 claimFind('twin', 'After your Burst lands, it jumps to a second bunch of fog.', (c) => {
   for (const [name, st] of STATES) {
@@ -440,10 +451,10 @@ claimFind('twin', 'After your Burst lands, it jumps to a second bunch of fog.', 
     claim('find "' + c.name + '"', c.desc, a.hp < a.maxhp && b.hp < b.maxhp && b2.hp < b2.maxhp, name + ': second bunch not hit');
   }
 });
-claimFind('glue', 'Lit fog moves half as fast.', (c) => {
+claimFind('glue', "Lit fog moves half as fast, unless it's a Shellback still in its shell.", (c) => {
   const speed = (cards, wave, type = 'drifter', pre) => { const G = run(); if (wave) G.wave = wave; give(G, ...cards); const e = fog(G, 5, 4, type); e.stun = 0; e.litUntil = 1e9; if (pre) pre(e); steps(G, 1); return e.s; };
   for (const [name, st] of STATES) claim('find "' + c.name + '"', c.desc, near(speed(['glue'], st.wave) / speed([], st.wave), 0.5, 0.04), name + ': lit fog moves at ' + fx(speed(['glue'], st.wave) / speed([], st.wave)));
-  mislead('find "' + c.name + '"', c.desc, near(speed(['glue'], 0, 'shellback') / speed([], 0, 'shellback'), 0.5, 0.04), 'a lit Shellback with its shell on moves at full speed');
+  mislead('find "' + c.name + '"', c.desc, near(speed(['glue'], 0, 'shellback') / speed([], 0, 'shellback'), /unless it\'s a Shellback/.test(c.desc) ? 1 : 0.5, 0.04), 'a lit Shellback with its shell on moves at full speed');
 });
 claimFind('biglens', 'Your Burst covers a much wider pool, and it comes back 3 seconds sooner.', (c) => {
   const radius = (cards, wave) => { let best = 0; for (let d = 0.5; d < 4; d += 0.05) { const G = run(); if (wave) G.wave = wave; give(G, ...cards); const e = fog(G, 5 + d, 4); burstAt(G, 5, 4); if (e.hp < e.maxhp) best = d; else break; } return best; };
@@ -500,7 +511,7 @@ claimFind('catch', 'A Burst that catches 4 or more fog gets half of its recharge
 });
 claimFind('sunfire', 'Lit fog catches fire and loses a twentieth of its full health every second. Giants lose far less.', (c) => {
   const burn = (wave, type) => { const G = run(); if (wave) G.wave = wave; give(G, 'sunfire'); const e = fog(G, 5, 4, type, 1000); e.litUntil = 1e9; const h = e.hp; steps(G, 2); return (h - e.hp) / 2000; };
-  for (const [name, st] of STATES) claim('find "' + c.name + '"' + (st.wave ? ' past wave 15' : ''), c.desc, near(burn(st.wave), 0.05, 0.03), name + ': ' + fx(burn(st.wave)) + ' of full health a second');
+  for (const [name, st] of STATES) (st.wave ? (v, t) => fades('find "' + c.name + '" past wave 15', c.desc, v, 0.05, t) : (v, t) => claim('find "' + c.name + '"', c.desc, near(v, 0.05, 0.03), t))(burn(st.wave), name + ': ' + fx(burn(st.wave)) + ' of full health a second');
   claim('find "' + c.name + '"', c.desc, burn(0, 'fogwhale') < 0.02, 'a Giant loses ' + fx(burn(0, 'fogwhale')));
 });
 const near2 = (G) => { const l = spots(G, 'harpoon', (x, y) => terr(x, y) === 'G'); const a = l[0], b = l.find((q) => chess(a, q) === 1), d = l.find((q) => chess(a, q) > 2 && chess(b, q) > 2); build(G, 'harpoon', ...a); build(G, 'net', ...b); build(G, 'harpoon', ...d); };
@@ -581,7 +592,6 @@ const PAIRS = {
   'twin+catch': ['Light without end', () => { const rech = (cards) => { const G = give(run(), ...cards); for (let i = 0; i < 2; i++) fog(G, 3 + i * 0.1, 4); for (let i = 0; i < 6; i++) fog(G, 12 + i * 0.1, 4); burstAt(G, 3, 4); steps(G, 1.5); return G.ab.rech; }; const a = rech(['catch']), b = rech(['catch', 'twin']); return [b < a - 1, 'the first beam catches 2 and the second 6, and nothing comes back (' + fx(a) + ' s left with and without Twin beam): the second beam never counts for Good catch, so neither changes the other']; }],
   'twin+sunfire': ['Twin bonfires', together('second beam lights more')], 'keen+sunfire': ['Nowhere to hide', together('both act on lit fog')], 'glue+tar': ['Stuck fast', together('lit fog counts as slowed')],
   'lonely+elbow': ['The lone keepers', together('both reward spacing towers out')],
-  'crew+bulk': ['Full harbor', () => { const pay = (cards, types) => { const G = give(run(), ...cards); const l = spots(G, 'harpoon'); G.shells = 1000; types.forEach((t) => { LC.useMap(G.map); LC.place(G, t, ...spots(G, t)[0]); }); const spent = 1000 - G.shells; G.shells = 0; G.wave = 0; endOf(G, 1); const got = G.shells; G.shells = 0; return { spent, got, l }; }; const same = ['harpoon', 'harpoon', 'harpoon'], mixed = ['harpoon', 'net', 'mortar']; return [false, 'they pull opposite ways: three Harpoons save ' + (150 - pay(['bulk'], same).spent) + ' shells from Bulk order, three kinds save ' + (210 - pay(['bulk'], mixed).spent) + ' and are what Mixed crew pays for']; }]
 };
 const TWIST = {
   quick: ['Quick water', 'The fog moves a fifth faster from now on.', (w, a, b) => [near(b.speed / a.speed, 1.2), 'speed x' + fx(b.speed / a.speed)]],
@@ -613,7 +623,7 @@ function twistChecks() {
     claim(where, tw.line, on === 0 && UN.twistsAt(start) === i + 1, 'announced at wave ' + start + ' but not starting there');
   });
   const banner = []; for (let w = 17; w <= 60; w++) if ((w - 16) % 3 === 0) { const G = run(); G.un.keep = true; G.total = 9999; G.noEvents = false; G.ev.length = 0; UN.prepped(G, w - 1); if (!G.ev.some((e) => e.k === 'twist')) banner.push(w); }
-  mislead('toast on "Keep going"', 'Every three waves brings something new, and spare shells can buy more finds.', !banner.length, 'only ' + UN.TWISTS.length + ' twists exist: nothing new is announced at wave ' + banner.slice(0, 3).join(', ') + ' and after');
+  mislead('toast on "Keep going"', 'Every three waves brings something new', !/Every three waves brings/.test(read('src/uncharted-ui.js')) || !banner.length, 'only ' + UN.TWISTS.length + ' twists exist: nothing new is announced at wave ' + banner.slice(0, 3).join(', ') + ' and after');
 }
 
 // ---------------------------------------------------------------- run rules said on screen
@@ -654,8 +664,8 @@ function ruleChecks() {
   // once a run: rewind
   const w = run(); playOut(w); playOut(w); w.offer = null; LC.startWave(w); w.phase = 'defeat'; const back = LC.rewindTarget(w); claim('card "The fog reached the village"', 'Once a run, you can turn back the tide and try again from wave N.', LC.rewind(w) && w.wave + 1 === back && (w.phase = 'defeat') && !LC.rewind(w), 'rewind lands on wave ' + (w.wave + 1) + ' or works twice');
   // tips
-  const bellTip = () => { const out = []; for (const level of [0, 1, 2]) { const G = run(), [x, y] = spots(G, 'bell')[0], t = build(G, 'bell', x, y, level), e = fog(G, t.x + 1, t.y); e.stun = 0; t.cd = 0.01; steps(G, 0.05); out.push(e.stun > 0); } return out; };
-  const st = bellTip(); claim('tip before the first Snuffers', 'Snuffers are coming. A Bell Buoy stuns the fog near it and relights any tower they put out.', st[0], 'a Bell Buoy does not stun anything until level 3 (levels 1, 2, 3 stun: ' + st.join(', ') + ')');
+  const shows = () => { const G = run(), [x, y] = spots(G, 'bell')[0], t = build(G, 'bell', x, y), e = fog(G, t.x + 1, t.y, 'snuffer'); e.hidden = true; e.revealUntil = 0; e.dousedOne = true; steps(G, 0.05); return LC.isTargetable(G, e); };
+  claim('tip before the first Snuffers', 'Snuffers are coming. A Bell Buoy shows the ones near it and relights any tower they put out.', shows(), 'a level 1 Bell Buoy leaves a Snuffer beside it hidden');
   const G = run(), [x, y] = spots(G, 'bell')[0], t = build(G, 'bell', x, y), h = build(G, 'harpoon', ...spots(G, 'harpoon', (a, b) => (a - x) ** 2 + (b - y) ** 2 <= 3)[0]); h.doused = 1e9; fog(G, t.x + 1, t.y); t.cd = 0.01; steps(G, 0.1);
   claim('tip before the first Snuffers', 'relights any tower they put out', !(h.doused > G.t), 'a tower near the Bell Buoy stays dark');
   const sb = run(), es = [fog(sb, 2, 2), fog(sb, 14, 6)]; es.forEach((e) => { e.stun = 0; }); LC.castBell(sb); claim('tip "Your Storm Bell is on the left"', 'It stuns every fog at once', es.every((e) => e.stun > 0), 'some fog not stunned');
@@ -818,7 +828,7 @@ function coastChecks() {
   const G = run(); give(G, 'refund', 'lonely'); G.wave = 4; G.lives = 1; u.run = UN.pack(G); U.UI.showUncharted();
   claim('way in', 'You were on wave 5, with 1 life and 2 finds.', U.out.html.includes('You were on wave 5, with 1 life and 2 finds.'), 'shows ' + (/is waiting\. ([^<]*)/.exec(U.out.html) || [])[1]);
   const bad = UN.seedOf('OI0123') === null;
-  mislead('way in, typed code', 'A coast code has six letters or numbers', !bad, 'six letters or numbers that contain O, I, 0 or 1 are refused with this same message (codes never use them, which it does not say)');
+  mislead('way in, typed code', 'A coast code is six letters or numbers', !bad || read('src/uncharted-ui.js').includes('never O, I, 0 or 1'), 'six letters or numbers that contain O, I, 0 or 1 are refused with this same message (codes never use them, which it does not say)');
   const P = run(); give(P, 'kegs'); P.offer = { un: true, cards: [{ id: 'chain' }, { id: 'tar' }, { id: 'fusep' }] }; U.w.App.G = P; U.UI.unchartedFinds();
   claim('find card note', 'Pairs with your Powder kegs', U.out.html.includes('Pairs with your Powder kegs'), 'missing');
   claim('find card note', 'You already have a Blast find', U.out.html.includes('You already have a Blast find'), 'missing');
@@ -833,9 +843,9 @@ function offerChecks() {
   const note = (id, why, ex) => { const k = id + '|' + why; (bad[k] = bad[k] || { n: 0, ex }).n++; };
   for (let i = 0; i < OFFER_SEEDS; i++) {
     const seed = ((i * 40503 + 7) * 2654435761 >>> 3) & 0x3fffffff, towers = subsets[i % subsets.length], tides = tideString(seed);
-    const G = { towerSet: towers, un: { seed, cards: {}, list: [], offers: 0, redeals: 0, lastDeal: null }, ev: [], noEvents: true };
+    const G = { towerSet: towers, un: { seed, cards: {}, list: [], offers: 0, redeals: 0, lastDeal: null }, nightDef: { tides }, total: 15, wave: 0, ev: [], noEvents: true };
     for (let w = 2; w <= 14; w += 2) {
-      const cards = UN.deal(G), left = tides.slice(w, 15), ex = UN.codeOf(seed) + ', the find after wave ' + w + ', towers ' + towers.join('/');
+      G.wave = w; const cards = UN.deal(G), left = tides.slice(w, 15), ex = UN.codeOf(seed) + ', the find after wave ' + w + ', towers ' + towers.join('/');
       if (!claim('find offer on coast ' + UN.codeOf(seed), 'three finds', cards.length === 3 && new Set(cards.map((c) => c.id)).size === 3, cards.length + ' offered')) continue;
       for (const { id } of cards) {
         offered++;
@@ -884,9 +894,9 @@ const TEXT = new Map([
   ...L('label', 'Lantern Coast', 'Back', 'Uncharted Coast', 'Uncharted', 'Coast code', 'Sail by code', 'Cancel', 'Sail there', 'I have a code', 'Try', 'Sail to a new coast', 'Start playing', 'All', 'Your finds', 'Back to your choice', 'Back to the coast', 'Finish here', 'Keep going', 'Village', 'All nights', 'Try this coast again', 'Share', 'Shared', 'Text to send', 'Copy the text above', 'Copied, now send it', 'Uncharted Coast finds', 'Tap a find to read it.', 'You found something', 'Set sail', 'Start the night', 'Pick', 'Pick six towers', 'is new, so it\'s coming along.', 'before every night.', 'Replay any night you like', 'The fog reached the village', 'Wave', 'full desk', 'tide two', 'tide two must', 'The fog got through', 'What a night!', 'This coast is on the chart', 'Type the code of the coast you want.', 'The finds you come across are drawn in here.'),
   ...L('flavour', 'Each trip finds a coast that isn\'t on any chart. Hold it for', 'waves, and pick up finds along the way that build on each other.', 'Keep one. It lasts the whole run, and finds of the same color work well together.', 'Keep one. It lasts the rest of the run.', 'This one is rare, and it changes how you play.', '\u00B7 rare', 'Sandy harbor', 'Kelp shallows', 'Frozen pier', 'a sandy harbor', 'all kelp shallows', 'a frozen pier', 'Every night is yours. There are always uncharted coasts to sail.', 'New: Uncharted Coast, a different coast every time you sail.'),
   ...L('internal', 'use strict', 'AbortError', 'Enter', 'a lane ends far from the lighthouse', 'lane under the wave preview', 'lanes meet again', 'not winding', 'crosses itself', 'touches itself', 'the two lanes touch', 'lane runs through something', 'beach lane in water', 'lane along the top edge', 'entry edge', 'exit edge', 'a lane ends under the Burst or Start button', 'build spots', 'the good spots cover too little', 'no dock', 'a jetty with no shore', 'no water spots by the sea lane', 'too little beach', 'no coast for seed'),
-  ...L('screens', 'and no finds yet', 'You held all', 'waves there, with', 'left. You can still keep going.', 'You were on wave', ', with', 'Your best so far is', 'You haven\'t held a wave out here yet.', 'Your coast', 'is waiting.', 'Your friend\'s coast', 'is here too.', 'A friend sent you coast', 'waves, and see which of you lasts longer.', 'Friend\'s coast', 'Back to your coast', 'Six letters or numbers', 'Tap again to leave your coast', 'A coast code has six letters or numbers, like', 'A friend sent you a coast', 'Uncharted coasts open once you\'ve won Night 4. Your friend\'s coast', 'is saved for you until then.', 'Win Night 4 to sail to uncharted coasts.', 'Uncharted Coast is open on the map now.'),
+  ...L('screens', 'and no finds yet', 'You held all', 'waves there, with', 'left. You can still keep going.', 'You were on wave', ', with', 'Your best so far is', 'You haven\'t held a wave out here yet.', 'Your coast', 'is waiting.', 'Your friend\'s coast', 'is here too.', 'A friend sent you coast', 'waves, and see which of you lasts longer.', 'Friend\'s coast', 'Back to your coast', 'Six letters or numbers', 'Tap again to leave your coast', 'A coast code is six letters or numbers, never O, I, 0 or 1, like', 'A friend sent you a coast', 'Uncharted coasts open once you\'ve won Night 4. Your friend\'s coast', 'is saved for you until then.', 'Win Night 4 to sail to uncharted coasts.', 'Uncharted Coast is open on the map now.'),
   ...L('screens', 'Pairs with your', 'You already have', 'Look again', 'once a run', 'is yours.', 'You made a pair', 'now work together.'),
-  ...L('rules', 'Buy a find', 'The Lamp Post is yours to use out here. The towers right beside it fire faster.', 'Snuffers are coming. A Bell Buoy stuns the fog near it and relights any tower they put out.', 'Your Storm Bell is on the left. It stuns every fog at once, so save it for a crowd.', 'The village can\'t lose any more lives to this wave. Get ready for the next one!', 'Welcome back. Wave', 'is next on coast', 'You\'ve reached coast', 'waves.', 'You held the coast!', 'waves broke against your lights, and you have', 'to spare.', 'Keep going to see how many waves you can last. The fog gets much tougher, but no wave can take more than', 'lives.', 'from wave', 'Keep going! Every three waves brings something new, and spare shells can buy more finds.', 'got the better of you. Once a', ', you can turn back the tide and try again from wave', 'You can pick again', 'before every run.'),
+  ...L('rules', 'Buy a find', 'The Lamp Post is yours to use out here. The towers right beside it fire faster.', 'Snuffers are coming. A Bell Buoy shows the ones near it and relights any tower they put out.', 'Your Storm Bell is on the left. It stuns every fog at once, so save it for a crowd.', 'The village can\'t lose any more lives to this wave. Get ready for the next one!', 'Welcome back. Wave', 'is next on coast', 'You\'ve reached coast', 'waves.', 'You held the coast!', 'waves broke against your lights, and you have', 'to spare.', 'Keep going to see how many waves you can last. The fog gets much tougher, but no wave can take more than', 'lives.', 'from wave', 'Keep going! Spare shells can buy finds, and past wave 15 some finds lose strength.', 'got the better of you. Once a', ', you can turn back the tide and try again from wave', 'You can pick again', 'before every run.'),
   ...L('screens', 'Waves survived', 'Best', 'new best!', 'Lives left', 'Pearls earned', 'What your finds did', 'You didn\'t make it to your first find this time. They turn up after every second wave.', 'Send your friend this coast and see who lasts longer.', 'Finds met:', 'Coasts charted:', ', and you held', 'Won with:', 'no family yet', 'I held the coast for', 'waves!', 'I held out for', 'My finds:', 'Can you beat it?', 'Lantern Coast \u00B7 Uncharted Coast'),
   ...L('did', 'Paid you', 'Hasn\'t paid out yet', 'Saved you', 'Hasn\'t saved you any shells yet', 'Slowed', 'Hasn\'t slowed any fog yet', 'Gave', 'free upgrade', 'free upgrades', 'No free upgrades yet', 'Gave your Burst back early', 'Hasn\'t caught a big enough crowd yet', 'Its second beam caught', 'Hasn\'t made a second beam yet', 'Caught', 'fog a smaller pool would miss', 'No extra fog caught yet', 'Linked', 'Lamp Posts', 'No Lamp Posts linked yet', 'Added', 'extra blast', 'extra blasts', 'No extra blasts yet', 'Lit up', 'Hasn\'t lit any fog yet', 'Helped pop', 'Hasn\'t helped pop any fog yet'),
   ...L('browser', 'It\'s waterlogged, so it fires 40% slower until the tide goes out.', 'It fires', 'faster near a lamp.', 'High tide!', 'Your tower on the sand is', 'Your', 'towers on the sand are', 'waterlogged and fire slower until the water goes out.', 'High tide! The fog is coming in by sea.', 'Low tide! The fog is back on the beach.')
@@ -967,6 +977,7 @@ const offered = guard('offers', offerChecks);
 if (!flag('no-browser')) { try { await browserChecks(); } catch (e) { report(found, 'tool: browser', 'check did not run', e.message); } }
 
 const line = (f) => f.where + ' | says: ' + JSON.stringify(f.says) + ' | really: ' + f.really;
+if (known.length) console.log('KNOWN by design (finds that take a share of health wear off past wave 15; the Keep going toast says so)\n' + [...new Set(known)].join('\n') + '\n');
 if (found.length) console.log('MISMATCHES (' + found.length + ')\n' + found.map(line).join('\n'));
 if (misled.length) console.log('\nMISLEADING (' + misled.length + ')\n' + misled.map(line).join('\n'));
 console.log('\n' + checks + ' checks, ' + texts + ' texts, ' + Object.keys(F).length + ' finds, ' + SEEDS + ' coasts, ' + offered + ' offered cards, ' + ((Date.now() - T0) / 1000).toFixed(1) + ' s');
