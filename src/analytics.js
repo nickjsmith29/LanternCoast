@@ -6,8 +6,8 @@
    - Opt-out: LCS.data.analyticsOff (Menu > Analytics). Off means nothing is queued or sent. */
 (function (root) {
   'use strict';
-  var EVENTS = ['app_open', 'first_tower', 'wave_start', 'wave_end', 'night_start', 'night_end', 'quit_mid_night',
-    'unlock_seen', 'flotsam', 'paywall_seen', 'purchase', 'daily_start', 'daily_end', 'share'];
+  var EVENTS = ['uncharted_start', 'uncharted_end', 'app_open', 'first_tower', 'wave_start', 'wave_end', 'night_start', 'night_end', 'quit_mid_night',
+    'unlock_seen', 'flotsam', 'paywall_seen', 'purchase', 'uncharted_start', 'uncharted_end', 'share'];
   var cfg = root.LC_CONFIG || {};
   var URL = cfg.analyticsUrl || '';
   var MAX_QUEUE = 300, BATCH = 20, FLUSH_MS = 10000;

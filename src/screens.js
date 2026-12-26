@@ -13,8 +13,8 @@
         return { art: 'tower-' + rw.id, name: def.name, line: def.blurb + '.', tag: 'New tower', short: def.name };
       case 'lens':
         return { art: 'ui-stormbell', name: 'Storm Bell', line: 'Ring it to stun all the fog, reveal what\'s hiding and relight any towers that went dark. It takes a while to recharge.', tag: 'New ability', short: 'Storm Bell' };
-      case 'mode':
-        return { art: 'ui-daily', name: 'Daily and Weekly Tide', line: 'A new challenge every day with two twists, and a bigger one every week with three. Share your score with friends.', tag: 'New modes', short: 'Tide modes' };
+      case 'village':
+        return { art: 'bld-netloft', name: 'The Village', line: 'The mail boat brought the villagers\' savings, ' + rw.n + ' pearls. That\'s enough to rebuild your first house.', tag: 'Your village', short: 'The Village' };
       case 'pearls':
         return { art: null, name: '+' + rw.n + ' pearls', line: 'Pearls have washed ashore. Spend them in the village on upgrades you keep.', tag: 'Reward', short: '+' + rw.n + ' pearls' };
       case 'lamp':
@@ -943,6 +943,7 @@
   // ---------- what the card says ----------
   var NUM = ['', 'once', 'twice', 'three times', 'four times', 'five times', 'six times', 'seven times'];
   function tideLine(N) {
+    if (N.n === 1 && !Camp.won(1)) return ''; // the first flood is a surprise
     var turns = 0, i;
     if (!N.tides) return N.n === 12 ? 'The tide turns four times.' : '';
     for (i = 1; i < N.tides.length; i++) if (N.tides.charAt(i) !== N.tides.charAt(i - 1)) turns++;
@@ -961,6 +962,7 @@
   }
   var TEASE = {
     tower: 'Win this night to bring home a new tower.',
+    village: 'Win this night to bring the villagers\' savings home.',
     lens: 'Win this night to bring home a new power.',
     mode: 'Win this night to open up new challenges.',
     pearls: 'Win this night and pearls will wash ashore.',
@@ -1001,7 +1003,7 @@
   // "Play Night N" on the unlock card: the map plays the win by itself and goes straight on into the night. Where the scene
   // can't run, the night just starts.
   UI.sailTo = function (n) {
-    var go = function () { UI.startRun('night', n, { sailed: true }); };
+    var go = function (read) { UI.startRun('night', n, { sailed: true, told: read === true }); };
     if (!UI.mapScene || LCS.data.pendingScene !== n - 1 || (root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches)) return go();
     try { UI.showNights(null, go); } catch (e) { root.console.error(e); go(); }
   };
@@ -1014,8 +1016,8 @@
     builtFor = g.key;
     var st = mapState(next);
     var home = coastOf(next), progress = Camp.won(LAST) ? LAST + 1 : next;
-    var paused = back && running(App.G) && !App.G.daily && !App.G.endless ? App.G.night : 0, start = paused ? coastOf(paused) : home; // from the pause menu the map opens on that night
-    var held = function (k) { var G = App.G; return back && running(G) && !G.daily && !G.endless && G.night === k ? G : null; };
+    var paused = back && running(App.G) && !App.G.endless ? App.G.night : 0, start = paused ? coastOf(paused) : home; // from the pause menu the map opens on that night
+    var held = function (k) { var G = App.G; return back && running(G) && !G.endless && G.night === k ? G : null; };
     var html = '<div class="ns' + (go ? ' auto' : '') + '"><div class="ns-coasts">';
     COASTS.forEach(function (C, ci) {
       var F = frameOf(C, g);
@@ -1032,7 +1034,7 @@
       });
       html += '</section>';
     });
-    var tot = Camp.stars(), homeBoats = Story.home(d.campaign.won), streak = Camp.daily() ? UI.streak() : 0;
+    var tot = Camp.stars(), homeBoats = Story.home(d.campaign.won);
     html += '</div><div class="ns-top">' + (back ? '<button class="bk-btn" id="ns-back" aria-label="Back">&lsaquo;</button>' : '') +
       '<div class="tt"><h1 id="ns-name"></h1><small class="boats">' + homeBoats + ' of ' + Story.FLEET + ' boats ' + (homeBoats === 1 ? 'is' : 'are') + ' home</small></div>' +
       '<div class="ns-chips"><span class="chip"><b>' + tot + '</b> of ' + (LAST * 3) + STAR1 + '</span><span class="chip">' + ic('ui-pearl') + '<b>' + d.pearls + '</b></span><button class="ns-gear" id="ns-set" aria-label="Settings">' + UI.GEAR + '</button></div></div>' +
@@ -1041,11 +1043,10 @@
       '<button class="ns-arrow nxt" aria-label="Next coast"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>' +
       '<div class="ns-bar">' +
       barBtn('ns-vil', 'decor-house', 'Village', true) + barBtn('ns-log', 'ui-book', 'Keeper\'s Log', true) +
-      barBtn('m-daily', 'ui-daily', 'Daily', Camp.daily(), Camp.daily() && !UI.dailyDone(0) ? '<i class="dot"></i>' : '') +
-      barBtn('m-weekly', 'ui-weekly', 'Weekly', Camp.daily()) +
+      barBtn('m-uncharted', 'ui-compass', 'Uncharted', Camp.won(4) >= 1, UI.unchartedSaved() ? '<i class="dot"></i>' : '') +
       barBtn('m-endless', 'ui-endless', 'Endless', Camp.won(8) >= 1) +
       barBtn('m-storm', 'ui-storm', 'Storm', Camp.storm()) +
-      (streak ? '<small class="streak">' + streak + '-day streak</small>' : '') + '</div>' +
+      '</div>' +
       '<div id="ns-card"></div><div id="ns-msg" role="status"></div></div>';
     UI.overlay(html, 'full nights');
 
@@ -1053,7 +1054,8 @@
     el.style.setProperty('--l', g.l + 'px'); el.style.setProperty('--r', g.r + 'px'); el.style.setProperty('--t', g.t + 'px'); el.style.setProperty('--b', g.b + 'px');
     el.style.setProperty('--k', g.k); el.style.setProperty('--mid', Math.round((g.y0 + g.y1) / 2) + 'px');
     if (g.narrow) el.classList.add('narrow');
-    el.style.setProperty('--bar', el.querySelector('.ns-bar').offsetWidth + 'px');
+    var bar = el.querySelector('.ns-bar'); if (bar.children.length < 6) bar.style.minWidth = bar.offsetWidth + bar.lastElementChild.offsetWidth + 'px'; // the map and card keep clear of the village as if the bar had six buttons
+    el.style.setProperty('--bar', bar.offsetWidth + 'px');
     // the long form of the boat count, where the header has room for it
     var boats = el.querySelector('.ns-top .boats');
     if (homeBoats === 1) {
@@ -1151,9 +1153,20 @@
     UI.on('.ns-arrow.prev', function () { show(cur - 1); });
     UI.on('.ns-arrow.nxt', function () { show(cur + 1); });
     function mode(sel, open, args, locked) { UI.on(sel, function (ev) { if (open) leave(sel, function () { UI.startRun.apply(UI, args); }, ev); else msg(locked); }); }
+    // the first look at the map after Night 4: one short highlight and line, never a card in the way of Night 5
+    var unc = $('m-uncharted');
+    if (unc && Camp.won(4) >= 1 && !d.seen.uncharted) {
+      unc.classList.add('hl');
+      if (!d.seen.unchartedLine && !go) {
+        setTimeout(function tell() {
+          if (!el.isConnected || d.seen.unchartedLine) return;
+          if ($('sheet') || UI.mapScene && UI.mapScene.active) { setTimeout(tell, 300); return; }
+          d.seen.unchartedLine = true; LCS.save(); msg('New: Uncharted Coast, a different coast every time you sail.'); clearTimeout(msgT); msgT = setTimeout(hush, 4800);
+        }, 700);
+      }
+    }
+    UI.on('#m-uncharted', function (ev) { d.seen.uncharted = true; LCS.save(); if (Camp.won(4) >= 1) UI.go(ev, function () { UI.showUncharted(); }); else msg('Win Night 4 to sail to uncharted coasts.'); });
     mode('#m-storm', Camp.storm(), ['storm', 12], 'Win Night 12 to unlock Storm Tide.');
-    mode('#m-daily', Camp.daily(), ['daily'], 'Win Night 3 to unlock the Daily Tide.');
-    mode('#m-weekly', Camp.daily(), ['weekly'], 'Win Night 3 to unlock the Weekly Tide.');
     mode('#m-endless', Camp.won(8) >= 1, ['endless'], 'Win Night 8 to unlock Endless.');
     UI.on('#ns-vil', function () { UI.showVillage(function () { UI.showNights(back); }); });
     UI.on('#ns-log', function () { UI.showLog(function () { UI.showNights(back); }); });
@@ -1174,17 +1187,17 @@
     // the gold button goes on to the map, which shows the win and has the next night ready to play
     var more = n < Camp.last(), nextUp = Camp.next(), primary = more ? (Camp.won(nextUp) ? 'All nights' : 'On to Night ' + nextUp) : 'All nights', second = '';
     var act = function () { UI.showNights(); };
-    var goNext = more && !Camp.won(nextUp) && !G.daily && !G.storm && !G.endless && nextUp === n + 1 && [12, 20, 28].indexOf(n) < 0; // boss nights go to the map, where the fog clears
+    var goNext = more && !Camp.won(nextUp) && !G.storm && !G.endless && nextUp === n + 1 && [12, 20, 28].indexOf(n) < 0; // boss nights go to the map, where the fog clears
     if (goNext) { primary = 'Play Night ' + nextUp; act = function () { UI.sailTo(nextUp); }; }
-    if (rw.kind === 'mode' && rw.id === 'daily') second = '<button class="btn alt" id="rv-daily">Try the Daily Tide</button>';
+    if (rw.kind === 'village') second = '<button class="btn alt" id="rv-village">Visit the Village</button>';
     else if (rw.kind === 'storm') { if (more) second = '<button class="btn alt" id="rv-storm">Try Storm Tide</button>'; else { primary = 'Try Storm Tide'; act = function () { UI.startRun('storm', 12); }; } }
-    html += UI.dailyNote(n) + UI.homeTipHtml() + '<div class="rv-foot">' + (primary === 'Try Storm Tide' ? '<button class="btn alt" id="rv-nights">All nights</button>' : '') + (goNext ? '<button class="btn alt" id="rv-nights">All nights</button>' : '') + '<button class="btn alt" id="rv-share">Share</button>' + second + '<button class="btn glow" id="rv-go">' + primary + '</button></div></div>';
+    html += UI.homeTipHtml() + '<div class="rv-foot">' + (primary === 'Try Storm Tide' ? '<button class="btn alt" id="rv-nights">All nights</button>' : '') + (goNext ? '<button class="btn alt" id="rv-nights">All nights</button>' : '') + '<button class="btn alt" id="rv-share">Share</button>' + second + '<button class="btn glow" id="rv-go">' + primary + '</button></div></div>';
     UI.overlay(html, 'reveal-bg');
     UI.warmScene();
     UI.track('unlock_seen', { night: n, kind: rw.kind, id: rw.id || rw.type || '', stars: r.stars });
     LCA.play('reveal');
     UI.on('#rv-go', act);
-    if (second) { UI.on('#rv-daily', function () { UI.startRun('daily'); }); UI.on('#rv-storm', function () { UI.startRun('storm', 12); }); }
+    if (second) { UI.on('#rv-village', function (ev) { UI.go(ev, function () { UI.showVillage(function () { UI.showNights(); }); }); }); UI.on('#rv-storm', function () { UI.startRun('storm', 12); }); }
     if ($('rv-nights')) UI.on('#rv-nights', function () { UI.showNights(); });
     UI.on('#rv-share', function () { UI.share(G, r, $('rv-share')); });
   };
@@ -1228,7 +1241,7 @@
     });
     Camp.logFog().forEach(function (t) {
       var def = LC.ENEMY_DEFS[t], ok = Camp.enemy(t);
-      all.push({ kind: 'enemy', id: t, art: 'enemy-' + t, ok: ok, name: def.name, desc: def.desc, tip: def.tip, note: Story.NOTES[t], hint: t === 'oldfog' ? 'You\'ll meet it on Night 12.' : 'You haven\'t met this one yet.' });
+      all.push({ kind: 'enemy', id: t, art: 'enemy-' + t, ok: ok, name: def.name, desc: def.desc, tip: def.tip, note: Story.NOTES[t], hint: t === 'oldfog' ? (LCS.data.seen.oldfogPass ? 'You\'ve seen it far out at sea. You\'ll meet it on Night 12.' : 'You\'ll meet it on Night 12.') : 'You haven\'t met this one yet.' });
     });
     function sketch(e) { return ic(e.art, e.ok ? '' : 'sil') + (e.ok ? '' : '<b>?</b>'); }
     function pinned(cls, html) { return '<div class="' + cls + '"><i class="pin"></i>' + html + '</div>'; }
@@ -1238,7 +1251,7 @@
         (e.note ? '<div class="nan">' + ic('who-nan', 'face') + '<div><b>Nan\'s note</b><p>' + e.note + '</p></div></div>' : '') + pinned('tip', '<b>Tip</b> ' + e.tip);
     }
     for (var i = all.length - 1; i >= 0; i--) if (all[i].ok) { cur = i; break; }
-    var lg = Camp.logCount(), h = '<div class="log"><div class="log-top"><button class="bk-btn" id="lg-back" aria-label="Back">&lsaquo;</button><div class="tt"><h1>Keeper\'s Log</h1><small>' + lg.have + ' of ' + lg.all + ' pages filled in</small></div>' + LAMP + '</div>' +
+    var lg = Camp.logCount(), h = '<div class="log"><div class="log-top"><button class="bk-btn" id="lg-back" aria-label="Back">&lsaquo;</button><div class="tt"><h1>Keeper\'s Log</h1><small>' + lg.have + ' of ' + lg.all + ' pages filled in</small></div>' + (Camp.won(4) >= 1 ? '<button class="lg-finds" id="lg-finds">' + ic('ui-compass') + 'Finds</button>' : '') + LAMP + '</div>' +
       '<div class="log-book"><div class="log-page left">';
     ['tower', 'enemy'].forEach(function (k) {
       h += '<div><h3>' + (k === 'tower' ? 'Defenders' : 'Fog') + '</h3><div class="lg-grid">';
@@ -1252,6 +1265,7 @@
       '<div class="lg-foot"><button class="lg-turn prev" aria-label="Previous page">&lsaquo;</button><span class="lg-num"></span><button class="lg-turn next" aria-label="Next page">&rsaquo;</button></div></div>' +
       '<i class="lg-ribbon"></i><i class="lg-corner tl"></i><i class="lg-corner tr"></i><i class="lg-corner bl"></i><i class="lg-corner br"></i></div></div>';
     UI.overlay(h, 'full desk');
+    if ($('lg-finds')) UI.on('#lg-finds', function (ev) { UI.go(ev, function () { UI.showFindsLog(function () { UI.showLog(back); }); }); });
     var root_ = document.querySelector('#overlay .log'), book = root_.querySelector('.log-book'), sheet = root_.querySelector('.log-detail'), stack = sheet.parentNode;
     var lcs = root_.querySelectorAll('.lc'), prev = root_.querySelector('.lg-turn.prev'), next = root_.querySelector('.lg-turn.next');
     function fit() {

@@ -198,7 +198,7 @@ export function build(G, st, act, rng, cfg) {
   const wantUpgrade = n => {
     switch (cfg.upgrade) {
       case 'skilled': return n >= Math.min(cfg.maxTowers, 4 + Math.floor(st.upg / 2));
-      case 'casual': return n >= 5 && n >= Math.min(cfg.maxTowers, 5 + Math.floor(st.upg / 1.5)); // keeps upgrading once the tower cap is reached (a human with spare shells does)
+      case 'casual': return n >= Math.min(5, cfg.maxTowers) && n >= Math.min(cfg.maxTowers, 5 + Math.floor(st.upg / 1.5)); // keeps upgrading once the tower cap is reached (a human with spare shells does)
       case 'newcomer': return upgLeft > 0;
       case 'first': return n >= Math.min(3, cfg.maxTowers);
       default: return false;
@@ -420,11 +420,9 @@ function optimizerPrep(G, st, act, rng) {
 // Persona table
 // ======================================================================================
 const mk = (o) => Object.assign({
-  group: 'core', meta: {}, daily: null, buildSec: 8, tickEvery: 0.25, beam: 'skilled',
+  group: 'core', meta: {}, buildSec: 8, tickEvery: 0.25, beam: 'skilled',
   callEarly: false, midBuild: false, cfg: () => skilledCfg()
 }, o);
-
-export const DAILY_DATES = ['2026-12-18', '2027-01-07', '2027-02-14'];
 
 export function personas() {
   const list = [];
@@ -453,15 +451,10 @@ export function personas() {
   }));
   list.push(mk({ id: 'optimizer', label: 'Optimizer (plan search)', callEarly: true, beam: 'perfect', prep: optimizerPrep }));
 
-  // Variants: unlocked Bell, Daily Tide dates
+  // Variants: unlocked Bell
   list.push(mk({ id: 'casual-bell', label: 'Casual + Bell', group: 'variant', towers: [...LC.CLASSIC_TOWERS, 'bell'], buildSec: 10, tickEvery: 0.5, beam: 'casual', midBuild: true, cfg: casualCfg }));
   list.push(mk({ id: 'skilled-bell', label: 'Skilled + Bell', group: 'variant', towers: [...LC.CLASSIC_TOWERS, 'bell'], callEarly: true, midBuild: true }));
   list.push(mk({ id: 'nobeam-bell', label: 'No-beam + Bell', group: 'variant', towers: [...LC.CLASSIC_TOWERS, 'bell'], beam: 'none', callEarly: true, midBuild: true, cfg: () => skilledCfg({ lens: 'none' }) }));
-  DAILY_DATES.forEach((d, i) => {
-    const info = LC.dailyInfo(d);
-    list.push(mk({ id: 'daily-' + (i + 1), label: 'Skilled, Daily ' + d + ' (' + info.rules.map(LC.ruleName).join(' + ') + ')', group: 'daily', daily: d, callEarly: true, midBuild: true }));
-  });
-
   // Storm Tide (enemy HP x1.35, 15 lives)
   list.push(mk({ id: 'storm-casual', label: 'Casual, Storm Tide', group: 'storm', storm: true, buildSec: 10, tickEvery: 0.5, beam: 'casual', midBuild: true, cfg: casualCfg }));
   list.push(mk({ id: 'storm-skilled', label: 'Skilled, Storm Tide', group: 'storm', storm: true, callEarly: true, midBuild: true }));

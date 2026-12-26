@@ -415,7 +415,7 @@
     if (ctx.go) { // the night's name and the veil live outside the map, so they stay while the battle opens underneath
       sc.pick = UI.picksTonight(ctx.next); // a card follows, not the board
       var N = root.LC.NIGHTS[ctx.next], hand = sc.hand = div('mx-hand');
-      hand.innerHTML = '<div class="mx-veil"></div><div class="mx-name"><small>Night ' + ctx.next + '</small><b>' + N.name + '</b></div>';
+      hand.innerHTML = '<div class="mx-veil"></div><div class="mx-name"><small>Night ' + ctx.next + '</small><b>' + N.name + '</b>' + (Story.before(ctx.next) ? '<span>' + Story.before(ctx.next) + '</span>' : '') + '</div>';
       // it stands where the Play card would: the one part of the screen the coast already keeps clear of lanterns
       var spot = el.querySelector('#ns-card').getBoundingClientRect();
       hand.style.setProperty('--x', Math.round((spot.left + spot.right) / 2) + 'px'); hand.style.setProperty('--b', g.b + 'px'); hand.style.setProperty('--k', k);
@@ -461,7 +461,7 @@
   }
   var TAP_AFTER = 700;
   // from the unlock card: the name comes in as Pip arrives, then the veil closes and the battle starts beneath it
-  var HAND = { name: 2450, veil: 3300, end: 3550 };
+  var HAND = { name: 2450, veil: 5400, end: 5650, read: 4200 }; // the plate stays long enough to read the night's line; a tap moves on
 
   function handOver(sc, quick) {
     if (sc.going || sc.done) return;
@@ -471,7 +471,7 @@
     function arrive() {
       sc.hand = null;
       if (sc.pick) hand.lastChild.style.visibility = 'hidden';
-      try { if (sc.ctx.el.isConnected) { sc.ctx.go(); UI.settle(); } } // else something else has taken the screen
+      try { if (sc.ctx.el.isConnected) { sc.ctx.go(sc.t >= HAND.read); UI.settle(); } } // else something else has taken the screen
       finally {
         finish(sc, true);
         // the battle (or the tower pick) has drawn before the veil lifts; without frames it lifts all the same

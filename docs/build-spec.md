@@ -146,6 +146,8 @@ If already used, only results.
 - A menu (HUD button / pause) has: Resume, Restart, Daily Tide, Village, Sound on/off.
 
 ## Daily Tide
+
+(Removed on 2026-12-26 and replaced by Uncharted Coast. Kept here as history, see docs/decisions.md.)
 - Seed = local date YYYY-MM-DD hashed. Same map. Pick 2 rules from a list of ~8 with the seeded RNG, e.g.
   Spring Tide (tide turns every 2 waves), Thick Fog (+1 snuffer group in each wave from 3), Swift Fog (+20% speed),
   Lean Harvest (start with 75% shells), Bountiful Sea (+30% rewards, towers +20% cost), Bright Beam (beam cools 2x),

@@ -198,7 +198,7 @@ await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3 }; LCUI.startRu
 await sleep(900);
 check(await page.evaluate(() => !!document.getElementById('o-next') && /Tomorrow night/.test(document.getElementById('overlay').innerText)), 'a first win shows results with a Next night teaser before the reveal');
 await page.evaluate(() => document.getElementById('o-next').click()); await sleep(500);
-check(await page.evaluate(() => !!document.querySelector('#overlay .reveal') && /Daily and Weekly/.test(document.querySelector('.reveal').innerText)), 'Night 3 reveal card announces Daily and Weekly Tide');
+check(await page.evaluate(() => !!document.querySelector('#overlay .reveal') && /Village/.test(document.querySelector('.reveal').innerText) && /rebuild your first house/.test(document.querySelector('.reveal').innerText) && /Play Night 4/.test(document.getElementById('rv-go').textContent)), 'Night 3 reveal card introduces the Village, and its gold button stays the next night');
 check(await page.evaluate(() => LCS.data.campaign.won[3] >= 1), 'night win is saved');
 await shot(page, '14-reveal-card');
 await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3, 3: 3 }; LCUI.startRun('night', 4); const G = App.G; var check0 = G.ab.bellOK; G.wavesCleared = 7; G.wave = 7; G.lives = 18; G.phase = 'victory'; LCUI.showResults(); window.__bellN4 = check0; });
@@ -216,9 +216,9 @@ await page.evaluate(() => { LCUI.startRun('night', 2); });
 
 await page.evaluate(() => { LCUI.closeOverlay(); App.ui.paused = false; const G = App.G; G.lives = 0; G.phase = 'defeat'; G.enemies.length = 0; LCUI.onEvent({ k: 'defeat' }); });
 await sleep(1500); await shot(page, '15-rewind');
-await page.evaluate(() => { LCUI.startRun('daily'); }); await sleep(800); await shot(page, '16-daily-start');
-await page.evaluate(() => { const G = App.G; G.wavesCleared = 12; G.lives = 7; G.phase = 'defeat'; G.rewound = true; LCUI.onEvent({ k: 'defeat' }); });
-await sleep(1500); await shot(page, '17-daily-results');
+await page.evaluate(() => { LCUI.startRun('uncharted', 0, { seed: 4242, loadout: ['harpoon', 'net', 'mortar', 'lamppost', 'bell', 'foghorn'] }); }); await sleep(800); await shot(page, '16-uncharted-start');
+await page.evaluate(() => { const G = App.G; G.wavesCleared = 12; G.wave = 13; G.lives = 0; G.phase = 'defeat'; G.rewound = true; LCUI.onEvent({ k: 'defeat' }); });
+await sleep(1500); await shot(page, '17-uncharted-results');
 await page.evaluate(() => { LCS.data.normalWins = 1; LCUI.startRun('storm'); }); await sleep(600);
 check(await page.evaluate(() => App.G.storm && App.G.speedMul > 1.1 && App.G.lives <= 20 && App.G.night === 12), 'storm run starts (The Long Night, tougher)');
 await shot(page, '18-storm-start');
@@ -250,11 +250,11 @@ const seen2 = await page.evaluate(() => LCAn.recent.map((e) => e.e));
 check(['first_tower', 'wave_start', 'night_end', 'unlock_seen'].every((n) => seen2.includes(n)), 'first_tower, wave_start, night_end and unlock_seen fire (' + [...new Set(seen2)].join(',') + ')');
 const ne = await page.evaluate(() => LCAn.recent.filter((e) => e.e === 'night_end').pop().p);
 check(ne.won === true && ne.stars >= 1 && typeof ne.secs === 'number' && ne.towers && ne.towers.harpoon === 1, 'night_end carries won, stars, duration and tower counts');
-await page.evaluate(() => { LCUI.startRun('daily'); const G = App.G; G.wavesCleared = 4; G.phase = 'defeat'; LCUI.showResults(); });
-const dly = await page.evaluate(() => LCAn.recent.map((e) => e.e));
-check(dly.includes('daily_start') && dly.includes('daily_end'), 'daily_start and daily_end fire');
-await page.evaluate(() => { LCUI.showResults(); document.getElementById('o-copy').click(); });
-check(await page.evaluate(() => LCAn.recent.some((e) => e.e === 'share')), 'share fires when a Daily result is copied');
+await page.evaluate(() => { LCUI.startRun('uncharted', 0, { seed: 99, loadout: ['harpoon', 'net', 'mortar', 'lamppost', 'bell', 'foghorn'] }); const G = App.G; G.wave = 5; G.wavesCleared = 4; G.phase = 'defeat'; LCUI.showResults(); });
+const unc = await page.evaluate(() => LCAn.recent.map((e) => e.e));
+check(unc.includes('uncharted_start') && unc.includes('uncharted_end'), 'uncharted_start and uncharted_end fire');
+await page.evaluate(() => { document.getElementById('un-share').click(); });
+check(await page.evaluate(() => LCAn.recent.some((e) => e.e === 'share' && e.p.kind === 'uncharted')), 'share fires when a coast is shared');
 await page.evaluate(() => { LCS.data.analyticsOff = true; });
 const cnt = await page.evaluate(() => { const n = LCAn.recent.length; LCAn.track('app_open', {}); return LCAn.recent.length - n; });
 check(cnt === 0, 'analytics off: nothing is recorded');
@@ -352,7 +352,7 @@ check(await page.evaluate(() => /Add to Home Screen/.test(document.querySelector
 const tip2 = await page.evaluate(() => { LCUI.startRun('night', 1); const G = App.G; G.wavesCleared = 8; G.wave = 8; G.lives = 20; G.phase = 'victory'; LCUI.showResults(); return !!document.querySelector('#overlay .addhome'); });
 check(!tip2, 'the tip is shown only once');
 
-// ---- Phase 1: one message at a time, Daily at night 3, star challenges
+// ---- Phase 1: one message at a time, Uncharted after night 4, star challenges
 await page.evaluate(() => { LCUI.startRun('night', 8, { quiet: true }); LCUI.closeOverlay(); App.ui.paused = false; });
 await page.evaluate(() => { LCUI.toast('Lens fitted', 'tide', 3000); LCUI.toast('Tide turns next wave: the fog will switch lanes', 'tide', 3600); LCUI.showBubble('New: Kelp Snare. Snares the bunch.', 'hint'); LCUI.toast('Drifter: pops into two', 'warn', 4600); });
 const visible = () => page.evaluate(() => document.querySelectorAll('#tops .pill').length + (document.getElementById('bubble').classList.contains('show') ? 1 : 0));
@@ -363,9 +363,10 @@ await page.evaluate(() => { LCUI.hideBubble(); });
 await sleep(300);
 check(await visible() <= 1, 'queued messages come one after another');
 await page.evaluate(() => { LCS.data.normalWins = 0; LCS.data.campaign.won = { 1: 1, 2: 1 }; });
-check(await page.evaluate(() => !LCUI.camp.daily()), 'Daily Tide is locked before Night 3');
-await page.evaluate(() => { LCS.data.campaign.won[3] = 1; });
-check(await page.evaluate(() => LCUI.camp.daily()), 'winning Night 3 unlocks the Daily Tide');
+check(await page.evaluate(() => { LCUI.showNights(); return document.querySelector('#m-uncharted').classList.contains('locked') || document.querySelector('#m-uncharted').disabled || /lock/.test(document.querySelector('#m-uncharted').outerHTML); }), 'Uncharted Coast is locked before Night 4');
+check(await page.evaluate(() => !document.querySelector('#m-daily') && !document.querySelector('#m-weekly') && !/Daily|Weekly/.test(document.getElementById('overlay').innerText)), 'no Daily or Weekly Tide on the map');
+await page.evaluate(() => { LCS.data.campaign.won[3] = 1; LCS.data.campaign.won[4] = 1; });
+check(await page.evaluate(() => { LCUI.showNights(); return !/lock/.test(document.querySelector('#m-uncharted').outerHTML); }), 'winning Night 4 opens Uncharted Coast');
 check(await page.evaluate(() => [1,2,3,4,5,6,7,8,9,10,11,12].every((n) => LC.challengeText(n).length > 5)), 'every night has a star challenge text');
 const st = await page.evaluate(() => { LCUI.startRun('night', 1); const G = App.G; G.wavesCleared = 5; G.wave = 5; G.lives = 20; G.phase = 'victory'; return LC.result(G); });
 check(st.stars === 3 && st.challengeMet, 'star 3 = lose no lives and no Second Tide');
@@ -411,8 +412,8 @@ const dl = page.waitForEvent('download', { timeout: 8000 });
 await page.evaluate(() => { document.getElementById('o-sharecard').click(); });
 const dlf = await dl.catch(() => null);
 check(!!dlf && /lantern-coast\.png/.test(dlf.suggestedFilename()), 'without a share sheet, Share downloads the image');
-await page.evaluate(() => { LCUI.startRun('daily'); const G = App.G; G.wavesCleared = 4; G.phase = 'defeat'; LCUI.showResults(); });
-check(await page.evaluate(() => !!document.getElementById('o-sharecard')), 'every Daily result has a Share button');
+await page.evaluate(() => { LCUI.startRun('uncharted', 0, { seed: 99, loadout: ['harpoon', 'net', 'mortar', 'lamppost', 'bell', 'foghorn'] }); const G = App.G; G.wave = 5; G.wavesCleared = 4; G.phase = 'defeat'; LCUI.showResults(); });
+check(await page.evaluate(() => !!document.getElementById('un-share')), 'every Uncharted result has a Share button');
 await shot(page, '24-results-share');
 
 // ---- the lost fleet story
@@ -495,6 +496,8 @@ check(cap.reason === 'cap' || cap.reason === 'occupied' || cap.n <= 2, 'at most 
 await page.evaluate(() => { LCUI.startRun('night', 10, { quiet: true }); LCUI.closeOverlay(); const G = App.G; G.shells = 500; App.ui.placing = 'harpoon'; LCUI.tryPlace(11, 5); G.wave = 2; G.phase = 'wave'; G.queue = []; G.enemies = []; });
 await sleep(700);
 check(await page.evaluate(() => document.getElementById('bubble').classList.contains('show') ? document.querySelectorAll('#overlay .brb').length === 0 : true), 'the Flotsam card waits while a tip bubble is open');
+// (2026-12-25) the cards now also wait for the tide to finish sweeping in, and the tip follows the sweep
+await page.waitForFunction(() => !LCR.sweeping(), null, { timeout: 8000 }); await sleep(600);
 await page.evaluate(() => LCUI.hideBubble()); await sleep(1000);
 check(await page.evaluate(() => !!App.G.offer && document.querySelectorAll('#overlay .brb').length === 3), 'a tide turn washes up three Flotsam cards');
 const f0 = await page.evaluate(() => ({ s: App.G.shells, cd: App.G.countdown, n: App.G.wave }));
@@ -502,7 +505,7 @@ await page.evaluate(() => document.querySelector('#overlay .brb[data-i="0"]').cl
 await sleep(200);
 check(await page.evaluate(() => !App.G.offer && App.G.st.flot === 1 && !document.querySelector('#overlay .brb')), 'keeping one card closes the offer and applies it');
 
-// ---- progress: Keeper tree, village perks, Endless and Weekly
+// ---- progress: Keeper tree, village perks and Endless
 const kt = await page.evaluate(() => {
   const d = LCS.data; d.pearls = 400; d.upgrades = { seawall: 1 }; d.perks = { seawall: 'b' }; d.tree = {};
   LCUI.showVillage(); document.querySelector('button[data-k="k_flash3"]').click(); document.querySelector('button[data-k="k_burn"]').click();
@@ -550,10 +553,6 @@ check(en.e && en.total > 999, 'Endless starts with no last wave');
 await page.evaluate(() => { const G = App.G; G.shells = 500; App.ui.placing = 'harpoon'; LCUI.tryPlace(11, 5); LCUI.callWave(); });
 await sleep(300);
 check(await page.evaluate(() => App.G.wave === 1 && App.G.queue.length > 0), 'Endless wave 1 is generated on demand');
-await page.evaluate(() => { LCUI.startRun('weekly'); });
-await sleep(200);
-check(await page.evaluate(() => App.G.daily && App.G.daily.weekly && App.G.daily.rules.length === 3 && /Weekly Tide/.test(document.title + document.getElementById('v-wave').textContent + 'Weekly Tide')), 'Weekly Tide starts with three rules');
-
 check(errors.length === 0, 'no console/page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 // ---- board taps never waste or block a Flash
 {
@@ -574,7 +573,7 @@ check(errors.length === 0, 'no console/page errors' + (errors.length ? ': ' + er
   await page.mouse.click(tx, ty); await sleep(150);
   check(await page.evaluate((c) => App.G.ab.charges === c - 1 && !App.ui.selected, ch1), 'tapping a doused tower mid-wave casts a Flash over it instead of opening its panel');
 }
-// ---- Night 4 teaches the tide and Haul only
+// ---- Night 4 (High Water): towers and tide together, Haul arrives; no Snuffers or Storm Bell yet
 {
   const r = await page.evaluate(() => {
     LCS.data.campaign.won = { 1: 3, 2: 3, 3: 3 }; LCUI.startRun('night', 4); const G = App.G;
@@ -793,9 +792,9 @@ await page.evaluate(() => { LCUI.startRun('night', 1); });
   check(await page.evaluate(() => { const bs = [...document.querySelectorAll('#ring .rb')].map((b) => { const a = b.getBoundingClientRect(), t = b.querySelector('.rt').getBoundingClientRect(); return [Math.min(a.left, t.left), a.top, Math.max(a.right, t.right), t.bottom]; }); return bs.every((a, i) => bs.every((b, j) => i >= j || a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1])); }), 'ring buttons and their names never overlap');
   await page.evaluate(() => { const g = App.ui.ring; App.G.tide = 'high'; App.G.shells += 1; void g; }); await sleep(200);
   check(await page.evaluate(() => !App.ui.ring) || await ringFitsTile(), 'an open ring follows the tide');
-  await page.evaluate(() => { LCUI.closeRing(); LCUI.startRun('weekly'); }); await sleep(300);
-  check(await page.evaluate(() => !document.getElementById('rules').hidden && document.querySelectorAll('#rules .rr1').length === 3 && /This week's twists/.test(document.getElementById('rules').textContent)), 'Weekly Tide lists its three rules on a card');
-  await click('#rules'); await sleep(100);
+  await page.evaluate(() => { LCUI.closeRing(); LCUI.startRun('storm', 5); }); await sleep(300);
+  check(await page.evaluate(() => !document.getElementById('rules').hidden && document.querySelectorAll('#rules .rr1').length === 3 && /Storm Tide rules/.test(document.getElementById('rules').textContent)), 'Storm Tide lists its three rules on a card');
+await click('#rules'); await sleep(100);
   check(await page.evaluate(() => document.getElementById('rules').hidden && !App.ui.ring), 'tapping the rule card only closes it');
   await page.evaluate(() => { LCS.data.endlessBest = 4; LCUI.startRun('endless'); const G = App.G; G.wavesCleared = 1; G.lives = 0; G.phase = 'defeat'; LCUI.showResults(); });
   const res = await page.evaluate(() => document.querySelector('.modal.res').textContent);
@@ -827,7 +826,7 @@ await page.evaluate(() => { LCUI.startRun('night', 1); });
 
 // ---- the map scene: once after a first campaign win, one tap skips it, and it leaves the plain map behind
 {
-  await page.evaluate(() => { LCUI.closeOverlay(); LCS.data.seen = { tidehint: true, homeTip: true }; LCS.data.stormWon = {}; });
+  await page.evaluate(() => { LCUI.closeOverlay(); LCS.data.seen = { tidehint: true, homeTip: true, unchartedLine: true }; LCS.data.stormWon = {}; }); // the Uncharted line has its own check below
   const win = (n, opts) => page.evaluate(([n, o]) => {
     LCS.data.campaign.won = Object.fromEntries(Array.from({ length: o.replay ? n : n - 1 }, (_, i) => [i + 1, 3])); LCS.data.loadout = null;
     LCUI.startRun(o.mode || 'night', n); const G = App.G; G.wavesCleared = G.total || 5; G.wave = G.total || 5; G.lives = o.lose ? 0 : 18; G.phase = o.lose ? 'defeat' : 'victory'; LCUI.showResults();
@@ -846,6 +845,14 @@ await page.evaluate(() => { LCUI.startRun('night', 1); });
   await page.waitForFunction(() => !LCUI.mapScene.active, null, { timeout: 9000 }); await sleep(500);
   check(await page.evaluate(() => !document.querySelector('.mx-layer, .mx-catch, .mx-flash, .ns.mx') && document.querySelector('.ns-top .boats').textContent === '4 of 28 boats are home'), 'it plays to the end and clears itself away');
   check(await same(), 'the played scene ends in the same map as opening it plainly, and does not play a second time');
+  // the Uncharted line follows the scene, on the first map view after Night 4
+  await page.evaluate(() => { delete LCS.data.seen.unchartedLine; delete LCS.data.seen.uncharted; });
+  const line = () => page.evaluate(() => { const m = document.getElementById('ns-msg'); return !!m && m.classList.contains('show') && /New: Uncharted Coast/.test(m.textContent); });
+  await win(4); await toMap(); await sleep(1200);
+  check(await playing() && !(await line()), 'the Uncharted line waits while the map scene plays');
+  await page.waitForFunction(() => !LCUI.mapScene.active, null, { timeout: 9000 }); await sleep(1200);
+  check(await line(), 'and shows once the scene is over');
+  await page.evaluate(() => { LCS.data.seen.uncharted = true; });
 
   // the second tap of a double tap on the button that opens the map must not skip the scene
   await win(4); await press('o-next'); await sleep(250);
@@ -873,15 +880,15 @@ await page.evaluate(() => { LCUI.startRun('night', 1); });
   await press('ns-play'); await sleep(300);
   check(await page.evaluate(() => App.G.night === 5 && !App.ui.overlayOpen), 'Play then starts the next night');
 
-  for (const [n, o, what] of [[4, { replay: true }, 'a replay'], [4, { lose: true }, 'a loss'], [12, { mode: 'storm', replay: true }, 'a Storm win'], [4, { mode: 'daily' }, 'the Daily Tide'], [4, { mode: 'weekly' }, 'the Weekly Tide'], [4, { mode: 'endless', lose: true }, 'Endless']]) {
+  for (const [n, o, what] of [[4, { replay: true }, 'a replay'], [4, { lose: true }, 'a loss'], [12, { mode: 'storm', replay: true }, 'a Storm win'], [4, { mode: 'endless', lose: true }, 'Endless']]) {
     await win(n, o); await press('o-nights'); await sleep(100);
     check(!(await playing()), what + ' does not play the scene');
   }
   // a waiting scene stays in the save until the map has shown it: other runs and a reload keep it
   const waiting = () => page.evaluate(() => JSON.parse(localStorage.getItem('lantern-coast-v1')).pendingScene || 0);
   await win(4); await press('o-again'); await sleep(200);
-  await page.evaluate(() => { LCUI.startRun('daily'); LCUI.startRun('storm', 12); });
-  check(await waiting() === 4, 'Play again, the Daily Tide and Storm Tide keep a scene that is waiting');
+  await page.evaluate(() => { LCUI.startRun('uncharted', 0, { seed: 5, loadout: ['harpoon', 'net', 'mortar', 'lamppost', 'bell', 'foghorn'] }); LCUI.startRun('storm', 12); });
+  check(await waiting() === 4, 'Play again, an uncharted coast and Storm Tide keep a scene that is waiting');
   await page.reload(); await page.waitForFunction(() => window.App && window.App.G, null, { timeout: 15000 }); await wrapLoadout(); await sleep(500);
   check(await playing() && await waiting() === 0, 'after a reload the map plays it, once');
   await page.evaluate(() => LCUI.mapScene.skip()); await sleep(500);
@@ -957,8 +964,9 @@ await page.evaluate(() => { LCUI.startRun('night', 1); });
   await toMap(); await tap('.nc[data-n="5"]'); check(await back(), 'tapping the selected lantern of the paused night resumes it');
   await toMap(); await tap('#ns-over'); check(await same() && await said(), 'Start over asks once first'); await tap('#ns-over');
   check(await page.evaluate(() => App.G !== window.__g && App.G.night === 5 && App.G.wave === 0), 'the second tap starts the night over');
-  for (const [first, second, what] of [['.nc[data-n="3"]', '#ns-play', 'another night\'s Play'], ['.nc[data-n="3"]', '.nc[data-n="3"]', 'another night\'s lantern'], [null, '#m-daily', 'the Daily Tide'], [null, '#m-weekly', 'the Weekly Tide']]) {
-    await play(); await toMap(); if (first) await tap(first); await tap(second);
+  for (const [first, second, what] of [['.nc[data-n="3"]', '#ns-play', 'another night\'s Play'], ['.nc[data-n="3"]', '.nc[data-n="3"]', 'another night\'s lantern'], [null, '#m-endless', 'Endless']]) {
+    await play(); if (second === '#m-endless') await page.evaluate(() => { LCS.data.campaign.won[8] = 1; }); // Endless is the other button that starts a run
+    await toMap(); if (first) await tap(first); await tap(second);
     check(await same() && await said(), what + ' asks before leaving a run'); await tap(second);
     check(await page.evaluate(() => App.G !== window.__g || !!document.getElementById('lo-go')), what + ' starts on the second tap');
     await page.evaluate(() => LCUI.closeOverlay());
@@ -972,10 +980,62 @@ await page.evaluate(() => { LCUI.startRun('night', 1); });
 // Night 28 replayed and lost while the homecoming still waits on the map: the normal "Try again", no "See the coast"
 check(await page.evaluate(() => { const w = {}; for (let i = 1; i <= 28; i++) w[i] = 3; LCS.data.campaign.won = w; LCS.data.pendingScene = 28; LCUI.startRun('night', 28); const G = App.G; G.phase = 'defeat'; G.lives = 0; LCUI.showResults(); const lost = !document.getElementById('o-see') && /Try again/.test(document.getElementById('o-again').textContent) && !!document.getElementById('o-nights'); delete LCS.data.pendingScene; return lost; }), 'a lost replay of Night 28 offers Try again, not See the coast');
 
+// no night card, reward card or log page ever shows "undefined", "null" or "NaN"
+{
+  const broken = await page.evaluate(() => {
+    const out = [], bad = /undefined|\bnull\b|\bNaN\b/, keep = JSON.stringify(LCS.data.campaign.won);
+    const look = (what) => { const t = document.getElementById('overlay').innerText; if (bad.test(t)) out.push(what + ': ' + t.split('\n').filter((l) => bad.test(l)).join(' / ')); };
+    for (let n = 1; n <= 28; n++) { // the card of the night still to be won, then of the same night won
+      for (const won of [n - 1, n]) {
+        const w = {}; for (let i = 1; i <= won; i++) w[i] = 3; LCS.data.campaign.won = w;
+        LCUI.showNights();
+        const b = document.querySelector('.nc[data-n="' + n + '"]'); b.click(); look('card ' + n + (won === n ? ' won' : ''));
+      }
+      LCUI.startRun('night', n); const G = App.G; G.phase = 'victory'; G.wavesCleared = G.total;
+      LCUI.showReveal(G, LC.result(G)); look('reward ' + n);
+    }
+    const all = {}; for (let i = 1; i <= 28; i++) all[i] = 3; LCS.data.campaign.won = all;
+    LC.ENEMY_ORDER.concat('oldfog').forEach((t) => { LCS.data.campaign.log.enemies[t] = true; });
+    LCUI.showLog(() => {});
+    const next = document.querySelector('#overlay .lg-turn.next'), pages = +document.querySelector('#overlay .lg-num').textContent.split(' of ')[1];
+    for (let i = 1; i <= pages; i++) { look('log page ' + i); next.click(); }
+    if (!(pages > 10)) out.push('the log has only ' + pages + ' pages');
+    LCUI.showFindsLog(() => {}); look('finds log');
+    LCS.data.campaign.won = JSON.parse(keep);
+    return out;
+  });
+  check(broken.length === 0, 'no card, reward or log page shows undefined, null or NaN' + (broken.length ? ': ' + broken.slice(0, 6).join(' | ') : ''));
+}
+
+// ---- Uncharted Coast: a friend's link before it is open, and a run that survives a reload
+{
+  const url = 'file://' + path.join(root, 'dist/lantern-coast.html');
+  const c = await browser.newContext({ viewport: { width: 852, height: 393 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
+  const p = await c.newPage();
+  p.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+  const up = () => p.waitForFunction(() => window.App && window.App.G && !document.getElementById('boot'), null, { timeout: 30000 });
+  await p.goto(url + '?coast=ABCDEF'); await up(); await sleep(600);
+  check(await p.evaluate(() => /friend sent you a coast/i.test(document.getElementById('overlay').textContent) && !!document.getElementById('un-start') && LCS.data.uncharted.friend === 'ABCDEF'), 'a friend\'s link before Night 4 says so, keeps the coast and offers to start playing');
+  await p.evaluate(() => { const w = { 1: 3, 2: 3, 3: 3, 4: 3 }; LCS.data.campaign.won = w; LCS.data.tutorialDone = true; LCS.save(); });
+  await p.goto(url); await up(); await sleep(600);
+  check(await p.evaluate(() => !!document.getElementById('un-friend')), 'once Night 4 is won the kept coast is offered');
+  await p.evaluate(() => { document.getElementById('un-type').click(); });
+  check(await p.evaluate(() => !document.getElementById('un-type').offsetParent), '"I have a code" goes away once tapped');
+  await p.evaluate(() => { LCUI.startRun('uncharted', 0, { seed: 31337, loadout: ['harpoon', 'net', 'mortar', 'lamppost', 'bell', 'foghorn'] }); const G = App.G; G.shells = 900; for (let r = 2; r < 8 && G.towers.length < 3; r++) for (let q = 0; q < 16 && G.towers.length < 3; q++) if (LC.cellAllows(G, 'harpoon', q, r)) LC.place(G, 'harpoon', q, r); LCUN = LC.UN; G.offer = { un: true, cards: [{ id: 'refund' }] }; LC.UN.pickCard(G, 0); });
+  await sleep(400);
+  const was = await p.evaluate(() => ({ code: App.G.un.code, towers: App.G.towers.length, shells: App.G.shells }));
+  await p.reload(); await up(); await sleep(600);
+  check(await p.evaluate(() => !!document.getElementById('un-kept')), 'after a reload the run is waiting');
+  await p.evaluate(() => document.getElementById('un-kept').click()); await sleep(400);
+  const now = await p.evaluate(() => ({ code: App.G.un.code, towers: App.G.towers.length, shells: App.G.shells, finds: App.G.un.list.join(), sell: App.G.towers.every((t) => t.sellPct === 1) }));
+  check(now.code === was.code && now.towers === was.towers && now.shells === was.shells && now.finds === 'refund' && now.sell, 'and comes back with its coast, towers, shells and finds (' + JSON.stringify(now) + ')');
+  await c.close();
+}
+
 // ---- the opening, and the veil between places
 {
   const url = 'file://' + path.join(root, 'dist/lantern-coast.html');
-  const save = JSON.stringify({ v: 2, tutorialDone: true, runs: 3, analyticsOff: true, campaign: { won: { 1: 3, 2: 3, 3: 3 }, log: { enemies: {}, towers: {} }, v: 1 } });
+  const save = JSON.stringify({ v: 2, tutorialDone: true, runs: 3, analyticsOff: true, campaign: { won: { 1: 3, 2: 3, 3: 3, 4: 3 }, log: { enemies: {}, towers: {} }, v: 1 } });
   // with no scripts at all, the first paint is the opening with its title
   const bare = await browser.newContext({ viewport: { width: W, height: H }, javaScriptEnabled: false });
   const q = await bare.newPage(); await q.goto(url);
@@ -993,9 +1053,9 @@ check(await page.evaluate(() => { const w = {}; for (let i = 1; i <= 28; i++) w[
   await p.mouse.click(x, y); await sleep(40); await p.mouse.click(x, y);
   await p.waitForFunction(() => !document.querySelector('.vl'), null, { timeout: 4000 }).catch(() => {});
   check(await p.evaluate(() => window.__n === 1 && !!document.querySelector('#overlay .log') && !document.querySelector('.vl')), 'a double tap changes the screen once, and the veil lifts');
-  await p.evaluate(() => { window.__starts = 0; const o = LCUI.startRun; LCUI.startRun = function () { window.__starts++; return o.apply(LCUI, arguments); }; document.getElementById('lg-back').click(); });
+  await p.evaluate(() => { window.__starts = 0; const o = LCUI.showUncharted; LCUI.showUncharted = function () { window.__starts++; return o.apply(LCUI, arguments); }; document.getElementById('lg-back').click(); });
   check(await p.evaluate(() => !!document.querySelector('#overlay .ns') && !document.querySelector('.vl')), 'a button clicked by a script changes the screen at once, with no veil');
-  const d = await p.locator('#m-daily').boundingBox();
+  const d = await p.locator('#m-uncharted').boundingBox();
   await p.mouse.click(d.x + d.width / 2, d.y + d.height / 2); await sleep(40); await p.mouse.click(d.x + d.width / 2, d.y + d.height / 2);
   await sleep(700);
   check(await p.evaluate(() => window.__starts === 1 && !document.querySelector('.vl')), 'a double tap on a mode button starts it once');

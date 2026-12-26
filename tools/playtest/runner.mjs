@@ -6,7 +6,6 @@ import { beamTick, build, flotsamPick } from './bots.mjs';
 export function runGame(persona, runIdx, opts = {}) {
   const seed = 1000 + runIdx;
   const rng = LC.mulberry((LC.hashStr(persona.id + (opts.night ? 'n' + opts.night : '')) ^ Math.imul(seed, 2654435761)) >>> 0);
-  const daily = persona.daily ? LC.dailyInfo(persona.daily) : null;
   let towers = persona.towers;
   if (opts.night) { towers = LC.NIGHTS[opts.night].towers; if (opts.ban) towers = towers.filter(t => !opts.ban.includes(t)); }
   // Star side goal (Nights 2 to 4 and on): a player who reads it honours it. Chance by skill: newcomer 30%, casual 60%, skilled 100%. opts.goal = 0/1 forces it.
@@ -23,12 +22,14 @@ export function runGame(persona, runIdx, opts = {}) {
     for (const t of keep) if (pick.length < 6 && towers.includes(t) && !pick.includes(t)) pick.push(t);
     towers = pick;
   }
-  const G = LC.newGame({ seed, meta: persona.meta, daily, storm: !!persona.storm, noEvents: true, night: opts.night || 0, towers: opts.endless ? undefined : towers, keeper: !!opts.keeper, endless: !!opts.endless });
+  const G = opts.make ? opts.make(towers) : LC.newGame({ seed, meta: persona.meta, storm: !!persona.storm, noEvents: true, night: opts.night || 0, towers: opts.endless ? undefined : towers, keeper: !!opts.keeper, endless: !!opts.endless });
   if (opts.hp) G.hpMul *= opts.hp;
   if (opts.bell) G.ab.bellOK = true;
   const st = { idx: 0, upg: 0, run: runIdx, safe: false, lastMid: 0, beamSt: {} };
+  if (opts.make) towers = G.towerSet;
   const act = makeAct(G);
-  const cfgFor = () => { const c = opts.noLens ? Object.assign({}, persona.cfg(st), { lens: 'none' }) : persona.cfg(st); return goalCap < Infinity ? Object.assign({}, c, { maxTowers: Math.min(c.maxTowers, goalCap) }) : c; };
+  const cfgFor = () => { let c = opts.noLens ? Object.assign({}, persona.cfg(st), { lens: 'none' }) : persona.cfg(st); if (opts.tilt) c = opts.tilt(G, c); // Nights 1-4: once a life is lost the third star is gone (the game says so), so nobody holds to the tower cap any more
+    return goalCap < Infinity && !(opts.night <= 4 && (G.lives < G.st.lives0 || G.rewound)) ? Object.assign({}, c, { maxTowers: Math.min(c.maxTowers, goalCap) }) : c; };
   const prep = persona.prep || ((g, s, a, r) => build(g, s, a, r, cfgFor()));
 
   const run = { persona: persona.id, run: runIdx, waves: [], rewind: null };
@@ -36,11 +37,13 @@ export function runGame(persona, runIdx, opts = {}) {
 
   while (G.phase === 'prep' && guard++ < (opts.maxWaves ? opts.maxWaves + 20 : 100)) {
     if (opts.maxWaves && G.wave >= opts.maxWaves) break;
+    if (opts.shop) opts.shop(G); // Uncharted Coast, past the fifteenth wave: spare shells buy finds
     const w = G.wave + 1;
     const entry = { w, replay: w <= maxStarted, tide: G.tide, lives0: G.lives };
     entry.tideChanged = w > 1 && LC.tideFor(G, w) !== LC.tideFor(G, w - 1);
 
-    if (G.offer) { entry.offer = G.offer.cards.map(c => c.id); flotsamPick(G, rng, persona.id === 'newcomer' ? 'newcomer' : 'skilled'); entry.pick = G.fSeen && Object.keys(G.fSeen).pop(); }
+    if (G.offer && opts.pick) { while (G.offer) opts.pick(G, rng); }
+    else if (G.offer) { entry.offer = G.offer.cards.map(c => c.id); flotsamPick(G, rng, persona.id === 'newcomer' ? 'newcomer' : 'skilled'); entry.pick = G.fSeen && Object.keys(G.fSeen).pop(); }
     // ---- prep phase: snapshot options, then let the bot build
     entry.shells0 = G.shells;
     entry.rich = richness(G);
@@ -110,6 +113,8 @@ export function runGame(persona, runIdx, opts = {}) {
     run.waves.push(entry);
 
     st.safe = entry.livesLost === 0 && entry.tension < 0.85 && G.lives >= 8;
+
+    if (G.phase === 'victory' && opts.carryOn) opts.carryOn(G);
 
     // ---- defeat: players use Second Tide when available and carry on
     if (G.phase === 'defeat') {

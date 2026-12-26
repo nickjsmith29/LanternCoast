@@ -115,7 +115,7 @@ const strategies = {
 
 function run(name, seed, opts = {}) {
   const meta = opts.meta || {};
-  const G = LC.newGame({ seed, meta, daily: opts.daily || null, noEvents: true });
+  const G = LC.newGame({ seed, meta, noEvents: true });
   const st = { idx: 0, upg: 0 };
   const strat = strategies[name];
   let acc = 0, guard = 0, lastWave = 0;
@@ -148,7 +148,6 @@ const configs = [
   ['sensible (bell, no beam)', { _s: 'sensible', bell: true, beam: false, meta: { chapel: 1 } }],
   ['sensible (beam)', { _s: 'sensible' }],
   ['sensible (beam, bell)', { _s: 'sensible', bell: true, meta: { chapel: 1 } }],
-  ['sensible (daily)', { _s: 'sensible', daily: LC.dailyInfo('2026-12-18') }],
 ];
 for (const [label, o] of configs) {
   const s = o._s || label;

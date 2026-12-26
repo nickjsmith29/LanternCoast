@@ -434,3 +434,59 @@ Owner: judge transitions as strictly as screens. The page opened white, then nav
 - Escape closes Settings or the save code, resumes from the pause card, and pauses a battle.
 - The night's name plate fades with the veil when the tower pick follows.
 - The opening line is "A cozy tower defense by lantern light." (outlines), the slow line comes at 14 s, and Night 1's story line lasts 2.4 s.
+
+## Nights 1 to 4, the free part (2026-12-25)
+
+A stranger decides on these four nights whether to pay, so each one now has something to remember.
+
+- **Night 1** (tides LLLHH): three waves on dry sand, then the tide comes in for the first time. It leaves 60 shells, lights three good spots by the new route and gives one tip. The turn is not announced beforehand on this night. A small leak shows only the ring where it slipped by, not the red screen.
+- **Night 2** (LLLHLL): high water for one light wave. The first flooded wave was killing the browser newcomer, so it is small and the final wave stays the big one. A netted Puff loses its fluff, so Harpoons hit it for full damage.
+- **Night 3** (LLLHHH): Crawlers come in packs. A Mortar blast splits armor for good. The first Flotsam (three cards, keep one) comes at the tide turn, with easy gifts only.
+- **Night 4** is now "High Water": towers and tide together, and Haul starts here (it is off on Nights 1 to 3). The Old Fog passes after the last fog is popped (see the review fixes below). It can't be hit.
+- **The tide turn** is about 2.5 s: the waterline sweeps the sand with foam, towers bob and get wet, the new route lights up, and a swell plays. Ebb is quicker. Any tap hurries it. Reduced motion keeps the fade.
+- **Flotsam cards** wait for the sweep and for a tip to be read, in the frame loop, so another panel only puts them off. Asking for the next wave shows them at once.
+- **The dark board** came from the defeat tint staying on after Second Tide. It is removed on rewind, and the flooded lane has some moonlight.
+- **Balance.** Night HP: N2 0.95, N3 0.98, N4 1.16. Harpoon-vs-netted-Puff and Mortar armor-splitting apply on every night, which made some later nights easier for newcomers, so HP on N5 0.72, N20 0.64, N22 1.23 and N28 0.765 takes that back (120-run lab, within about 5 points). Storm Tide on Nights 1 to 4 has the new tides too.
+- **Tests.** The smoke check for Flotsam now waits for the sweep to finish. The browser player taps through the story beat. The lab bots are unchanged.
+- **Not met.** Skilled players finish Nights 2 and 3 in under 4 minutes.
+
+## Nights 1 to 4, after review (2026-12-26)
+
+- **The Old Fog's pass** is between waves, not over the lane: there is one tile of sea above the top lane, too little for a creature that size. About 4 s after the last fog, tap to skip (the first 400 ms ignored). The HUD steps aside, the arrows fade, and your lighthouse's beam finds it. It is 40% smaller, hazed, fully in the picture, and drawn after the night shading so the stolen lamps stay warm. It has its own drawing (`enemy-oldfog-far.svg`, `fx-oldfog-lamps.svg`): soft raised brows, no fangs, no small gold eyes, looking at the light. The boss-night art is unchanged.
+- **The ending card** (first win) is on the same sea: two lines and a question, while the Old Fog turns away and drifts off small. The Storm Bell is left to the reward card. The win is saved when the pass starts.
+- **Night 5's opening line** follows on: the lamps are already known to be gone.
+- **Flotsam cards** never interrupt: they wait while a tower is picked, moved or placed, the build ring is open, a finger is down or a tip is up (no time limit; the wave button still brings them), and ignore taps for 400 ms.
+- **The first tide** clears other messages; "+60 shells washed up" rides the wet line.
+- **Third-star goals:** Night 2 is 4 towers or fewer (was 5), Night 3 is 6 towers or fewer (was "no Net"). Fog is unchanged. In the lab a player who tries for it earns it (casual and skilled 94 to 100%) and one who doesn't never does.
+- **Bots:** on Nights 1 to 4 they drop a tower cap once a life is lost (the star is gone, and the game says so), and a casual bot under a cap below 5 now upgrades. Neither touches Night 5 onward.
+
+## Uncharted Coast, first playable (2026-12-25)
+
+- A replay mode meant to replace Daily and Weekly Tide later; both stay for now. No server: a run is a seed, shared as a six-character code.
+- The coast maker builds on a coarse lattice and rejects anything that fails `checkCoast`, so lanes never touch, always fork after a short shared start and have room to build.
+- 40 finds in five families. Offers lean toward families you hold and always include one other. One free "Look again" a run.
+- Lamp Post and Bell Buoy are lent in this mode so every family can be built. Village perks and Flotsam are off, so a shared code plays the same for both players. Pearls are half the waves survived.
+- Wave 1 is six Puffs: with ten, two Harpoons lost most of the lives before the player had done anything wrong.
+
+## Uncharted replaces Daily and Weekly Tide (2026-12-26)
+
+The owner does not want to keep putting out new things after release, so the two dated modes are gone and Uncharted Coast, which makes its own coasts, takes their place. Endless is unchanged. Old saves still load: pearls and records stay, the daily keys are simply no longer read.
+
+- **Night 3** now brings the Village: the mail boat Late Again carries the villagers' savings, 30 pearls. The card's main button is still the next night.
+- **Uncharted opens after Night 4**, with one glow on its map button and one line, never a card in the way of Night 5.
+- **Tide reading.** Only the lane in use is drawn as a lane. The sea lane is a lit channel with buoys, and the other lane is a faint washed-out trace. From one wave before a turn the coming route shows as a dotted line, with a line saying whether the fog will swim or walk. This applies to the hand-made nights too.
+- **Curve.** Pressure moved into waves 6-9 and 11-14 and the three cliffs came down. "Keep going" toughens fast, adds a named twist every three waves, and lets shells buy extra finds, so strong runs end around waves 20 to 30.
+- **Coasts.** Both lanes end near the lighthouse, and the maker rejects coasts where the high-tide lane is too short to defend.
+- **Finds.** Wide cast, Third shell and Harbor interest became Spear and net, Crossfire and Mixed crew, which change what you build. The Tide family is stronger, Chain reaction is weaker, texts say what each card really does, and "Goes with your" only names real combinations. Every card is checked to survive Second Tide.
+- **Tests.** The smoke checks for Daily and Weekly now check that Uncharted stands in their place (Night 3 shows the Village, start, results, share, lock before Night 4, friend link, saved run). The rules-card check uses Storm Tide and the leave-run check uses Endless.
+- **Not met.** A picker that chases combinations still takes Chain reaction in more than 60% of its winning runs when it is offered.
+
+## Last fixes before shipping (2026-12-26)
+
+- **Reduced motion** is read from the system. The tide is a fade, the first tide's banner, shells and tip take turns, and the Old Fog only fades. With motion on, the Old Fog turns by cross-fading, and the beam follows it.
+- **Night lines.** The "Play Night N" name plate shows the night's opening line and stays long enough to read. A tap that skips it shows the line on the board instead.
+- **Messages** fold the find chips and "Buy a find" away. The Snuffer warning is said once a night or run.
+- **Warm lamps** and the Burst's light are no longer wiped by the lamps' own update (campaign win rates moved by at most a point). Primed fog popped by a blast goes off at full strength.
+- **Coasts** never end beside the Burst or Start buttons, and a slow one is charted in slices behind the change of place.
+- **Keep going:** past wave 15 no wave takes more than 6 lives, so a run fades over two or three waves.
+- **Tests.** The map-scene smoke check now sets the Uncharted line as already seen, because that line now follows the scene on Night 4's map view; new checks cover the line itself and text reading "undefined".
