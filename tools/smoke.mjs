@@ -357,7 +357,7 @@ await page.evaluate(() => { LCUI.startRun('night', 8, { quiet: true }); LCUI.clo
 await page.evaluate(() => { LCUI.toast('Lens fitted', 'tide', 3000); LCUI.toast('Tide turns next wave: the fog will switch lanes', 'tide', 3600); LCUI.showBubble('New: Kelp Snare. Snares the bunch.', 'hint'); LCUI.toast('Drifter: pops into two', 'warn', 4600); });
 const visible = () => page.evaluate(() => document.querySelectorAll('#tops .pill').length + (document.getElementById('bubble').classList.contains('show') ? 1 : 0));
 check(await visible() === 1, 'Night 8 wave 4 prep: one message over the board, the rest wait');
-await page.evaluate(() => LCUI.showBubble('Hold and drag on the sea to aim the beam.', 'beam'));
+await page.evaluate(() => LCUI.showBubble('Nice! Now build one more, then tap Start.', 'play'));
 check(await visible() === 1 && await page.evaluate(() => document.getElementById('bubble').classList.contains('show')), 'a tutorial bubble replaces a tip that is showing');
 await page.evaluate(() => { LCUI.hideBubble(); });
 await sleep(300);

@@ -175,7 +175,7 @@ function watcher() {
         if (real !== +m[1]) flag('quoted number is out of date', l.where, t, 'now ' + real + ' short (shells ' + G.shells + ')', real <= 0 ? 'mismatch' : 'misleading');
       }
       if ((m = /(?:Your (\d+) towers|Your tower) on the sand (?:are|is) waterlogged/.exec(t))) {
-        const q = m[1] ? +m[1] : 1, real = G.towers.filter((w) => LC.terrain(w.c, w.r) === 'S').length;
+        const q = m[1] ? +m[1] : 1, real = G.towers.filter((w) => LC.terrain(w.c, w.r) === 'S' && w.type !== 'tidemill' && w.type !== 'lamppost').length; // only these are slowed
         if (q !== real) flag('quoted number is out of date', l.where, t, real + ' towers are on the sand now');
         if (G.tide !== 'high') flag('tide wording is wrong', l.where, t, 'tide is low');
       }
@@ -221,7 +221,7 @@ function watcher() {
       }
       judge(l, s, isNew);
     }
-    if (!App.ui.overlayOpen && $('bubble').classList.contains('show') && seen($('tp'))) {
+    if (!App.ui.overlayOpen && $('bubble').classList.contains('show') && seen($('bubble')) && seen($('tp'))) {
       const a = $('tp').getBoundingClientRect(), b = $('bubble').getBoundingClientRect();
       if (a.left < b.right - 8 && b.left < a.right - 8 && a.top < b.bottom - 8 && b.top < a.bottom - 8) flag('the tower panel covers a tip', 'tip', $('bubble-t').textContent, 'the panel lies over it, so it cannot be read');
     }
@@ -296,7 +296,7 @@ class Player {
       const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
       if (r.width < 2 || x < 0 || y < 0 || x > innerWidth || y > innerHeight) return null;
       const hit = document.elementFromPoint(x, y);
-      return { x, y, covered: !(hit && (el === hit || el.contains(hit))), by: hit ? (hit.id || hit.className || hit.tagName).toString().slice(0, 40) : '', disabled: !!el.disabled || el.getAttribute('aria-disabled') === 'true', label: (el.getAttribute('aria-label') || el.innerText || el.id).replace(/\s+/g, ' ').trim().slice(0, 60), id: el.id };
+      return { x, y, covered: !(hit && (el === hit || el.contains(hit) || (el.disabled && getComputedStyle(el).pointerEvents === 'none' && hit.contains(el)))), by: hit ? (hit.id || hit.className || hit.tagName).toString().slice(0, 40) : '', disabled: !!el.disabled || el.getAttribute('aria-disabled') === 'true', label: (el.getAttribute('aria-label') || el.innerText || el.id).replace(/\s+/g, ' ').trim().slice(0, 60), id: el.id };
     }, sel);
   }
   // a real tap on a control; checks that an enabled control does something within half a second and a disabled one explains itself
@@ -304,13 +304,13 @@ class Player {
     const t = await this.target(sel);
     if (!t) return false;
     if (t.covered) { if (!o.quiet) await this.flag('control is covered', 'button', t.label, 'a tap on its centre lands on "' + t.by + '"'); return false; }
-    await this.ev(() => document.querySelectorAll('.pill').forEach((e) => { e.dataset.old = 1; }));
+    await this.ev(() => { document.querySelectorAll('.pill').forEach((e) => { e.dataset.old = 1; }); document.querySelectorAll('.shake').forEach((e) => e.classList.remove('shake')); });
     const before = await this.sig(), lines = await this.ev(() => __log.length);
     await this.note('tap ' + t.label + (t.disabled ? ' (disabled)' : ''));
     await this.page.mouse.click(t.x, t.y); this.acts++;
     if (o.double) await this.page.mouse.click(t.x, t.y);
     await this.adv(450);
-    const after = await this.sig(), now = await this.ev(() => __log.length), answered = await this.ev(() => !!document.querySelector('.pill:not([data-old])'));
+    const after = await this.sig(), now = await this.ev(() => __log.length), answered = await this.ev(() => !!document.querySelector('.pill:not([data-old]), .shake'));
     const st = await this.ev(() => ({ over: /victory|defeat/.test(App.G.phase), bell: App.G.ab.bell }));
     if (before === after && !answered && !o.nodead && t.id === 'b-bell' && st.bell > 0) await this.flag('a tap on a recharging button gives no answer', 'button', 'Storm Bell', 'recharging, ' + Math.ceil(st.bell) + ' s left, no message', 'misleading');
     else if (before === after && !answered && !o.nodead && st.over) await this.note('known exception: controls are not expected to answer while the night is ending');
@@ -453,7 +453,7 @@ class Player {
     if (bad && bad.keeper !== bad.set) await this.flag('a switch does not take effect and no line says when it will', 'Settings (from the pause menu)', 'Auto-Burst ' + (bad.set ? 'on' : 'off'), 'tonight\'s game still has it ' + (bad.keeper ? 'on' : 'off') + '; it is only read when a night starts');
   }
   async village() {
-    const during = await this.ev(() => !!document.querySelector('.vg-tt em')), moves = await this.ev(() => App.G.haul);
+    const during = await this.ev(() => !!(window.__during = (document.querySelector('.vg-tt em') || {}).textContent)), moves = await this.ev(() => App.G.haul);
     for (let k = 0; k < 3; k++) {
       const id = this.pick(['netloft', 'netloft', 'chapel', 'lamp', 'seawall', 'shipwright']);
       if (!(await this.tap('.vs[data-spot="' + id + '"]', { quiet: true, nodead: true }))) continue;
@@ -469,7 +469,8 @@ class Player {
       await this.tap('#vg-close', { quiet: true });
     }
     const movesNow = await this.ev(() => App.G.haul);
-    if (during && movesNow !== moves) await this.flag('screen says next night but it changed tonight', 'Village', 'Changes start on your next night.', 'moves left tonight went ' + moves + ' -> ' + movesNow + ' when the Net Loft was bought or switched', 'misleading');
+    const said = during ? await this.ev(() => window.__during) : '';
+    if (during && movesNow !== moves && !/except Move two towers/.test(said)) await this.flag('screen says next night but it changed tonight', 'Village', 'Changes start on your next night.', 'moves left tonight went ' + moves + ' -> ' + movesNow + ' when the Net Loft was bought or switched', 'misleading');
     await this.tap('#o-back');
     await this.adv(600);
   }
@@ -632,7 +633,7 @@ async function selftest() {
     ['bell said to be ready or ringable, but it is recharging', `const b = G.ab.bellOK, c = G.ab.bell; G.ab.bellOK = true; G.ab.bell = 30; toast('Use a Burst or ring the bell.'); __watch(); G.ab.bellOK = b; G.ab.bell = c`],
     ['sell value on the button is not what is paid back', null, async () => { await p.ev(() => { App.G.phase = 'prep'; App.G.shells = 500; const sl = LC.sell; LC.sell = function (G) { const v = sl.apply(this, arguments); G.shells -= 3; return v; }; }); await p.build({ type: 'harpoon' }); await p.sell(); }],
     ['early-call bonus on screen is not what is paid', null, async () => { await p.ev(() => { const G = App.G; G.phase = 'prep'; G.wave = 1; G.countdownOn = true; G.countdown = 8; G.countdownHold = true; if (!G.towers.length) LC.place(G, 'harpoon', 8, 6); LCUI.hideBubble(); const sw = LC.startWave; LC.startWave = function (g) { const r = sw.apply(this, arguments); g.shells -= 5; LC.startWave = sw; return r; }; }); await p.adv(300); await p.startWave(); }],
-    ['the tower panel covers a tip', null, async () => { await p.ev(() => { App.G.phase = 'prep'; App.G.shells = 500; LCUI.hideBubble(); if (!App.G.towers.length) LC.place(App.G, 'harpoon', 8, 6); }); await p.select(0); await p.ev(() => { document.getElementById('bubble-t').textContent = 'A tip under the panel.'; document.getElementById('bubble').classList.add('show'); const r = document.getElementById('tp').getBoundingClientRect(), b = document.getElementById('bubble'); b.style.cssText = 'position:fixed;left:' + r.left + 'px;top:' + r.top + 'px'; __watch(); b.style.cssText = ''; b.classList.remove('show'); }); await p.closePanels(); }],
+    ['the tower panel covers a tip', null, async () => { await p.ev(() => { App.G.phase = 'prep'; App.G.shells = 500; LCUI.hideBubble(); if (!App.G.towers.length) LC.place(App.G, 'harpoon', 8, 6); }); await p.select(0); await p.ev(() => { document.getElementById('bubble-t').textContent = 'A tip under the panel.'; document.getElementById('bubble').classList.add('show'); const r = document.getElementById('tp').getBoundingClientRect(), b = document.getElementById('bubble'); b.style.cssText = 'position:fixed;visibility:visible;left:' + r.left + 'px;top:' + r.top + 'px'; __watch(); b.style.cssText = ''; b.classList.remove('show'); }); await p.closePanels(); }],
     ['tide countdown was wrong', null, async () => { await p.ev(() => { __watch(); const G = App.G; __mem.pred = { seed: G.seed, turns: G.tideTurns, after: 99 }; G.tideTurns++; }); }],
     ['promised moves do not arrive', null, async () => { await p.ev(() => { const G = App.G; G.phase = 'prep'; G.haul = 0; __mem.moveClaim = { perk: !!G.meta.netloftB, n: 2, text: 'You get 2 moves each time the tide turns.', night: G.night || 0, turns: G.tideTurns - 1 }; }); }]
   ];

@@ -649,19 +649,19 @@ async function panel() {
     if (type === 'foghorn') { await cmp('seconds between blasts', num(/Every (\d+(?:\.\d+)?) second/, s), m.gap, 0.12); await cmp('damage a blast', num(/does (\d+(?:\.\d+)?) damage/, s), m.dmg); if (/pushes/.test(s) !== m.push > 0) await fail('tower panel and behaviour disagree on pushing ("' + s + '", pushed ' + m.push + ')', where, page); await cmp('slow %', num(/by (\d+)%/, s), m.slow, 1); }
     if (type === 'lamppost') { const sp = num(/fire (\d+)% faster/, s); checks += 2; if (sp !== null && Math.abs(sp - m.buff) >= 1) await mislead('Lamp Post panel says towers fire ' + sp + '% faster, but they get ' + m.buff + '% (the Lamplighters perk is left out)', where, page); if (Math.abs(m.shots - m.buff) > 4) await fail('the Lamp Post speed-up of ' + m.buff + '% only gives ' + m.shots + '% more shots', where, page); await cmp('extra damage %', num(/takes (\d+)% more/, s), m.lit, 1); }
     if (type === 'tidemill') await cmp('shells a wave', num(/(\d+) shells/, s), m.income, 0.5);
-    if (type === 'kelp') { await cmp('seconds held', num(/for (\d+(?:\.\d+)?) second/, s), m.snare, 0.15); await cmp('sting a second', num(/for (\d+) damage a second/, s), m.sting, 2); const rest = num(/rests for (\d+(?:\.\d+)?)/, s); if (rest !== null) { checks++; if (m.cycle < m.snare + rest - 0.3) await mislead('Kelp Snare panel says it holds fog, "then rests for ' + rest + '", but it takes the next fog ' + m.cycle + ' s after the last grab, while the first is still held (' + m.snare + ' s): there is no rest after the hold', where, page); } }
+    if (type === 'kelp') { await cmp('seconds held', num(/for (\d+(?:\.\d+)?) second/, s), m.snare, 0.15); await cmp('sting a second', num(/for (\d+) damage a second/, s), m.sting, 2); await cmp('seconds to the next grab', num(/grab again after (\d+(?:\.\d+)?)/, s), m.cycle, 0.25); const rest = num(/rests for (\d+(?:\.\d+)?)/, s); if (rest !== null) { checks++; if (m.cycle < m.snare + rest - 0.3) await mislead('Kelp Snare panel says it holds fog, "then rests for ' + rest + '", but it takes the next fog ' + m.cycle + ' s after the last grab, while the first is still held (' + m.snare + ' s): there is no rest after the hold', where, page); } }
     if (type === 'crabpot') { await cmp('seconds between grabs', num(/Every (\d+(?:\.\d+)?) second/, s), m.gap, 0.12); const said = num(/for (\d+) damage/, s); checks++; if (said !== null && !near(said, m.dmg)) await mislead('Crab Pot panel says it crushes for ' + said + ' damage, but each grab does ' + m.dmg + ' (it also snares, which adds 25%)', where, page); }
     return m;
   }
-  async function nextLine(type, level, branch, p, where) {
+  async function nextLine(type, level, branch, p, where, extra) {
     const u = p.u; if (!/^Upgraded/.test(u)) return;
-    const a = await stats(type, level, branch), b = await stats(type, level + 1, branch);
+    const a = await stats(type, level, branch, extra), b = await stats(type, level + 1, branch, extra);
     const claims = [
-      [/does (\d+) damage/, (v) => near(v, type === 'crabpot' ? b.dmg / 1.25 : b.dmg)], [/hits harder/, () => b.dmg > a.dmg], [/fires (\d+(?:\.\d+)?) times/, (v) => near(v, b.rate, 0.12)], [/fires faster/, () => b.rate > a.rate],
+      [/does (\d+) damage/, (v) => near(v, b.dmg)], [/hits harder/, () => b.dmg > a.dmg], [/fires (\d+(?:\.\d+)?) times/, (v) => near(v, b.rate, 0.12)], [/fires faster/, () => b.rate > a.rate],
       [/slows fog by (\d+)%/, (v) => near(v, b.slow, 1)], [/slows more/, () => b.slow > a.slow], [/speeds towers up by (\d+)%/, (v) => near(v, b.buff, 1)], [/speeds towers up more/, () => b.buff > a.buff],
       [/earns (\d+) shells/, (v) => v === b.income], [/earns more/, () => b.income > a.income], [/holds fog for (\d+(?:\.\d+)?)/, (v) => near(v, b.snare, 0.15)], [/holds longer/, () => b.snare > a.snare],
       [/works every (\d+(?:\.\d+)?)/, (v) => near(v, b.gap, 0.12)], [/works more often/, () => b.gap < a.gap], [/pushes fog (\d+(?:\.\d+)?) tiles?/, (v) => near(v, b.push, 0.15)], [/pushes farther/, () => b.push > a.push],
-      [/rests less/, () => b.cycle < a.cycle - 0.05], [/rests for only (\d+(?:\.\d+)?)/, (v) => near(v, b.cycle, 0.2)], [/bigger blast/, () => b.splash > a.splash + 0.05]
+      [/rests less/, () => b.cycle < a.cycle - 0.05], [/rests for only (\d+(?:\.\d+)?)/, (v) => near(v, b.cycle, 0.2)], [/grabs more often/, () => b.cycle < a.cycle - 0.05], [/can grab again after (\d+(?:\.\d+)?)/, (v) => near(v, b.cycle, 0.25)], [/bigger blast/, () => b.splash > a.splash + 0.05]
     ];
     if (/reaches farther/.test(u)) claims.push([/reaches farther/, async () => (await reach(type, level + 1, branch)) > (await reach(type, level, branch)) + 0.1]);
     for (const [re, ok] of claims) { const m = re.exec(u); if (!m) continue; checks++; if (!(await ok(m[1] === undefined ? undefined : +m[1]))) await fail('next level line "' + u + '" is wrong about "' + m[0] + '" (measured now ' + JSON.stringify(a) + ', upgraded ' + JSON.stringify(b) + ')', type + ' ' + lv(level, branch), page); }
@@ -676,7 +676,7 @@ async function panel() {
     await frame(page); await tap(page, pos[0], pos[1]); await frame(page); await frame(page);
     let p = await read();
     if (!p.open) { await fail('tapping a tower opens no panel', where, page); return; }
-    if (!extra || !extra.noWords) { await words(type, level, branch, p, where, extra && extra.stats); await nextLine(type, level, branch, p, where); }
+    if (!extra || !extra.noWords) { await words(type, level, branch, p, where, extra && extra.stats); await nextLine(type, level, branch, p, where, extra && extra.stats); }
     // Upgrade button against a real click
     if (level < 2) {
       const cost = +p.up;
@@ -728,7 +728,7 @@ async function hud() {
       eval(begin);
       const G = App.G, waves = [], keep = { seen: LCS.data.seen };
       G.lives = 1e9; G.noOffers = true; const total = Math.min(G.total, 30);
-      const hudText = () => { LCUI.updateHud(G); return { chips: [...document.querySelectorAll('#pvc .pvi')].map((e) => [e.dataset.e, +e.textContent]), shown: getComputedStyle(document.getElementById('pv')).display !== 'none', turns: document.getElementById('v-turns').textContent, tideRow: !document.getElementById('c-tide').classList.contains('hide'), tide: document.getElementById('v-tide').textContent, wave: document.getElementById('v-wave').textContent, dots: [...document.querySelectorAll('#pvd i')].map((e) => ({ h: e.classList.contains('h'), b: e.classList.contains('b') })), lives: document.getElementById('v-lives').textContent, shells: document.getElementById('v-shells').textContent }; };
+      const hudText = () => { LCUI.updateHud(G); return { chips: [...document.querySelectorAll('#pvc .pvi')].map((e) => [e.dataset.e, +e.textContent]), shown: getComputedStyle(document.getElementById('pv')).display !== 'none', turns: document.getElementById('v-turns').textContent, tideRow: !document.getElementById('c-tide').classList.contains('hide'), tide: document.getElementById('v-tide').textContent, wave: document.getElementById('v-wave').textContent, dots: [...document.querySelectorAll('#pvd i')].map((e) => ({ w: +e.dataset.w, h: e.classList.contains('h'), b: e.classList.contains('b') })), lives: document.getElementById('v-lives').textContent, shells: document.getElementById('v-shells').textContent }; };
       while (G.phase !== 'victory' && G.phase !== 'defeat' && G.wave < total) {
         G.offer = null; G.countdownOn = false; G.shells = 200 + G.wave; G.lives = 900 + G.wave;
         const w = { n: G.wave + 1, tideBefore: G.tide, hud: hudText(), lives: G.lives, shells: G.shells };
@@ -769,10 +769,11 @@ async function hud() {
         if (h.tide.toLowerCase() !== w.tide) await fail('tide label says ' + h.tide + ' while the fog walks the ' + w.tide + ' tide route', at, page);
       }
       // wave dots: blue dot for a high tide wave, big dot for a giant
-      for (let j = 0; j < w.hud.dots.length && j < ws.length; j++) {
+      for (let k = 0; k < w.hud.dots.length; k++) {
+        const j = (w.hud.dots[k].w || k + 1) - 1; if (j >= ws.length) break; // an endless strip starts near the wave at hand
         checks++;
-        if (w.hud.dots[j].h !== (ws[j].tide === 'high') && !(out.night === 1 && w.n <= 3)) await fail('wave dot colour disagrees with the tide of that wave', label + ' dot ' + (j + 1) + ' seen at wave ' + w.n, page);
-        if (w.hud.dots[j].b !== ws[j].boss) await fail('wave dot ' + (ws[j].boss ? 'does not mark a wave with a giant' : 'marks a giant in a wave without one'), label + ' wave ' + (j + 1), page);
+        if (w.hud.dots[k].h !== (ws[j].tide === 'high') && !(out.night === 1 && w.n <= 3)) await fail('wave dot colour disagrees with the tide of that wave', label + ' dot ' + (j + 1) + ' seen at wave ' + w.n, page);
+        if (w.hud.dots[k].b !== ws[j].boss) await fail('wave dot ' + (ws[j].boss ? 'does not mark a wave with a giant' : 'marks a giant in a wave without one'), label + ' wave ' + (j + 1), page);
       }
       if (+w.hud.lives !== w.lives) await fail('lives counter differs from real lives', at + ' ' + w.hud.lives + ' vs ' + w.lives, page);
       if (+w.hud.shells !== w.shells) await fail('shell counter differs from real shells', at + ' ' + w.hud.shells + ' vs ' + w.shells, page);

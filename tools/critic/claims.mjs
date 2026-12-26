@@ -6,6 +6,11 @@
 // running the sim (place towers, send fog, measure), never from the constant the sentence was written from.
 // Entries starting 'flavour:' or 'unchecked:' carry the reason no sim test applies.
 
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+const SRC = process.env.LC_SRC ? path.resolve(process.env.LC_SRC) : path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'src');
+
 export function makeTests(env) {
   const { LC, Story, ui, LCE, srcText } = env;
   const DT = 1 / 30;
@@ -371,7 +376,11 @@ export function makeTests(env) {
   };
   T.onlyOne = (R) => {
     const G = mk(); const e = foe(G, 'drifter', 8, 4); e.R = LC.ROUTE.low; e.s = 4; LC.hit(G, e, 1e12); LC.step(G, DT);
-    if (G.enemies.length > 1 && /alive === 1 && !boss/.test(srcText.ui)) R('misleading', 'big banner during a wave', 'Only one left!', 'it shows when the last fog alive is a Drifter, which then pops into ' + G.enemies.length + ' Wisps');
+    // the game's own condition for the banner, asked about a lone Drifter, a lone Wisp and a Wisp with more on the way
+    const lastOne = new Function(/  function lastOne\(G\) \{[\s\S]*?\n  \}/.exec(srcText.ui)[0] + '; return lastOne;')();
+    const D = mk(); foe(D, 'drifter', 8, 4); if (lastOne(D)) R('misleading', 'big banner during a wave', 'Only one left!', 'it shows when the last fog alive is a Drifter, which then pops into ' + G.enemies.length + ' Wisps');
+    const W = mk(); foe(W, 'wisp', 8, 4); W.queue = []; if (!lastOne(W)) R('mismatch', 'big banner during a wave', 'Only one left!', 'it does not show for a last Wisp');
+    W.queue = [{ t: 1e12, type: 'wisp' }]; if (lastOne(W)) R('mismatch', 'big banner during a wave', 'Only one left!', 'it shows while fog is still to come');
   };
   T.shellPool = (R) => {
     let lo = 1e9, hi = 0, at = '', atLo = '', off = 0, total = 0;
@@ -492,7 +501,11 @@ export function makeTests(env) {
   T.applyLive = (R) => {
     const G = mk({ night: 5 }); G.haul = 1;
     ui.applyPerksLive(G, { upgrades: { netloft: 1, chapel: 1 }, perks: { netloft: 'b', chapel: 'b' }, tree: {} });
-    if (G.haul === 2 && /Changes start on your next night/.test(srcText.village)) R('misleading', 'Village, opened during a night', 'Changes start on your next night', 'Move two towers applies at once to the night in progress');
+    if (G.haul !== 2 || G.meta.chapel) R('mismatch', 'Village, opened during a night', 'except Move two towers', 'moves ' + G.haul + ', Chapel ' + (G.meta.chapel ? 'applied' : 'not applied'));
+    // a used move stays used however often the perk is switched off and on
+    const flip = (on) => ui.applyPerksLive(G, { upgrades: on ? { netloft: 1 } : {}, perks: { netloft: 'b' }, tree: {} });
+    G.haul = 1; flip(false); flip(true); if (G.haul !== 1) R('mismatch', 'Net Loft perk switched off and on', 'a used move stays used', 'moves ' + G.haul);
+    G.haul = 0; flip(false); flip(true); flip(false); flip(true); if (G.haul !== 0) R('mismatch', 'Net Loft perk switched off and on', 'both moves used stay used', 'moves ' + G.haul);
   };
 
   // ---------- Keeper tree ----------
@@ -589,10 +602,10 @@ export function makeTests(env) {
   T.starsStorm = (R) => {
     const bad = [];
     for (const meta of [{}, { seawall: 1 }]) for (const lost of [0, 1, 5, 6, 8]) for (const rew of [false, true]) {
-      const said = 1 + (lost <= 5 ? 1 : 0) + (lost === 0 && !rew ? 1 : 0), r = finish({ night: 5, storm: true, meta }, lost, rew);
+      const r = finish({ night: 5, storm: true, meta }, lost, rew), said = 1 + (r.lives >= 15 ? 1 : 0) + (rew ? 0 : 1);
       if (r.stars !== said && !r.challenge) bad.push('lose ' + lost + (rew ? ' + rewind' : '') + (meta.seawall ? ' (Sea Wall)' : '') + ': ' + r.stars + ' stars, text says ' + said);
     }
-    if (bad.length) R('mismatch', 'Storm Tide victory card', 'two if you lose no more than 5 lives, three if you lose none and never rewind', bad.length + ' cases differ, e.g. ' + [bad[0], bad.find((s) => /^lose 6/.test(s)), bad.find((s) => /^lose 5 \(/.test(s))].filter(Boolean).join('; '));
+    if (bad.length) R('mismatch', 'Storm Tide victory card', 'one for keeping 15 lives or more, one if you never rewind', bad.length + ' cases differ, e.g. ' + bad.slice(0, 3).join('; '));
   };
   T.starsNight = (R) => {
     for (const n of [1, 5, 12, 20]) for (const lost of [0, 1, 5, 6]) for (const rew of [false, true]) {
@@ -652,11 +665,13 @@ export function makeTests(env) {
   const reward = (n, ok) => (R) => { if (!ok(NIGHT(n).reward)) R('mismatch', 'story after Night ' + n, Story.after(n), 'the reward is ' + JSON.stringify(NIGHT(n).reward)); };
   [['net', 1], ['mortar', 2], ['bell', 5], ['foghorn', 6], ['tidemill', 7], ['kelp', 8], ['crabpot', 9]].forEach(([id, n]) => { T['rw' + n] = reward(n, (r) => r.kind === 'tower' && r.id === id); });
   T.rw3 = reward(3, (r) => r.kind === 'village'); T.rw4 = reward(4, (r) => r.kind === 'lens'); T.rw10 = reward(10, (r) => r.kind === 'lamp'); T.rw11 = reward(11, (r) => r.id === 'k_bell');
+  // the reveal card's own words, asked for with the pearls a player really has by then, and with none
   T.village30 = (R) => {
-    let pearls = 0; for (const n of [1, 2, 3]) { const r = finish({ night: n }, 0, false); const G = mk({ night: n }); playNight(G); pearls += LC.result(G).pearls; }
+    let pearls = 0; for (const n of [1, 2, 3]) { const G = mk({ night: n }); playNight(G); pearls += LC.result(G).pearls; }
     const cheap = Math.min(...Object.values(LC.UPGRADES).map((u) => u.cost)), gift = NIGHT(3).reward.n;
-    if (pearls + gift < cheap) R('mismatch', 'Night 3 reward card', 'enough to rebuild your first house', (pearls + gift) + ' pearls, cheapest house ' + cheap);
-    else if (gift < cheap) R('misleading', 'Night 3 reward card', 'savings, ' + gift + ' pearls. That\'s enough to rebuild your first house', 'the cheapest house costs ' + cheap + '; it takes these ' + gift + ' plus the pearls earned on waves');
+    const info = new Function('LC', 'LCS', /  function rewardInfo\(rw\) \{[\s\S]*?\n  \}/.exec(srcText.screens)[0] + '; return rewardInfo;');
+    const line = (have) => info(LC, { data: { pearls: have } })(NIGHT(3).reward).line;
+    for (const have of [gift, cheap - 1, cheap, pearls + gift]) { const t = line(have), enough = /enough to rebuild/.test(t); if (enough !== have >= cheap) R('mismatch', 'Night 3 reward card', t, have + ' pearls, cheapest house ' + cheap); if (!t.includes(gift + ' pearls')) R('mismatch', 'Night 3 reward card', t, 'the gift is ' + gift); }
   };
   T.tideLines = (R) => {
     for (const n of range(2, 28)) {
@@ -677,7 +692,7 @@ export function makeTests(env) {
       const share = (lane, other, test) => { let n = 0, k = 0; for (let s = 0; s < lane.len; s += 0.25) { const p = LC.pointAt(lane, s, {}), o = LC.pointAt(other, s, {}); if (Math.hypot(p.x - o.x, p.y - o.y) < 0.01) continue; const c = Math.floor(p.x), r = Math.floor(p.y); if (c < 0 || r < 0 || c >= LC.COLS || r >= LC.ROWS) continue; n++; if (test(LC.terrain(c, r))) k++; } return k / n; };
       const sea = share(LC.ROUTE.high, LC.ROUTE.low, (ch) => ch === 'W' || ch === 'D'), beach = share(LC.ROUTE.low, LC.ROUTE.high, (ch) => ch === 'S');
       if (sea < 0.34) R('misleading', 'high tide banner, map ' + map, 'the fog is coming in by sea', 'only ' + pc(sea) + ' of the high-tide lane\'s own stretch is on water');
-      if (beach < 0.34) R('misleading', 'low tide banner, map ' + map, 'the fog is back on the beach', 'only ' + pc(beach) + ' of the low-tide lane\'s own stretch is on sand or ice');
+      if (beach < 0.34 && /on the beach/.test(ui.banner(mk({ map }), 'low'))) R('misleading', 'low tide banner, map ' + map, 'the fog is back on the beach', 'only ' + pc(beach) + ' of the low-tide lane\'s own stretch is on sand or ice');
     }
   };
   T.night1Gift = (R) => { const G = mk({ night: 1 }); G.shells = 0; let gift = false; playNight(G, (g) => { if (g.tide === 'high' && !gift) gift = g.shells; }); if (!(gift > NIGHT(1).tideGift)) R('mismatch', 'Night 1 tide tip', 'the tide washed in shells', 'no gift'); };
@@ -713,11 +728,11 @@ export function makeTests(env) {
   };
   T.panelNext = (R) => {
     for (const meta of PANEL_META.slice(1)) for (const l of [0]) {
-      const s = ui.nextDesc({ type: 'lamppost', level: l }), x = /by (\d+)%/.exec(s), real = lampBoostMeasured(l + 1, 0, meta);
+      const s = ui.nextDesc({ type: 'lamppost', level: l }, mk({ meta, night: 13 })), x = /by (\d+)%/.exec(s), real = lampBoostMeasured(l + 1, 0, meta);
       if (x && Math.abs(real - x[1] / 100) > 0.015) R('mismatch', 'Lamp Post upgrade line with Lamplighters B', s, 'it will be ' + pc(real));
     }
     for (const k of ['harpoon', 'net', 'mortar', 'bell', 'foghorn', 'crabpot']) {
-      const s = ui.nextDesc({ type: k, level: 0 }), dmg = /does (\d+) damage/.exec(s);
+      const s = ui.nextDesc({ type: k, level: 0 }, mk({ night: 13 })), dmg = /does (\d+) damage/.exec(s);
       if (dmg) { const v = hitOn(k === 'crabpot' || k === 'foghorn' || k === 'bell' ? 'harpoon' : k, 1, 0, 'drifter'); if (['harpoon', 'net', 'mortar'].includes(k) && Math.abs(v - dmg[1]) > 0.5) R('mismatch', k + ' upgrade line', s, 'does ' + f1(v)); }
     }
   };
@@ -744,6 +759,63 @@ export function makeTests(env) {
     const b = ui.banner(G, 'high');
     if (/tower on the sand is[^.]* and fire /.test(b)) R('mismatch', 'high tide banner with one tower on the sand', b, 'grammar: "is waterlogged and fire" should be "fires"');
   };
+  T.crawlerAdvice = (R) => {
+    const G = mk({ night: 13 }), t = ui.fogAdvice('crawler', G);
+    if (/\bNets\b/.test(t)) R('mismatch', 'Crawler advice', t, 'Nets do less to a Crawler than the Harpoon does');
+    const part = (k) => hitOn(k, 0, 0, 'crawler') / hitOn(k, 0, 0, 'drifter');
+    if (!(part('mortar') > part('harpoon') + 0.2)) R('mismatch', 'Crawler advice', t, 'a Mortar keeps ' + pc(part('mortar')) + ' of its hit, a Harpoon ' + pc(part('harpoon')));
+    const B = mk(); const e = foe(B, 'crawler', 8, 4); LC.castSpot(B, 8, 4); run(B, 1); if (!(e.hp < e.maxhp)) R('mismatch', 'Crawler advice', t, 'a Burst does nothing');
+  };
+  T.searchPanel = (R) => {
+    const t = hitOn('harpoon', 0, 0, 'drifter');
+    const G = mk({ night: 13 }); const l = put(G, 'lamppost', 2, 1); const near = cells(G, 'harpoon', (c, r) => Math.hypot(c - l.c, r - l.r) <= 1.5)[0];
+    const h = LC.place(G, 'harpoon', near[0], near[1]); const e = foe(G, 'drifter', l.x + 1, l.y); const got = measureHits(G, e, 12).dmg;
+    if (Math.abs(got / t - 1.2) > 0.03) R('mismatch', 'Searchlight panel', 'your towers hit fog in its light 20% harder', 'a Harpoon does ' + f1(got) + ' against ' + f1(t) + ' (' + (h ? 'tower placed' : 'no tower') + ')');
+  };
+  T.sluiceWet = (R) => {
+    const G = mk({ night: 13 }); const t = put(G, 'tidemill', 2, 1, (c, r) => LC.terrain(c, r) === 'S'); if (!t) return;
+    G.tide = 'high'; const e = foe(G, 'drifter', t.x + 1, t.y); run(G, 1);
+    if (!(LC.isWaterlogged(G, t) && e.slowT > 0)) R('mismatch', 'flooded Sluice mill panel', 'it still slows fog', 'no slow');
+  };
+  const kelpCycle = (level, wet) => {
+    const G = mk(); const k = put(G, 'kelp', level, 0, wet ? (c, r) => LC.terrain(c, r) === 'S' : undefined); if (!k) return null; if (wet) G.tide = 'high';
+    const one = foe(G, 'drifter', k.x, k.y); let g = 0; while (!(one.snare > 0) && g++ < 240) LC.step(G, 1 / 120); if (!(one.snare > 0)) return null;
+    let at = 0; run(G, 0.8); const two = foe(G, 'drifter', k.x, k.y);
+    let t = 1; while (!at && t < 12) { LC.step(G, 1 / 120); t += 1 / 120; if (two.snare > 0) at = t; }
+    return at;
+  };
+  T.kelpAgain = (R) => { for (const l of [0, 1, 2]) { const t = kelpCycle(l), said = LC.TOWER_DEFS.kelp.levels[l].recharge; const s = ui.tstats(mk(), { type: 'kelp', level: l }), x = /after ([\d.]+)/.exec(s); if (!x || Math.abs(+x[1] - t) > 0.25) R('mismatch', 'Kelp Snare panel', s, 'it grabs again after ' + f1(t) + ' s (' + said + ')'); } if (!(kelpCycle(2) < kelpCycle(1))) R('mismatch', 'Kelp upgrade line', 'grabs more often', 'it does not'); };
+  T.kelpWet = (R) => { const wet = kelpCycle(0, true), dry = kelpCycle(0); if (wet !== null && !(wet > dry + 0.5)) R('mismatch', 'flooded Kelp Snare panel', 'it takes longer to grab again', f1(dry) + ' s dry, ' + f1(wet) + ' s flooded'); };
+  T.seaLegs = (R) => {
+    const rate = (wet) => { const G = mk(); G.un = null; const sand = (c, r) => LC.terrain(c, r) === 'S'; const t = put(G, 'harpoon', 0, 0, sand); if (wet) G.tide = 'high'; return fireRate(G, t); };
+    const src = fs.readFileSync(path.join(SRC, 'uncharted.js'), 'utf8'); const x = /return has\(G, 'sealegs'\) \? ([\d.]+) : 0\.6;/.exec(src);
+    if (!x || +x[1] !== 2 || !(rate(true) < rate(false))) R('mismatch', 'panel of a flooded tower with Sea legs', 'it fires twice as fast', x ? 'waterlogged rate is ' + x[1] : 'the Sea legs rule has moved');
+  };
+  T.crabMostly = (R) => {
+    const G = mk(); let low = 0, high = 0;
+    for (const tide of ['low', 'high']) { const g = mk(); g.tide = tide; const lane = LC.ROUTE[tide]; for (let q = 0; q < lane.len; q += 0.25) { const p = LC.pointAt(lane, q, {}), c = Math.floor(p.x), r = Math.floor(p.y); if (c < 0 || r < 0 || c >= LC.COLS || r >= LC.ROWS) continue; const ch = LC.terrain(c, r); if (ch === 'W' || ch === 'D') { if (tide === 'low') low++; else high++; } } }
+    if (!(high > low * 2) || !G) R('mismatch', 'new Crab Pot tip', 'mostly at high tide', 'water on the lane: ' + low + ' low, ' + high + ' high');
+  };
+  T.oldFogTurn = (R) => {
+    const G = mk({ night: 12 }); G.wave = G.total; const tide = G.tide; const e = foe(G, 'oldfog', 8, 4, 0); e.hp = e.maxhp * 0.6; run(G, 0.1); const early = G.tide !== tide; e.hp = e.maxhp * 0.49; run(G, 0.1);
+    if (early || G.tide === tide) R('mismatch', 'Old Fog advice', 'the tide turns at half health', early ? 'it turned early' : 'it did not turn');
+  };
+  T.towerCost = (R) => { const G = mk({ night: 8 }); const low = Math.min(...LC.TOWER_ORDER.filter((k) => LC.hasTower(G, k)).map((k) => LC.towerCost(G, k))); G.shells = low - 1; for (const k of LC.TOWER_ORDER) if (cells(G, k).length) R('mismatch', 'a tower costs ' + low + ' shells', 'nothing can be bought with less', k + ' can'); };
+  T.upgradeSays = (R) => { const G = mk({ night: 8 }); const t = put(G, 'harpoon'); G.shells = LC.upgradeCost(G, t) - 1; if (LC.upgrade(G, t)) R('mismatch', 'upgrade pill', 'you need more shells', 'bought anyway'); G.shells = 1e5; while (LC.upgrade(G, t, 0)); if (LC.upgradeCost(G, t) !== null) R('mismatch', 'upgrade pill', 'fully upgraded', 'there is more'); };
+  T.bellWait = (R) => { const G = mk({ night: 13 }); LC.castBell(G); run(G, 5); const said = Math.ceil(G.ab.bell); run(G, said - 1.5); const before = LC.bellReady(G); run(G, 2); if (before || !LC.bellReady(G)) R('mismatch', 'Storm Bell pill', 'ready again in ' + said + ' seconds', before ? 'ready sooner' : 'not ready then'); };
+  T.douseEnds = (R) => { const G = mk(); const t = put(G, 'harpoon'); const s = foe(G, 'snuffer', t.x + 1, t.y); run(G, 0.1); s.dead = true; run(G, 6); if (t.doused > G.t) R('mismatch', 'Snuffer message', 'it lights up again in a few seconds', 'still dark after 6 s'); };
+  T.pickSix = (R) => { if (ui.LOADOUT !== 6 || !ui.picksTonight(12)) R('mismatch', 'tower pick screen', 'pick six towers', 'it asks for ' + ui.LOADOUT); };
+  T.netMost = (R) => { let ok = 0; for (const n of range(1, 28)) { const a = LC.newGame({ night: n, meta: {}, noEvents: true }), b = LC.newGame({ night: n, meta: { netloft: 1 }, noEvents: true }); if (b.shells - a.shells === 30) ok++; } if (ok < 15) R('mismatch', 'Net Loft pitch', '30 extra shells on most nights', ok + ' of 28 nights'); };
+  T.rewindOutside = (R) => { const a = rewindShells({ night: 5 }), b = rewindShells({ night: 5, meta: { seawallB: 1 } }); if (a !== 50 || b !== 100) R('mismatch', 'Sea Wall pitch', 'outside Storm Tide, 100 shells not 50', a + ' and ' + b); };
+  T.dockShot = (R) => {
+    for (const map of Object.keys(LC.MAPS)) {
+      const spot = cells(mk({ map }), 'harpoon', (c, r) => 'KR'.includes(LC.terrain(c, r)))[0]; if (!spot) continue;
+      const d = LC.TOWER_DEFS.harpoon.levels[0].range * 1.1;
+      const hits = (meta) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => { const G = mk({ meta, map }); const t = LC.place(G, 'harpoon', spot[0], spot[1]); const e = foe(G, 'drifter', t.x + dx * d, t.y + dy * d); run(G, 3); return e.hp < e.maxhp; });
+      if (hits({}) || !hits({ shipwright: 1 })) R('mismatch', 'Shipwright pitch, map ' + map, 'towers on docks and rocks shoot 15% farther', 'no difference');
+    }
+  };
+  T.runLater = (R) => { const G = mk(); G.un = {}; ui.applyPerksLive(G, { upgrades: { netloft: 1 }, perks: { netloft: 'b' }, tree: {} }); if (G.meta.netloftB) R('mismatch', 'Village during an Uncharted run', 'changes start on your next run', 'applied now'); };
   T.haulFree = (R) => { const G = mk(); const t = put(G, 'harpoon', 0, 0, (c, r) => LC.terrain(c, r) === 'G'); const s = G.shells; const q = cells(G, 'harpoon', (c, r) => LC.terrain(c, r) === 'G')[0]; if (!LC.haul(G, t, q[0], q[1]) || G.shells !== s) R('mismatch', 'move hint', 'moving is free', s - G.shells); };
   T.firstPad = (R) => { const G = mk({ night: 1 }); G.shells = NIGHT(1).shells; const t = LC.place(G, 'harpoon', 8, 6); const more = Math.floor(G.shells / LC.towerCost(G, 'harpoon')); let k = 0; for (const [c, r] of cells(G, 'harpoon')) if (LC.place(G, 'harpoon', c, r)) k++; if (k !== more) R('mismatch', 'Night 1 tip', 'enough for ' + more + ' more', k); };
   T.levelUp = (R) => { const G = mk({ night: 1 }); const t = put(G, 'harpoon'); const need = LC.upgradeCost(G, t); G.shells = need - 1; if (LC.upgrade(G, t)) R('mismatch', 'Night 1 tip', 'a level-up costs ' + need, 'bought with less'); G.shells = need; if (!LC.upgrade(G, t)) R('mismatch', 'Night 1 tip', 'a level-up costs ' + need, 'not bought'); };
@@ -1356,15 +1428,12 @@ export const REGISTER = {
     " it does ": "panel",
     " damage to all the fog around it": "panel",
     " and stuns it.": "panel",
-    "Nearby towers fire ": "panel searchlight",
-    " faster, and fog in its light takes ": "panel searchlight",
-    " more damage.": "panel searchlight",
-    " faster and can see hidden fog.": "panel searchlight",
+    "Nearby towers fire ": "panel searchPanel",
+    " faster and can see hidden fog.": "panel searchPanel",
     " damage and ": "panel",
     "pushes the fog back.": "panel",
     "slows the fog by ": "panel",
     "It's flooded, so it only earns ": "panel",
-    " shells a wave for now.": "panel",
     "It earns you ": "panel",
     " shells after every wave": "panel",
     " and slows fog at high tide.": "panel",
@@ -1372,8 +1441,6 @@ export const REGISTER = {
     " and stings it for ": "panel",
     " damage a second.": "panel",
     "It holds a bunch of fog still for ": "panel",
-    ", then rests for ": "panel",
-    " it crushes one fog from the sea lane for ": "panel",
     " now, so it's fully upgraded.": "flavour: button label, heading or unit word, states no rule",
     "It's fully upgraded.": "flavour: button label, heading or unit word, states no rule",
     "Next, choose ": "branchCost",
@@ -1391,8 +1458,6 @@ export const REGISTER = {
     "holds longer": "panelNext",
     "reaches farther": "panelNext",
     "has a bigger blast": "panelNext",
-    "rests for only ": "panelNext",
-    "rests less": "panelNext",
     "works every ": "panelNext",
     "works more often": "panelNext",
     "pushes fog ": "panelNext",
@@ -1403,7 +1468,7 @@ export const REGISTER = {
     "catch them with a Burst.": "advice",
     "Harpoons barely hurt them, so ": "puffFluff",
     "They're tough, so ": "advice",
-    "Their armor shrugs off small hits, so try ": "crawlerArmor",
+    "Their armor shrugs off small hits, so try ": "crawlerAdvice",
     "a Bell Buoy": "snuffer",
     "a Lamp Post": "snuffer",
     "They hide in the dark, so light them up with ": "snuffer",
@@ -1415,11 +1480,9 @@ export const REGISTER = {
     "Kelp Snares": "whale",
     "Hit it with every Burst you have": "whale",
     ", and slow it with ": "whale",
-    "Clear its fog banks with a Burst, and be ready to move a tower when the tide turns.": "oldFog",
     "This is the Old Fog. ": "flavour: button label, heading or unit word, states no rule",
     "This is the ": "flavour: button label, heading or unit word, states no rule",
     "These are ": "flavour: button label, heading or unit word, states no rule",
-    "It's waterlogged, so it fires 40% slower until the tide goes out.": "waterlog",
     " It fires ": "lamp",
     " faster near a lamp.": "lamp",
     "The beam does ": "lensDead",
@@ -1473,7 +1536,6 @@ export const REGISTER = {
     "It pushes fog back, so your towers get more time.": "foghorn",
     "It earns shells each wave, but less while flooded.": "tidemill",
     "Build it on the path to hold a group of fog in place.": "kelp",
-    "It crushes fog in the sea lane at high tide.": "crabTide",
     "A level-up costs ": "levelUp",
     " shells. You'll have enough soon.": "levelUp",
     "tide hold": "flavour: code string (CSS class or media query), never shown",
@@ -1482,17 +1544,12 @@ export const REGISTER = {
     "Your Storm Bell is ready. Tap it to stun the fog and relight dark towers.": "stormBell snuffer",
     "The tide is coming in!": "flavour: button label, heading or unit word, states no rule",
     "High tide! ": "waterlog",
-    "Your tower on the sand is": "waterlog",
-    " towers on the sand are": "waterlog bannerGrammar",
-    " waterlogged and fire slower until the water goes out.": "waterlog",
     "High tide! The fog is coming in by sea.": "tideWords",
     "Low tide! The fog is back on the beach.": "tideWords",
-    "The tide washed in shells! The fog comes a new way now, so build by the lights.": "night1Gift",
     "Tap a tower, then Move, to shift it for free. You get ": "moveTwo haulFree",
     " each time the tide turns.": "moveTwo haulFree",
     "Towers on wet sand fire slower until the water goes out. Grass stays dry.": "waterlog",
     "The tide comes in after the next wave. The dotted line shows the new route the fog will take.": "tideWarn",
-    "The tide goes out after the next wave. The dotted line shows the new route the fog will walk across the beach.": "tideWarn",
     "A fog bank rolls in": "flavour: button label, heading or unit word, states no rule",
     "Here comes the Old Fog!": "flavour: button label, heading or unit word, states no rule",
     "Here comes a Fog Whale!": "flavour: button label, heading or unit word, states no rule",
@@ -1555,7 +1612,6 @@ export const REGISTER = {
     "Pearls earned": "flavour: button label, heading or unit word, states no rule",
     "Win the night.": "flavour: button label, heading or unit word, states no rule",
     "Lose no more than 5 lives (you lost ": "starsNight",
-    "One star for winning, two if you lose no more than 5 lives, three if you lose none and never rewind": "starsStorm",
     " cost you the most, ": "flavour: button label, heading or unit word, states no rule",
     "See the coast": "flavour: button label, heading or unit word, states no rule",
     "Every boat is home": "flavour: button label, heading or unit word, states no rule",
@@ -1582,16 +1638,11 @@ export const REGISTER = {
     "Fewer lives": "flavour: button label, heading or unit word, states no rule",
     "You start with ": "stormRules",
     " lives instead of ": "stormRules",
-    "That's the fog's road. Tap one of the glowing lights to build.": "reasons",
-    "That spot is taken by a lamp post. Tap one of the glowing lights.": "reasons",
-    "The sea covers that spot right now. Tap one of the glowing lights.": "reasons",
-    "Towers can't stand there. Tap one of the glowing lights.": "reasons",
-    "You can't build there. Tap one of the glowing lights.": "reasons",
-    "Pick six towers": "loadout12",
-    " is new, so it's coming along. ": "loadout12",
-    "You can pick again ": "loadout12",
-    "before every run.": "loadout12",
-    "before every night.": "loadout12",
+    "Pick six towers": "pickSix",
+    " is new, so it's coming along. ": "pickSix",
+    "You can pick again ": "pickSix",
+    "before every run.": "pickSix",
+    "before every night.": "pickSix",
     "The tide turns ": "tideLines",
     "The tide doesn't turn tonight.": "tideLines",
     "Good against ": "counters",
@@ -1611,7 +1662,45 @@ export const REGISTER = {
     "Tap the fog to hit it with a burst of light.": "twoBursts",
     "Your Burst is still recharging": "flavour: button label, heading or unit word, states no rule",
     "Now tap the fog you want to hit.": "flavour: button label, heading or unit word, states no rule",
-    "Tap a free spot to move this tower. Moving is free.": "haulFree"
+    "Tap a free spot to move this tower. Moving is free.": "haulFree",
+    " faster, and they hit fog in its light ": "panel searchPanel",
+    " shells a wave for now": "panel",
+    ", but it still slows fog.": "sluiceWet",
+    ", and can grab again after ": "kelpAgain",
+    " it crushes one fog in the water for ": "panel",
+    " It's waterlogged, but with Sea legs it fires twice as fast.": "seaLegs",
+    " It's waterlogged, so for now it takes longer to grab again.": "kelpWet",
+    " It's waterlogged, so for now it fires ": "waterlog",
+    " slower than that.": "waterlog",
+    "can grab again after ": "kelpAgain",
+    "grabs more often": "kelpAgain",
+    "Burst its fog banks, and keep towers on grass, since the tide turns at half health.": "oldFogTurn whale",
+    "It crushes fog in the water, mostly at high tide.": "crabMostly",
+    "Low tide! The fog is back on its low-tide path.": "tideWords",
+    "Your tower on the sand is waterlogged and fires slower": "waterlog bannerGrammar",
+    " towers on the sand are waterlogged and fire slower": "waterlog bannerGrammar",
+    " until the water goes out.": "waterlog",
+    "Your Tide Mill is flooded and earns less": "waterlog",
+    "Your Tide Mills are flooded and earn less": "waterlog",
+    "tide bywave": "flavour: a style name, not shown",
+    "The tide washed in shells! The fog comes a new way now": "night1Gift",
+    ", so build by the lights.": "night1Gift towerCost",
+    "The tide goes out after the next wave. The dotted line shows the new route the fog will take.": "tideWarn",
+    "A Snuffer put out a tower! Use a Burst to relight it": "snuffer",
+    "A Snuffer put out a tower! Ring the bell to relight it": "snuffer",
+    "A Snuffer put out a tower! It'll light up again in a few seconds": "douseEnds",
+    "One star for winning, one for keeping 15 lives or more, and one if you never rewind": "starsStorm",
+    " A tower costs ": "towerCost",
+    "That's the fog's road.": "reasons",
+    " Tap one of the glowing lights to build.": "towerCost",
+    "That spot is taken by a lamp post.": "reasons",
+    "The sea covers that spot right now.": "reasons",
+    "Towers can't stand there.": "reasons",
+    "You can't build there.": "reasons",
+    " Tap one of the glowing lights.": "towerCost",
+    "This tower is already fully upgraded.": "upgradeSays",
+    " to upgrade it.": "upgradeSays",
+    "Your Storm Bell is ready again in ": "bellWait"
   },
   "screens": {
     "New tower": "flavour: button label, heading or unit word, states no rule",
@@ -1620,7 +1709,6 @@ export const REGISTER = {
     "New ability": "flavour: button label, heading or unit word, states no rule",
     "The Village": "flavour: button label, heading or unit word, states no rule",
     "The mail boat brought the villagers' savings, ": "village30",
-    " pearls. That's enough to rebuild your first house.": "village30",
     "Your village": "flavour: button label, heading or unit word, states no rule",
     "Pearls have washed ashore. Spend them in the village on upgrades you keep.": "unchecked: advice or invitation, not a rule the sim can decide",
     "Moonlight Lamp": "flavour: button label, heading or unit word, states no rule",
@@ -1690,22 +1778,21 @@ export const REGISTER = {
     "This will replace your progress on this device.": "unchecked: needs a browser (share, install and save screens)",
     "Got it. Loading your save...": "unchecked: needs a browser (share, install and save screens)",
     " to unlock it.": "flavour: button label, heading or unit word, states no rule",
-    "You've seen it far out at sea. You'll meet it on Night 12.": "oldFog",
-    "You'll meet it on Night 12.": "oldFog",
+    "You've seen it far out at sea. You'll meet it on Night 12.": "oldFogTurn",
+    "You'll meet it on Night 12.": "oldFogTurn",
     "You haven't met this one yet.": "flavour: button label, heading or unit word, states no rule",
     "tip hint": "flavour: code string (CSS class or media query), never shown",
     " pages filled in": "flavour: button label, heading or unit word, states no rule",
     "Previous page": "flavour: button label, heading or unit word, states no rule",
     "Next page": "flavour: button label, heading or unit word, states no rule",
     "full desk": "flavour: code string (CSS class or media query), never shown",
-    "lg-sheet log-leaf ": "flavour: code string (CSS class or media query), never shown"
+    "lg-sheet log-leaf ": "flavour: code string (CSS class or media query), never shown",
+    "With yours, that's enough to rebuild your first house.": "village30",
+    "That's a start on your first house.": "village30"
   },
   "village": {
     "Rebuild it and pick one: your Bell Buoys cost 20% less, or your Storm Bell recharges 8 seconds faster.": "chapelCost chapelBell",
-    "Rebuild it and pick one: you start each night with 30 extra shells, or you can move two towers each tide.": "netShells moveTwo",
     "Rebuild it and pick one: your Burst recharges 1 second faster, or your Lamp Posts give a 10% bigger boost.": "lampA lampB",
-    "Rebuild it and pick one: you start each night with 5 extra lives, or rewinding a wave gives you 100 shells instead of 50.": "seawallLives seawallRewind",
-    "Rebuild it and pick one: your towers on docks and rocks reach 15% farther, or you sell towers for 80% of their cost.": "shipReach shipSell",
     "All five buildings are rebuilt": "flavour: button label, heading or unit word, states no rule",
     " of 5 buildings ": "flavour: button label, heading or unit word, states no rule",
     "(prefers-reduced-motion: reduce)": "flavour: code string (CSS class or media query), never shown",
@@ -1729,8 +1816,12 @@ export const REGISTER = {
     " is yours.": "flavour: button label, heading or unit word, states no rule",
     "Your pearls are back. Pick again whenever you like.": "flavour: button label, heading or unit word, states no rule",
     "Lantern Village": "flavour: button label, heading or unit word, states no rule",
-    "Changes start on your next night.": "applyLive",
-    "full village": "flavour: code string (CSS class or media query), never shown"
+    "full village": "flavour: code string (CSS class or media query), never shown",
+    "Rebuild it and pick one: you start with 30 extra shells on most nights, or you can move two towers each tide.": "netMost moveTwo",
+    "Rebuild it and pick one: you start each night with 5 extra lives, or rewinding outside Storm Tide gives you 100 shells, not 50.": "seawallLives rewindOutside",
+    "Rebuild it and pick one: your towers on docks and rocks shoot 15% farther, or you sell towers for 80% of their cost.": "dockShot shipSell",
+    "Changes start on your next run.": "runLater",
+    "Changes start next night, except Move two towers.": "applyLive"
   },
   "gate": {
     " is part of the full game": "gateCounts",

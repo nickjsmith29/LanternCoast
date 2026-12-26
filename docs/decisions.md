@@ -521,3 +521,11 @@ The owner does not want to keep putting out new things after release, so the two
 
 ## 2026-12-26 Village prices
 Net Loft 60, Lamplighters 90, Sea Wall 130, Chapel 170, Shipwright 230 (680 in all). Winning free Nights 1-4 pays 74 pearls, so a player affords one building and saves toward the second. Replaying a won night or Storm Tide pays half the pearls. Typical first-win schedule: Nights 3, 10, 14, 18, 22 (later still if pearls also go to the Keeper tree).
+
+## 2026-12-26 Screens say what the game does (words and HUD)
+- A tower panel always shows the tower's real description; "waterlogged" is added after it. Crab Pot damage is quoted as dealt to ordinary fog (held fog takes 25% more).
+- A tip that asks for something no longer possible leaves. A tip waits (hidden) while the tower panel is open.
+- A repeated reply ("Now tap the fog", "still recharging") is said twice a night, then the Burst button shakes.
+- Auto-Burst and Move two towers count at once; a move already used stays used when the perk is switched.
+- Waves without an end show a 12-dot window around the wave at hand.
+- Storm Tide stars are explained by its own rule: winning, 15 lives or more, never rewound.
