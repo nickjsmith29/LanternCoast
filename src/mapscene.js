@@ -415,7 +415,7 @@
     if (ctx.go) { // the night's name and the veil live outside the map, so they stay while the battle opens underneath
       sc.pick = UI.picksTonight(ctx.next); // a card follows, not the board
       var N = root.LC.NIGHTS[ctx.next], hand = sc.hand = div('mx-hand');
-      hand.innerHTML = '<div class="mx-veil"></div><div class="mx-name"><small>Night ' + ctx.next + '</small><b>' + N.name + '</b>' + (Story.before(ctx.next) ? '<span>' + Story.before(ctx.next) + '</span>' : '') + '</div>';
+      hand.innerHTML = '<div class="mx-veil"></div><div class="mx-name"><small>Night ' + ctx.next + '</small><b>' + N.name + '</b>' + (Story.before(ctx.next) ? '<span>' + Story.before(ctx.next) + '</span>' : '') + (N.counter ? '<em class="mx-tip">' + N.counter + '</em>' : '') + '</div>';
       // it stands where the Play card would: the one part of the screen the coast already keeps clear of lanterns
       var spot = el.querySelector('#ns-card').getBoundingClientRect();
       hand.style.setProperty('--x', Math.round((spot.left + spot.right) / 2) + 'px'); hand.style.setProperty('--b', g.b + 'px'); hand.style.setProperty('--k', k);

@@ -305,38 +305,41 @@
   // Each night: short level with a fixed tower set. Winning unlocks `reward`, usable from the next night.
   // tides: one char per wave, L low / H high (null = the classic 15-wave schedule). waves: explicit groups per wave (null = classic table).
   var NIGHTS = [null,
-    { n: 1, name: 'First Light', sub: 'Wisps drift in from the sea', towers: ['harpoon'], lens: false, tides: 'LLLHH', tideGift: 60, shells: 130, hpGrow: 0.10, bonus: 1.0, cmul: 1.5,
+    { n: 1, name: 'First Light', sub: 'Wisps drift in from the sea', towers: ['harpoon'], lens: false, tides: 'LLLHH', tideGift: 60, shells: 150, hpGrow: 0.10, bonus: 1.0, cmul: 1.5,
       newTower: 'harpoon', newEnemy: 'wisp',
       reward: { kind: 'tower', id: 'net' },
       waves: [null,
-        [['wisp', 4, 0.3], ['wisp', 2, 1.3]],
-        [['wisp', 8, 1.2]],
+        [['wisp', 3, 1.4]], // the first wave is small enough that one Harpoon on almost any pad handles it
+        [['wisp', 7, 1.3]],
         [['wisp', 10, 1.1]],
         [['wisp', 12, 1.0]],
         [['wisp', 15, 0.9]]] },
-    { n: 2, name: 'Puffs Drift In', sub: 'Puffs are slow, fluffy and hard to pop', towers: ['harpoon', 'net'], lens: false, tides: 'LLLHLL', shells: 130, hpGrow: 0.12, bonus: 1.0, cmul: 1.2,
+    { n: 2, name: 'Puffs Drift In', sub: 'Puffs are slow, fluffy and hard to pop', towers: ['harpoon', 'net'], lens: false, tides: 'LLLHLL', shells: 150, hpGrow: 0.10, bonus: 1.0, cmul: 1.2,
+      counter: 'Harpoons barely scratch Puffs. Slow a Puff with a Net first, then your Harpoons can hit it.',
       newTower: 'net', newEnemy: 'puff',
       reward: { kind: 'tower', id: 'mortar' },
       waves: [null,
         // fog comes in tight bunches: that is what the new Net is for
-        [['wisp', 9, 1.3], ['puff', 2, 0.9]],
-        [['wisp', 10, 1.1], ['puff', 4, 0.7], ['wisp', 5, 0.8]],
-        [['wisp', 14, 0.7], ['puff', 5, 0.65], ['wisp', 6, 0.7]],
+        [['wisp', 8, 1.3], ['puff', 1, 0.9]],
+        [['wisp', 9, 1.2], ['puff', 3, 0.8], ['wisp', 4, 0.9]],
+        [['wisp', 12, 0.8], ['puff', 4, 0.7], ['wisp', 5, 0.8]],
         [['wisp', 7, 1.2], ['puff', 2, 1.4], ['wisp', 4, 1.0]], // first wave of high water: light, while the new lane is learned
-        [['wisp', 14, 0.65], ['puff', 5, 0.7], ['wisp', 9, 0.65]],
-        [['wisp', 20, 0.45], ['puff', 11, 0.55], ['wisp', 14, 0.4], ['puff', 14, 0.3]]] },
-    { n: 3, name: 'Armored Crawlers', sub: 'Crawlers wear armor that shrugs off hits', towers: ['harpoon', 'net', 'mortar'], lens: false, tides: 'LLLHHH', shells: 130, hpGrow: 0.14, bonus: 1.0, cmul: 1.2,
+        [['wisp', 12, 0.7], ['puff', 4, 0.75], ['wisp', 8, 0.7]],
+        [['wisp', 17, 0.5], ['puff', 9, 0.6], ['wisp', 12, 0.45], ['puff', 11, 0.35]]] },
+    { n: 3, name: 'Armored Crawlers', sub: 'Crawlers wear armor that shrugs off hits', towers: ['harpoon', 'net', 'mortar'], lens: false, tides: 'LLLHHH', shells: 150, hpGrow: 0.11, bonus: 1.0, cmul: 1.2,
+      counter: 'Crawler armor shrugs off most hits. Mortar blasts crack it open.',
       newTower: 'mortar', newEnemy: 'crawler',
       reward: { kind: 'village', n: 30 },
       waves: [null,
         // Crawlers march in tight packs: that is what the new Mortar is for
-        [['wisp', 6, 1.2], ['crawler', 5, 0.3]],
-        [['wisp', 6, 1.1], ['crawler', 8, 0.3], ['puff', 3, 1.2], ['wisp', 3, 0.8]],
-        [['wisp', 7, 0.8], ['crawler', 12, 0.3], ['puff', 4, 1.1], ['wisp', 3, 0.7]],
-        [['crawler', 12, 0.3], ['puff', 4, 1.0], ['wisp', 6, 0.7], ['crawler', 5, 0.3]],
-        [['wisp', 7, 0.7], ['crawler', 16, 0.3], ['puff', 5, 1.0], ['wisp', 6, 0.6]],
-        [['crawler', 13, 0.3], ['puff', 5, 1.0], ['wisp', 7, 0.55], ['crawler', 8, 0.3], ['puff', 10, 0.3]]] },
+        [['wisp', 6, 1.2], ['crawler', 4, 0.4]],
+        [['wisp', 6, 1.1], ['crawler', 6, 0.4], ['puff', 2, 1.2], ['wisp', 3, 0.8]],
+        [['wisp', 7, 0.9], ['crawler', 9, 0.4], ['puff', 3, 1.1], ['wisp', 3, 0.8]],
+        [['crawler', 9, 0.4], ['puff', 3, 1.0], ['wisp', 6, 0.8], ['crawler', 4, 0.4]],
+        [['wisp', 7, 0.8], ['crawler', 12, 0.35], ['puff', 4, 1.0], ['wisp', 6, 0.7]],
+        [['crawler', 11, 0.35], ['puff', 4, 1.0], ['wisp', 7, 0.6], ['crawler', 7, 0.35], ['puff', 8, 0.35]]] },
     { n: 4, name: 'High Water', sub: 'Keep your towers out of the wet as the tide comes and goes', towers: ['harpoon', 'net', 'mortar'], lens: true, tides: 'LLLHHHH', shells: 130, hpGrow: 0.14, bonus: 1.0, cmul: 1.3,
+      counter: 'At high tide, towers on wet sand fire slower. Towers on grass stay dry.',
       newTower: null, newEnemy: null,
       reward: { kind: 'lens' },
       waves: [null,
@@ -1451,7 +1454,7 @@
       if ((G.night >= 3 || G.endless) && !G.noOffers && offerTurn(G)) { var cards = makeOffer(G); if (cards.length) { G.offer = { cards: cards }; ev(G, { k: 'offer' }); } }
     }
     if (G.un) { if (G.un.keep) LC.UN.extend(G, w + 3); LC.UN.prepped(G, w); }
-    var manual = (w + 1) === 1 || (G.tutorial && w + 1 <= 3);
+    var manual = (w + 1) === 1 || (G.tutorial && w + 1 <= 3) || (G.night >= 1 && G.night <= 3); // Nights 1 to 3 wait for the player: the next wave starts when they tap
     G.countdownOn = !manual; G.countdown = COUNTDOWN;
     if (manual) G.turnHold = false;
   }

@@ -425,6 +425,8 @@
       me.fx = root.requestAnimationFrame(frame);
     }
     me.fx = root.requestAnimationFrame(frame);
+    // if the page stops drawing for a while (a busy or hidden embed), the rebuild still ends and the count still updates
+    setTimeout(function () { if (cur === me && me.anim === a && !a.held) finish(); }, BUILD_MS + 1200);
   }
 
   // ---------- what taps do ----------
