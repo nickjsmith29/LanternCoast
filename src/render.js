@@ -1427,7 +1427,7 @@
         var ph = 0.5 + 0.5 * Math.sin(now * (2.0 + ((c * 7 + r * 13) % 5) * 0.3) + c * 1.9 + r * 2.7), gk = LC.terrain(c, r) === 'S' ? 1 : 1.35, gs = Math.max(T * (0.36 + 0.08 * hj), 12) * (gk > 1 ? 1.12 : 1), rr0 = ((now * 0.45 + (c * 3 + r * 5) % 7 * 0.14) % 1);
         ctx.globalCompositeOperation = 'lighter';
         var gr = ctx.createRadialGradient(cx, cy, 0, cx, cy, gs);
-        gr.addColorStop(0, 'rgba(255,222,140,' + Math.min(0.95, (0.5 + 0.25 * ph) * gk) * pk + ')'); gr.addColorStop(0.45, 'rgba(255,196,96,' + Math.min(0.6, (0.22 + 0.12 * ph) * gk) * pk.toFixed(3) + ')'); gr.addColorStop(1, 'rgba(255,180,80,0)');
+        gr.addColorStop(0, 'rgba(255,222,140,' + Math.min(0.95, (0.5 + 0.25 * ph) * gk) * pk + ')'); gr.addColorStop(0.45, 'rgba(255,196,96,' + (Math.min(0.6, (0.22 + 0.12 * ph) * gk) * pk).toFixed(3) + ')'); gr.addColorStop(1, 'rgba(255,180,80,0)');
         ctx.fillStyle = gr; ctx.fillRect(cx - gs, cy - gs, gs * 2, gs * 2);
         ctx.globalCompositeOperation = 'source-over';
         ctx.strokeStyle = 'rgba(255,216,120,' + (0.8 * pk * (1 - rr0)).toFixed(3) + ')'; ctx.lineWidth = 1.6 * z; ctx.beginPath(); ctx.arc(cx, cy, T * (0.12 + 0.3 * rr0), 0, 6.283); ctx.stroke();
