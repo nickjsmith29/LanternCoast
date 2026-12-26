@@ -215,7 +215,7 @@
   // the glow and mist are extras: on a phone that cannot hold about 30 frames a second with them, they switch themselves off
   var gDt = [], gLast = 0, gDone = /[?&]fx=[01]/.test(root.location.search || ''), gStage = 0;
   function fxWanted() { var q = /[?&]fx=([01])/.exec(root.location.search || ''); if (q) return q[1] === '1'; try { return root.localStorage.getItem('lc-fx') === '1'; } catch (e) { return false; } }
-  R.fxOn = function () { return backend === 'gl' && fxWanted(); };
+  R.fxOn = function () { return fxWanted(); };
   R.setFx = function (on) { try { root.localStorage.setItem('lc-fx', on ? '1' : '0'); } catch (e) { /* optional */ } gDt.length = 0; gStage = 0; if (backend === 'gl') LCGL.useFx(on); };
   // a phone that cannot hold about 30 frames a second: first the glow and mist go, then the whole Smooth drawing
   function fxGuard(now, ui) {
