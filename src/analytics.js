@@ -7,7 +7,7 @@
 (function (root) {
   'use strict';
   var EVENTS = ['uncharted_start', 'uncharted_end', 'app_open', 'first_tower', 'wave_start', 'wave_end', 'night_start', 'night_end', 'quit_mid_night',
-    'unlock_seen', 'flotsam', 'paywall_seen', 'purchase', 'uncharted_start', 'uncharted_end', 'share'];
+    'unlock_seen', 'flotsam', 'paywall_seen', 'buy_click', 'unlock_fail', 'purchase', 'uncharted_start', 'uncharted_end', 'share'];
   var cfg = root.LC_CONFIG || {};
   var URL = cfg.analyticsUrl || '';
   var MAX_QUEUE = 300, BATCH = 20, FLUSH_MS = 10000;
@@ -34,7 +34,7 @@
 
   function payload(evs) {
     var d = root.LCS && root.LCS.data;
-    return JSON.stringify({ id: d ? d.installId : '', s: sess, v: cfg.version || '', ev: evs });
+    return JSON.stringify({ id: d ? d.installId : '', s: sess, v: cfg.version || '', ed: (cfg.edition || 'full') + '/' + (cfg.target || 'web'), ev: evs });
   }
   function flush(useBeacon) {
     clearTimeout(timer); timer = 0;

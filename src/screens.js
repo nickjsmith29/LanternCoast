@@ -984,10 +984,10 @@
       '<span class="nsb">' + (n === next && !won ? Story.before(n) : sentence(N.sub)) + '</span>' +
       '<span class="chl">' + STAR1 + (won >= 3 ? 'You\'ve earned all three stars here.' : sentence(LC.challengeText(n))) + '</span>' +
       '<span class="ft"><span class="td">' + tideLine(N) + '</span>' +
-      '<span class="rw' + (won ? ' got' : '') + '">' + (won ? artHtml(rw) + '<em>You won ' + rw.short.replace(/^\+/, '') + ' here.</em>' : silhouette(rw) + '<em>' + tease(n) + '</em>') + '</span></span></div>';
+      '<span class="rw' + (won ? ' got' : '') + '">' + (won ? artHtml(rw) + '<em>You won ' + rw.short.replace(/^\+/, '') + ' here.</em>' : silhouette(rw) + '<em>' + (root.LCE && LCE.gated(n) ? 'This night is part of the full game. Tap Unlock to see how to get it.' : tease(n)) + '</em>') + '</span></span></div>';
     if (!open) return h + '<div class="cd-go lock">' + LOCK + '<span>Win Night ' + (n - 1) + ' first</span></div>';
     var storm = Camp.storm() && (won >= 3 || (n === 12 && won > 0)) && !(held && held.storm);
-    return h + '<div class="cd-go' + (held ? ' held' : '') + '"><button id="ns-play">' + (held ? 'Resume' : 'Play') + '</button>' + (held ? '<button class="stm" id="ns-over">Start over</button>' : '') +
+    return h + '<div class="cd-go' + (held ? ' held' : '') + '"><button id="ns-play">' + (held ? 'Resume' : root.LCE && LCE.gated(n) ? 'Unlock' : 'Play') + '</button>' + (held ? '<button class="stm" id="ns-over">Start over</button>' : '') +
       (storm ? '<button class="stm' + (stormMedal(n) ? ' on' : '') + '" data-n="' + n + '" aria-label="Play this night on Storm Tide for a medal">' + ic('ui-storm') + 'Storm</button>' : '') + '</div>';
   }
 
@@ -1187,7 +1187,7 @@
     // the gold button goes on to the map, which shows the win and has the next night ready to play
     var more = n < Camp.last(), nextUp = Camp.next(), primary = more ? (Camp.won(nextUp) ? 'All nights' : 'On to Night ' + nextUp) : 'All nights', second = '';
     var act = function () { UI.showNights(); };
-    var goNext = more && !Camp.won(nextUp) && !G.storm && !G.endless && nextUp === n + 1 && [12, 20, 28].indexOf(n) < 0; // boss nights go to the map, where the fog clears
+    var goNext = more && !Camp.won(nextUp) && !G.storm && !G.endless && nextUp === n + 1 && [12, 20, 28].indexOf(n) < 0 && !(root.LCE && LCE.gated(nextUp)); // boss nights go to the map, where the fog clears
     if (goNext) { primary = 'Play Night ' + nextUp; act = function () { UI.sailTo(nextUp); }; }
     if (rw.kind === 'village') second = '<button class="btn alt" id="rv-village">Visit the Village</button>';
     else if (rw.kind === 'storm') { if (more) second = '<button class="btn alt" id="rv-storm">Try Storm Tide</button>'; else { primary = 'Try Storm Tide'; act = function () { UI.startRun('storm', 12); }; } }
