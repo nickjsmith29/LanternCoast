@@ -213,14 +213,18 @@
   R.fpsOn = function () { return fpsOn; };
   R.showFps = function (on) { fpsOn = !!on; try { root.localStorage.setItem('lc-fps', on ? '1' : '0'); } catch (e) { /* optional */ } if (fpsEl) fpsEl.style.display = on ? '' : 'none'; };
   // the glow and mist are extras: on a phone that cannot hold about 30 frames a second with them, they switch themselves off
-  var gDt = [], gLast = 0, gOff = /[?&]fx=1/.test(root.location.search || '');
-  try { if (root.localStorage.getItem('lc-fx') === '0' && !gOff) { gOff = true; R.fxAuto = 'off'; } } catch (e) { /* optional */ }
+  var gDt = [], gLast = 0, gDone = /[?&]fx=[01]/.test(root.location.search || ''), gStage = 0;
+  function fxWanted() { var q = /[?&]fx=([01])/.exec(root.location.search || ''); if (q) return q[1] === '1'; try { return root.localStorage.getItem('lc-fx') === '1'; } catch (e) { return false; } }
+  R.fxOn = function () { return fxWanted(); };
+  R.setFx = function (on) { try { root.localStorage.setItem('lc-fx', on ? '1' : '0'); } catch (e) { /* optional */ } gDt.length = 0; gStage = 0; if (backend === 'gl') LCGL.useFx(on); };
+  // a phone that cannot hold about 30 frames a second: first the glow and mist go, then the whole Smooth drawing
   function fxGuard(now, ui) {
     var dt = now - gLast; gLast = now;
-    if (gOff || ui.paused || ui.overlayOpen || dt <= 0 || dt > 0.25) return;
-    gDt.push(dt); if (gDt.length < 150) return;
-    gDt.sort(function (a, b) { return a - b; }); var med = gDt[75]; gDt.length = 0;
-    if (med > 0.036) { gOff = true; LCGL.useFx(false); R.fxAuto = 'off'; try { root.localStorage.setItem('lc-fx', '0'); } catch (e) { /* optional */ } }
+    if (gDone || ui.paused || ui.overlayOpen || dt <= 0 || dt > 0.25) return;
+    gDt.push(dt); if (gDt.length < 120) return;
+    gDt.sort(function (a, b) { return a - b; }); var med = gDt[60]; gDt.length = 0;
+    if (med <= 0.036) return;
+    if (fxWanted()) { R.setFx(false); R.slow = 'fx'; } else { R.setBackend('2d', true); R.slow = 'gl'; gDone = true; }
   }
   function fpsTick(now) {
     if (!fpsOn) return;
@@ -236,7 +240,7 @@
       try {
         if (sceneGL && !LCGL.alive()) { sceneGL.remove(); sceneGL = null; }
         if (!sceneGL) { sceneGL = document.createElement('canvas'); sceneGL.id = 'scene-gl'; sceneGL.setAttribute('aria-hidden', 'true'); document.body.insertBefore(sceneGL, document.body.firstChild); LCGL.create(sceneGL); LCGL.onLost = function () { R.setBackend('2d'); try { root.localStorage.setItem('lc-drawing', '2d'); } catch (e) { /* optional */ } }; }
-        LCGL.useFx(R.fxAuto !== 'off' && !/[?&]fx=0/.test(root.location.search || ''));
+        LCGL.useFx(fxWanted());
         scene = sceneGL; ctx = LCGL.ctx; nctx = LCGL.nctx; night = LCGL.night; backend = 'gl';
       } catch (e) { root.console.error(e); name = '2d'; }
     }
