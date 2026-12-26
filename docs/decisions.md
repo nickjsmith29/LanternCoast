@@ -521,3 +521,6 @@ The owner does not want to keep putting out new things after release, so the two
 
 ## 2026-12-26 Village prices
 Net Loft 60, Lamplighters 90, Sea Wall 130, Chapel 170, Shipwright 230 (680 in all). Winning free Nights 1-4 pays 74 pearls, so a player affords one building and saves toward the second. Replaying a won night or Storm Tide pays half the pearls. Typical first-win schedule: Nights 3, 10, 14, 18, 22 (later still if pearls also go to the Keeper tree).
+
+## 2026-12-26 Board rules and words made true
+Rules changed only where a promise was broken: Bell metal takes 15 s off the current bell recharge (floor 10 s); Slack water is offered only if the tide still turns afterwards (never in Endless); a moved Tide Mill doesn't count against its own cap (`LC.canMove`); the Old Fog's tide turn respects Move two towers; calling a wave early pays the Uncharted finds at once and offers the owed find at the next pause; Lit fuses covers the Burst's own pops; Good catch gives its full refund and counts the Twin beam; Uncharted cards that can do nothing aren't offered (the Old Fog's mid-fight turn is not counted as a turn left). Mixed crew + Bulk order is no longer called a pair. Screens should read `LC.burstRadius`, `LC.burstRecharge`, `LC.lampReach` and `LC.waveList` instead of copying rules.
