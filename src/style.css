@@ -988,6 +988,7 @@ body.boss #pv *,body.tpo #pv *{pointer-events:none}
 @media (max-width:700px){
   #bubble,#bubble.low{box-sizing:border-box;width:330px;max-width:calc(100% - 16px);margin-top:calc(6px - var(--oy))}
   #bubble p{-webkit-line-clamp:2}
+  body:has(#tops .pill.warn) #bubble{visibility:hidden} /* a tap that can't work explains itself first; the tip comes back after */
   body.bigon #bubble{margin-top:0}
 }
 @media (max-width:760px){#ns-card .cd-go.held #ns-play{font-size:14.5px;padding:0 4px}}

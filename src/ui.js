@@ -1583,7 +1583,7 @@ html += '<div class="brs" id="lo">';
     var G0 = App.G;
     if (G0 && G0.tutorial && G0.night === 1 && G0.wave === 1 && G0.phase === 'wave' && G0.waveT > 2 && !LCS.data.seen.beam1 && !App.ui.overlayOpen) {
       LCS.data.seen.beam1 = true; LCS.save();
-      UI.showBubble('Tap bunched-up fog to hit it with a burst of light.', 'beam');
+      UI.showBubble('Tap the fog to hit it with a burst of light.', 'beam');
     }
     if (msgQ.length) pump();
   };

@@ -22,6 +22,20 @@ Nick's rule (2026-12-26): each time we iterate on feedback we judge valid, write
 - Tips went stale after the second build ("enough for 2 more" at 0 shells). Lesson: any text that quotes a number must be rechecked after the state changes.
 - Lights landed on boulders and planks. Lesson: look at every lit spot in the screenshot, not just the overall impression.
 
+## Round 3: the daily critic's own misses (2026-12-26)
+
+The daily run looked at the live game on December 22-25 and passed over most of what the itch.io tester reported. Why, and what the run does differently:
+
+| What was missed | Why the daily run missed it | What changes now |
+|---|---|---|
+| Faint build lights, no first-tower guidance | I drove the game with scripts that know the build spots, and judged pictures already knowing the board. | The run starts with `first-time.mjs`, and the reviewer is told to find the first build spot from the picture alone before reading any code. |
+| Waves that start by themselves, dead taps | The filmed flows only follow the happy path at full speed. | Every flow gets an idle pass and a wrong-tap pass, as in the standing steps. |
+| Cards that were tall and narrow in computer windows | 1280x800 and 1920x1080 were opened to check that nothing broke, not judged for looks. | Every size that is opened is judged for looks. The set is 640x360, 667x375, 852x393 with the notch, 960x540, 1280x800 and 1920x1080. |
+| New screens from other threads (Uncharted Coast shipped with stacked cards, which Nick had already said he dislikes) | A thread's own reviewer checked its rules and text, but not each screen against Nick's earlier words. | The daily run reviews everything merged since its last run first, and holds it against the list of Nick's dislikes in the project instructions. |
+| A finds card cut off with six or more finds | The builder photographed it with few finds. | A card that holds a list is photographed empty, typical and full, with the longest text. |
+
+- "Tap bunched-up fog" stayed on Night 1 after the first wave was thinned out, so no fog was bunched up. Lesson: when a wave changes, reread every tip shown during it.
+
 ## Standing review steps (all reviews, including the daily critic)
 1. Play as a first-time player on a clean save, with real taps, at 640x360 first, then 960x540 and 852x393 (`node tools/critic/first-time.mjs URL OUT`).
 2. Sit idle at least 12 s at every prep screen. Nothing may happen that the player was not shown.
@@ -30,3 +44,6 @@ Nick's rule (2026-12-26): each time we iterate on feedback we judge valid, write
 5. Run `node tools/critic/text-check.mjs`.
 6. Judge visual changes on Nights 1-4, not only Night 1.
 7. Perf checks with a 6x CPU throttle as well as full speed.
+8. Judge looks at every size: 640x360, 667x375, 852x393 with `--notch 59`, 960x540, 1280x800, 1920x1080.
+9. Start with whatever merged since the last run (`git log`), including other threads' work.
+10. Any button that drops a run or a save asks twice, whichever screen it is on.
