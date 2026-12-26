@@ -15,6 +15,7 @@ await ctx.addInitScript((save) => { if (!localStorage.getItem('lantern-coast-v1'
 const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
 await p.goto('http://localhost:' + srv.address().port + '/' + (arg('q', ''))); await p.waitForFunction(() => window.App && window.App.G); await sleep(1500);
 if (arg('css', '')) await p.addStyleTag({ content: arg('css', '') });
+if (arg('inst','0')==='2') await p.evaluate(fs0);
 await p.evaluate((n) => { LCUI.startRun('night', n); const g = document.getElementById('lo-go'); if (g) g.click(); }, NIGHT); await sleep(+arg('settle', 800));
 // strong enough defence, then fast-forward to the end of the last wave of the night (or an ordinary wave) when 3 fog are left
 await p.evaluate((FINAL) => {
@@ -42,5 +43,5 @@ const grp = {}; for (const r of res) { const k = (r.slow ? 'slow ' : '') + (r.ba
 const q = (a, f) => { const s = a.slice().sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(s.length * f))]; };
 console.log('throttle', THR, 'final', FINAL, 'frames', res.length);
 for (const k of Object.keys(grp)) console.log(k.padEnd(40), 'n=' + String(grp[k].length).padStart(4), 'median', q(grp[k], .5), 'p95', q(grp[k], .95), 'max', Math.max(...grp[k]));
-if (OUT) fs.writeFileSync(OUT, JSON.stringify(res)); if (arg('inst','0')==='1') console.log('slow calls', JSON.stringify(await p.evaluate(() => window.__slow)));
+if (OUT) fs.writeFileSync(OUT, JSON.stringify(res)); if (arg('inst','0')!=='0') console.log('slow calls', JSON.stringify(await p.evaluate(() => window.__slow)));
 console.log(errs); await b.close(); srv.close(); process.exit(0);
