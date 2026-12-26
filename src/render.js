@@ -1368,7 +1368,7 @@
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     // while a banner shows, floating numbers that would cross it are held just under it
     var ban = texts.length && R.banner, pill = ban && document.querySelector('#tops .pill'); // a message steps down under the banner: stay below that too
-    var under = ban ? (pill ? pill.getBoundingClientRect().bottom : ban.offsetTop + ban.offsetHeight) - L.oy + L.cy : 0;
+    var under = ban ? (pill ? pill.getBoundingClientRect().bottom : (root.App && root.App.uiZ > 1 ? ban.getBoundingClientRect().bottom : ban.offsetTop + ban.offsetHeight)) - L.oy + L.cy : 0;
     for (i = texts.length - 1; i >= 0; i--) {
       var tx = texts[i]; tx.t += dt;
       if (tx.t > tx.max) { texts.splice(i, 1); continue; }
@@ -1440,14 +1440,15 @@
       var cx = c * T + T / 2, cy = r * T + T / 2, hv = ui.hover, near = hv && hv.c >= 0 && hv.c < COLS && hv.r >= 0 && hv.r < ROWS;
       if ((ui.subtle || !near) && !padNearRoad(c, r)) continue; // only spots that can reach the road get a light: the rest of the coast stays painted, not dotted
       if (ui.subtle || !near) { // the painted coast stays the hero: each build spot is a small lantern light that breathes, with no tile boxes. Bright enough to find at 640 px wide.
-        var hj = ((c * 37 + r * 91) % 17) / 17; cx += (hj - 0.5) * T * 0.45; cy += (((c * 53 + r * 29) % 13) / 13 - 0.5) * T * 0.4; // a little scatter, so the lights don't line up like a grid
+        var hj = ((c * 37 + r * 91) % 17) / 17, z = (root.App && root.App.uiZ) || 1, sg = root.App && root.App.ui.suggest; // computer-size windows: thicker rings
+        if (!(sg && sg.c === c && sg.r === r)) { cx += (hj - 0.5) * T * 0.45; cy += (((c * 53 + r * 29) % 13) / 13 - 0.5) * T * 0.4; } // the suggested pad's light sits under its arrow; a little scatter, so the lights don't line up like a grid
         var ph = 0.5 + 0.5 * Math.sin(now * (2.0 + ((c * 7 + r * 13) % 5) * 0.3) + c * 1.9 + r * 2.7), gk = LC.terrain(c, r) === 'S' ? 1 : 1.35, gs = Math.max(T * (0.4 + 0.16 * hj), 13) * (gk > 1 ? 1.12 : 1), rr0 = ((now * 0.45 + (c * 3 + r * 5) % 7 * 0.14) % 1);
         ctx.globalCompositeOperation = 'lighter';
         var gr = ctx.createRadialGradient(cx, cy, 0, cx, cy, gs);
         gr.addColorStop(0, 'rgba(255,222,140,' + Math.min(0.95, (0.5 + 0.25 * ph) * gk).toFixed(3) + ')'); gr.addColorStop(0.45, 'rgba(255,196,96,' + Math.min(0.6, (0.22 + 0.12 * ph) * gk).toFixed(3) + ')'); gr.addColorStop(1, 'rgba(255,180,80,0)');
         ctx.fillStyle = gr; ctx.fillRect(cx - gs, cy - gs, gs * 2, gs * 2);
         ctx.globalCompositeOperation = 'source-over';
-        ctx.strokeStyle = 'rgba(255,216,120,' + (0.8 * (1 - rr0)).toFixed(3) + ')'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(cx, cy, T * (0.12 + 0.3 * rr0), 0, 6.283); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,216,120,' + (0.8 * (1 - rr0)).toFixed(3) + ')'; ctx.lineWidth = 1.6 * z; ctx.beginPath(); ctx.arc(cx, cy, T * (0.12 + 0.3 * rr0), 0, 6.283); ctx.stroke();
         ctx.fillStyle = 'rgba(40,24,6,0.55)'; ctx.beginPath(); ctx.arc(cx, cy, Math.max(4, T * 0.14), 0, 6.283); ctx.fill();
         ctx.fillStyle = 'rgba(255,248,214,' + (0.85 + 0.15 * ph).toFixed(3) + ')'; ctx.beginPath(); ctx.arc(cx, cy, Math.max(3, T * 0.1), 0, 6.283); ctx.fill();
         continue;
@@ -1557,13 +1558,13 @@
 
   // the pad the first tower should take: a bigger pulse, a ring and a bobbing arrow above it
   function drawSuggest(q, now) {
-    var T = L.T, x = q.c * T + T / 2, y = q.r * T + T / 2, t = reduced() ? 0 : now, ph = 0.5 + 0.5 * Math.sin(t * 3.2), k = (t * 0.8) % 1, bob = reduced() ? 0 : Math.sin(t * 4) * T * 0.07;
+    var z = (root.App && root.App.uiZ) || 1, T = L.T, x = q.c * T + T / 2, y = q.r * T + T / 2, t = reduced() ? 0 : now, ph = 0.5 + 0.5 * Math.sin(t * 3.2), k = (t * 0.8) % 1, bob = reduced() ? 0 : Math.sin(t * 4) * T * 0.07;
     ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.9;
     var r = T * (0.85 + 0.15 * ph); ctx.drawImage(warmS, x - r, y - r, r * 2, r * 2);
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
-    ctx.strokeStyle = 'rgba(255,231,163,' + (0.95 * (1 - k)).toFixed(2) + ')'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, y, T * (0.22 + 0.5 * k), 0, 6.283); ctx.stroke();
-    ctx.strokeStyle = '#FFE7A3'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, T * 0.3, 0, 6.283); ctx.stroke();
-    var ay = y - T * 0.62 + bob; ctx.fillStyle = '#FFE7A3'; ctx.strokeStyle = '#0A1226'; ctx.lineWidth = 2; ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(255,231,163,' + (0.95 * (1 - k)).toFixed(2) + ')'; ctx.lineWidth = 2.5 * z; ctx.beginPath(); ctx.arc(x, y, T * (0.22 + 0.5 * k), 0, 6.283); ctx.stroke();
+    ctx.strokeStyle = '#FFE7A3'; ctx.lineWidth = 2 * z; ctx.beginPath(); ctx.arc(x, y, T * 0.3, 0, 6.283); ctx.stroke();
+    var ay = y - T * 0.62 + bob; ctx.fillStyle = '#FFE7A3'; ctx.strokeStyle = '#0A1226'; ctx.lineWidth = 2 * z; ctx.lineJoin = 'round';
     var as = Math.max(1, 11 / (T * 0.34)); ctx.beginPath(); ctx.moveTo(x, ay + T * 0.2 * as); ctx.lineTo(x - T * 0.17 * as, ay - T * 0.08 * as); ctx.lineTo(x + T * 0.17 * as, ay - T * 0.08 * as); ctx.closePath(); ctx.stroke(); ctx.fill();
   }
 

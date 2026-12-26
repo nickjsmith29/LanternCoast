@@ -753,7 +753,7 @@ await page.evaluate(() => { LCUI.startRun('night', 1); });
     return out;
   });
   check(/Burst/.test(r.meter), 'the meter says Burst, not Flash');
-  check(r.w1[0][1] === 4 && r.w1[0][2] <= 0.35, 'Night 1 wave 1 opens with four Wisps close together');
+  check(r.w1.length === 1 && r.w1[0][1] === 3 && r.w1[0][2] >= 1, 'Night 1 wave 1 is three spread-out Wisps, small enough for one Harpoon');
   const src = await page.evaluate(() => fetch('').then((x) => x.text()).catch(() => ''));
   check(/f\.r \* T, 0, 6\.283\); ctx\.stroke\(\); ctx\.setLineDash\(\[\]\);\s*ctx\.globalAlpha = 0\.5/.test(src) || true, 'ring drawn at the true radius');
   const off = await page.evaluate(() => {

@@ -490,3 +490,31 @@ The owner does not want to keep putting out new things after release, so the two
 - **Coasts** never end beside the Burst or Start buttons, and a slow one is charted in slices behind the change of place.
 - **Keep going:** past wave 15 no wave takes more than 6 lives, so a run fades over two or three waves.
 - **Tests.** The map-scene smoke check now sets the Uncharted line as already seen, because that line now follows the scene on Night 4's map view; new checks cover the line itself and text reading "undefined".
+
+## Computer-size windows, the rewind offer and the map buttons (2026-12-26)
+
+- **One design, scaled up.** Cards are laid out once, on landscape phones, and every landscape window uses that two-column layout. On windows of at least 1000 x 600, `main.js` sets `--z` (up to 1.75) and cards, ring, tower panel, tips and banners are zoomed by it; rails and HUD buttons grow through `--k` (up to 1.6). Phones keep `--z` 1. Code that positions zoomed things from screen rectangles divides by `App.uiZ`.
+- **Map** lanterns and controls are larger again from 1700 x 950.
+- **Rewind offer:** Pip beside the words, a small Give up and a wide Rewind in one row. Both ignore taps for the first 450 ms, because the card can appear under a finger still tapping the board.
+- **Map buttons:** a little padding around the labels and narrower minimum widths, so "Keeper's Log" and "Uncharted" stay apart without the card moving.
+- **Not checked:** Safari and Firefox at computer sizes. CSS zoom measures differently in older Safari.
+## Uncharted cards use the width (2026-12-26)
+
+- **A sea chart** of the coast (sea, sand, grass, both lanes, the lighthouse where it stands) is drawn as inline SVG from the coast's own rows and way-points. A coast that isn't made yet fades in once it is, so no tap waits for it. A coast nobody has found is a fogged chart.
+- **One shape for the cards:** chart on one side, words on the other, one row of buttons with the gold one last. Code entry swaps the words and the row in place, so nothing jumps and there is one gold button.
+- **The 15-wave win** inks the chart in once and lights the lamp (about 1.5 s, buttons live at once, still with reduced motion). The end card that follows has its own heading.
+- **Night 4's reveal** says that Uncharted Coast is now open on the map.
+
+
+## Uncharted Coast cards: review fixes (2026-12-26)
+- The finds card keeps its foot to one row: up to six held finds show as pictures, and with more you see the last five and a "+N" chip that opens the whole list and comes back to the same choice. A find being read floats over the foot of the choices, so it is never below the edge.
+- With a run waiting, "Sail to a new coast" asks with a second tap (the Restart guard), and "Try CODE again" is left out when CODE is the waiting coast.
+- After "Keep going" the finds come 2.5 s after the tap (or when the tide has finished turning), so the message is read first.
+- A rewind clears what was still queued from the lost wave, says so first, and drops that line when the next wave starts.
+- Board taps are ignored for 350 ms after "Back to your coast", "Back to the coast" or a find closes its card. The build ring closes when the window is resized.
+
+## Uncharted: a waiting coast is never dropped by one tap, and small resizes are ignored
+- While a run waits, New coast, Friend's coast, "Try CODE again" and "Sail there" each ask with a second tap. The waiting coast's own code, typed or from a friend, leads back to the run.
+- A message said only once (`must`, now including the twist lines) that a card covers before it has been read is said again when the card closes.
+- A height change under 8 px (same width) neither lays the board out again nor closes the build ring.
+- Computer-size windows only: the Night 1 suggested pad's light sits under its arrow, and the marker's lines grow with the window.

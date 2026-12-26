@@ -106,7 +106,7 @@
     var w = root.innerWidth, h = root.innerHeight, ins = insets(), o = { w: w, h: h, dpr: Math.min(2, root.devicePixelRatio || 1) };
     o.l = Math.max(10, ins.l); o.r = Math.max(10, ins.r); o.t = Math.max(8, ins.t); o.b = Math.max(9, Math.round((ins.b || 0) * 0.6));
     o.narrow = w - o.l - o.r < 600;
-    var k = o.k = w >= 1000 && h >= 600 ? 1.35 : 1; // tablets and desktops: bigger lanterns and controls
+    var k = o.k = w >= 1700 && h >= 950 ? 1.7 : w >= 1000 && h >= 600 ? 1.35 : 1; // tablets and desktops: bigger lanterns and controls
     o.x0 = o.l + (o.narrow ? 68 : 76) * k; o.x1 = w - o.r - (o.narrow ? 68 : 76) * k;
     o.y0 = o.t + (o.narrow ? 70 : 76) * k;
     // the road may dip lower on the left (only the row of buttons is there) than on the right, where the card stands
@@ -1183,7 +1183,8 @@
     var html = '<div class="reveal"><div class="rv-head"><div class="rv-won"><span>Night ' + n + ' cleared</span><div class="stars sm">' + UI.starsHtml(r.stars) + '</div></div>' +
       '<small>' + N.name + ' \u00B7 +' + r.pearls + (G.bonusPearls ? ' +' + G.bonusPearls + ' bonus' : '') + ' pearls \u00B7 ' + r.lives + (r.lives === 1 ? ' life' : ' lives') + ' left</small></div>' +
       '<div class="rv-body"><div class="rv-art"><div class="rays"></div><div class="halo"></div><div class="sparks">' + spark + '</div>' + artHtml(info, 'art') + '</div>' +
-      '<div class="rv-text"><div class="rv-tag">' + info.tag + '</div><h2>' + info.name + '</h2><p class="what">' + info.line + '</p>' + quote + '</div></div>';
+      '<div class="rv-text"><div class="rv-tag">' + info.tag + '</div><h2>' + info.name + '</h2><p class="what">' + info.line + '</p>' + quote +
+      (n === 4 && G.firstWin && !G.storm ? '<div class="rv-coast">' + ic('ui-compass') + '<span>Uncharted Coast is open on the map now.</span></div>' : '') + '</div></div>';
     // the gold button goes on to the map, which shows the win and has the next night ready to play
     var more = n < Camp.last(), nextUp = Camp.next(), primary = more ? (Camp.won(nextUp) ? 'All nights' : 'On to Night ' + nextUp) : 'All nights', second = '';
     var act = function () { UI.showNights(); };
