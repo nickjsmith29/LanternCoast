@@ -1126,6 +1126,7 @@ body.boss #tops{top:34px}body.boss #held.un{top:24px}
 .btn[hidden]{display:none!important}
 .un-did{display:grid;grid-template-columns:1fr 1fr;gap:4px;max-height:max(100px,calc(100vh - 225px));overflow:auto;text-align:left;align-content:start}
 .un-did>div{display:flex;gap:6px;align-items:center;padding:3px 6px;border-radius:9px;background:rgba(5,10,30,.45);border-left:3px solid var(--fam);min-width:0}
+.un-did:has(>div:nth-child(9)){-webkit-mask-image:linear-gradient(#000 80%,transparent);mask-image:linear-gradient(#000 80%,transparent);padding-bottom:18px}
 .un-did img{width:22px;height:22px;flex:0 0 auto;object-fit:contain}
 .un-did p{margin:0;min-width:0;font-size:10px;line-height:1.2}.un-did b{display:block;font:700 11.5px/1.15 Fredoka,sans-serif;color:var(--warm)}.un-did span{font:700 10px/1.2 Nunito,sans-serif;color:#eaf0ff}
 #held.un .un-buy{pointer-events:auto;display:flex;align-items:center;gap:5px;height:30px;padding:0 10px;border-radius:15px;border:2px solid #0A1226;background:linear-gradient(#ffe3a0,#e8a840);color:#3a2306;font:700 12px/1 Fredoka,sans-serif}

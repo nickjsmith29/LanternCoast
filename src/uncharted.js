@@ -859,6 +859,8 @@
     extend(G, G.wave + 3);
     var w = G.wave, nt = LC.tideFor(G, w + 1);
     if (nt !== G.tide) { G.tide = nt; G.haul = 1; G.turnHold = false; turned(G); ev(G, { k: 'tide', tide: nt }); }
+    var tw = newTwist(w + 1); // the first twist: prepped() never runs for the wave you carry on from
+    if (tw) ev(G, { k: 'twist', name: tw.name, line: tw.line, w: w + 1 });
     offer(G);
     return true;
   }
