@@ -521,3 +521,9 @@ The owner does not want to keep putting out new things after release, so the two
 
 ## 2026-12-26 Village prices
 Net Loft 60, Lamplighters 90, Sea Wall 130, Chapel 170, Shipwright 230 (680 in all). Winning free Nights 1-4 pays 74 pearls, so a player affords one building and saves toward the second. Replaying a won night or Storm Tide pays half the pearls. Typical first-win schedule: Nights 3, 10, 14, 18, 22 (later still if pearls also go to the Keeper tree).
+
+## 2026-12-26 Build lights and reach circles
+- Every buildable spot still has a light on its centre. How loud it is follows how much road a tower there would reach; size, warmth and twinkle differ per spot, so the even spacing does not read as a grid. Pools are irregular and soft, with no tile boxes or hard discs. Lights near the finger or pointer brighten.
+- The hint lights (prep on Nights 1-4, and after a wrong tap) mark every spot where a tap opens the build ring, so water spots and Kelp's path spots are included, as quiet specks in their own colours.
+- While placing or moving a tower, the same lights mark where that tower can go. For Kelp, the spots both tides' routes cross are the gold ones (this replaces the gold rings).
+- Circles come from the rules: the tower's own level, capstone and ground; for a Lamp Post the speed-up reach, with its own light as a glow inside; the Mortar's blind spot in the middle; the Burst's real radius.

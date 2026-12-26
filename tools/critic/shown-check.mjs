@@ -35,14 +35,16 @@ const KNOWN = [
 
 // ---- sabotages: text replacements in the served page, one per kind of check ----
 const S = {
-  'light-missing': { sec: 'lights', add: /no light/, rep: [['if (ok && !LC.isRouteCell(cc, rr) && (tch', 'if (ok && rr !== 4 && !LC.isRouteCell(cc, rr) && (tch']] },
-  'light-extra': { sec: 'lights', add: /light on a spot where a tap opens no ring/, rep: [['var ok = LC.cellAllows(G, type, c, r);\n      if (!ok) continue;', 'var ok = LC.cellAllows(G, type, c, r) || r === 0;\n      if (!ok) continue;'], ['!padNearRoad(c, r)) continue;', '!padNearRoad(c, r) && r !== 0) continue;']] },
-  'light-offcell': { sec: 'lights', add: /drawn outside its cell/, rep: [['cx += (hj - 0.5) * T * 0.45;', 'cx += (hj - 0.5) * T * 2.6;']] },
-  'light-invisible': { sec: 'lights', add: /changes no pixels/, rep: [['function drawPlacing(G, ui, now) {', 'function drawPlacing(G, ui, now) {\n    ctx.save(); try { ctx.beginPath(); ctx.rect(0, 0, 1, 1); ctx.clip(); drawPlacing2(G, ui, now); } finally { ctx.restore(); }\n  }\n  function drawPlacing2(G, ui, now) {']] },
+  'light-missing': { sec: 'lights', add: /no light/, rep: [['if (!ok) continue;\n      var kind = spotKind', 'if (!ok || r === 4) continue;\n      var kind = spotKind']] },
+  'light-extra': { sec: 'lights', add: /light on a spot where a tap opens no ring/, rep: [['if (!ok) continue;\n      var kind = spotKind', 'if (!ok && r !== 0) continue;\n      var kind = spotKind']] },
+  'light-offcell': { sec: 'lights', add: /drawn outside its cell/, rep: [['q.x = q.c * T + T / 2;', 'q.x = q.c * T + T * 1.6;']] },
+  'light-invisible': { sec: 'lights', add: /changes no pixels/, rep: [['function drawLights(list, now) {', 'function drawLights(list, now) {\n    ctx.save(); try { ctx.beginPath(); ctx.rect(0, 0, 1, 1); ctx.clip(); drawLights2(list, now); } finally { ctx.restore(); }\n  }\n  function drawLights2(list, now) {']] },
   'ring-price': { sec: 'ring', add: /price shown/, rep: [["b.querySelector('.rp b').textContent = cost || 'Free';", "b.querySelector('.rp b').textContent = cost ? cost + 5 : 'Free';"]] },
   'ring-grey': { sec: 'ring', add: /greyed|not greyed/, rep: [["b.classList.toggle('no', !res.ok);", "b.classList.toggle('no', false);"]] },
   'ring-offer': { sec: 'ring', add: /offers .* but/, rep: [['return ringTypes(G).filter(function (t) { return LC.cellAllows(G, t, c, r); });', "return ringTypes(G).filter(function (t) { return t === 'harpoon' || LC.cellAllows(G, t, c, r); });"]] },
   'range-circle': { sec: 'range', add: /circle/, rep: [['function rangeCircle(x, y, r, col) {', 'function rangeCircle(x, y, r, col) {\n    r = r * 1.15;']] },
+  'range-lamp': { sec: 'range', add: /inner light/, rep: [['ctx.arc(x * T, y * T, q.light * T, 0, 6.283)', 'ctx.arc(x * T, y * T, q.light * T * 1.2, 0, 6.283)']] },
+  'range-mortar': { sec: 'range', add: /Mortar inner circle/, rep: [['ctx.arc(x * T, y * T, inner * T, 0, 6.283)', 'ctx.arc(x * T, y * T, inner * T * 1.5, 0, 6.283)']] },
   'panel-sell': { sec: 'panel', add: /Sell shows/, rep: [["$('sell-c').textContent = '+' + LC.sellValue(t);", "$('sell-c').textContent = '+' + (LC.sellValue(t) + 1);"]] },
   'panel-upcost': { sec: 'panel', add: /Upgrade shows/, rep: [["$('up-c').textContent = uc === null ? '' : uc;", "$('up-c').textContent = uc === null ? '' : uc + 5;"]] },
   'panel-stats': { sec: 'panel', add: /damage a shot/, rep: [["'Each shot does ' + L.dmg", "'Each shot does ' + (L.dmg + 1)"]] },
@@ -50,7 +52,7 @@ const S = {
   'hud-chips': { sec: 'hud', add: /wave preview/, rep: [["ic('enemy-' + t) + g[1] + '</span>'", "ic('enemy-' + t) + (g[1] + 1) + '</span>'"]] },
   'hud-tide': { sec: 'hud', add: /tide count/, rep: [["setText($('v-turns'), turns === null ? '' : String(turns), 'turns');", "setText($('v-turns'), turns === null ? '' : String(turns + 1), 'turns');"]] },
   'hud-countdown': { sec: 'hud', add: /countdown|call bonus/i, rep: [["t2 = 'in ' + Math.max(0, Math.ceil(G.countdown)) + 's \\u00B7 +' + bonus", "t2 = 'in ' + Math.max(0, Math.ceil(G.countdown) + 2) + 's \\u00B7 +' + (bonus + 1)"]] },
-  'hud-burst': { sec: 'hud', add: /Burst aim circle/, rep: [['ctx.arc(ui.aim.tx * T, ui.aim.ty * T, (G.fl ? G.fl.r : 1.3) * T', 'ctx.arc(ui.aim.tx * T, ui.aim.ty * T, (G.fl ? G.fl.r : 1.3) * 1.5 * T']] },
+  'hud-burst': { sec: 'hud', add: /Burst aim circle/, rep: [['ctx.arc(ui.aim.tx * T, ui.aim.ty * T, burstR(G) * T', 'ctx.arc(ui.aim.tx * T, ui.aim.ty * T, burstR(G) * 1.5 * T']] },
   'hud-pips': { sec: 'hud', add: /Burst charges/, rep: [["(pi < ch ? ' class=\"on\"' : '')", "(pi <= ch ? ' class=\"on\"' : '')"]] },
   'hud-bell': { sec: 'hud', add: /Storm Bell button/, rep: [["Math.ceil(ab.bell) + 's'", "(Math.ceil(ab.bell) + 5) + 's'"]] },
   'hud-lives': { sec: 'hud', add: /lives counter|shell counter/, rep: [["setText($('v-lives'), lives, 'lives');", "setText($('v-lives'), lives + 1, 'lives');"]] },
@@ -154,6 +156,8 @@ function helpers() {
     return marks;
   };
   SC.circles = (on) => SC.extra(on, false).extra.filter((p) => p.op === 'stroke' && p.dash && Math.abs(p.w - p.h) < 0.05 && p.w > 1.2).map((p) => ({ x: p.x, y: p.y, r: p.w / 2 }));
+  // every filled circle that only `on` paints (a tower's circles are filled; the Lamp Post's inner light is one of them)
+  SC.discs = (on) => SC.extra(on, false).extra.filter((p) => p.op === 'fill' && Math.abs(p.w - p.h) < 0.05 && p.w > 1.2).map((p) => p.w / 2);
   SC.terrain = (c, r) => (LC.isRouteCell(c, r) ? 'path' : { W: 'water', D: 'deep water', S: 'sand', G: 'grass', R: 'rock', K: 'dock', H: 'house', L: 'lighthouse' }[LC.terrain(c, r)]) + (LC.LAMPS.some((l) => l[0] === c && l[1] === r) ? ' (lamp post)' : '');
   SC.cell = (c, r) => { const q = document.getElementById('cv').getBoundingClientRect(); return [q.left + (c + 0.5) * LCR.L.T, q.top + (r + 0.5) * LCR.L.T - (LCR.L.cy || 0)]; };
   SC.at = (x, y) => { const q = document.getElementById('cv').getBoundingClientRect(); return [q.left + x * LCR.L.T, q.top + y * LCR.L.T - (LCR.L.cy || 0)]; };
@@ -575,6 +579,8 @@ async function range() {
     checks++;
     const drawn = sel.length ? Math.round(sel[0].r * 100) / 100 : 0;
     real[q.type + q.level + q.branch + (q.ground || '')] = m.max;
+    // the second, smaller filled circle inside the selected tower's main one (0 if none)
+    const inner = async (main) => { const d = await page.evaluate(() => SC.discs({ selected: App.ui.selected, overlayOpen: false })); const v = d.filter((x) => x < main - 0.05); return v.length ? Math.round(v[0] * 100) / 100 : 0; };
     if (q.type === 'lamppost') {
       // three different effects with their own reach
       const buff = await page.evaluate(([s]) => SC.lab(s, (L) => { L.put('lamppost', s.level, s.branch, 7, 4); const out = []; for (let dr = -3; dr <= 3; dr++) for (let dc = -4; dc <= 4; dc++) { if (!dc && !dr) continue; const h = L.put('harpoon', 0, 0, 7 + dc, 4 + dr); SC.step(L.G, 1 / 60); if (h.buff > 0) out.push([dc, dr]); L.G.towers.pop(); L.G.grid[h.r][h.c] = null; } return out; }), [spec]);
@@ -582,14 +588,19 @@ async function range() {
       const outside = buff.filter((o) => Math.hypot(o[0], o[1]) > drawn + 0.01);
       const lit = q.level === 2 && q.branch === 1 ? await page.evaluate((s) => SC.reach(Object.assign({}, s, { what: 'lit' })), spec) : null;
       if (Math.abs(far - drawn) > 0.15) await fail('Lamp Post circle is drawn at ' + drawn + ' tiles but it speeds up towers up to ' + far.toFixed(2) + ' tiles away (e.g. two tiles straight, outside the circle: ' + outside.length + ' such cells)', who, page);
-      if (Math.abs(m.max - drawn) > 0.15) await fail('Lamp Post circle is drawn at ' + drawn + ' tiles but it lights hidden fog up to ' + m.max + ' tiles', who, page);
-      if (lit && Math.abs(lit.max - drawn) > 0.15) await fail('Searchlight circle is drawn at ' + drawn + ' tiles but its damage light reaches ' + lit.max, who, page);
+      const glow = await inner(drawn); checks++;
+      if (Math.abs(m.max - glow) > 0.15) await fail('Lamp Post inner light is drawn at ' + glow + ' tiles but it lights hidden fog up to ' + m.max + ' tiles', who, page);
+      if (lit && Math.abs(lit.max - glow) > 0.15) await fail('Searchlight inner light is drawn at ' + glow + ' tiles but its damage light reaches ' + lit.max, who, page);
     } else {
       if (Math.abs(m.max - drawn) > 0.12) {
         if (drawn === 0 && m.max > 0) await fail('selected ' + q.type + ' shows no range circle but acts out to ' + m.max + ' tiles', who, page);
         else await fail('selected tower circle ' + drawn + ' tiles, but the ' + q.type + ' really acts out to ' + m.max, who, page);
       }
-      if (m.min > 0.2) await mislead('the Mortar circle is a full disc, but it cannot fire at fog closer than ' + m.min.toFixed(1) + ' tiles and nothing on the board says so', who, page);
+      if (m.min > 0.2) {
+        const hole = await inner(drawn); checks++;
+        if (!hole) await mislead('the Mortar circle is a full disc, but it cannot fire at fog closer than ' + m.min.toFixed(1) + ' tiles and nothing on the board says so', who, page);
+        else if (Math.abs(hole - m.min) > 0.12) await fail('the Mortar inner circle is ' + hole + ' tiles but it cannot fire at fog closer than ' + m.min.toFixed(2), who, page);
+      }
     }
     // while being moved: hover over a legal cell of the same ground, after pressing Move
     await page.click('#b-haul'); await frame(page);
@@ -613,13 +624,17 @@ async function range() {
       }
     }
   }
-  // Bright lamps card: "Lamp Posts reach farther tonight"
+  // Bright lamps card: "Lamp Posts reach farther tonight": the circle has to grow as far as the speed-up does, and the light stays true
   const pos = await setup('lamppost', 0, 0);
   await page.evaluate(() => { App.G.boost.lamp = 1; }); await frame(page); await tap(page, pos[0], pos[1]); await frame(page);
   const c = await page.evaluate(() => SC.circles({ selected: App.ui.selected, overlayOpen: false }));
+  const glows = await page.evaluate(() => SC.discs({ selected: App.ui.selected, overlayOpen: false }));
   const r2 = await page.evaluate(() => SC.reach({ type: 'lamppost', level: 0, what: 'reveal', probe: 0.5, boost: { lamp: 1 } }));
-  checks++;
-  await fail('card "Bright lamps: Lamp Posts reach farther tonight": the circle stays ' + (c[0] ? c[0].r.toFixed(2) : 0) + ' tiles and hidden fog is still only lit to ' + r2.max + '; only the tower speed-up grows (to cells 3 tiles away, past the circle)', 'any night with that card', page);
+  const b2 = await page.evaluate(() => SC.lab({ boost: { lamp: 1 } }, (L) => { Object.assign(L.G.boost, { lamp: 1 }); L.put('lamppost', 0, 0, 7, 4); let far = 0; for (let dc = 1; dc <= 6; dc++) { const h = L.put('harpoon', 0, 0, 7 + dc, 4); SC.step(L.G, 1 / 60); if (h.buff > 0) far = dc; L.G.towers.pop(); L.G.grid[h.r][h.c] = null; } return far; }));
+  const main = c[0] ? Math.round(c[0].r * 100) / 100 : 0, glow = glows.find((x) => x < main - 0.05) || 0;
+  checks += 2;
+  if (Math.abs(main - b2) > 0.15) await fail('card "Bright lamps: Lamp Posts reach farther tonight": the circle is ' + main + ' tiles but towers are sped up to ' + b2, 'any night with that card', page);
+  if (Math.abs(glow - r2.max) > 0.15) await fail('with Bright lamps the inner light is drawn at ' + glow + ' tiles but hidden fog is lit to ' + r2.max, 'any night with that card', page);
   // splash past the circle
   const sp = await page.evaluate(() => [0, 2].map((l) => ({ l, s: SC.stats({ type: 'mortar', level: l, branch: 0 }).splash })));
   console.log('info range: mortar blast reaches ' + sp.map((q) => q.s + ' tiles at level ' + (q.l + 1)).join(', ') + ' past where it lands (not counted: the circle is where it aims)');

@@ -407,7 +407,7 @@
       case 'shoot': kick(e.t); muzzleFx(e.type, e.t); break;
       case 'hit': addZone(e.x, e.y, 0.6, '#FFF6D8'); break;
       case 'burst': R.addFx('burst', e.x, e.y, e.r, 0.45); addZone(e.x, e.y, e.r + 0.3, '#FF9A55'); addLight(e.x, e.y, e.r * 1.8, 0.3, 0.7); break;
-      case 'flash': R.addFx('spotwarn', e.x, e.y, e.r || 1.3, 0.3); break;
+      case 'flash': R.addFx('spotwarn', e.x, e.y, G ? burstR(G) : e.r || 1.3, 0.3); break;
       case 'lburst':
         R.addFx('spotland', e.x, e.y, e.r, 0.55); addZone(e.x, e.y, e.r + 0.3, '#FFE9A0'); addLight(e.x, e.y, e.r * 2, 0.5, 0.9);
         for (i = 0; i < cnt(10); i++) R.addPart(e.x, e.y, rnd(-2.2, 2.2), rnd(-2.2, 2.2), 0.5, 0.07, '#FFF0B8', true);
@@ -1395,72 +1395,159 @@
     ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fill();
     ctx.lineWidth = 2; ctx.strokeStyle = col || 'rgba(255,240,200,0.7)'; ctx.setLineDash([6, 5]); ctx.stroke(); ctx.setLineDash([]);
   }
+  // ---- what the rules say a tower reaches; every circle is drawn from these ----
+  function burstR(G) { return LC.burstRadius ? LC.burstRadius(G) : G.un ? LC.UN.burstR(G) : G.fl ? G.fl.r : 1.3; }
+  function lampRadii(G, t) { // main: how far it speeds towers up; light: how far it shows hidden fog
+    var q = LC.lampReach && LC.lampReach(G, t);
+    if (q && q.reach) return { main: q.reach, light: q.light };
+    return { main: G.boost.lamp ? 3 : 2, light: LC.lvl(t).range + (G.un && G.un.cards.warm ? 1 : 0) };
+  }
+  // a tower's circles, at its own level, capstone and ground (t may be one that is not built yet)
+  function towerCircles(G, t) {
+    var T = L.T, x = t.x, y = t.y;
+    if (t.type === 'lamppost') { // one circle for the speed-up, and the lamp's own light inside it
+      var q = lampRadii(G, t);
+      rangeCircle(x, y, q.main);
+      var g = ctx.createRadialGradient(x * T, y * T, 0, x * T, y * T, q.light * T);
+      g.addColorStop(0, 'rgba(255,214,120,0.30)'); g.addColorStop(0.75, 'rgba(255,214,120,0.17)'); g.addColorStop(1, 'rgba(255,214,120,0.07)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x * T, y * T, q.light * T, 0, 6.283); ctx.fill();
+      ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(255,214,120,0.45)'; ctx.stroke();
+      return;
+    }
+    var rr = LC.towerRange(G, t), inner = LC.lvl(t).minRange || 0;
+    if (rr <= 0.8) return;
+    rangeCircle(x, y, rr);
+    if (inner) { // the Mortar can't hit anything this close
+      ctx.beginPath(); ctx.arc(x * T, y * T, inner * T, 0, 6.283);
+      ctx.fillStyle = 'rgba(8,14,34,0.42)'; ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,140,120,0.9)'; ctx.setLineDash([4, 4]); ctx.stroke(); ctx.setLineDash([]);
+    }
+  }
+  function newTower(type, c, r) { return { type: type, level: 0, branch: 0, c: c, r: r, x: c + 0.5, y: r + 0.5 }; }
 
-  // Every spot you can build on gets its own light, centred on the spot. Spots close to the road glow fully; farther ones glow softer, so the road side reads first and the coast is not a flat carpet of dots.
+  // ---- build lights. Every spot you can build on has one, centred on the spot. What varies is how loud it is: a spot with a lot of road in
+  // reach is a lit lantern, one with little is a quiet ember, and size, warmth and twinkle differ from spot to spot so they never read as a grid.
   var nearMemo = { id: '', m: null };
-  function padStrength(c, r) {
+  function padStrength(c, r) { // 0..1: how much of either tide's road a tower here would reach, against the best spots on this map
     var id = LC.curMap();
     if (nearMemo.id !== id || !nearMemo.m) {
-      nearMemo.id = id; nearMemo.m = {};
-      for (var rr = 0; rr < ROWS; rr++) for (var cc = 0; cc < COLS; cc++) {
-        var best = 99, dr, dc;
-        for (dr = -4; dr <= 4; dr++) for (dc = -4; dc <= 4; dc++) { if (cc + dc >= 0 && cc + dc < COLS && rr + dr >= 0 && rr + dr < ROWS && LC.isRouteCell(cc + dc, rr + dr)) best = Math.min(best, dr * dr + dc * dc); }
-        nearMemo.m[rr * 32 + cc] = best <= 5 ? 1 : best <= 10 ? 0.7 : 0.5;
+      var n = [], cc, rr, dr, dc, land = [];
+      for (rr = 0; rr < ROWS; rr++) for (cc = 0; cc < COLS; cc++) {
+        var v = 0;
+        for (dr = -2; dr <= 2; dr++) for (dc = -2; dc <= 2; dc++) {
+          var x = cc + dc, y = rr + dr, d2 = dr * dr + dc * dc;
+          if (x >= 0 && x < COLS && y >= 0 && y < ROWS && d2 <= 6 && (LC.ROUTE.low.cells[y * COLS + x] || LC.ROUTE.high.cells[y * COLS + x])) v += d2 <= 2 ? 2 : 1;
+        }
+        n[rr * COLS + cc] = v;
+        if (!LC.isRouteCell(cc, rr) && LC.terrain(cc, rr) !== 'D' && LC.terrain(cc, rr) !== 'W') land.push(v);
       }
+      land.sort(function (a, b) { return a - b; });
+      var lo = land[Math.floor(land.length * 0.2)] || 0, hi = land[Math.floor(land.length * 0.88)] || 1;
+      nearMemo = { id: id, m: n.map(function (v) { return Math.max(0, Math.min(1, (v - lo) / Math.max(1, hi - lo))); }) };
     }
-    return nearMemo.m[r * 32 + c];
+    return nearMemo.m[r * COLS + c];
   }
+  var lightArt = null;
+  function buildLightArt() {
+    // pooled light: a few soft blobs round the middle, so no two pools have the same outline and none is a disc
+    function pool(rgb, seed) {
+      var cv = mk(128, 128), g = cv.getContext('2d');
+      function blob(x, y, r, a) { var gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(' + rgb + ',' + a + ')'); gr.addColorStop(1, 'rgba(' + rgb + ',0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
+      blob(64, 64, 42, 0.8);
+      for (var i = 0; i < 6; i++) { var an = hs(seed + i) * 6.283, d = 12 + 20 * hs(seed + i + 9), r = 14 + 16 * hs(seed + i + 17); blob(64 + Math.cos(an) * d, 64 + Math.sin(an) * d * 0.7, Math.min(r, 62 - d), 0.34); }
+      for (i = 0; i < 4; i++) { var bx = 30 + 68 * hs(seed + i + 31), by = 42 + 44 * hs(seed + i + 47); blob(bx, by, 4, 0.55); } // grains of sand catching it
+      return cv;
+    }
+    function core(rgb) { return radial(48, [[0, 'rgba(255,253,236,1)'], [0.28, 'rgba(255,238,190,0.95)'], [0.52, 'rgba(' + rgb + ',0.6)'], [1, 'rgba(' + rgb + ',0)']]); }
+    var tones = ['255,184,80', '255,210,112', '255,148,78'], i;
+    lightArt = { shade: radial(48, [[0, 'rgba(22,12,8,0.66)'], [0.5, 'rgba(22,12,8,0.38)'], [1, 'rgba(22,12,8,0)']]), land: { pool: [], core: [] }, water: { pool: [pool('120,214,220', 3), pool('120,214,220', 41)], core: [core('120,214,220')] }, path: { pool: [pool('176,226,120', 5)], core: [core('172,220,110')] } };
+    for (i = 0; i < 6; i++) lightArt.land.pool.push(pool(tones[i % 3], 7 + i * 13));
+    for (i = 0; i < 3; i++) lightArt.land.core.push(core(tones[i]));
+  }
+  // where the pointer or finger is on the board (tiles), so the lights near it wake up
+  var touch = null;
+  function trackPointer(ev) {
+    var cv = document.getElementById('cv'); if (!cv || !L) return;
+    var q = cv.getBoundingClientRect();
+    touch = { x: (ev.clientX - q.left) / L.T, y: (ev.clientY - q.top + (L.cy || 0)) / L.T };
+  }
+  if (root.addEventListener) {
+    root.addEventListener('pointermove', trackPointer, { passive: true });
+    root.addEventListener('pointerdown', trackPointer, { passive: true });
+    root.addEventListener('pointerup', function (ev) { if (ev.pointerType !== 'mouse') touch = null; }, { passive: true });
+    root.addEventListener('pointercancel', function () { touch = null; }, { passive: true });
+    root.addEventListener('pointerout', function (ev) { if (!ev.relatedTarget) touch = null; }, { passive: true });
+  }
+  // list: {c, r, kind: 'land' | 'water' | 'path', k: 0..1 how loud, asked: the player is placing a tower}. Only small ready-made pictures are drawn, so it costs next to nothing and looks
+  // the same on both drawing paths.
+  function drawLights(list, now) {
+    if (!lightArt) buildLightArt();
+    var T = L.T, t = reduced() ? 0 : now, z = (root.App && root.App.uiZ) || 1, i, q, ice = LC.curMap().indexOf('ice') >= 0;
+    for (i = 0; i < list.length; i++) {
+      q = list[i];
+      var n = q.c * 31 + q.r * 57, a = hs(n + 1), b = hs(n + 2), d = hs(n + 3), tw = Math.sin(t * (0.55 + 1.5 * hs(n + 4)) + hs(n + 5) * 6.283) * Math.sin(t * (0.3 + 0.5 * a) + d * 6.283);
+      var near = touch ? Math.max(0, Math.min(1, 1 - (Math.hypot(q.c + 0.5 - touch.x, q.r + 0.5 - touch.y) - 0.6) / 1.9)) : 0;
+      var k = Math.max(0, Math.min(1, q.k * (0.75 + 0.5 * b) + (b - 0.5) * 0.2));
+      q.x = q.c * T + T / 2; q.y = q.r * T + T / 2; q.v = Math.floor(d * 997);
+      q.lv = Math.max(0, Math.min(1, k + 0.75 * near + tw * (0.2 - 0.1 * k)));
+      q.big = 0.8 + 0.4 * a;
+    }
+    // a soft dark seat first, so a light reads on pale sand and ice as well as on dark ground
+    for (i = 0; i < list.length; i++) { q = list[i]; var sw = Math.max(T * (0.42 + 0.22 * q.lv), 17) * q.big; ctx.globalAlpha = (ice || LC.terrain(q.c, q.r) === 'S' ? 0.72 : 0.45) + 0.25 * q.lv; ctx.drawImage(lightArt.shade, q.x - sw / 2, q.y - sw * 0.4, sw, sw * 0.8); }
+    ctx.globalCompositeOperation = ice ? 'source-over' : 'lighter'; // on the pale ice added light only turns white, so it is laid on as amber instead
+    for (i = 0; i < list.length; i++) {
+      q = list[i];
+      if (q.lv < 0.12) continue;
+      var set = lightArt[q.kind].pool, pw = T * (0.55 + 0.95 * q.lv) * q.big;
+      ctx.globalAlpha = Math.min(1, (0.06 + 0.58 * q.lv * q.lv) * (q.kind === 'land' ? 1 : 0.6));
+      ctx.drawImage(set[q.v % set.length], q.x - pw / 2, q.y - pw * 0.36, pw, pw * 0.72); // flattened, so it lies on the ground
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    for (i = 0; i < list.length; i++) {
+      q = list[i];
+      var cores = lightArt[q.kind].core, cw = Math.max(10, T * 0.27) * (0.82 + 0.8 * q.lv) * (0.88 + 0.24 * hs(q.v)) * (q.kind === 'path' && !q.asked ? 0.85 : 1) * (z > 1 ? 1.1 : 1);
+      ctx.globalAlpha = Math.min(1, (q.kind === 'land' || q.asked ? 0.76 : 0.5 + 0.3 * hs(q.v + 3)) + 0.4 * q.lv);
+      ctx.drawImage(cores[q.v % cores.length], q.x - cw / 2, q.y - cw / 2, cw, cw);
+    }
+    ctx.globalAlpha = 1;
+  }
+  // may a tower of this type stand (or be moved to) here
+  function legalSpot(G, ui, type, c, r) {
+    if (ui.hauling && LC.canMove) return !!LC.canMove(G, ui.hauling, c, r);
+    return LC.cellAllows(G, type, c, r);
+  }
+  function spotKind(G, c, r) { if (LC.isRouteCell(c, r)) return 'path'; return LC.terrain(c, r) === 'W' ? 'water' : 'land'; }
   function drawPlacing(G, ui, now) {
-    var T = L.T, type = ui.placing, def = LC.TOWER_DEFS[type];
-    var pulse = 0.5 + 0.5 * Math.sin(now * 4);
-    function rrect(x, y, w, h, rad) {
-      ctx.beginPath(); ctx.moveTo(x + rad, y); ctx.arcTo(x + w, y, x + w, y + h, rad); ctx.arcTo(x + w, y + h, x, y + h, rad);
-      ctx.arcTo(x, y + h, x, y, rad); ctx.arcTo(x, y, x + w, y, rad); ctx.closePath();
-    }
-    for (var r = 0; r < ROWS; r++) for (var c = 0; c < COLS; c++) {
-      var ok = LC.cellAllows(G, type, c, r);
+    var T = L.T, type = ui.placing, hint = ui.subtle, h = ui.hover, list = [], r, c, i;
+    for (r = 0; r < ROWS; r++) for (c = 0; c < COLS; c++) {
+      // the hint lights mark every spot where a tap opens the build ring; placing or moving marks where this tower can go
+      var ok = false;
+      if (hint) { if (!G.grid[r][c]) for (i = 0; i < G.towerSet.length && !ok; i++) ok = LC.cellAllows(G, G.towerSet[i], c, r); }
+      else ok = legalSpot(G, ui, type, c, r);
       if (!ok) continue;
-      var cx = c * T + T / 2, cy = r * T + T / 2, hv = ui.hover, near = hv && hv.c >= 0 && hv.c < COLS && hv.r >= 0 && hv.r < ROWS;
-      var pk = padStrength(c, r);
-      if (ui.subtle || !near) { // the painted coast stays the hero: each build spot is a small lantern light that breathes, with no tile boxes. Bright enough to find at 640 px wide.
-        var hj = ((c * 37 + r * 91) % 17) / 17, z = (root.App && root.App.uiZ) || 1, sg = root.App && root.App.ui.suggest; // computer-size windows: thicker rings
-        var ph = 0.5 + 0.5 * Math.sin(now * (2.0 + ((c * 7 + r * 13) % 5) * 0.3) + c * 1.9 + r * 2.7), gk = LC.terrain(c, r) === 'S' ? 1 : 1.35, gs = Math.max(T * (0.36 + 0.08 * hj), 12) * (gk > 1 ? 1.12 : 1), rr0 = ((now * 0.45 + (c * 3 + r * 5) % 7 * 0.14) % 1);
-        ctx.globalCompositeOperation = 'lighter';
-        var gr = ctx.createRadialGradient(cx, cy, 0, cx, cy, gs);
-        gr.addColorStop(0, 'rgba(255,222,140,' + Math.min(0.95, (0.5 + 0.25 * ph) * gk) * pk + ')'); gr.addColorStop(0.45, 'rgba(255,196,96,' + (Math.min(0.6, (0.22 + 0.12 * ph) * gk) * pk).toFixed(3) + ')'); gr.addColorStop(1, 'rgba(255,180,80,0)');
-        ctx.fillStyle = gr; ctx.fillRect(cx - gs, cy - gs, gs * 2, gs * 2);
-        ctx.globalCompositeOperation = 'source-over';
-        ctx.strokeStyle = 'rgba(255,216,120,' + (0.8 * pk * (1 - rr0)).toFixed(3) + ')'; ctx.lineWidth = 1.6 * z; ctx.beginPath(); ctx.arc(cx, cy, T * (0.12 + 0.3 * rr0), 0, 6.283); ctx.stroke();
-        ctx.fillStyle = 'rgba(40,24,6,0.55)'; ctx.beginPath(); ctx.arc(cx, cy, Math.max(4, T * 0.14) * (0.7 + 0.3 * pk), 0, 6.283); ctx.fill();
-        ctx.fillStyle = 'rgba(255,248,214,' + (0.85 + 0.15 * ph).toFixed(3) + ')'; ctx.beginPath(); ctx.arc(cx, cy, Math.max(3, T * 0.1) * (0.7 + 0.3 * pk), 0, 6.283); ctx.fill();
-        continue;
-      }
-      // placing a tower: thin outlines only near the finger, fading out with distance
-      var dist = Math.hypot(c - hv.c, r - hv.r), fa = Math.max(0, Math.min(1, 1 - (dist - 0.8) / 2.4));
-      if (fa <= 0.02) { ctx.fillStyle = 'rgba(255,248,220,0.4)'; ctx.beginPath(); ctx.arc(cx, cy, T * 0.035, 0, 6.283); ctx.fill(); continue; }
-      rrect(c * T + 5, r * T + 5, T - 10, T - 10, T * 0.26);
-      ctx.fillStyle = 'rgba(255,236,170,' + ((0.04 + 0.06 * pulse) * fa).toFixed(3) + ')'; ctx.fill();
-      ctx.strokeStyle = 'rgba(255,240,190,' + ((0.35 + 0.25 * pulse) * fa).toFixed(3) + ')'; ctx.lineWidth = 1.5; ctx.stroke();
+      var kind = spotKind(G, c, r), k = padStrength(c, r);
+      if (!hint && type === 'kelp') { // a snare where both tides' routes cross works all night, so those spots are the gold lanterns
+        if (LC.ROUTE.low.cells[r * COLS + c] && LC.ROUTE.high.cells[r * COLS + c]) { kind = 'land'; k = 1; } else k = 0.3 + 0.3 * k;
+      } else if (!hint) k = 0.5 + 0.5 * k; else if (kind === 'path') k = 0.05; else if (kind === 'water') k *= 0.5;
+      list.push({ c: c, r: r, kind: kind, k: k, asked: !hint });
     }
-    if (type === 'kelp') { // kelp: gold ring where both tides' routes cross, red dot where sand floods at high tide
-      for (r = 0; r < ROWS; r++) for (c = 0; c < COLS; c++) {
-        if (!LC.cellAllows(G, 'kelp', c, r)) continue;
-        var both = LC.ROUTE.low.cells[r * COLS + c] && LC.ROUTE.high.cells[r * COLS + c];
-        if (both) { ctx.strokeStyle = 'rgba(255,214,90,0.95)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(c * T + T / 2, r * T + T / 2, T * 0.3, 0, 6.283); ctx.stroke(); }
-        else if (LC.terrain(c, r) === 'S') { ctx.fillStyle = 'rgba(255,90,90,0.9)'; ctx.beginPath(); ctx.arc(c * T + T * 0.8, r * T + T * 0.2, T * 0.09, 0, 6.283); ctx.fill(); }
+    drawLights(list, now);
+    if (type === 'kelp' && !hint) { // kelp: red dot where sand floods at high tide
+      for (i = 0; i < list.length; i++) {
+        c = list[i].c; r = list[i].r;
+        if (LC.terrain(c, r) === 'S' && !(LC.ROUTE.low.cells[r * COLS + c] && LC.ROUTE.high.cells[r * COLS + c])) { ctx.fillStyle = 'rgba(255,90,90,0.9)'; ctx.beginPath(); ctx.arc(c * T + T * 0.8, r * T + T * 0.2, T * 0.07, 0, 6.283); ctx.fill(); }
       }
     }
-    var h = ui.hover;
-    if (h && h.c >= 0 && h.c < COLS && h.r >= 0 && h.r < ROWS) {
-      var res = LC.canPlace(G, type, h.c, h.r), ok2 = res.ok;
-      if (ok2) {
+    if (h && h.c >= 0 && h.c < COLS && h.r >= 0 && h.r < ROWS && !hint) {
+      var x = h.c * T + 3, y = h.r * T + 3, w = T - 6, rad = T * 0.26, good = legalSpot(G, ui, type, h.c, h.r);
+      if (good) {
         ctx.globalAlpha = 0.7; spr('tower-' + type, h.c * T, h.r * T, T, T); ctx.globalAlpha = 1;
-        var rr = def.levels[0].range;
-        if (G.meta.shipwright) { var ch = LC.terrain(h.c, h.r); if (ch === 'K' || ch === 'R') rr *= 1.15; }
-        if (rr > 0.8) rangeCircle(h.c + 0.5, h.r + 0.5, rr);
+        var ht = ui.hauling, pt = newTower(type, h.c, h.r);
+        if (ht) { pt.level = ht.level; pt.branch = ht.branch; }
+        towerCircles(G, pt);
       } else {
-        rrect(h.c * T + 2, h.r * T + 2, T - 4, T - 4, T * 0.24); ctx.fillStyle = 'rgba(255,70,70,0.35)'; ctx.fill();
-        ctx.strokeStyle = 'rgba(255,110,110,0.8)'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x + rad, y); ctx.arcTo(x + w, y, x + w, y + w, rad); ctx.arcTo(x + w, y + w, x, y + w, rad); ctx.arcTo(x, y + w, x, y, rad); ctx.arcTo(x, y, x + w, y, rad); ctx.closePath();
+        ctx.fillStyle = 'rgba(255,70,70,0.35)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,110,110,0.8)'; ctx.lineWidth = 2; ctx.stroke();
       }
     }
   }
@@ -1481,9 +1568,7 @@
       var def = LC.TOWER_DEFS[rg.pv];
       if (def && LC.cellAllows(G, rg.pv, rg.c, rg.r)) {
         ctx.globalAlpha = 0.7; spr('tower-' + rg.pv, rg.c * T, rg.r * T, T, T); ctx.globalAlpha = 1;
-        var rr = def.levels[0].range;
-        if (G.meta.shipwright) { var ch = LC.terrain(rg.c, rg.r); if (ch === 'K' || ch === 'R') rr *= 1.15; }
-        if (rr > 0.8) rangeCircle(rg.c + 0.5, rg.r + 0.5, rr);
+        towerCircles(G, newTower(rg.pv, rg.c, rg.r));
       }
     }
   }
@@ -1491,7 +1576,7 @@
   // where a burst would catch the most fog: try each one as the centre, then settle on the middle of those it would catch
   var mark = null;
   function burstSpot(G, now) {
-    var rad = G.fl ? G.fl.r : 1.3, es = G.enemies.filter(function (e) { return !e.dead && e.x > 0 && e.x < COLS && e.y > 0 && e.y < ROWS; });
+    var rad = burstR(G), es = G.enemies.filter(function (e) { return !e.dead && e.x > 0 && e.x < COLS && e.y > 0 && e.y < ROWS; });
     if (!mark || mark.G !== G) mark = { G: G, x: 5.6, y: 5, t: now, set: false };
     function within(x, y) { return es.filter(function (e) { return Math.hypot(e.x - x, e.y - y) <= rad; }); }
     var best = null, score = 0;
@@ -1509,6 +1594,15 @@
     return mark;
   }
 
+  // a finger held on the sea: the circle the Burst will really cover. Not on a build spot, where letting go opens the build ring.
+  function drawAim(G, ui) {
+    if (!ui.aim || G.phase !== 'wave' || G.ab.charges < 1) return;
+    var T = L.T, c = Math.floor(ui.aim.tx), r = Math.floor(ui.aim.ty);
+    if (!ui.burstArmed && c >= 0 && r >= 0 && c < COLS && r < ROWS && G.towerSet.some(function (q) { return LC.cellAllows(G, q, c, r); })) return;
+    ctx.strokeStyle = 'rgba(255,240,180,0.85)'; ctx.lineWidth = 2.5; ctx.setLineDash([T * 0.18, T * 0.12]);
+    ctx.beginPath(); ctx.arc(ui.aim.tx * T, ui.aim.ty * T, burstR(G) * T, 0, 6.283); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(255,240,180,0.12)'; ctx.fill();
+  }
   function drawHints(G, ui, now) {
     var T = L.T, pulse = 0.5 + 0.5 * Math.sin(now * 5);
     if (ui.hint === 'tower') {
@@ -1518,16 +1612,11 @@
         ctx.beginPath(); ctx.arc(t.x * T, (t.y - 0.05) * T, T * (0.55 + 0.08 * pulse), 0, 6.283); ctx.stroke();
       }
     }
-    if (ui.aim && G.phase === 'wave' && G.ab.charges >= 1) { // a finger held on the sea: the circle the burst will cover
-      ctx.strokeStyle = 'rgba(255,240,180,0.85)'; ctx.lineWidth = 2.5; ctx.setLineDash([T * 0.18, T * 0.12]);
-      ctx.beginPath(); ctx.arc(ui.aim.tx * T, ui.aim.ty * T, (G.fl ? G.fl.r : 1.3) * T, 0, 6.283); ctx.stroke(); ctx.setLineDash([]);
-      ctx.fillStyle = 'rgba(255,240,180,0.12)'; ctx.fill();
-    }
     if (ui.hint === 'beam') {
       // the marker sits on the thickest clump of fog, at the burst's true size
       var m = burstSpot(G, now), cx = m.x * T, cy = m.y * T, k = (now * 0.8) % 1;
       ctx.strokeStyle = 'rgba(255,240,180,0.55)'; ctx.lineWidth = 2; ctx.setLineDash([T * 0.18, T * 0.12]);
-      ctx.beginPath(); ctx.arc(cx, cy, (G.fl ? G.fl.r : 1.3) * T, 0, 6.283); ctx.stroke(); ctx.setLineDash([]);
+      ctx.beginPath(); ctx.arc(cx, cy, burstR(G) * T, 0, 6.283); ctx.stroke(); ctx.setLineDash([]);
       ctx.strokeStyle = 'rgba(255,240,180,' + (1 - k).toFixed(2) + ')'; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(cx, cy, T * (0.3 + k * 0.7), 0, 6.283); ctx.stroke();
       ctx.fillStyle = 'rgba(255,240,180,0.9)'; ctx.beginPath(); ctx.arc(cx, cy, T * 0.16, 0, 6.283); ctx.fill();
@@ -1612,13 +1701,14 @@
     drawFx(ui.paused ? 0 : dt); if (PF) PF('drawFx');
     if (ui.selected) {
       var s = ui.selected;
-      if (LC.towerRange(G, s) > 0.8) rangeCircle(s.x, s.y, LC.towerRange(G, s));
+      towerCircles(G, s);
       var pl = 0.5 + 0.5 * Math.sin(now * 5);
       var gx = s.c * T + T / 2, gy = s.r * T + T / 2, gg = ctx.createRadialGradient(gx, gy, T * 0.15, gx, gy, T * 0.7); // soft round glow, no box
       gg.addColorStop(0, 'rgba(255,225,120,' + (0.28 + 0.14 * pl).toFixed(2) + ')'); gg.addColorStop(1, 'rgba(255,225,120,0)');
       ctx.fillStyle = gg; ctx.fillRect(gx - T * 0.75, gy - T * 0.75, T * 1.5, T * 1.5);
       ctx.strokeStyle = 'rgba(255,230,150,' + (0.55 + 0.35 * pl).toFixed(2) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(gx, gy, T * 0.52, 0, 6.283); ctx.stroke();
     }
+    drawAim(G, ui);
     if (ui.hint) drawHints(G, ui, now);
     if (PF) PF('selected+hints');
     ctx.setTransform(dpr, 0, 0, dpr, L.ox * dpr, L.oy * dpr);
