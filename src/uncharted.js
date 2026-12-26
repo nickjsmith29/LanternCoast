@@ -526,7 +526,8 @@
   function mark(G, e, id) { var m = e.aid || (e.aid = {}); if (!m[id]) { m[id] = 1; if (SLOWERS[id] || id === 'warm') note(G, id); } }
   var SLOWERS = { cold: 1, drag: 1, holdfast: 1, allsnag: 1, glue: 1 };
   var SHELLERS = { haul: 1, wreck: 1, saltpay: 1, lonely: 1, crew: 1, richc: 1, refund: 1 };
-  function did(G, id) {
+  function did(G, id) { var t = didSoFar(G, id); return G.phase === 'victory' || G.phase === 'defeat' ? t.replace(/ yet$/, '') : t; }
+  function didSoFar(G, id) {
     var n = G.un.stat[id] || 0, f = function (one, many) { return n === 1 ? one : many; };
     if (SHELLERS[id]) return n ? 'Paid you ' + n + ' shells' : 'Hasn\'t paid out yet';
     if (id === 'bulk' || id === 'twofor') return n ? 'Saved you ' + n + ' shells' : 'Hasn\'t saved you any shells yet';

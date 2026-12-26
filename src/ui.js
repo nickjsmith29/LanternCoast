@@ -59,8 +59,9 @@
     if (ms <= 1600) { showPill(text, cls, ms); return; }
     var pri = cls === 'tide' ? 2 : 1;
     if (pillEl && pri > 1 && pillEl.className.indexOf('tide') < 0) clearPill();
-    msgQ.push({ text: text, cls: cls, ms: ms, pri: pri, t: Date.now() });
-    msgQ = msgQ.slice(-4);
+    var must = / must\b/.test(cls || ''); // said only once, so it waits its turn however long the queue is
+    msgQ.push({ text: text, cls: cls, ms: ms, pri: pri, t: Date.now(), keep: must });
+    msgQ = msgQ.filter(function (m, i) { return m.keep || i >= msgQ.length - 4; });
     pump();
   };
   UI.messagesReset = function () { msgQ.length = 0; clearPill(); };
@@ -807,7 +808,7 @@
         if (!(G.night === 1 && e.n <= 2)) { var lf = $('leakfx'); lf.classList.add('on'); setTimeout(function () { lf.classList.remove('on'); }, 120); } // Night 1: a small leak gets only the ring where it slipped by
         LCA.play('leak'); LCA.haptic('life'); break;
       case 'douse': // said once a night or run; after that the sound and the dark tower tell it
-        if (!G.douseSaid) { G.douseSaid = true; UI.toast('A Snuffer put out a tower! Use a Burst or ring the bell to relight it', 'warn', 2600); }
+        if (!G.douseSaid) { G.douseSaid = true; UI.toast('A Snuffer put out a tower! Use a Burst or ring the bell to relight it', 'warn must', 2600); }
         LCA.play('douse'); break;
       case 'sound': LCA.play('boss'); UI.toast((e.type === 'oldfog' ? 'The Old Fog' : 'The Fog Whale') + ' breathed out a fog bank! Clear it with a Burst', 'warn', 3200); break;
       case 'charge': LCA.play('ready'); break;

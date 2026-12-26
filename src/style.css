@@ -921,6 +921,7 @@ body.boss #pv *,body.tpo #pv *{pointer-events:none}
 #ns-card .cd-go.lock .lk{width:26px;height:26px}
 #ns-msg{position:absolute;z-index:3;left:50%;top:calc(var(--t) + 26px);transform:translateX(-50%);width:max-content;max-width:60%;text-align:center;padding:7px 14px;border-radius:999px;background:rgba(5,10,30,.94);border:1.5px solid var(--brass);font:700 12.5px/1.25 Nunito,sans-serif;color:var(--warm);opacity:0;visibility:hidden;transition:opacity .2s,visibility 0s .2s;pointer-events:none}
 #ns-msg.show{opacity:1;visibility:visible;transition:opacity .2s}
+@media (max-width:700px){#ns-msg{top:calc(var(--t) + 46px)}} /* small phones: clear of the boats line on the left */
 .ns.narrow .ns-top h1{font-size:20px}
 .ns.narrow .ns-chips{gap:5px}.ns.narrow .chip{padding:0 8px}
 .ns.narrow .mode{min-width:42px}.ns.narrow .mode .mi{width:40px;height:40px}.ns.narrow .mode b{white-space:normal;max-width:44px;line-height:1.05}
