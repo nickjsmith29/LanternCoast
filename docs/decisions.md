@@ -498,3 +498,10 @@ The owner does not want to keep putting out new things after release, so the two
 - **Rewind offer:** Pip beside the words, a small Give up and a wide Rewind in one row. Both ignore taps for the first 450 ms, because the card can appear under a finger still tapping the board.
 - **Map buttons:** a little padding around the labels and narrower minimum widths, so "Keeper's Log" and "Uncharted" stay apart without the card moving.
 - **Not checked:** Safari and Firefox at computer sizes. CSS zoom measures differently in older Safari.
+## Uncharted cards use the width (2026-12-26)
+
+- **A sea chart** of the coast (sea, sand, grass, both lanes, the lighthouse where it stands) is drawn as inline SVG from the coast's own rows and way-points. A coast that isn't made yet fades in once it is, so no tap waits for it. A coast nobody has found is a fogged chart.
+- **One shape for the cards:** chart on one side, words on the other, one row of buttons with the gold one last. Code entry swaps the words and the row in place, so nothing jumps and there is one gold button.
+- **The 15-wave win** inks the chart in once and lights the lamp (about 1.5 s, buttons live at once, still with reduced motion). The end card that follows has its own heading.
+- **Night 4's reveal** says that Uncharted Coast is now open on the map.
+
