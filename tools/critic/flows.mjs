@@ -1,6 +1,6 @@
 // Film the game's flows with real taps, so transitions can be judged frame by frame.
 //   node tools/build.mjs && (cd dist && python3 -m http.server 8000) &
-//   node tools/critic/flows.mjs http://localhost:8000/ OUTDIR [--size 852x393] [--notch 59] [--only open,map,pause,daily,play,boss,village]
+//   node tools/critic/flows.mjs http://localhost:8000/ OUTDIR [--size 852x393] [--notch 59] [--only open,map,pause,play,boss,village]
 //   node tools/critic/flows.mjs URL OUTDIR --open            the opening only: cold cache, at full speed and on slow 4G (CDP)
 //   node tools/critic/flows.mjs URL OUTDIR --taps            taps every 50 ms after each change: none lost, none fired twice
 // Writes OUTDIR/<flow>.jpg: one row per tap, one column per moment (ms after the tap, printed on each frame).
@@ -91,10 +91,6 @@ if (process.argv.includes('--open')) {
   await film('map', save(9), async ({ page, tap }) => {
     await tap('village', '#ns-vil'); await tap('village-back', '#o-back'); await tap('log', '#ns-log'); await tap('log-back', '#lg-back');
     await tap('next-coast', '.ns-arrow.nxt'); await tap('coast-back', '.ns-arrow.prev');
-  });
-  await film('daily', save(9), async ({ tap }) => {
-    await tap('daily', '#m-daily', 1300); await tap('pick-start', '#lo-go', 1400);
-    await tap('pause', '#b-pause'); await tap('resume', '#o-res');
   });
   await film('pause', save(9), async ({ page, tap }) => {
     await tap('play', playBtn, 1300); if (await page.$('#lo-go')) await tap('pick-start', '#lo-go', 1400);

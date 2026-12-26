@@ -457,3 +457,16 @@ A stranger decides on these four nights whether to pay, so each one now has some
 - 40 finds in five families. Offers lean toward families you hold and always include one other. One free "Look again" a run.
 - Lamp Post and Bell Buoy are lent in this mode so every family can be built. Village perks and Flotsam are off, so a shared code plays the same for both players. Pearls are half the waves survived.
 - Wave 1 is six Puffs: with ten, two Harpoons lost most of the lives before the player had done anything wrong.
+
+## Uncharted replaces Daily and Weekly Tide (2026-12-26)
+
+The owner does not want to keep putting out new things after release, so the two dated modes are gone and Uncharted Coast, which makes its own coasts, takes their place. Endless is unchanged. Old saves still load: pearls and records stay, the daily keys are simply no longer read.
+
+- **Night 3** now brings the Village: the mail boat Late Again carries the villagers' savings, 30 pearls. The card's main button is still the next night.
+- **Uncharted opens after Night 4**, with one glow on its map button and one line, never a card in the way of Night 5.
+- **Tide reading.** Only the lane in use is drawn as a lane. The sea lane is a lit channel with buoys, and the other lane is a faint washed-out trace. From one wave before a turn the coming route shows as a dotted line, with a line saying whether the fog will swim or walk. This applies to the hand-made nights too.
+- **Curve.** Pressure moved into waves 6-9 and 11-14 and the three cliffs came down. "Keep going" toughens fast, adds a named twist every three waves, and lets shells buy extra finds, so strong runs end around waves 20 to 30.
+- **Coasts.** Both lanes end near the lighthouse, and the maker rejects coasts where the high-tide lane is too short to defend.
+- **Finds.** Wide cast, Third shell and Harbor interest became Spear and net, Crossfire and Mixed crew, which change what you build. The Tide family is stronger, Chain reaction is weaker, texts say what each card really does, and "Goes with your" only names real combinations. Every card is checked to survive Second Tide.
+- **Tests.** The smoke checks for Daily and Weekly now check that Uncharted stands in their place (Night 3 shows the Village, start, results, share, lock before Night 4, friend link, saved run). The rules-card check uses Storm Tide and the leave-run check uses Endless.
+- **Not met.** A picker that chases combinations still takes Chain reaction in more than 60% of its winning runs when it is offered.

@@ -42,7 +42,7 @@ Without the four secrets, or without the tick box, the workflow still builds the
 
 ## Follow-ups that need your developer account (not built)
 
-- **Game Center leaderboards** for the Daily Tide and the Weekly Tide: create the leaderboards in App Store Connect, add the Game Center capability, and post each finished run's score from the game. Needs the paid account first.
+- **Game Center leaderboards** for waves survived on an Uncharted Coast and in Endless: create the leaderboards in App Store Connect, add the Game Center capability, and post each finished run's score from the game. Needs the paid account first.
 - App Store listing: screenshots at iPhone landscape size, a description, an age rating, and a privacy policy page. Submitting for review is your call and is not part of this workflow.
 
 ## Notes for whoever maintains it

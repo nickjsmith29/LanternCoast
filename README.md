@@ -1,7 +1,7 @@
 # Lantern Coast
 
 A cozy night-time tower defense game. You keep the lighthouse of a harbor village while cute fog sprites roll in from the sea.
-Play a 12-night campaign: every night you win unlocks the next night and a new tower, enemy or mode (Net, Mortar, Lens, Lamp Post, Bell Buoy, Foghorn, Tide Mill, Kelp Snare, Crab Pot, Daily Tide, pearls, then Storm Tide). Night 12 is the full 15-wave Long Night.
+Play a 12-night campaign: every night you win unlocks the next night and a new tower, enemy or mode (Net, Mortar, Lens, Lamp Post, Bell Buoy, Foghorn, Tide Mill, Kelp Snare, Crab Pot, the Village, pearls, then Storm Tide). Night 12 is the full 15-wave Long Night.
 
 Plain JS + canvas, no dependencies. Portrait phone first, works on desktop too.
 
@@ -21,13 +21,14 @@ Plain JS + canvas, no dependencies. Portrait phone first, works on desktop too.
 - Second Tide: when the fog reaches the village you may rewind once per run.
 - Night select is the home screen (the first launch drops you straight into Night 1). The shop only lists towers you have unlocked and scrolls sideways when there are more than four. Winning a night for the first time shows an unlock reveal card. The Keeper's Log (menu or night select) is an almanac of every tower and enemy you have met, with tips. Old saves keep working: an earlier normal win opens all 12 nights.
 - New towers: Lamp Post (buffs neighbours, lights fog), Foghorn (pushes enemies back), Tide Mill (income each wave), Kelp Snare (placed on the route, snares), Crab Pot (water tiles, hits enemies standing in water, cracks shells). New enemies: Drifter (splits in two) and Shellback (shell soaks damage and blocks slows).
-- Uncharted Coast (map screen, opens once Night 4 is won): a new coast from a seed every run, 15 waves, one of three finds to keep after every second wave, then "Keep going". The coast's six-letter code, or a `?coast=CODE` link, plays the same coast again. Rules live in `src/uncharted.js`, screens in `src/uncharted-ui.js`. Check the coast maker with `node tools/uncharted-check.mjs 500` and the balance with `node tools/playtest/uncharted.mjs`.
-- Village: pearls from runs rebuild houses for permanent perks. Daily Tide: a seeded daily run with two rule twists and a shareable result. Storm Tide (unlocked by your first win): fog is a little faster, gets much tougher in the last waves, and you start with 15 lives; its stars are tracked separately.
+- Uncharted Coast (map screen, opens once Night 4 is won): a new coast from a seed every run, 15 waves, one of three finds to keep after every second wave, then "Keep going", where the fog toughens fast, a named twist arrives every three waves and shells buy more finds. Score is the waves you survived. The coast's six-letter code, or a `?coast=CODE` link, plays the same coast again. A run in progress survives a reload, and the Keeper's Log lists the finds you have met, the families you have won with and the coasts you have charted. Rules live in `src/uncharted.js`, screens in `src/uncharted-ui.js`. Check the coast maker with `node tools/uncharted-check.mjs 500` and the balance with `node tools/playtest/uncharted.mjs --seeds 60 --dt 0.033 --worst 10`.
+- Village: pearls from runs rebuild houses for permanent perks. Night 3 brings it home with enough pearls for the first house.
+- Storm Tide (unlocked by your first win): fog is a little faster, gets much tougher in the last waves, and you start with 15 lives; its stars are tracked separately.
 
 ## Install, analytics and save backups (Phase 0)
 
 - `node tools/build.mjs` also writes `dist/index.html`, `manifest.webmanifest`, `sw.js` and the icons/share image from `pwa/`. Host the whole `dist/` folder over HTTPS and the game installs to the home screen and plays offline. Set `SITE_URL=https://your.domain/` at build time so the share image tag is absolute (needed by most link previews). Regenerate the icons with `node tools/icons.mjs`.
-- Analytics: `src/analytics.js`, `LCAn.track(event, props)`. Anonymous install id, no personal data. Events are only sent when you build with `LC_ANALYTICS_URL=https://your.endpoint/collect` (POST, `text/plain` JSON body `{id, s, v, ev:[{e, t, p}]}`); without it nothing leaves the device. Players can switch it off in Menu > Analytics. Events: app_open, first_tower, wave_start, wave_end, night_start, night_end, quit_mid_night, unlock_seen, daily_start, daily_end, share. `paywall_seen` and `purchase` are defined but fire from Phase 3.
+- Analytics: `src/analytics.js`, `LCAn.track(event, props)`. Anonymous install id, no personal data. Events are only sent when you build with `LC_ANALYTICS_URL=https://your.endpoint/collect` (POST, `text/plain` JSON body `{id, s, v, ev:[{e, t, p}]}`); without it nothing leaves the device. Players can switch it off in Menu > Analytics. Events: app_open, first_tower, wave_start, wave_end, night_start, night_end, quit_mid_night, unlock_seen, uncharted_start, uncharted_end, share. `paywall_seen` and `purchase` are defined but fire from Phase 3.
 - Save safety: the game asks the browser for persistent storage, Menu > Save code exports/imports the whole save as one `LC1.` line, and iPhone Safari players get a one-time Add to Home Screen tip after their first win. Save format is now v2 (old saves migrate, nothing resets).
 
 ## Build and test
