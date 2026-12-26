@@ -490,3 +490,11 @@ The owner does not want to keep putting out new things after release, so the two
 - **Coasts** never end beside the Burst or Start buttons, and a slow one is charted in slices behind the change of place.
 - **Keep going:** past wave 15 no wave takes more than 6 lives, so a run fades over two or three waves.
 - **Tests.** The map-scene smoke check now sets the Uncharted line as already seen, because that line now follows the scene on Night 4's map view; new checks cover the line itself and text reading "undefined".
+
+## Uncharted cards use the width (2026-12-26)
+
+- **A sea chart** of the coast (sea, sand, grass, both lanes, the lighthouse where it stands) is drawn as inline SVG from the coast's own rows and way-points. A coast that isn't made yet fades in once it is, so no tap waits for it. A coast nobody has found is a fogged chart.
+- **One shape for the cards:** chart on one side, words on the other, one row of buttons with the gold one last. Code entry swaps the words and the row in place, so nothing jumps and there is one gold button.
+- **The 15-wave win** inks the chart in once and lights the lamp (about 1.5 s, buttons live at once, still with reduced motion). The end card that follows has its own heading.
+- **Night 4's reveal** says that Uncharted Coast is now open on the map.
+
