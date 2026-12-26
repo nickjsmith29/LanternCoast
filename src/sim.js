@@ -442,7 +442,7 @@
   // kinds: maxTowers (builds in total), noTower (never build a type), noBeam, noOverheat, flawless (lose no lives)
   // The third star is a flawless night plus one side condition (nights 1 to 3 and 10 and 12 are flawless only).
   var CHALLENGES = [null,
-    { kind: 'flawless' }, { kind: 'maxTowers', n: 5 }, { kind: 'noTower', type: 'net' }, { kind: 'noTower', type: 'mortar' },
+    { kind: 'flawless' }, { kind: 'maxTowers', n: 4 }, { kind: 'maxTowers', n: 6 }, { kind: 'noTower', type: 'mortar' },
     { kind: 'maxTowers', n: 7 }, { kind: 'noTower', type: 'net' }, { kind: 'maxTowers', n: 8 }, { kind: 'noTower', type: 'foghorn' },
     { kind: 'noBell' }, { kind: 'flawless' }, { kind: 'maxTowers', n: 10 }, { kind: 'noBell' }];
   NIGHTS.forEach(function (nt, i) { if (nt) nt.challenge = CHALLENGES[i]; });

@@ -8,7 +8,7 @@
     ['One boat is home. Now the fog is sending something fluffier.', 'Bram Stone rows in on the Stubborn Goat with a quarry mortar. Nobody asks.'],
     ['The fog has found some armor.', 'The mail boat Late Again is home with the village savings and an old sea chart. Its edges are still blank.'],
     ['The water is coming up high tonight. Watch your boots.', 'Brother Tam brings the chapel bell home, and news: he saw Nan\'s lamp, far out, still lit.'],
-    ['Something out there is stealing lamps.', 'Cobb came home in the dark, steering by the sound of a buoy. Pip pretends not to cry.'],
+    ['It has the boats\' lamps already. Now something sneaky is coming for yours.', 'Cobb came home in the dark, steering by the sound of a buoy. Pip pretends not to cry.'],
     ['Pop one and you get two. Pip calls that cheating.', 'Odette Keel is back on the Loose Plank. She turned its funnel into a foghorn.'],
     ['The fog has told its friends about us.', 'The miller\'s boat, Daily Bread, is home. The Tide Mill turns again.'],
     ['Something huge is coming, with a boat on its back.', 'The whale let go of the Salad Days. Its crew lived on kelp for a week and brought you some.'],
