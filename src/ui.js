@@ -340,6 +340,7 @@
 
   // ---------- HUD ----------
   UI.updateHud = function (G) {
+    UI.checkUpgradeTip(G);
     var ui = App.ui;
     var lives = G.lives;
     if (cache.lives !== undefined && lives < cache.lives) { var cl = $('c-lives'); cl.classList.remove('bump'); void cl.offsetWidth; cl.classList.add('bump'); }
@@ -695,7 +696,7 @@
   };
   function showBubbleNow(text, key) {
     var b = $('bubble'); $('bubble-t').textContent = text; b.classList.add('show'); tut.key = key; document.body.classList.add('bub');
-    b.classList.toggle('low', key === 'build' || key === 'play' || key === 'upgrade' || key === 'tidespot'); // keep the top rows free while building
+    b.classList.toggle('low', key === 'upwait' || key === 'build' || key === 'play' || key === 'upgrade' || key === 'tidespot'); // keep the top rows free while building
     App.ui.hint = key === 'upgrade' ? 'tower' : key === 'beam' ? 'beam' : key === 'build' ? 'build' : null;
     App.ui.suggest = key === 'build' && App.G && App.G.night === 1 && !App.G.towers.length ? firstPad(App.G) : null;
     if (App.G) App.G.countdownHold = true;
@@ -714,9 +715,24 @@
     var d = TUT[n]; if (!d) return;
     if (n !== 1 && LCS.data.seen[n]) return;
     if (n === 1 && G.towers.length) return;
+    if (d[1] === 'upgrade') { // never ask for an upgrade the player can't pay for: say what it costs and wait until they can
+      var need = cheapestUpgrade(G);
+      if (need === null) return;
+      if (G.shells < need) { UI.showBubble('Level-ups make a tower stronger. The first one costs ' + need + ' shells, so keep going and it will be yours soon.', 'upwait'); return; }
+    }
     LCS.data.seen[n] = true; LCS.save();
     UI.showBubble(d[0], d[1]);
   }
+  function cheapestUpgrade(G) {
+    var best = null; G.towers.forEach(function (t) { var c = LC.upgradeCost(G, t); if (c !== null && (best === null || c < best)) best = c; });
+    return best;
+  }
+  // the waiting tip turns into the real one the moment the shells are there
+  UI.checkUpgradeTip = function (G) {
+    if (tut.key !== 'upwait' || G.phase !== 'prep') return;
+    var need = cheapestUpgrade(G); if (need === null || G.shells < need) return;
+    UI.hideBubble(); LCS.data.seen[2] = true; LCS.save(); UI.showBubble(TUT[2][0], TUT[2][1]);
+  };
   UI.tutorialNext = function (n) { tutorialFor(n); };
 
   // first night with a new tower or the Lens: say what it is, once per save
@@ -764,7 +780,7 @@
       afterSweep = function () {
         if (seen.tideSpots) return;
         seen.tideSpots = true; LCS.save();
-        UI.showBubble('The tide left you shells! The fog swims a new way now, so build by the little lights.', 'tidespot');
+        UI.showBubble('The tide left you some shells! The fog takes a new way in now, so build by the little lights.', 'tidespot');
       };
     } else if (G.night) {
       afterSweep = function () {
@@ -792,7 +808,7 @@
 
   // ---------- events ----------
   function tideWarning(G) {
-    if (LC.tideTurnsIn(G) === 1 && !surprise(G)) UI.toast(G.tide === 'low' ? 'The tide comes in after this wave. The dotted line shows where the fog will swim.' : 'The tide goes out after this wave. The dotted line shows where the fog will walk.', 'tide', 4200);
+    if (LC.tideTurnsIn(G) === 1 && !surprise(G)) UI.toast(G.tide === 'low' ? 'The tide comes in after this wave. The dotted line shows the new way the fog will come in.' : 'The tide goes out after this wave. The dotted line shows the way the fog will come in across the beach.', 'tide', 4200);
   }
   // the rewind message is about the wait before the wave: it goes once one starts
   function dropRewound() {

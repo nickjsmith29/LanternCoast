@@ -22,6 +22,9 @@ Nick's rule (2026-12-26): each time we iterate on feedback we judge valid, write
 - Tips went stale after the second build ("enough for 2 more" at 0 shells). Lesson: any text that quotes a number must be rechecked after the state changes.
 - Lights landed on boulders and planks. Lesson: look at every lit spot in the screenshot, not just the overall impression.
 
+## Round 3 wording: "The fog swims" (Nick, 2026-12-26)
+The new tide tips and Uncharted card used "swim"/"walk" for how fog moves. The first-nights rework and today's tips shipped without the read-aloud pass that the 2026-12-22 wording rule requires. Fix: every line added in a change is listed (`git diff BASE HEAD -- src | grep '^+'`) and read aloud against game-wording.md before review; `tools/critic/text-check.mjs` stays as the mechanical backstop. Reworded: tide banners, the first-flood tip, the Deep water card, the Rare find note.
+
 ## Round 3: the daily critic's own misses (2026-12-26)
 
 The daily run looked at the live game on December 22-25 and passed over most of what the itch.io tester reported. Why, and what the run does differently:
@@ -47,3 +50,12 @@ The daily run looked at the live game on December 22-25 and passed over most of 
 8. Judge looks at every size: 640x360, 667x375, 852x393 with `--notch 59`, 960x540, 1280x800, 1920x1080.
 9. Start with whatever merged since the last run (`git log`), including other threads' work.
 10. Any button that drops a run or a save asks twice, whichever screen it is on.
+
+## Round 3 wording: "The fog swims" (Nick, 2026-12-26)
+The new tide tips and Uncharted card used "swim"/"walk" for how fog moves. The first-nights rework and today's tips shipped without the read-aloud pass that the 2026-12-22 wording rule requires. Fix: every line added in a change is listed (`git diff BASE HEAD -- src | grep '^+'`) and read aloud against game-wording.md before review; `tools/critic/text-check.mjs` stays as the mechanical backstop. Reworded: tide banners, the first-flood tip, the Deep water card, the Rare find note.
+
+## Round 3: "I built 3 towers in round 1, then didn't have enough to upgrade when prompted" (Nick, 2026-12-26)
+
+| What happened | Why our reviews missed it | What changes now |
+|---|---|---|
+| After wave 1 on Night 1 the tip said "Tap your tower to upgrade it" although Nick had spent his shells on three towers and could not afford the 60-shell upgrade. | The tutorial was only ever played on the path the tips assume: one tower, then upgrade. The first-time pass and the reviewers followed the tip, and bots never read tips. Raising the starting shells to 150 (this morning's easing) made three towers possible, and nobody replayed the tip chain after changing the economy. | The tip now checks the cost: if the player can't pay yet it says what a level-up costs and switches to the real tip once they can (`checkUpgradeTip`). `tools/critic/first-time.mjs` now plays off-script builds (0, 1 and 3 towers before wave 1) and fails if a tip asks for something the player can't afford. Rule: any change to shells, costs or wave sizes means replaying every tutorial tip with the player doing something different from what the tip suggests. |

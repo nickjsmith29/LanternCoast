@@ -287,7 +287,7 @@
     G.offer.cards.forEach(function (q, i) {
       var c = UN.CARDS[q.id], f = UN.FAMILIES[c.fam], mine = famHeld(G, c.fam);
       var pair = UN.comboWith(G.un.cards, q.id);
-      var note = pair ? 'Pairs with your ' + UN.CARDS[pair[0]].name : mine.length ? 'You already have ' + (mine.length === 1 ? 'a ' + f.name + ' find' : mine.length + ' ' + f.name + ' finds') : c.kind === 'rare' ? 'Rare. It changes how you play.' : f.line;
+      var note = pair ? 'Pairs with your ' + UN.CARDS[pair[0]].name : mine.length ? 'You already have ' + (mine.length === 1 ? 'a ' + f.name + ' find' : mine.length + ' ' + f.name + ' finds') : c.kind === 'rare' ? 'This one is rare, and it changes how you play.' : f.line;
       html += '<button class="brb pick un-card ' + c.kind + '" data-i="' + i + '" style="--fam:' + f.color + '">' + cardArt(c) + '<b>' + c.name + '</b><em>' + f.name + (c.kind === 'rare' ? ' \u00B7 rare' : '') + '</em><span>' + c.desc + '</span><small>' + note + '</small></button>';
     });
     var held = G.un.list.length, few = held > 6; // one row: the latest few pictures, and the rest behind a count

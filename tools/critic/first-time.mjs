@@ -67,6 +67,22 @@ for (const [W, H] of SIZES) {
   check(errs.length === 0, tag + ': no page errors' + (errs.length ? ' (' + errs[0] + ')' : ''));
   await ctx.close();
 }
+// off-script builds: a player who ignores the tip. Whatever the tip asks for, the player must be able to do it.
+for (const [W, H] of SIZES.slice(0, 1)) {
+  for (const count of [0, 1, 3]) {
+    const ctx = await browser.newContext({ viewport: { width: W, height: H }, serviceWorkers: 'block' });
+    const page = await ctx.newPage(); const errs = []; page.on('pageerror', (e) => errs.push(e.message));
+    await page.goto(URL_); await page.waitForFunction(() => window.App && window.App.G, null, { timeout: 30000 }); await page.waitForTimeout(3500);
+    await page.evaluate((count) => { const G = App.G; [[8, 6], [8, 5], [11, 5]].slice(0, count).forEach((q) => LC.place(G, 'harpoon', q[0], q[1])); LC.startWave(G); App.ui.speed = 4; }, count);
+    for (let k = 0; k < 60; k++) { await page.waitForTimeout(1000); if ((await page.evaluate(() => App.G.phase)) !== 'wave') break; }
+    await page.evaluate(() => { App.ui.speed = 1; }); await page.waitForTimeout(1500);
+    const st = await page.evaluate(() => { const G = App.G; let need = null; G.towers.forEach((t) => { const c = LC.upgradeCost(G, t); if (c !== null && (need === null || c < need)) need = c; }); return { tip: document.getElementById('bubble').classList.contains('show') ? document.getElementById('bubble-t').textContent : '', shells: G.shells, need, phase: G.phase }; });
+    const asksUpgrade = /Tap your tower to upgrade/.test(st.tip);
+    check(!asksUpgrade || (st.need !== null && st.shells >= st.need), 'off-script, ' + count + ' tower(s) before wave 1: the tip never asks for an upgrade the player can\'t afford ("' + st.tip + '", ' + st.shells + ' shells, upgrade costs ' + st.need + ')');
+    check(errs.length === 0, 'off-script, ' + count + ' tower(s): no page errors');
+    await ctx.close();
+  }
+}
 await browser.close();
 console.log(fails ? fails + ' checks failed' : 'first-time pass: all checks passed');
 process.exit(fails ? 1 : 0);

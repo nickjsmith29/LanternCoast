@@ -412,7 +412,7 @@
 
   card('sealegs', 'tide', 'start', 'Sea legs', 'ui-tide-high', 'Waterlogged towers on flooded sand fire twice as fast instead of 40% slower.', {});
   card('gift', 'tide', 'start', 'Gifts from the tide', 'flot-driftwood', 'Every time the tide turns, two of your towers that are still at level 1 get a free upgrade.', {});
-  card('deepw', 'tide', 'start', 'Deep water', 'cap-crabpot-0', 'Fog wading through water takes 70% more damage. That matters most at high tide, when the fog swims.', {});
+  card('deepw', 'tide', 'start', 'Deep water', 'cap-crabpot-0', 'Fog wading through water takes 70% more damage. That matters most at high tide, when the fog comes in across the water.', {});
   card('saltpay', 'tide', 'combo', 'Salt pay', 'ui-shell', 'After every high tide wave, each tower standing on flooded sand pays you 35 shells.', {});
   card('undertow', 'tide', 'combo', 'Undertow', 'flot-slack', 'Waterlogged towers hit 60% harder, and their hits slow the fog by half for 2 seconds.', {});
   card('rising', 'tide', 'combo', 'Rising sea', 'ui-wave', 'Each time the tide turns from now on, all your towers hit 14% harder for the rest of the run.', {});
