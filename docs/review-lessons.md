@@ -79,3 +79,8 @@ The new tide tips and Uncharted card used "swim"/"walk" for how fog moves. The f
 | No one taught moving a tower. | The Move button was added with the tide system and never got a first-time tip beyond one line on Night 4's first high tide, shown only on a rising tide. | The tip now shows once, on the first tide turn in either direction: "Tap a tower, then Move, to shift it for free. You get 2 moves each time the tide turns." |
 | The incoming-fog chips and star dots sat lower than the pause button. | Layout reviews looked at each element for overlap, not at the top bar as one row of aligned things. | Review rule: judge the top bar and the bottom bar as one set. The chips now line up with the pause button (`alignPv`). |
 | Long tips cut off at 640 wide (reviewer): "...so build by the little" | Tip text length was checked at 852 only. | `first-time.mjs` runs at 640x360 first. Rule: a tip must fit two lines at 640 wide (about 85 characters). |
+
+## Round 5 (2026-12-26): lights did not match the build spots
+| Nick's point | Why our reviews missed it | Change made |
+|---|---|---|
+| "Two build spots here but one light." | To get rid of the dot-grid look we thinned the lights and nudged them off-centre, so some buildable spots had none and lights drifted away from their spot. Reviews judged "does it look like a grid" and never "does every buildable spot have a light, in place". | Every buildable spot now gets its own centred light (nearer the road brighter, farther softer). Review step: compare the lights with `LC.cellAllows` on every night and map, at 640x360 and 852x393, and check each light sits on its spot centre. A look-only fix must never remove information the player needs. |
