@@ -301,6 +301,7 @@
     }
     var hr = LC.haulReady(G) && G.tideTurns > 0; // Haul stays hidden until the first tide turn
     setCls($('b-haul'), 'hide', !hr, 'haulh');
+    setText($('b-haul').querySelector('span'), G.haul > 1 ? 'Move (' + G.haul + ')' : 'Move', 'hault'); // moves left, when there is more than one
     var uc2 = LC.upgradeCost(G, t);
     var dis = uc2 === null || G.shells < uc2;
     if (cache.upDis !== dis) { cache.upDis = dis; $('b-up').disabled = dis; }
@@ -388,7 +389,7 @@
     var bf = bellRdy ? 1 : Math.max(0, Math.min(1, 1 - ab.bell / (ab.bellCd || LC.BELL.cooldown))), bq = Math.round(bf * 1257) / 10; // circle r=20: circumference 125.7
     if (cache.bellq !== bq) { cache.bellq = bq; $('bellring').setAttribute('stroke-dasharray', bq + ' 126'); }
     setText($('bellt'), bellRdy ? 'Bell' : Math.ceil(ab.bell) + 's', 'bellt');
-    updatePreview(G); updateProgress(G); updateHeld(G);
+    updatePreview(G); updateProgress(G); updateHeld(G); alignPv();
     updateGoal(G);
     if (G.wave > 0 && !$('rules').hidden) hideRules();
     // next wave button
@@ -421,6 +422,12 @@
   function surprise(G) { return G.night === 1 && G.tideTurns === 0; }
 
   // The third-star goal: the whole sentence before wave 1 (in the emptiest corner of the board), then a star beside the wave dots.
+  // the incoming-fog chips and the star row line up with the pause button on the top row
+  function alignPv() {
+    var pv = $('pv'), st = box('stage'), pz = box('b-pause'), Z = uiZ(), k = [Math.round(pz.top), Math.round(st.top), Z].join();
+    if (cache.pvAt === k || !pz.height) return; cache.pvAt = k;
+    pv.style.top = Math.round((pz.top - st.top) / Z) + 6 + 'px'; // the chips' "new" badges poke above them, so the row sits a little below the button's top edge
+  }
   function hasGoal(G) { return !!(G.night && !G.storm && !G.endless); }
   function updateGoal(G) {
     var over = G.phase === 'victory' || G.phase === 'defeat', alive = LC.goalAlive(G), has = hasGoal(G) && !over;
@@ -718,7 +725,7 @@
     if (d[1] === 'upgrade') { // never ask for an upgrade the player can't pay for: say what it costs and wait until they can
       var need = cheapestUpgrade(G);
       if (need === null) return;
-      if (G.shells < need) { UI.showBubble('Level-ups make a tower stronger. The first one costs ' + need + ' shells, so keep going and it will be yours soon.', 'upwait'); return; }
+      if (G.shells < need) { UI.showBubble('A level-up costs ' + need + ' shells. You\'ll have enough soon.', 'upwait'); return; }
     }
     LCS.data.seen[n] = true; LCS.save();
     UI.showBubble(d[0], d[1]);
@@ -729,9 +736,12 @@
   }
   // the waiting tip turns into the real one the moment the shells are there
   UI.checkUpgradeTip = function (G) {
-    if (tut.key !== 'upwait' || G.phase !== 'prep') return;
+    if (!G.tutorial || G.night !== 1 || LCS.data.seen[2] || G.wave < 1 || G.wave > 3 || G.phase !== 'prep' || App.ui.selected) return;
     var need = cheapestUpgrade(G); if (need === null || G.shells < need) return;
-    UI.hideBubble(); LCS.data.seen[2] = true; LCS.save(); UI.showBubble(TUT[2][0], TUT[2][1]);
+    var showing = document.body.classList.contains('bub');
+    if (showing && tut.key !== 'upwait') return; // another tip is up: this one waits its turn
+    if (showing) UI.hideBubble();
+    LCS.data.seen[2] = true; LCS.save(); UI.showBubble(TUT[2][0], TUT[2][1]);
   };
   UI.tutorialNext = function (n) { tutorialFor(n); };
 
@@ -780,12 +790,12 @@
       afterSweep = function () {
         if (seen.tideSpots) return;
         seen.tideSpots = true; LCS.save();
-        UI.showBubble('The tide left you some shells! The fog takes a new way in now, so build by the little lights.', 'tidespot');
+        UI.showBubble('The tide washed in shells! The fog comes a new way now, so build by the lights.', 'tidespot');
       };
     } else if (G.night) {
       afterSweep = function () {
         if (G.haul > 0 && G.night >= 4) {
-          if (to === 'high' && !seen.haultip) { seen.haultip = true; LCS.save(); UI.showBubble('You can move one tower each time the tide turns. Tap it, then Move.', 'tide'); }
+          if (!seen.haultip) { seen.haultip = true; LCS.save(); UI.showBubble('Tap a tower, then Move, to shift it for free. You get ' + (G.haul > 1 ? G.haul + ' moves' : 'a move') + ' each time the tide turns.', 'tide'); }
         } else if (to === 'high' && !seen.tidehint) { seen.tidehint = true; LCS.save(); UI.showBubble('Towers on wet sand fire slower until the water goes out. Grass stays dry.', 'tide'); }
       };
     }
@@ -808,7 +818,7 @@
 
   // ---------- events ----------
   function tideWarning(G) {
-    if (LC.tideTurnsIn(G) === 1 && !surprise(G)) UI.toast(G.tide === 'low' ? 'The tide comes in after this wave. The dotted line shows the new way the fog will come in.' : 'The tide goes out after this wave. The dotted line shows the way the fog will come in across the beach.', 'tide', 4200);
+    if (LC.tideTurnsIn(G) === 1 && !surprise(G)) UI.toast(G.tide === 'low' ? 'The tide comes in after the next wave. The dotted line shows the new way the fog will come in.' : 'The tide goes out after the next wave. The dotted line shows the way the fog will come in across the beach.', 'tide', 4200);
   }
   // the rewind message is about the wait before the wave: it goes once one starts
   function dropRewound() {
@@ -1257,6 +1267,13 @@
   }
   UI.showResults = showResults;
 
+  // a perk bought or switched in the Village while a night is paused: Move counts right away, the rest from the next night
+  UI.applyPerksLive = function () {
+    var G = App.G; if (!G || !G.meta || G.un || G.phase === 'victory' || G.phase === 'defeat') return;
+    var m = UI.meta(LCS.data), had = !!G.meta.netloftB, now = !!m.netloftB;
+    G.meta.netloftB = now ? 1 : 0;
+    if (now && !had && G.haul > 0 && G.night >= 4) G.haul = 2; else if (!now && had && G.haul > 1) G.haul = 1;
+  };
   // everything the sim needs from the save: rebuilt buildings with their chosen perk, plus the Keeper tree
   UI.meta = function (d) {
     var m = {}, ks = d.tree || {};
@@ -1564,10 +1581,10 @@ html += '<div class="brs" id="lo">';
   UI.showOffer = function () {
     var G = App.G, o = G.offer; if (!o) return;
     if (o.un) { UI.unchartedFinds(); return; } // Uncharted Coast has its own cards
-    var html = '<div class="modal br"><h2>Something washed ashore</h2><p class="sub">The tide left these on the sand. Choose one to keep.</p><div class="brs">';
+    var html = '<div class="modal br"><h2>Something washed ashore</h2><p class="sub">' + (G.tide === 'high' ? 'The rising tide carried these in.' : 'The going tide left these on the sand.') + ' Choose one to keep.</p><div class="brs">';
     o.cards.forEach(function (c, i) {
-      var d = LC.FLOTSAM[c.id], dw = c.id === 'driftwood' && c.type, tn = dw ? LC.TOWER_DEFS[c.type].name : '', desc = dw ? 'Your next ' + tn + ' costs nothing. Other towers still cost full price.' : d.desc;
-      html += '<button class="brb pick ' + d.kind + '" data-i="' + i + '">' + ic(c.type ? 'tower-' + c.type : 'flot-' + c.id, 'ti') + '<b>' + (dw ? 'Free ' + tn : d.name) + '</b><span>' + desc + '</span><small>' + (d.kind === 'gift' ? 'Gift' : d.kind === 'boost' ? 'All night' : 'Bargain') + '</small></button>';
+      var d = LC.FLOTSAM[c.id], dw = false, tn = '', desc = d.desc;
+      html += '<button class="brb pick ' + d.kind + '" data-i="' + i + '">' + ic('flot-' + c.id, 'ti') + '<b>' + d.name + '</b><span>' + desc + '</span><small>' + (d.kind === 'gift' ? 'Gift' : d.kind === 'boost' ? 'All night' : 'Bargain') + '</small></button>';
     });
     html += '</div></div>';
     overlay(html);
@@ -1577,7 +1594,7 @@ html += '<div class="brs" id="lo">';
         ev.stopPropagation();
         if (performance.now() - upAt < 400) return; // a tap meant for the coast must not pick a card
         var c = o.cards[+b.getAttribute('data-i')];
-        if (LC.pickFlotsam(G, +b.getAttribute('data-i'))) { track('flotsam', { id: c.id, night: G.night || 0 }); UI.toast(c.id === 'driftwood' && c.type ? 'Your next ' + LC.TOWER_DEFS[c.type].name + ' is free.' : LC.FLOTSAM[c.id].name + ': ' + LC.FLOTSAM[c.id].desc, 'tide', 2600); }
+        if (LC.pickFlotsam(G, +b.getAttribute('data-i'))) { track('flotsam', { id: c.id, night: G.night || 0 }); UI.toast(c.id === 'driftwood' ? 'Your next tower is free, whichever one you build.' : LC.FLOTSAM[c.id].name + ': ' + LC.FLOTSAM[c.id].desc, 'tide', 2600); }
         UI.closeOverlay();
       });
     });
