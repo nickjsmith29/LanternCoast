@@ -1390,13 +1390,42 @@
     ctx.lineWidth = 2; ctx.strokeStyle = col || 'rgba(255,240,200,0.7)'; ctx.setLineDash([6, 5]); ctx.stroke(); ctx.setLineDash([]);
   }
 
-  var nearMemo = { id: '', m: {} };
+  // Which spots get a light: those that can reach the road, thinned so no two lit spots are closer than about two tiles and picked in a scattered order, so they never line up in rows and columns
+  var nearMemo = { id: '', m: null };
   function padNearRoad(c, r) {
-    var id = LC.curMap(); if (nearMemo.id !== id) { nearMemo.id = id; nearMemo.m = {}; }
-    var k = r * 32 + c, v = nearMemo.m[k]; if (v !== undefined) return v;
-    v = false;
-    for (var dr = -2; dr <= 2 && !v; dr++) for (var dc = -2; dc <= 2; dc++) { if (dr * dr + dc * dc <= 5 && c + dc >= 0 && c + dc < COLS && r + dr >= 0 && r + dr < ROWS && LC.isRouteCell(c + dc, r + dr)) { v = true; break; } }
-    return (nearMemo.m[k] = v);
+    var id = LC.curMap();
+    if (nearMemo.id !== id || !nearMemo.m) {
+      nearMemo.id = id; nearMemo.m = {};
+      var cand = [], rr, cc, dr, dc, ok, i, q;
+      for (rr = 0; rr < ROWS; rr++) for (cc = 0; cc < COLS; cc++) {
+        ok = false;
+        for (dr = -2; dr <= 2 && !ok; dr++) for (dc = -2; dc <= 2; dc++) { if (dr * dr + dc * dc <= 5 && cc + dc >= 0 && cc + dc < COLS && rr + dr >= 0 && rr + dr < ROWS && LC.isRouteCell(cc + dc, rr + dr)) { ok = true; break; } }
+        var tch = LC.terrain(cc, rr); // grass and sand only: no lights on boulders, planks or the sea rock (those spots still work when tapped)
+        if (ok && !LC.isRouteCell(cc, rr) && (tch === 'G' || tch === 'S')) cand.push({ c: cc, r: rr, k: ((cc * 7919 + rr * 104729 + 13) * 2654435761 >>> 0) % 1000 });
+      }
+      cand.sort(function (a, b) { return a.k - b.k; });
+      var kept = [];
+      for (i = 0; i < cand.length; i++) {
+        q = cand[i]; ok = true;
+        for (var j = 0; j < kept.length; j++) if (Math.pow(kept[j].c - q.c, 2) + Math.pow(kept[j].r - q.r, 2) < 3.6) { ok = false; break; }
+        if (ok) { kept.push(q); nearMemo.m[q.r * 32 + q.c] = true; }
+      }
+      // any stretch of road still without a light within about two tiles gets the closest candidate, so no part of the lane looks unserved
+      for (rr = 0; rr < ROWS; rr++) for (cc = 0; cc < COLS; cc++) {
+        if (!LC.isRouteCell(cc, rr)) continue;
+        var best = null, bd = 1e9, covered = false;
+        for (i = 0; i < kept.length; i++) { var dd = Math.pow(kept[i].c - cc, 2) + Math.pow(kept[i].r - rr, 2); if (dd <= 5.3) { covered = true; break; } }
+        if (covered) continue;
+        for (i = 0; i < cand.length; i++) {
+          q = cand[i]; if (nearMemo.m[q.r * 32 + q.c]) continue;
+          var d2 = Math.pow(q.c - cc, 2) + Math.pow(q.r - rr, 2), tooNear = false;
+          for (var j2 = 0; j2 < kept.length; j2++) if (Math.pow(kept[j2].c - q.c, 2) + Math.pow(kept[j2].r - q.r, 2) < 2.1) { tooNear = true; break; }
+          if (!tooNear && d2 < bd) { bd = d2; best = q; }
+        }
+        if (best && bd <= 5.3) { kept.push(best); nearMemo.m[best.r * 32 + best.c] = true; }
+      }
+    }
+    return !!nearMemo.m[r * 32 + c];
   }
   function drawPlacing(G, ui, now) {
     var T = L.T, type = ui.placing, def = LC.TOWER_DEFS[type];
@@ -1411,7 +1440,7 @@
       var cx = c * T + T / 2, cy = r * T + T / 2, hv = ui.hover, near = hv && hv.c >= 0 && hv.c < COLS && hv.r >= 0 && hv.r < ROWS;
       if ((ui.subtle || !near) && !padNearRoad(c, r)) continue; // only spots that can reach the road get a light: the rest of the coast stays painted, not dotted
       if (ui.subtle || !near) { // the painted coast stays the hero: each build spot is a small lantern light that breathes, with no tile boxes. Bright enough to find at 640 px wide.
-        var hj = ((c * 37 + r * 91) % 17) / 17; cx += (hj - 0.5) * T * 0.2; cy += (((c * 53 + r * 29) % 13) / 13 - 0.5) * T * 0.2; // a little scatter, so the lights don't line up like a grid
+        var hj = ((c * 37 + r * 91) % 17) / 17; cx += (hj - 0.5) * T * 0.45; cy += (((c * 53 + r * 29) % 13) / 13 - 0.5) * T * 0.4; // a little scatter, so the lights don't line up like a grid
         var ph = 0.5 + 0.5 * Math.sin(now * (2.0 + ((c * 7 + r * 13) % 5) * 0.3) + c * 1.9 + r * 2.7), gs = Math.max(T * (0.34 + 0.16 * hj), 11), rr0 = ((now * 0.45 + (c * 3 + r * 5) % 7 * 0.14) % 1);
         ctx.globalCompositeOperation = 'lighter';
         var gr = ctx.createRadialGradient(cx, cy, 0, cx, cy, gs);
@@ -1535,7 +1564,7 @@
     ctx.strokeStyle = 'rgba(255,231,163,' + (0.95 * (1 - k)).toFixed(2) + ')'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, y, T * (0.22 + 0.5 * k), 0, 6.283); ctx.stroke();
     ctx.strokeStyle = '#FFE7A3'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, T * 0.3, 0, 6.283); ctx.stroke();
     var ay = y - T * 0.62 + bob; ctx.fillStyle = '#FFE7A3'; ctx.strokeStyle = '#0A1226'; ctx.lineWidth = 2; ctx.lineJoin = 'round';
-    ctx.beginPath(); ctx.moveTo(x, ay + T * 0.2); ctx.lineTo(x - T * 0.17, ay - T * 0.08); ctx.lineTo(x + T * 0.17, ay - T * 0.08); ctx.closePath(); ctx.stroke(); ctx.fill();
+    var as = Math.max(1, 11 / (T * 0.34)); ctx.beginPath(); ctx.moveTo(x, ay + T * 0.2 * as); ctx.lineTo(x - T * 0.17 * as, ay - T * 0.08 * as); ctx.lineTo(x + T * 0.17 * as, ay - T * 0.08 * as); ctx.closePath(); ctx.stroke(); ctx.fill();
   }
 
   // Night 1 after the first flood: build lights at good places beside the new way
