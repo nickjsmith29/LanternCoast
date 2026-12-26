@@ -889,6 +889,28 @@
   function canCallEarly(G) {
     return G.phase === 'wave' && !G.queue.length && !G.spawnQ.length && G.wave < G.total && tideFor(G, G.wave + 1) === G.tide;
   }
+  // ---- what the rules really use, for the screens and drawings to read instead of copying ----
+  function burstRadius(G) { return G.un ? LC.UN.burstR(G) : G.fl.r; }
+  function burstRecharge(G) { return G.un ? LC.UN.recharge(G) : G.fl.recharge; }
+  // a Lamp Post (or one about to be built, when t is left out): boost = how much faster its towers fire,
+  // reach = how far that goes (tiles, centre to centre), light = how far it shows hidden fog
+  function lampReach(G, t) {
+    t = t || { type: 'lamppost', level: 0 };
+    var L = lvl(t), placed = G.towers.indexOf(t) >= 0;
+    return {
+      boost: L.buff * (G.meta.lampB ? 1.1 : 1) + (G.un && placed ? LC.UN.lampBoost(G, t) : 0),
+      reach: G.boost.lamp ? 3 : 2,
+      light: L.range + (G.un && G.un.cards.warm ? 1 : 0)
+    };
+  }
+  // exactly what wave w sends: [type, count, gap seconds] per group, with the last wave's fog bank counted
+  function waveList(G, w) {
+    if (!G.waves[w] && G.un && w >= 1) LC.UN.extend(G, w);
+    var groups = G.waves[w] || (G.endless && w >= 1 ? endlessWave(G, w) : []), bank = G.night > 0 && w === G.total && w > 1;
+    return groups.map(function (g) {
+      return [g[0], bank && !ENEMY_DEFS[g[0]].boss ? Math.ceil(g[1] * FOGBANK) : g[1], g[2] * (G.night === 12 && !G.storm ? 0.4 : 1)];
+    });
+  }
   function startWave(G) {
     var live = G.phase === 'wave';
     if (G.offer) return false;
@@ -904,10 +926,11 @@
     G.snaps[w] = snapshot(G, w);
     G.wave = w; G.phase = 'wave'; G.waveT = 0;
     // build spawn queue
-    var q = [], tm = 0, groups = G.waves[w] || (G.endless ? (G.waves[w] = endlessWave(G, w)) : G.un ? ((LC.UN.extend(G, w), G.waves[w])) : null), bank = G.night > 0 && w === G.total && w > 1;
-    groups.forEach(function (g) {
-      var cnt = bank && !ENEMY_DEFS[g[0]].boss ? Math.ceil(g[1] * FOGBANK) : g[1];
-      for (var i = 0; i < cnt; i++) { q.push({ t: tm, type: g[0] }); if (i < cnt - 1) tm += g[2] * (G.night === 12 && !G.storm ? 0.4 : 1); }
+    var q = [], tm = 0, bank = G.night > 0 && w === G.total && w > 1;
+    if (G.endless && !G.waves[w]) G.waves[w] = endlessWave(G, w);
+    waveList(G, w).forEach(function (g) {
+      var cnt = g[1];
+      for (var i = 0; i < cnt; i++) { q.push({ t: tm, type: g[0] }); if (i < cnt - 1) tm += g[2]; }
       tm += (g[0] === 'fogwhale' ? 3 : 1.5);
     });
     G.queue = q; G.waveN = q.length + liveCount(G); G.waveK0 = G.kills;
@@ -1039,7 +1062,7 @@
   function castSpot(G, x, y, power) {
     var a = G.ab;
     if (G.phase === 'victory' || G.phase === 'defeat' || a.charges < 1 || G.spot) return false;
-    a.charges--; if (a.charges === a.max - 1) a.rech = G.un ? LC.UN.recharge(G) : G.fl.recharge;
+    a.charges--; if (a.charges === a.max - 1) a.rech = burstRecharge(G);
     a.end = G.t + SPOT.delay + 0.15; a.power = power || 1;
     G.spot = { x: x, y: y, at: G.t + SPOT.delay, power: a.power };
     G.beam.angle = Math.atan2(y - LAMP_POS.y, x - LAMP_POS.x); G.beam.len = Math.sqrt((x - LAMP_POS.x) * (x - LAMP_POS.x) + (y - LAMP_POS.y) * (y - LAMP_POS.y));
@@ -1059,7 +1082,7 @@
   }
   function spotLand(G) { var p = G.spot; G.spot = null; landSpot(G, p); }
   function landSpot(G, p) {
-    var i, e, k, q, o, hit = [], pw = p.power || 1, R = G.un ? LC.UN.burstR(G) : G.fl.r;
+    var i, e, k, q, o, hit = [], pw = p.power || 1, R = burstRadius(G);
     for (i = 0; i < G.enemies.length; i++) { e = G.enemies[i]; if (e.dead) continue; var dx0 = e.x - p.x, dy0 = e.y - p.y, rr0 = R + e.d.r; if (dx0 * dx0 + dy0 * dy0 <= rr0 * rr0) hit.push(e); }
     var chain = Math.min(SPOT.maxm, SPOT.c0 + SPOT.c1 * hit.length);
     for (i = 0; i < hit.length; i++) {
@@ -1091,7 +1114,7 @@
   }
   function abilityUpdate(G, dt) {
     var a = G.ab, b = G.beam, i, e;
-    if (a.charges < a.max) { a.rech -= dt; if (a.rech <= 0) { a.charges++; ev(G, { k: 'charge' }); a.rech = a.charges < a.max ? (G.un ? LC.UN.recharge(G) : G.fl.recharge) : 0; } }
+    if (a.charges < a.max) { a.rech -= dt; if (a.rech <= 0) { a.charges++; ev(G, { k: 'charge' }); a.rech = a.charges < a.max ? burstRecharge(G) : 0; } }
     if (a.bell > 0) { a.bell = Math.max(0, a.bell - dt); if (a.bell === 0 && a.bellOK) ev(G, { k: 'bellready' }); }
     var live = G.phase !== 'victory' && G.phase !== 'defeat';
     // Clockwork Keeper (optional): with both charges full, one weak Flash at the lead fog
@@ -1129,10 +1152,10 @@
       t = G.towers[i];
       if (t.type !== 'lamppost') continue;
       L = lvl(t);
-      var lb = L.buff * (G.meta.lampB ? 1.1 : 1) + (G.un ? LC.UN.lampBoost(G, t) : 0);
+      var lr = lampReach(G, t), lb = lr.boost;
       for (j = 0; j < G.towers.length; j++) {
         u = G.towers[j];
-        if (u !== t && u.type !== 'lamppost' && (u.c - t.c) * (u.c - t.c) + (u.r - t.r) * (u.r - t.r) <= (G.boost.lamp ? 9 : 4) && lb > u.buff) u.buff = lb;
+        if (u !== t && u.type !== 'lamppost' && (u.c - t.c) * (u.c - t.c) + (u.r - t.r) * (u.r - t.r) <= lr.reach * lr.reach && lb > u.buff) u.buff = lb;
       }
       for (j = 0; j < G.enemies.length; j++) {
         e = G.enemies[j];
@@ -1526,6 +1549,7 @@
     setBeam: setBeam, canPlace: canPlace, cellAllows: cellAllows, towerCost: towerCost, upgradeCost: upgradeCost,
     sellValue: sellValue, towerRange: towerRange, tideFor: tideFor, tideTurnsIn: tideTurnsIn, lvl: lvl,
     canRewind: canRewind, rewindTarget: rewindTarget, rewind: rewind, result: result, challengeText: challengeText, challengeMet: challengeMet,
+    burstRadius: burstRadius, burstRecharge: burstRecharge, lampReach: lampReach, waveList: waveList,
     ENDLESS: ENDLESS, ruleName: ruleName, isTargetable: isTargetable, isWaterlogged: isWaterlogged,
     LENS: LENS, lensCost: lensCost, buyLens: buyLens, beamStats: beamStats,
     UN: null, snapshot: snapshot, restoreTowers: restoreTowers, hit: function (G, e, amt) { damage(G, e, amt, true); }, burn: rawDamage, splash: splash, landSpot: landSpot, // used by src/uncharted.js
