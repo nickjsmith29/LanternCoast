@@ -505,7 +505,7 @@
     if (combo) { combo.n++; combo.x = e.x; combo.y = e.y; }
     else if (killT.length >= 3 && now > comboQuiet) { combo = { n: killT.length, x: e.x, y: e.y }; setTimeout(function () { sayCombo(G); }, 420); }
     // the last fog of the final wave: a beat of slow motion
-    if (G.wave === G.total && !G.queue.length && G.enemies.filter(function (q) { return !q.dead; }).length <= 1) App.ui.slowUntil = now + 1500;
+    if (G.wave === G.total && !G.queue.length && !(G.spawnQ && G.spawnQ.length) && G.enemies.filter(function (q) { return !q.dead && q !== e; }).length === 1) { if (!App.ui.slow) App.ui.slow = { at: now, dur: 1.5 }; }
   }
   function updateProgress(G) {
     var f = G.waveN ? Math.min(1, (G.kills - G.waveK0) / G.waveN) : 0;
@@ -1362,7 +1362,7 @@
     var resume = unc && opts.resume;
     if (resume) App.coast = resume.seed;
     var G = resume ? LC.UN.unpack(resume, { keeper: !!d.keeper && Camp.won(5) >= 1 }) : unc ? LC.UN.newRun({ seed: App.coast, towers: towers || UI.unchartedTowers(), keeper: !!d.keeper && Camp.won(5) >= 1 }) : LC.newGame({ seed: seed, noBargains: endless && Camp.won(6) < 1, meta: UI.meta(d), tutorial: tutorial, storm: storm, night: night, towers: towers || undefined, endless: endless, keeper: !!d.keeper && Camp.won(5) >= 1 });
-    cine = null; firstTide = false; document.body.classList.remove('dawn', 'dusk', 'cine'); ui.slowUntil = 0; ui.spots = null; afterSweep = null;
+    cine = null; firstTide = false; document.body.classList.remove('dawn', 'dusk', 'cine'); ui.slowUntil = 0; ui.slow = null; ui.spots = null; afterSweep = null;
     G.lit = d.upgrades;
     App.G = G;
     ui.hauling = null; ui.placing = null; ui.selected = null; ui.hover = null; ui.hint = null; ui.paused = false; ui.lensOpen = false; down = null;
