@@ -22,6 +22,9 @@ Nick's rule (2026-12-26): each time we iterate on feedback we judge valid, write
 - Tips went stale after the second build ("enough for 2 more" at 0 shells). Lesson: any text that quotes a number must be rechecked after the state changes.
 - Lights landed on boulders and planks. Lesson: look at every lit spot in the screenshot, not just the overall impression.
 
+## Round 3 wording: "The fog swims" (Nick, 2026-12-26)
+The new tide tips and Uncharted card used "swim"/"walk" for how fog moves. The first-nights rework and today's tips shipped without the read-aloud pass that the 2026-12-22 wording rule requires. Fix: every line added in a change is listed (`git diff BASE HEAD -- src | grep '^+'`) and read aloud against game-wording.md before review; `tools/critic/text-check.mjs` stays as the mechanical backstop. Reworded: tide banners, the first-flood tip, the Deep water card, the Rare find note.
+
 ## Round 3: the daily critic's own misses (2026-12-26)
 
 The daily run looked at the live game on December 22-25 and passed over most of what the itch.io tester reported. Why, and what the run does differently:
@@ -56,3 +59,23 @@ Nick, from his iPhone: the game "still lags at the end when there's 1 sprite lef
 8. Judge looks at every size: 640x360, 667x375, 852x393 with `--notch 59`, 960x540, 1280x800, 1920x1080.
 9. Start with whatever merged since the last run (`git log`), including other threads' work.
 10. Any button that drops a run or a save asks twice, whichever screen it is on.
+
+## Round 3 wording: "The fog swims" (Nick, 2026-12-26)
+The new tide tips and Uncharted card used "swim"/"walk" for how fog moves. The first-nights rework and today's tips shipped without the read-aloud pass that the 2026-12-22 wording rule requires. Fix: every line added in a change is listed (`git diff BASE HEAD -- src | grep '^+'`) and read aloud against game-wording.md before review; `tools/critic/text-check.mjs` stays as the mechanical backstop. Reworded: tide banners, the first-flood tip, the Deep water card, the Rare find note.
+
+## Round 3: "I built 3 towers in round 1, then didn't have enough to upgrade when prompted" (Nick, 2026-12-26)
+
+| What happened | Why our reviews missed it | What changes now |
+|---|---|---|
+| After wave 1 on Night 1 the tip said "Tap your tower to upgrade it" although Nick had spent his shells on three towers and could not afford the 60-shell upgrade. | The tutorial was only ever played on the path the tips assume: one tower, then upgrade. The first-time pass and the reviewers followed the tip, and bots never read tips. Raising the starting shells to 150 (this morning's easing) made three towers possible, and nobody replayed the tip chain after changing the economy. | The tip now checks the cost: if the player can't pay yet it says what a level-up costs and switches to the real tip once they can (`checkUpgradeTip`). `tools/critic/first-time.mjs` now plays off-script builds (0, 1 and 3 towers before wave 1) and fails if a tip asks for something the player can't afford. Rule: any change to shells, costs or wave sizes means replaying every tutorial tip with the player doing something different from what the tip suggests. |
+
+## Round 3 (continued): more of Nick's own play, 2026-12-26
+
+| What Nick found | Why our reviews missed it | What changes now |
+|---|---|---|
+| "Free Harpoon or 90 shells" is not a choice: a Harpoon costs 50. | When Driftwood was changed to name one tower, only the card's wording was checked. Nobody compared the two offers' value in shells. Salvage's 90 and the tower costs were never put side by side. | Driftwood is now "a free tower, whichever one you build" and is only offered when the dearest tower (or, for the free upgrade, the dearest upgrade) is worth at least Salvage's 90 shells. `node tools/critic/gift-check.mjs` compares every shell-valued offer on every night from 3 to 28 and fails if one side is plainly worth less. Run it whenever costs, gifts or towers change. |
+| The gift line said the tide "left something on the sand" while the tide was coming in. | Wording was checked for tone, never against what the water is doing at that moment. | Rule for tide lines: rising tide = "carried in" / "washed in"; going tide = "left on the sand". The Flotsam card, the first-flood tip and the tide banners were rewritten to match, and the banners now say "after the next wave" (the turn comes after the next wave, not this one). |
+| Bought "move two towers", but could move only one. | The perk was never verified in battle after buying. Root cause: it was bought from the pause menu in the middle of a night, and a night reads the village perks only when it starts (the village says so, but players don't read that). The tip also hard-coded "one tower". | Buying or switching Move two towers now counts at once. The Move button shows how many moves are left ("Move (2)") and the first-time tip says how many you have. `node tools/critic/perk-check.mjs URL` buys every perk and every Keeper node and checks the effect in a new game, plus the mid-night case. |
+| No one taught moving a tower. | The Move button was added with the tide system and never got a first-time tip beyond one line on Night 4's first high tide, shown only on a rising tide. | The tip now shows once, on the first tide turn in either direction: "Tap a tower, then Move, to shift it for free. You get 2 moves each time the tide turns." |
+| The incoming-fog chips and star dots sat lower than the pause button. | Layout reviews looked at each element for overlap, not at the top bar as one row of aligned things. | Review rule: judge the top bar and the bottom bar as one set. The chips now line up with the pause button (`alignPv`). |
+| Long tips cut off at 640 wide (reviewer): "...so build by the little" | Tip text length was checked at 852 only. | `first-time.mjs` runs at 640x360 first. Rule: a tip must fit two lines at 640 wide (about 85 characters). |

@@ -231,7 +231,7 @@
     if (own) {
       return h + '<div class="vc-perks" role="group" aria-label="Pick one perk. You can switch any time.">' + ['a', 'b'].map(function (p) {
         return '<button class="vc-perk' + (pk === p ? ' on' : '') + '" data-p="' + id + ':' + p + '" aria-pressed="' + (pk === p) + '"><i></i><span>' + u[p] + '.</span></button>';
-      }).join('') + '</div></div>';
+      }).join('') + '</div>' + '</div>';
     }
     var need = u.cost - d.pearls;
     return h + '<p>' + PITCH[id] + '</p></div><div class="vc-side">' + (need > 0 ?
@@ -435,6 +435,7 @@
     if (!u || cur.anim || d.upgrades[id] || d.pearls < u.cost) return;
     var before = d.pearls;
     d.pearls -= u.cost; d.upgrades[id] = 1; LCS.save(); // paid and saved first; the show comes after
+    if (UI.applyPerksLive) UI.applyPerksLive();
     cur.sel = id;
     rebuild(id, before, u.cost);
   }
@@ -484,7 +485,7 @@
     if (b.getAttribute('data-b')) buy(b.getAttribute('data-b'));
     else if (b.getAttribute('data-k')) learn(b.getAttribute('data-k'));
     else if (b.id === 'o-respec') respec();
-    else if (b.getAttribute('data-p')) { var p = b.getAttribute('data-p').split(':'); LCS.data.perks[p[0]] = p[1]; LCS.save(); LCA.play('tap'); refresh(); }
+    else if (b.getAttribute('data-p')) { var p = b.getAttribute('data-p').split(':'); LCS.data.perks[p[0]] = p[1]; LCS.save(); if (UI.applyPerksLive) UI.applyPerksLive(); LCA.play('tap'); refresh(); }
   }
 
   // give the big canvases back the moment the village leaves the page, however it is left

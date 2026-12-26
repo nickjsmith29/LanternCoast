@@ -13,7 +13,7 @@ for (const f of fs.readdirSync(root).filter((x) => x.endsWith('.js'))) {
     while ((m = re.exec(ln))) {
       const s = (m[1] != null ? m[1] : m[2]).replace(/\\'/g, "'");
       if (!/[a-z]{3,} [a-z]{2,}/i.test(s) || /^[#.\w-]+$/.test(s) || /[{};]/.test(s) && !/<b>|<span/.test(s)) continue; // only sentences
-      if (/class=|viewBox|data-|aria-|style=|<button|<svg/.test(s)) continue; // markup, not sentences
+      if (/class=|viewBox|data-|aria-|style=|<button|<svg|<radialGradient|<clipPath|<linearGradient|id=/.test(s)) continue; // markup, not sentences
       const text = s.replace(/<[^>]*>/g, ' ');
       if (/\w[.!?,][A-Za-z]{2}/.test(text.replace(/\b\w+\.\w{2,4}\b/g, ''))) report(f, i + 1, 'no space after punctuation', s);
       if (/ {2,}/.test(s.trim())) report(f, i + 1, 'double space', s);

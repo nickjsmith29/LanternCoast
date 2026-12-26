@@ -679,7 +679,7 @@
 
   // ---- queries ----
   function hasTower(G, type) { return G.towerSet.indexOf(type) >= 0; }
-  function towerCost(G, type) { if (G.freeTower === type) return 0; var c = Math.round(TOWER_DEFS[type].cost * G.costMul * (type === 'bell' && G.meta.chapel ? 0.8 : 1)); return G.un ? LC.UN.cost(G, type, c) : c; }
+  function towerCost(G, type) { if (G.freeTower === 'any' || G.freeTower === type) return 0; var c = Math.round(TOWER_DEFS[type].cost * G.costMul * (type === 'bell' && G.meta.chapel ? 0.8 : 1)); return G.un ? LC.UN.cost(G, type, c) : c; }
   function lvl(t) { var d = TOWER_DEFS[t.type]; return t.level === 2 && t.branch === 1 && d.alt ? d.alt : d.levels[t.level]; }
   function upgradeCost(G, t) {
     if (t.level >= 2) return null;
@@ -743,7 +743,7 @@
     G.shells -= cost;
     var t = { id: G.nextId++, type: type, c: c, r: r, x: c + 0.5, y: r + 0.5, level: 0, spent: cost, cd: 0.3, angle: -Math.PI / 2, flash: 0, born: G.t, buff: 0 };
     if (G.meta.shipwrightB) t.sellPct = 0.8;
-    if (G.freeTower === type) G.freeTower = null;
+    if (G.freeTower === 'any' || G.freeTower === type) G.freeTower = null;
     G.towers.push(t); G.grid[r][c] = t;
     if (G.un) LC.UN.placed(G, t);
     G.st.built++; G.st.types[type] = (G.st.types[type] || 0) + 1;
@@ -785,8 +785,8 @@
 
   // ---- Flotsam: at every tide turn from Night 3 the sea washes up three cards and the player keeps one ----
   var FLOTSAM = {
-    salvage: { name: 'Salvage', kind: 'gift', desc: '90 shells, yours to spend' },
-    driftwood: { name: 'Driftwood', kind: 'gift', desc: 'Your next tower of this kind is free' },
+    salvage: { name: 'Salvage', kind: 'gift', desc: 'You get 90 shells to spend however you like' },
+    driftwood: { name: 'Free tower', kind: 'gift', desc: 'Your next tower costs nothing, whichever one you build. It is worth most on your dearest tower.' },
     whetstone: { name: 'Whetstone', kind: 'gift', desc: 'Your next upgrade is free, whatever it is' },
     lampoil: { name: 'Lamp oil', kind: 'gift', desc: 'One extra Burst charge tonight' },
     slack: { name: 'Slack water', kind: 'gift', desc: 'The tide turns 2 waves later' },
@@ -800,12 +800,21 @@
   };
   var EASY_GIFTS = ['salvage', 'driftwood', 'whetstone', 'lampoil'];
   var FLOTSAM_ORDER = ['salvage', 'driftwood', 'whetstone', 'lampoil', 'slack', 'tar', 'fuse', 'lamps', 'bellmetal', 'thick', 'swift', 'wrecker'];
+  var SALVAGE = 90;
+  function dearestTower(G) { // the dearest tower the player can actually build tonight (not one a star goal rules out)
+    var ch = G.nightDef && G.nightDef.challenge, ban = ch && ch.kind === 'noTower' ? ch.type : null, m = 0;
+    G.towerSet.forEach(function (q) { if (q !== ban) m = Math.max(m, towerCost(G, q)); });
+    return m;
+  }
+  function dearestUpgrade(G) { var m = 0; G.towers.forEach(function (t) { var c = upgradeCost(G, t); if (c !== null) m = Math.max(m, c); }); return m; }
   function flotsamOK(G, id) {
     if (G.fSeen[id] || (G.fDeclined && G.fDeclined[id])) return false;
     var ch = G.nightDef && G.nightDef.challenge, ban = ch && ch.kind === 'noTower' ? ch.type : null;
     if (ban && ((id === 'tar' && ban === 'net') || (id === 'fuse' && ban === 'mortar') || (id === 'lamps' && ban === 'lamppost'))) return false; // not a card for a tower tonight's goal forbids
     if (ch && ch.kind === 'noBell' && id === 'bellmetal') return false;
-    if (id === 'whetstone') return G.towers.some(function (q) { return q.level < 2; });
+    // a gift has to be a real choice against Salvage's 90 shells: the free tower or free upgrade must be able to save at least that much
+    if (id === 'driftwood') return dearestTower(G) >= SALVAGE;
+    if (id === 'whetstone') return G.towers.some(function (q) { return q.level < 2; }) && dearestUpgrade(G) >= SALVAGE;
     if (id === 'tar') return hasTower(G, 'net');
     if (id === 'fuse') return hasTower(G, 'mortar');
     if (id === 'lamps') return hasTower(G, 'lamppost');
@@ -826,8 +835,7 @@
       var i = Math.floor(rng() * pool.length), id = pool[i];
       if (FLOTSAM[id].kind === 'bargain' && bargain) { pool.splice(i, 1); continue; }
       if (FLOTSAM[id].kind === 'bargain') bargain = true;
-      var gift = id === 'driftwood' ? G.towerSet.filter(function (q) { return TOWER_DEFS[q].cost <= 100 && q !== 'kelp' && !(G.nightDef && G.nightDef.challenge && G.nightDef.challenge.kind === 'noTower' && G.nightDef.challenge.type === q); }) : null;
-      cards.push({ id: id, type: gift && gift.length ? gift[Math.floor(rng() * gift.length)] : null });
+      cards.push({ id: id, type: null });
       pool.splice(i, 1);
     }
     G.offers++;
@@ -840,8 +848,8 @@
     o.cards.forEach(function (q, qi) { if (qi !== idx) (G.fDeclined = G.fDeclined || {})[q.id] = true; }); // a card turned down is not offered again tonight
     if (id !== 'salvage') (G.held = G.held || []).push({ id: id, type: c.type || null });
     switch (id) {
-      case 'salvage': G.shells += 90; break;
-      case 'driftwood': G.freeTower = c.type; break;
+      case 'salvage': G.shells += SALVAGE; break;
+      case 'driftwood': G.freeTower = 'any'; break;
       case 'whetstone': G.whet = 1; break;
       case 'lampoil': G.ab.max = 3; G.ab.charges = Math.min(3, G.ab.charges + 1); break;
       case 'slack': if (tideTurnsIn(G) !== null) (G.shifts = G.shifts || []).push({ from: G.wave + tideTurnsIn(G), by: 2 }); break; // hold the current tide for two more waves: the shift starts at the last wave of this tide run
@@ -861,7 +869,7 @@
   // cards picked this night whose effect is still going, for the chips on screen
   function heldCards(G) {
     return (G.held || []).filter(function (h) {
-      if (h.id === 'driftwood') return G.freeTower === h.type;
+      if (h.id === 'driftwood') return !!G.freeTower;
       if (h.id === 'whetstone') return G.whet > 0;
       if (h.id === 'thick') return G.thickUntil >= G.wave + 1;
       return true;
