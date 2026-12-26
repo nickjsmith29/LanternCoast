@@ -962,6 +962,7 @@
   }
   var TEASE = {
     tower: 'Win this night to bring home a new tower.',
+    village: 'Win this night to bring the villagers\' savings home.',
     lens: 'Win this night to bring home a new power.',
     mode: 'Win this night to open up new challenges.',
     pearls: 'Win this night and pearls will wash ashore.',
@@ -1002,7 +1003,7 @@
   // "Play Night N" on the unlock card: the map plays the win by itself and goes straight on into the night. Where the scene
   // can't run, the night just starts.
   UI.sailTo = function (n) {
-    var go = function () { UI.startRun('night', n, { sailed: true }); };
+    var go = function (read) { UI.startRun('night', n, { sailed: true, told: read === true }); };
     if (!UI.mapScene || LCS.data.pendingScene !== n - 1 || (root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches)) return go();
     try { UI.showNights(null, go); } catch (e) { root.console.error(e); go(); }
   };
@@ -1156,7 +1157,13 @@
     var unc = $('m-uncharted');
     if (unc && Camp.won(4) >= 1 && !d.seen.uncharted) {
       unc.classList.add('hl');
-      if (!d.seen.unchartedLine && !scene) { setTimeout(function () { if (!document.querySelector('#overlay .ns') || $('sheet') || d.seen.unchartedLine) return; d.seen.unchartedLine = true; LCS.save(); msg('New: Uncharted Coast, a different coast every time you sail.'); clearTimeout(msgT); msgT = setTimeout(hush, 4800); }, 700); }
+      if (!d.seen.unchartedLine && !go) {
+        setTimeout(function tell() {
+          if (!el.isConnected || d.seen.unchartedLine) return;
+          if ($('sheet') || UI.mapScene && UI.mapScene.active) { setTimeout(tell, 300); return; }
+          d.seen.unchartedLine = true; LCS.save(); msg('New: Uncharted Coast, a different coast every time you sail.'); clearTimeout(msgT); msgT = setTimeout(hush, 4800);
+        }, 700);
+      }
     }
     UI.on('#m-uncharted', function (ev) { d.seen.uncharted = true; LCS.save(); if (Camp.won(4) >= 1) UI.go(ev, function () { UI.showUncharted(); }); else msg('Win Night 4 to sail to uncharted coasts.'); });
     mode('#m-storm', Camp.storm(), ['storm', 12], 'Win Night 12 to unlock Storm Tide.');

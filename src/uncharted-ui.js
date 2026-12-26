@@ -38,7 +38,9 @@
     if (navigator.share) navigator.share({ title: 'Lantern Coast', text: text }).then(function () { said('Shared'); }, function (e) { if (!e || e.name !== 'AbortError') copy(); });
     else copy();
   }
-  function sail(seed, ev) { UI.go(ev, function () { UI.startRun('uncharted', 0, { seed: seed }); }); }
+  // a slow coast is charted a slice at a time behind the change of place, so nothing on screen freezes
+  function chart(seed) { return function () { return !!UN.someCoast(seed, 24); }; }
+  function sail(seed, ev) { UI.go(ev, function () { UI.startRun('uncharted', 0, { seed: seed }); }, chart(seed)); }
   function newSeed() { var a = new Uint32Array(1); try { root.crypto.getRandomValues(a); } catch (e) { a[0] = (Math.random() * 4294967296) >>> 0; } return (a[0] ^ (Date.now() & 0xffff)) >>> 2; }
 
   // ---------- the way in ----------
@@ -50,7 +52,7 @@
       '<p class="sub">Each trip finds a coast that isn\'t on any chart. Hold it for ' + UN.WAVES + ' waves, and pick up finds along the way that build on each other.</p>' +
       '<p class="sub un-best">' + (u.best ? 'Your best so far is ' + plural(u.best, 'wave') + '.' : 'You haven\'t held a wave out here yet.') + '</p>';
     if (mid) html += '<button class="btn" id="un-res">Back to your coast<small>' + mid.un.code + ', wave ' + mid.wave + '</small></button>';
-    if (kept) html += '<button class="btn" id="un-kept">Back to your coast<small>' + UN.codeOf(kept.seed) + ', after wave ' + kept.at + '</small></button>';
+    if (kept) html += '<button class="btn" id="un-kept">Back to your coast<small>' + UN.codeOf(kept.seed) + (kept.at ? ', after wave ' + kept.at : ', on the first wave') + '</small></button>';
     if (friend) html += '<button class="btn' + (mid || kept ? ' alt' : '') + '" id="un-friend">Sail to your friend\'s coast<small>' + friend + '</small></button>';
     html += '<button class="btn' + (mid || kept || friend ? ' alt' : '') + '" id="un-new">Sail to a new coast</button>';
     html += '<div class="row2">' + (u.last && u.last !== friend ? '<button class="btn alt" id="un-last">Try ' + u.last + ' again</button>' : '') + '<button class="btn alt" id="un-type">I have a code</button></div>';
@@ -58,7 +60,7 @@
     UI.overlay(html);
     UI.on('#un-back', function (ev) { UI.go(ev, function () { UI.showNights(mid ? UI.showMenu : undefined); }); });
     UI.on('#un-res', function () { App.ui.paused = false; UI.closeOverlay(); });
-    armed('#un-kept', function (ev) { UI.go(ev, function () { resume(kept); }); });
+    armed('#un-kept', function (ev) { UI.go(ev, function () { resume(kept); }, chart(kept.seed)); });
     armed('#un-new', function (ev) { sail(newSeed(), ev); });
     armed('#un-friend', function (ev) { u.friend = ''; LCS.save(); sail(UN.seedOf(friend), ev); });
     armed('#un-last', function (ev) { sail(UN.seedOf(u.last), ev); });
@@ -198,6 +200,7 @@
     if (e.k === 'clear') { var u = save(); u.charted[G.un.code] = Math.max(u.charted[G.un.code] || 0, G.wavesCleared); if (G.wavesCleared > u.best) { u.best = G.wavesCleared; G.newBest = true; } LCS.save(); }
     else if (e.k === 'boom') LCA.play('burst');
     else if (e.k === 'combo') celebrate(e);
+    else if (e.k === 'spared') UI.toast('The village can\'t lose any more lives to this wave. Get ready for the next one!', 'warn', 2800);
     else if (e.k === 'twist') { UI.big(e.name + '!'); UI.toast(e.line, 'tide two', 4600); }
     else if (e.k === 'place' || e.k === 'upgrade' || e.k === 'sell') UN.linked(G);
   };
@@ -232,7 +235,7 @@
   // the fifteenth wave is down: carry on, or bank it
   function showHeldIt(G) {
     var html = '<div class="modal un-won"><h2>You held the coast!</h2><p class="sub">All ' + UN.WAVES + ' waves broke against your lights, with ' + (G.lives === 1 ? '1 life' : G.lives + ' lives') + ' to spare.</p>' +
-      '<p class="sub">Keep going and the fog gets much tougher, with something new every three waves. Your score is how many waves you last.</p>' +
+      '<p class="sub">Keep going and the fog gets much tougher, with something new every three waves. No single wave can take more than ' + UN.WAVE_MOST + ' of your lives. Your score is how many waves you last.</p>' +
       '<button class="btn" id="un-keep">Keep going<small>from wave ' + (UN.WAVES + 1) + '</small></button><button class="btn alt" id="un-fin">Finish here</button></div>';
     UI.overlay(html);
     armed('#un-keep', function () {

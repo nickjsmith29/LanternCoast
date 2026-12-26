@@ -8,6 +8,11 @@
     ui: { placing: null, selected: null, hover: null, hint: null, paused: false, speed: 1, reduceMotion: false, lensOpen: false }
   };
   var UI = root.LCUI = {};
+  (function () { // the system's "reduce motion" switch, at start and whenever it changes
+    var mq = root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)'); if (!mq) return;
+    function set() { App.ui.reduceMotion = mq.matches; }
+    set(); if (mq.addEventListener) mq.addEventListener('change', set); else if (mq.addListener) mq.addListener(set);
+  })();
   var cache = {};
   var tut = { on: false, key: null };
   var down = null;
@@ -690,11 +695,14 @@
   UI.tutorialNext = function (n) { tutorialFor(n); };
 
   // first night with a new tower or the Lens: say what it is, once per save
-  function startHints(G, sailed) { // sailed: the map has just shown the night's name
+  function startHints(G, sailed, told) { // sailed: the player came straight from "Play Night N"; told: and has read its opening line on the way
     var d = G.nightDef, seen = LCS.data.seen;
     if (!d) return;
     if (G.tutorial && d.n === 1) UI.toast(Story.before(1), 'tide hold', 2400); // short: the first hint follows it
-    else if (!sailed) UI.toast('Night ' + d.n + ' \u00B7 ' + d.name, 'tide', 3200);
+    else {
+      if (!sailed) UI.toast('Night ' + d.n + ' \u00B7 ' + d.name, 'tide', 3200);
+      else if (!told) UI.toast(Story.before(d.n), 'tide hold', 4000); // the plate was skipped, or there was no map scene
+    }
     if (G.tutorial) return;
     if (d.newTower && d.newTower !== 'harpoon' && !seen['t-' + d.newTower]) {
       seen['t-' + d.newTower] = true; LCS.save();
@@ -787,7 +795,7 @@
       case 'lburst': LCA.play('lburst'); LCA.haptic('medium'); break;
       case 'stormbell': LCA.play('boss'); LCA.haptic('medium'); break;
       case 'charge': LCA.play('tap'); break;
-      case 'boss': LCA.play('boss'); UI.toast('Here comes a Fog Whale!', 'warn', 3000); break;
+      case 'boss': LCA.play('boss'); UI.toast(e.type === 'oldfog' ? 'Here comes the Old Fog!' : 'Here comes a Fog Whale!', 'warn', 3000); break;
       case 'defeat': LCA.play('lose'); LCA.haptic('lose'); document.body.classList.add('dusk'); queueEnd(1000); break;
       case 'victory':
         LCA.play('win'); LCA.haptic('win');
@@ -798,8 +806,10 @@
       case 'leak':
         if (!(G.night === 1 && e.n <= 2)) { var lf = $('leakfx'); lf.classList.add('on'); setTimeout(function () { lf.classList.remove('on'); }, 120); } // Night 1: a small leak gets only the ring where it slipped by
         LCA.play('leak'); LCA.haptic('life'); break;
-      case 'douse': UI.toast('A Snuffer put out a tower! Use a Burst or ring the bell to relight it', 'warn', 2600); LCA.play('douse'); break;
-      case 'sound': LCA.play('boss'); UI.toast('The Fog Whale breathed out a fog bank! Clear it with a Burst', 'warn', 3200); break;
+      case 'douse': // said once a night or run; after that the sound and the dark tower tell it
+        if (!G.douseSaid) { G.douseSaid = true; UI.toast('A Snuffer put out a tower! Use a Burst or ring the bell to relight it', 'warn', 2600); }
+        LCA.play('douse'); break;
+      case 'sound': LCA.play('boss'); UI.toast((e.type === 'oldfog' ? 'The Old Fog' : 'The Fog Whale') + ' breathed out a fog bank! Clear it with a Burst', 'warn', 3200); break;
       case 'charge': LCA.play('ready'); break;
       case 'bellready': LCA.play('ready'); break;
       case 'shoot': LCA.play(e.type); break;
@@ -838,7 +848,7 @@
     UI.messagesReset(); UI.hideBubble(); App.ui.selected = null; App.ui.spots = null;
     LCS.data.seen.oldfogPass = true; LCS.save();
     document.body.classList.add('cine');
-    LCR.oldFogStart(); LCA.play('deep');
+    LCR.oldFogStart(G.beatWanted); LCA.play('deep');
     cine = { kind: 'pass', G: G, at: performance.now() };
     overlay('<div class="cine-pass"><small>Tap to skip</small></div>', 'cine');
     $('overlay').querySelector('.cine-pass').addEventListener('click', function (ev) {
@@ -859,7 +869,7 @@
     G.beatShown = true;
     LCR.oldFogLeave();
     cine = { kind: 'beat', G: G, at: performance.now() };
-    overlay('<div class="beat"><div class="beat-text"><p>That was the Old Fog, and it has your lost lamps.</p>' +
+    overlay('<div class="beat"><div class="beat-text"><p>That was the Old Fog, and it has the boats\' lost lamps.</p>' +
       '<p>It could have come closer. Why did it only look?</p>' +
       '<button class="btn" id="bt-on">Go on</button></div></div>', 'cine');
     var done = false;
@@ -914,7 +924,7 @@
     root.requestAnimationFrame(function () { root.requestAnimationFrame(go); });
     setTimeout(go, 120);
   }
-  UI.go = function (ev, change) {
+  UI.go = function (ev, change, prepare) { // prepare(): slow work done behind the veil in slices, true once it is finished
     if (!ev || !ev.isTrusted) return change();
     if (veilBusy) return; // a second tap on the old button never fires twice
     veilBusy = true;
@@ -929,7 +939,8 @@
       UI.settle(); v.classList.add('gone');
       setTimeout(free, VEIL_DEAF); setTimeout(remove, 230);
     }
-    setTimeout(function () {
+    setTimeout(function prep() {
+      if (prepare && !prepare()) { clearTimeout(safety); safety = setTimeout(remove, 2500); setTimeout(prep, 0); return; }
       UI.holdVeil = null; // a screen that paints in pieces sets this while change() runs
       try { change(); } finally {
         var since = performance.now(), ready = UI.holdVeil;
@@ -1323,7 +1334,7 @@
       var sr = LC.stormRule(night), sd = sr && ruleDef(sr);
       showRules('Storm Tide rules', [['Rough sea', 'The fog is faster and gets tougher as the night goes on.'], ['Fewer lives', 'You start with ' + G.lives + ' lives instead of ' + (G.lives + 5) + '.']].concat(sd ? [[sd.name, sd.desc + '.']] : []), Story.MODES.storm);
     }
-    else startHints(G, opts.sailed);
+    else startHints(G, opts.sailed, opts.told);
     if (tutorial) tutorialFor(1);
   };
   // after a fresh page load: the very first launch goes straight into Night 1, everyone else lands on the night select

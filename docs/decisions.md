@@ -480,3 +480,13 @@ The owner does not want to keep putting out new things after release, so the two
 - **Finds.** Wide cast, Third shell and Harbor interest became Spear and net, Crossfire and Mixed crew, which change what you build. The Tide family is stronger, Chain reaction is weaker, texts say what each card really does, and "Goes with your" only names real combinations. Every card is checked to survive Second Tide.
 - **Tests.** The smoke checks for Daily and Weekly now check that Uncharted stands in their place (Night 3 shows the Village, start, results, share, lock before Night 4, friend link, saved run). The rules-card check uses Storm Tide and the leave-run check uses Endless.
 - **Not met.** A picker that chases combinations still takes Chain reaction in more than 60% of its winning runs when it is offered.
+
+## Last fixes before shipping (2026-12-26)
+
+- **Reduced motion** is read from the system. The tide is a fade, the first tide's banner, shells and tip take turns, and the Old Fog only fades. With motion on, the Old Fog turns by cross-fading, and the beam follows it.
+- **Night lines.** The "Play Night N" name plate shows the night's opening line and stays long enough to read. A tap that skips it shows the line on the board instead.
+- **Messages** fold the find chips and "Buy a find" away. The Snuffer warning is said once a night or run.
+- **Warm lamps** and the Burst's light are no longer wiped by the lamps' own update (campaign win rates moved by at most a point). Primed fog popped by a blast goes off at full strength.
+- **Coasts** never end beside the Burst or Start buttons, and a slow one is charted in slices behind the change of place.
+- **Keep going:** past wave 15 no wave takes more than 6 lives, so a run fades over two or three waves.
+- **Tests.** The map-scene smoke check now sets the Uncharted line as already seen, because that line now follows the scene on Night 4's map view; new checks cover the line itself and text reading "undefined".

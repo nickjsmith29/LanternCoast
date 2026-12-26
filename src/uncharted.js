@@ -20,6 +20,7 @@
   var LOOKS = ['harbor', 'kelp', 'ice'];
   var LOOK_NAMES = { harbor: 'Sandy harbor', kelp: 'Kelp shallows', ice: 'Frozen pier' };
   var MIN_LEN = 26, MAX_LEN = 38, NEAR = 2.3, HOME = 7, APART = 10;
+  var SIDE_EXIT = 5; // a lane leaving by the left or right edge does so no lower than this row: the Burst and Start buttons sit below
   // tiles (across plus down) from where a lane leaves the board to the middle of the lighthouse
   function apart(a, b) { var x = endsAt([a]), y = endsAt([b]); return Math.abs(x[0] - y[0]) + Math.abs(x[1] - y[1]); } // both ways head for the same village
   function endsAt(w) { var z = w[w.length - 1]; return [Math.max(0, Math.min(COLS - 1, z[0])), Math.max(0, Math.min(ROWS - 1, z[1]))]; }
@@ -65,8 +66,8 @@
   // exits a node offers: [waypoint off the board, extra cells, side]
   function exitsOf(L, i, j) {
     var x = L.xs[i], y = L.ys[j], out = [];
-    if (i === 0) out.push([[-1, y], x, 'left']);
-    if (i === L.xs.length - 1) out.push([[16, y], 15 - x, 'right']);
+    if (i === 0 && y <= SIDE_EXIT) out.push([[-1, y], x, 'left']);
+    if (i === L.xs.length - 1 && y <= SIDE_EXIT) out.push([[16, y], 15 - x, 'right']);
     if (j === L.ys.length - 1) out.push([[x, 8], 7 - y, 'bottom']);
     return out;
   }
@@ -276,6 +277,7 @@
       var a = w[0], z = w[w.length - 1];
       if (!(a[1] < 0 || a[0] > 15)) bad.push('entry edge');
       if (!(z[0] < 0 || z[0] > 15 || z[1] > 7)) bad.push('exit edge');
+      if ((z[0] < 0 || z[0] > 15) && z[1] > SIDE_EXIT) bad.push('a lane ends under the Burst or Start button');
     });
     // build spots: dry ground (dry at that lane's tide) within reach of the lane
     var nearL = 0, nearH = 0, both = 0;
@@ -320,17 +322,22 @@
     return bad;
   }
 
-  var cache = {}, cacheN = 0;
-  function makeCoast(seed) {
+  var cache = {}, cacheN = 0, part = {}; // part: how far the maker has got with a seed it is making in slices
+  function makeCoast(seed) { return someCoast(seed); }
+  // The coast, or null if it isn't ready after `ms` of work: call again to carry on. A few seeds take thousands of tries,
+  // so a screen can make them a slice at a time without freezing. Same seed, same coast, however it is sliced.
+  function someCoast(seed, ms) {
     seed = seed & MASK;
     if (cache[seed]) return cache[seed];
-    var look = LOOKS[LC.hashStr('look' + seed) % 3], m = null, tries = 0;
-    while (!m && tries < 40000) { // a few seeds take many tries; none may ever come up empty
+    var look = LOOKS[LC.hashStr('look' + seed) % 3], m = null, tries = part[seed] || 0, until = ms === undefined ? 0 : Date.now() + ms;
+    while (!m && tries < 40000) { // none may ever come up empty
       var rng = LC.mulberry(LC.hashStr('coast:' + seed + ':' + tries));
       tries++;
       var c = buildCoast(rng, look);
       if (c && !checkCoast(c).length) m = c;
+      else if (until && Date.now() >= until) { part[seed] = tries; return null; }
     }
+    delete part[seed];
     if (!m) throw new Error('no coast for seed ' + seed);
     var code = codeOf(seed);
     m.id = 'u-' + code; m.name = 'Uncharted Coast'; m.code = code; m.seed = seed; m.tries = tries;
@@ -584,6 +591,17 @@
   function twistsAt(w) { return Math.max(0, Math.min(TWISTS.length, Math.floor((w - WAVES - 1) / 3) + 1)); }
   function newTwist(w) { var i = (w - WAVES - 1) / 3; return w > WAVES && i % 1 === 0 && TWISTS[i] || null; }
   function twisted(G, id) { var n = twistsAt(G.wave); for (var i = 0; i < n; i++) if (TWISTS[i].id === id) return true; return false; }
+  // "Keep going" fades rather than snaps: however hard a wave hits, it takes no more than WAVE_MOST lives, so a strong
+  // run lasts another wave or two after the first bad one. Returns the lives this leak really costs.
+  var WAVE_MOST = 6;
+  function leak(G, n) {
+    var u = G.un;
+    if (!u.keep || G.wave <= WAVES) return n;
+    if (u.hurtW !== G.wave) { u.hurtW = G.wave; u.hurtN = 0; u.spared = false; }
+    var k = Math.min(n, WAVE_MOST - u.hurtN); u.hurtN += k;
+    if (k < n && G.lives > k && !u.spared) { u.spared = true; ev(G, { k: 'spared' }); }
+    return k;
+  }
   // one fog, as this run makes it
   function foe(G, e) {
     var d = e.d, k = 1;
@@ -661,9 +679,8 @@
     var share = 0, by = null;
     if (e.primed) { share = 1; by = 'fusep'; }
     else if (has(G, 'kegs')) { share = 0.25; by = 'kegs'; }
-    // a blast's own victims only go off with Chain reaction
-    if (u.depth > 0 && has(G, 'chain')) { share = 0.12; by = 'chain'; }
-    else if (u.depth > 0 && !e.primed) share = 0;
+    // a blast's own victims only go off with Chain reaction; primed fog always goes off with all it has
+    if (u.depth > 0 && !e.primed) { share = has(G, 'chain') ? 0.12 : 0; by = 'chain'; }
     if (share) {
       var depth = u.depth + 1;
       if (depth <= 4) u.queue.push({ x: e.x, y: e.y, r: 1, dmg: e.maxhp * share * share_(G), depth: depth, by: by, at: G.t + 0.09 });
@@ -847,7 +864,7 @@
     var def = { n: 0, name: 'Uncharted Coast', sub: '', map: m.id, towers: null, lens: true, tides: m.tides, shells: 170, hpGrow: 0, hpGrow2: 1e-9, bonus: 1, cmul: 1, total: WAVES, newTower: null, newEnemy: null, waves: waves };
     var G = LC.newGame({ seed: m.seed, def: def, towers: opts.towers || towersFor(), noEvents: !!opts.noEvents, keeper: !!opts.keeper });
     var len = (cellsOf(m.routes.low).length + cellsOf(m.routes.high).length) / 2;
-    G.un = { seed: m.seed, code: m.code, look: m.look, lenMul: Math.pow(len / 31, 0.6), cards: {}, list: [], stat: {}, bought: 0, rise: 0, by: null, offers: 0, redeals: 0, lastDeal: null, rerolls: 1, dealtAt: 0, turns: 0, queue: [], depth: 0, src: null, booms: 0, hauls: 0, paid: 0, surf: 0, keep: false };
+    G.un = { seed: m.seed, code: m.code, look: m.look, lenMul: Math.pow(len / 31, 0.6), cards: {}, list: [], stat: {}, bought: 0, rise: 0, by: null, offers: 0, redeals: 0, lastDeal: null, rerolls: 1, dealtAt: 0, turns: 0, queue: [], depth: 0, src: null, booms: 0, hauls: 0, paid: 0, surf: 0, keep: false, hurtW: 0, hurtN: 0, spared: false };
     G.ab.bellOK = true;
     G.speedMul = 1.1 * 1.12;
     return G;
@@ -900,7 +917,7 @@
   function rewound(G, snap) {
     var r = snap.un;
     if (r) { G.un.rise = r.rise; G.un.turns = r.turns; G.un.stat = JSON.parse(JSON.stringify(r.stat)); }
-    G.un.queue.length = 0; G.un.surf = 0;
+    G.un.queue.length = 0; G.un.surf = 0; G.un.hurtW = 0;
     if (has(G, 'refund')) G.towers.forEach(function (t) { t.sellPct = 1; });
   }
 
@@ -913,9 +930,9 @@
 
   var UN = {
     WAVES: WAVES, COLS: COLS, ROWS: ROWS, LOOKS: LOOKS, LOOK_NAMES: LOOK_NAMES, CARDS: CARDS, CARD_ORDER: CARD_ORDER, FAMILIES: FAMILIES, FAMILY_ORDER: FAMILY_ORDER, HP: HP,
-    codeOf: codeOf, seedOf: seedOf, makeCoast: makeCoast, checkCoast: checkCoast, cellsOf: cellsOf, makeWave: makeWave, towersFor: towersFor, newRun: newRun, keepGoing: keepGoing, extend: extend,
+    codeOf: codeOf, seedOf: seedOf, makeCoast: makeCoast, someCoast: someCoast, checkCoast: checkCoast, cellsOf: cellsOf, makeWave: makeWave, towersFor: towersFor, newRun: newRun, keepGoing: keepGoing, extend: extend,
     COMBOS: COMBOS, comboWith: comboWith, TWISTS: TWISTS, twistsAt: twistsAt, price: price, canBuy: canBuy, buyFind: buyFind, did: did,
-    runState: runState, pack: pack, unpack: unpack, rewound: rewound, foe: foe, fireRate: fireRate, linked: linked,
+    runState: runState, pack: pack, unpack: unpack, rewound: rewound, foe: foe, leak: leak, WAVE_MOST: WAVE_MOST, fireRate: fireRate, linked: linked,
     pickCard: pickCard, redeal: redeal, deal: deal, offer: offer, offerable: offerable, shareText: shareText,
     hp: hp, hurt: hurt, struck: struck, killed: killed, fired: fired, netLanded: netLanded, mortarLanded: mortarLanded, harpoonLanded: harpoonLanded,
     burst: burst, burstR: burstR, recharge: recharge, tick: tick, waveEnd: waveEnd, turned: turned, prepped: prepped, placed: placed, upgraded: upgraded, cost: cost, wetRate: wetRate, lampBoost: lampBoost,

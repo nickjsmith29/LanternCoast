@@ -12,7 +12,7 @@ Every claim you make must point at evidence: a number from the lab, a line from 
 
 Read `docs/build-spec.md`, `docs/decisions.md` and skim `src/sim.js` (rules, tower and enemy tables, waves).
 Note the design intent: Tide flips the map every 3 waves, the lighthouse beam is a steerable active ability,
-Second Tide gives one rewind, Daily Tide is a seeded daily run, the village is the meta progression.
+Second Tide gives one rewind, Uncharted Coast is the replay mode (a new coast from a seed, finds that build on each other, then "Keep going"), the village is the meta progression.
 Targets: 8-12 minute runs (lab flags allow up to 12.5), playable on load, portrait phone first.
 
 ## 2. Play it
@@ -20,7 +20,7 @@ Targets: 8-12 minute runs (lab flags allow up to 12.5), playable on load, portra
 1. `node tools/build.mjs` (fresh dist).
 2. Headless lab, about 15 s: `node tools/playtest/lab.mjs --out playtest-out/lab`.
    It plays 23 personas (newcomer, casual, skilled, no-beam, beam-only, a search-based optimizer, Bell variants,
-   Daily dates, Storm Tide casual/skilled, single-tower-type probes, upgrade probes, ablations) and writes `lab.md` (read it fully) and `lab.json`.
+   Storm Tide casual/skilled, single-tower-type probes, upgrade probes, ablations) and writes `lab.md` (read it fully) and `lab.json`.
    The default step is 1/60 s, which matches the real game loop.
 3. Browser runs of the real build through real taps and drags, about 5-7 min each at 2x:
    `node tools/playtest/browser-play.mjs --persona skilled --out playtest-out/browser-skilled` and
@@ -45,7 +45,7 @@ Score each 1-5 with evidence and one concrete fix:
 - **Economy**: unspent shells by stage, whether income outruns sinks.
 - **Pacing and session length**: per-wave duration, dead time, total minutes vs the 8-12 target (flags WARN above 12.5).
 - **Juice and readability**: from screenshots and the UI text log.
-- **Replay hooks**: Daily Tide variety (do the daily dates play differently?), village perks.
+- **Replay hooks**: Uncharted Coast variety (do different coasts and finds play differently? `node tools/playtest/uncharted.mjs`), village perks.
 
 ## 4. Test your fixes before recommending them
 

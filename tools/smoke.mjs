@@ -826,7 +826,7 @@ await click('#rules'); await sleep(100);
 
 // ---- the map scene: once after a first campaign win, one tap skips it, and it leaves the plain map behind
 {
-  await page.evaluate(() => { LCUI.closeOverlay(); LCS.data.seen = { tidehint: true, homeTip: true }; LCS.data.stormWon = {}; });
+  await page.evaluate(() => { LCUI.closeOverlay(); LCS.data.seen = { tidehint: true, homeTip: true, unchartedLine: true }; LCS.data.stormWon = {}; }); // the Uncharted line has its own check below
   const win = (n, opts) => page.evaluate(([n, o]) => {
     LCS.data.campaign.won = Object.fromEntries(Array.from({ length: o.replay ? n : n - 1 }, (_, i) => [i + 1, 3])); LCS.data.loadout = null;
     LCUI.startRun(o.mode || 'night', n); const G = App.G; G.wavesCleared = G.total || 5; G.wave = G.total || 5; G.lives = o.lose ? 0 : 18; G.phase = o.lose ? 'defeat' : 'victory'; LCUI.showResults();
@@ -845,6 +845,14 @@ await click('#rules'); await sleep(100);
   await page.waitForFunction(() => !LCUI.mapScene.active, null, { timeout: 9000 }); await sleep(500);
   check(await page.evaluate(() => !document.querySelector('.mx-layer, .mx-catch, .mx-flash, .ns.mx') && document.querySelector('.ns-top .boats').textContent === '4 of 28 boats are home'), 'it plays to the end and clears itself away');
   check(await same(), 'the played scene ends in the same map as opening it plainly, and does not play a second time');
+  // the Uncharted line follows the scene, on the first map view after Night 4
+  await page.evaluate(() => { delete LCS.data.seen.unchartedLine; delete LCS.data.seen.uncharted; });
+  const line = () => page.evaluate(() => { const m = document.getElementById('ns-msg'); return !!m && m.classList.contains('show') && /New: Uncharted Coast/.test(m.textContent); });
+  await win(4); await toMap(); await sleep(1200);
+  check(await playing() && !(await line()), 'the Uncharted line waits while the map scene plays');
+  await page.waitForFunction(() => !LCUI.mapScene.active, null, { timeout: 9000 }); await sleep(1200);
+  check(await line(), 'and shows once the scene is over');
+  await page.evaluate(() => { LCS.data.seen.uncharted = true; });
 
   // the second tap of a double tap on the button that opens the map must not skip the scene
   await win(4); await press('o-next'); await sleep(250);
@@ -971,6 +979,33 @@ await click('#rules'); await sleep(100);
 
 // Night 28 replayed and lost while the homecoming still waits on the map: the normal "Try again", no "See the coast"
 check(await page.evaluate(() => { const w = {}; for (let i = 1; i <= 28; i++) w[i] = 3; LCS.data.campaign.won = w; LCS.data.pendingScene = 28; LCUI.startRun('night', 28); const G = App.G; G.phase = 'defeat'; G.lives = 0; LCUI.showResults(); const lost = !document.getElementById('o-see') && /Try again/.test(document.getElementById('o-again').textContent) && !!document.getElementById('o-nights'); delete LCS.data.pendingScene; return lost; }), 'a lost replay of Night 28 offers Try again, not See the coast');
+
+// no night card, reward card or log page ever shows "undefined", "null" or "NaN"
+{
+  const broken = await page.evaluate(() => {
+    const out = [], bad = /undefined|\bnull\b|\bNaN\b/, keep = JSON.stringify(LCS.data.campaign.won);
+    const look = (what) => { const t = document.getElementById('overlay').innerText; if (bad.test(t)) out.push(what + ': ' + t.split('\n').filter((l) => bad.test(l)).join(' / ')); };
+    for (let n = 1; n <= 28; n++) { // the card of the night still to be won, then of the same night won
+      for (const won of [n - 1, n]) {
+        const w = {}; for (let i = 1; i <= won; i++) w[i] = 3; LCS.data.campaign.won = w;
+        LCUI.showNights();
+        const b = document.querySelector('.nc[data-n="' + n + '"]'); b.click(); look('card ' + n + (won === n ? ' won' : ''));
+      }
+      LCUI.startRun('night', n); const G = App.G; G.phase = 'victory'; G.wavesCleared = G.total;
+      LCUI.showReveal(G, LC.result(G)); look('reward ' + n);
+    }
+    const all = {}; for (let i = 1; i <= 28; i++) all[i] = 3; LCS.data.campaign.won = all;
+    LC.ENEMY_ORDER.concat('oldfog').forEach((t) => { LCS.data.campaign.log.enemies[t] = true; });
+    LCUI.showLog(() => {});
+    const next = document.querySelector('#overlay .lg-turn.next'), pages = +document.querySelector('#overlay .lg-num').textContent.split(' of ')[1];
+    for (let i = 1; i <= pages; i++) { look('log page ' + i); next.click(); }
+    if (!(pages > 10)) out.push('the log has only ' + pages + ' pages');
+    LCUI.showFindsLog(() => {}); look('finds log');
+    LCS.data.campaign.won = JSON.parse(keep);
+    return out;
+  });
+  check(broken.length === 0, 'no card, reward or log page shows undefined, null or NaN' + (broken.length ? ': ' + broken.slice(0, 6).join(' | ') : ''));
+}
 
 // ---- Uncharted Coast: a friend's link before it is open, and a run that survives a reload
 {

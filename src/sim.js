@@ -935,7 +935,7 @@
     if (!G.seen[type]) { G.seen[type] = true; ev(G, { k: 'first', type: type }); }
     // Night 1 tutorial: the first Wisp is sturdy and quick enough to slip past the Harpoons, so the player reaches for the beam in wave 1
     if (G.tutorial && G.night === 1 && G.wave === 1 && !G.slipper) { G.slipper = true; e.hp = e.maxhp = e.hp * 5; e.slipper = true; }
-    if (d.boss) { G.shake = Math.max(G.shake, 0.6); ev(G, { k: 'boss' }); }
+    if (d.boss) { G.shake = Math.max(G.shake, 0.6); ev(G, { k: 'boss', type: type }); }
     return e;
   }
   function flushSpawns(G) {
@@ -1125,7 +1125,12 @@
       }
       for (j = 0; j < G.enemies.length; j++) {
         e = G.enemies[j];
-        if (!e.dead && (e.x - t.x) * (e.x - t.x) + (e.y - t.y) * (e.y - t.y) <= L.range * L.range) { if (e.hidden) e.revealUntil = Math.max(e.revealUntil, G.t + 0.3); if (L.lit) e.litUntil = G.t + 0.3; e.litMul = L.lit || 0; }
+        if (e.dead || (e.x - t.x) * (e.x - t.x) + (e.y - t.y) * (e.y - t.y) > L.range * L.range) continue;
+        if (e.hidden) e.revealUntil = Math.max(e.revealUntil, G.t + 0.3);
+        if (L.lit) { // only ever raises what the Burst or another light has given; a light that has run out counts for nothing
+          e.litMul = e.litUntil > G.t ? Math.max(e.litMul || 0, L.lit) : L.lit;
+          e.litUntil = Math.max(e.litUntil || 0, G.t + 0.3);
+        }
       }
     }
   }
@@ -1325,7 +1330,7 @@
       e.sounds = (e.sounds || 0) + 1;
       G.banks.push({ follow: e, x: e.x, y: e.y, r: 1.25, until: G.t + BANK_T });
       G.spawnQ.push({ type: 'wisp', n: 6, route: e.route, s: e.s, x: e.x, y: e.y });
-      ev(G, { k: 'sound', x: e.x, y: e.y });
+      ev(G, { k: 'sound', type: e.type, x: e.x, y: e.y });
     }
     if (f < 0.2) e.speedMul = 1.3;
     if (e.type === 'oldfog' && f <= 0.5 && !e.turned) { // the tide turns mid-fight
@@ -1358,8 +1363,11 @@
         if (e.type === 'oldfog') { var bl = G.bossLog || (G.bossLog = { t0: G.t, reach: 0, life: null }); bl.reach = Math.max(bl.reach, e.s / e.R.len); }
       }
       if (e.s >= e.R.len) {
-        G.lives -= e.d.lives; G.leaks += e.d.lives; G.leakBy[e.type] = (G.leakBy[e.type] || 0) + e.d.lives; G.shake = Math.max(G.shake, 0.3);
-        ev(G, { k: 'leak', x: e.x, y: e.y, n: e.d.lives });
+        var lost = G.un ? LC.UN.leak(G, e.d.lives) : e.d.lives;
+        if (lost) {
+          G.lives -= lost; G.leaks += lost; G.leakBy[e.type] = (G.leakBy[e.type] || 0) + lost; G.shake = Math.max(G.shake, 0.3);
+          ev(G, { k: 'leak', x: e.x, y: e.y, n: lost });
+        }
         e.dead = true; G.enemies.splice(i, 1);
         if (G.lives <= 0) { G.lives = 0; G.phase = 'defeat'; ev(G, { k: 'defeat' }); }
         continue;
