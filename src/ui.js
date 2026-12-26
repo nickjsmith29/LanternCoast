@@ -33,10 +33,10 @@
   // One message at a time over the board. Priority: tutorial bubble (3) > tide / night banner (2) > tips (1).
   // A higher message replaces a lower one that is showing; the rest wait their turn (stale ones are dropped).
   // Short replies to a tap ("Not enough shells") show at once and are not queued.
-  var msgQ = [], pillEl = null, pillT = 0;
+  var msgQ = [], pillEl = null, pillT = 0, pillMust = null, pillAt = 0; // a 'must' message on show, and since when
   function bubbleOn() { return $('bubble').classList.contains('show'); }
   function msgBusy() { return !!pillEl || bubbleOn(); }
-  function clearPill() { clearTimeout(pillT); if (pillEl && pillEl.parentNode) pillEl.parentNode.removeChild(pillEl); pillEl = null; }
+  function clearPill() { clearTimeout(pillT); if (pillEl && pillEl.parentNode) pillEl.parentNode.removeChild(pillEl); pillEl = pillMust = null; }
   function pump() {
     var now = Date.now();
     msgQ = msgQ.filter(function (m) { return m.keep || now - m.t < 9000; });
@@ -44,7 +44,7 @@
     msgQ.sort(function (a, b) { return b.pri - a.pri || a.t - b.t; });
     var m = msgQ.shift();
     if (m.key === 'build' && App.G && App.G.towers.length) { m.text = READY; m.key = 'play'; } // built while the opening story line was up
-    if (m.bubble) showBubbleNow(m.text, m.key); else showPill(m.text, m.cls, m.ms);
+    if (m.bubble) showBubbleNow(m.text, m.key); else { showPill(m.text, m.cls, m.ms); if (m.keep) { pillMust = m; pillAt = performance.now(); } }
   }
   function showPill(text, cls, ms) {
     clearPill();
@@ -919,6 +919,8 @@
 
   // ---------- overlays ----------
   function overlay(html, cls) {
+    // a card over a 'must' message that hasn't been read yet: it is said again once the card is gone
+    if (pillMust) { if (performance.now() - pillAt < pillMust.ms * 0.7) msgQ.push(pillMust); clearPill(); }
     var o = $('overlay'); clearTimeout(leaveT); UI.closeRing(); App.ui.burstArmed = false; o.innerHTML = html; o.classList.add('show'); o.className = 'show' + (cls ? ' ' + cls : '');
     App.ui.overlayOpen = true; App.ui.covered = /\bfull\b/.test(cls || ''); document.body.classList.add('ovl'); // the hint bubble waits behind overlays
   }
@@ -994,13 +996,13 @@
   var ARM_DEAF = 450, ARM_FOR = 3000; // ms: a tap this soon after the last is the end of a double tap; the question is withdrawn after this
   function calm(el) {
     if (!el.classList.contains('armed')) return;
-    clearTimeout(el.armT); el.classList.remove('armed'); el.textContent = el.idle; if (el.onCalm) el.onCalm();
+    clearTimeout(el.armT); el.classList.remove('armed'); el.innerHTML = el.idle; if (el.onCalm) el.onCalm();
   }
   function wait(el) { el.armedAt = performance.now(); clearTimeout(el.armT); el.armT = setTimeout(function () { calm(el); }, ARM_FOR); }
   // true: this tap confirms. false: it has armed the button, which now reads `ask` in red-orange.
   function confirmTap(el, ask, onCalm) {
     if (el.classList.contains('armed')) { calm(el); return true; }
-    el.idle = el.textContent; el.textContent = ask; el.classList.add('armed'); el.onCalm = onCalm; wait(el);
+    el.idle = el.innerHTML; el.textContent = ask; el.classList.add('armed'); el.onCalm = onCalm; wait(el);
     return false;
   }
   UI.confirmTap = confirmTap; UI.calm = calm;
@@ -1601,7 +1603,7 @@ html += '<div class="brs" id="lo">';
     ['pointerover', 'pointerdown'].forEach(function (n) { rg.addEventListener(n, function (ev) { var el = ev.target.closest ? ev.target.closest('.rb') : null; if (el) ringPreview(el.getAttribute('data-type')); }); });
     ['pointerout', 'pointerup', 'pointercancel'].forEach(function (n) { rg.addEventListener(n, function () { ringPreview(null); }); });
     rg.addEventListener('pointerdown', function (ev) { LCA.unlock(); ev.stopPropagation(); });
-    root.addEventListener('resize', function () { UI.closeRing(); }); // the ring is laid out in pixels, and its tile has just moved
+    root.addEventListener('resize', function () { if (!App.nudge()) UI.closeRing(); }); // the ring is laid out in pixels, and its tile has just moved
     $('beamwrap').addEventListener('click', function () {
       var G = App.G, ui = App.ui; LCA.unlock();
       if (G.phase !== 'wave' && G.phase !== 'prep') return;

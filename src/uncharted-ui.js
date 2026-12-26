@@ -196,6 +196,8 @@
     var seed = mid ? mid.un.seed : kept ? kept.seed : friend ? UN.seedOf(friend) : null;
     var words = '', wave = 0;
     var best = u.best ? 'Your best so far is ' + plural(u.best, 'wave') + '.' : 'You haven\'t held a wave out here yet.';
+    var here = mid ? mid.un.code : kept ? UN.codeOf(kept.seed) : ''; // sailing the waiting coast afresh would only wipe it
+    if (friend === here) friend = ''; // so a friend's same coast is reached by "Back to your coast"
     if (mid || kept) {
       var won = kept ? !!kept.won && !kept.un.keep : false;
       wave = mid ? mid.wave + (mid.phase === 'wave' ? 0 : 1) : kept.at + 1;
@@ -207,7 +209,6 @@
     words += '<p class="sub un-best">' + best + '</p>';
     var back = mid || kept, small = back || friend;
     var acts = '<button class="btn alt" id="un-type">I have a code</button>';
-    var here = mid ? mid.un.code : kept ? UN.codeOf(kept.seed) : ''; // trying the waiting coast again would only wipe it
     if (u.last && u.last !== friend && u.last !== here) acts += '<button class="btn alt" id="un-last">Try ' + u.last + ' again</button>';
     if (back && friend) acts += '<button class="btn alt" id="un-friend">Friend\'s coast<small>' + friend + '</small></button>';
     acts += '<button class="btn' + (small ? ' alt' : ' un-gold') + '" id="un-new">Sail to a new coast</button>';
@@ -221,21 +222,37 @@
     UI.overlay(html);
     fillCharts();
     var card = $('overlay').querySelector('.un-in'), rowA = card.querySelector('.un-acts'), rowB = card.querySelector('.un-typing'), typedAt = -ARM, cancelledAt = -ARM;
-    function typing(on) { card.classList.toggle('coding', on); rowA.hidden = on; rowB.hidden = !on; }
+    function calmAll(but) { Array.prototype.forEach.call(card.querySelectorAll('.btn.armed'), function (b) { if (b !== but) UI.calm(b); }); }
+    // anything that drops the waiting run asks once more; one question at a time
+    function leave(id) { var b = $(id); calmAll(b); return !back || UI.confirmTap(b, 'Tap again to leave your coast'); }
+    function typing(on) { calmAll(); card.classList.toggle('coding', on); rowA.hidden = on; rowB.hidden = !on; }
+    function toKept(ev) { UI.go(ev, function () { resume(kept); hush(ev); }, chart(kept.seed)); }
+    function toMid(ev) { App.ui.paused = false; UI.closeOverlay(); hush(ev); }
     UI.on('#un-back', function (ev) { UI.go(ev, function () { UI.showNights(mid ? UI.showMenu : undefined); }); });
-    UI.on('#un-res', function (ev) { App.ui.paused = false; UI.closeOverlay(); hush(ev); });
-    armed('#un-kept', function (ev) { UI.go(ev, function () { resume(kept); hush(ev); }, chart(kept.seed)); });
+    UI.on('#un-res', toMid);
+    armed('#un-kept', toKept);
     // a new coast drops the one that's waiting, so it asks once more
-    armed('#un-new', function (ev) { if (back && !UI.confirmTap($('un-new'), 'Tap again to leave your coast')) return; sail(newSeed(), ev); });
-    armed('#un-friend', function (ev) { u.friend = ''; LCS.save(); sail(UN.seedOf(friend), ev); });
-    armed('#un-last', function (ev) { sail(UN.seedOf(u.last), ev); });
+    armed('#un-new', function (ev) { if (leave('un-new')) sail(newSeed(), ev); });
+    armed('#un-friend', function (ev) { if (!leave('un-friend')) return; u.friend = ''; LCS.save(); sail(UN.seedOf(friend), ev); });
+    armed('#un-last', function (ev) { if (leave('un-last')) sail(UN.seedOf(u.last), ev); });
     UI.on('#un-type', function (ev) { if (ev && ev.isTrusted && performance.now() - cancelledAt < ARM) return; typing(true); typedAt = performance.now(); $('un-msg').textContent = ''; $('un-in').focus({ preventScroll: true }); });
     // Cancel and "I have a code" share a spot: the second half of a double tap on one isn't meant for the other
     $('un-cancel').addEventListener('mousedown', function (ev) { if (performance.now() - typedAt < ARM) ev.preventDefault(); }); // and it mustn't take the keyboard from the box
     UI.on('#un-cancel', function (ev) { if (ev && ev.isTrusted && performance.now() - typedAt < ARM) return; cancelledAt = performance.now(); $('un-in').blur(); typing(false); });
-    function go(ev) { var sd = UN.seedOf($('un-in').value); if (sd === null) { $('un-msg').textContent = 'A coast code has six letters or numbers, like ' + UN.codeOf(123456789) + '.'; return; } $('un-in').blur(); sail(sd, ev); }
+    function go(ev) {
+      var sd = UN.seedOf($('un-in').value);
+      if (sd === null) { $('un-msg').textContent = 'A coast code has six letters or numbers, like ' + UN.codeOf(123456789) + '.'; return; }
+      if (back && UN.codeOf(sd) === here) { $('un-in').blur(); if (mid) toMid(ev); else toKept(ev); return; } // the waiting coast's own code goes back to it
+      if (!leave('un-go')) return;
+      $('un-in').blur(); sail(sd, ev);
+    }
     UI.on('#un-go', go);
-    $('un-in').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') go(ev); ev.stopPropagation(); });
+    $('un-in').addEventListener('input', function () { calmAll(); }); // a new code is a new question
+    $('un-in').addEventListener('keydown', function (ev) {
+      var b = $('un-go'), early = b.classList.contains('armed') && performance.now() - b.armedAt < 450; // a held or doubled Enter never confirms
+      if (ev.key === 'Enter' && !ev.repeat && !early) go(ev);
+      ev.stopPropagation();
+    });
   };
   function resume(kept) {
     try { UI.startRun('uncharted', 0, { resume: kept }); }
@@ -374,7 +391,7 @@
     else if (e.k === 'boom') LCA.play('burst');
     else if (e.k === 'combo') celebrate(e);
     else if (e.k === 'spared') UI.toast('The village can\'t lose any more lives to this wave. Get ready for the next one!', 'warn', 2800);
-    else if (e.k === 'twist') { UI.big(e.name + '!'); UI.toast(e.line, 'tide two', 4600); }
+    else if (e.k === 'twist') { UI.big(e.name + '!'); UI.toast(e.line, 'tide two must', 4600); }
     else if (e.k === 'place' || e.k === 'upgrade' || e.k === 'sell') UN.linked(G);
   };
   var LOOK_PHRASE = { harbor: 'a sandy harbor', kelp: 'all kelp shallows', ice: 'a frozen pier' };

@@ -21,8 +21,14 @@
     return { t: raw.t, r: Math.round(raw.r * 0.3), b: Math.round(raw.b * 0.3), l: Math.round(raw.l * 0.3), rawL: raw.l, rawR: raw.r };
   }
 
+  // A height change under 8 px (a browser bar settling, a window edge nudged) moves nothing, so an open build ring stays where it is.
+  var laid = { w: 0, h: 0, d: 0 };
+  App.nudge = function () { return root.innerWidth === laid.w && (root.devicePixelRatio || 1) === laid.d && Math.abs(root.innerHeight - laid.h) < 8; };
+  function resized() { if (!App.nudge() || root.innerHeight === laid.h) layout(); }
+
   // Landscape board: T = min(width / COLS, height / ROWS) once the two rails have taken their share.
   function layout() {
+    laid.w = root.innerWidth; laid.h = root.innerHeight; laid.d = root.devicePixelRatio || 1;
     var ins = insets(), vw = root.innerWidth - ins.l - ins.r, vh = root.innerHeight - ins.t - ins.b; // keep clear of the notch, Dynamic Island and home indicator
     // computer-size windows (and big tablets): cards, battle HUD and hints are the phone ones scaled up by z. 1 on phones.
     var z = vw > vh && vw >= 1000 && vh >= 600 ? Math.max(1, Math.min(1.75, vw / 900, vh / 560)) : 1;
@@ -119,7 +125,7 @@
     UI.init();
     layout();
     UI.boot();
-    root.addEventListener('resize', layout);
+    root.addEventListener('resize', resized);
     document.addEventListener('pointerdown', function once() { document.removeEventListener('pointerdown', once); lockLandscape(); });
     root.addEventListener('orientationchange', function () { setTimeout(layout, 120); });
     document.addEventListener('visibilitychange', function () { if (!document.hidden) LCA.resume(); if (document.hidden) { LCA.suspend(); App.ui.paused = true; UI.trackQuit(App.G, 'hidden'); } });
