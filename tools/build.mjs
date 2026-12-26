@@ -24,6 +24,16 @@ for (const f of fs.readdirSync(path.join(root, 'assets')).filter((f) => f.endsWi
 //   LC_ANALYTICS_URL=https://...    where analytics batches are POSTed; without it nothing leaves the device
 const SITE = (process.env.SITE_URL || '').replace(/([^/])$/, '$1/').replace(/^\/$/, '');
 const ANALYTICS = process.env.LC_ANALYTICS_URL || '';
+//   LC_EDITION=demo                 Nights 1-4 free, the rest behind an unlock code (default 'full': everything open)
+//   LC_FREE_NIGHTS=4                how many nights the demo includes
+//   LC_BUY_URL=https://x.itch.io/lantern-coast   where the unlock screen sends people to buy
+//   LC_PRICE='$4.99'                price shown on the unlock screen
+//   LC_CODE_SALT=secret             salt that unlock codes are checked against (make codes with tools/make-codes.mjs, same salt)
+//   LC_UNCHARTED_FREE=0             make Uncharted Coast part of the unlock too (default: free in the demo)
+//   LC_TARGET=itch                  no service worker and no home screen tips (itch.io plays the game in a frame)
+const EDITION = process.env.LC_EDITION === 'demo' ? 'demo' : 'full';
+const TARGET = process.env.LC_TARGET || 'web';
+if (EDITION === 'demo' && !process.env.LC_CODE_SALT) throw new Error('A demo build needs LC_CODE_SALT, or no unlock code could ever match.');
 
 let html = rd('index.html').replace(/%SITE%/g, SITE);
 const css = rd('src/style.css');
@@ -31,7 +41,7 @@ html = html.replace(/<!--STYLE-->[\s\S]*?<!--\/STYLE-->/, () => '<style>\n' + cs
 
 const scriptSrcs = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
 const buildId = crypto.createHash('sha1').update(html).update(JSON.stringify(assets)).update(scriptSrcs.map(rd).join('')).update(css).digest('hex').slice(0, 10);
-let inline = '<script>window.LC_CONFIG=' + JSON.stringify({ analyticsUrl: ANALYTICS, siteUrl: SITE, version: buildId, sw: true }) + ';</script>\n';
+let inline = '<script>window.LC_CONFIG=' + JSON.stringify({ analyticsUrl: ANALYTICS, siteUrl: SITE, version: buildId, sw: TARGET !== 'itch', edition: EDITION, target: TARGET, freeNights: Number(process.env.LC_FREE_NIGHTS || 4), price: process.env.LC_PRICE || '$4.99', buyUrl: process.env.LC_BUY_URL || '', salt: EDITION === 'demo' ? process.env.LC_CODE_SALT : '', unchartedFree: process.env.LC_UNCHARTED_FREE !== '0' }) + ';</script>\n';
 inline += '<script>window.LC_ASSETS=' + JSON.stringify(assets) + ';</script>\n';
 for (const s of scriptSrcs) inline += '<script>\n' + rd(s).replace(/<\/script/gi, '<\\/script') + '\n</script>\n';
 html = html.replace(/<!--SCRIPTS-->[\s\S]*?<!--\/SCRIPTS-->/, () => inline);

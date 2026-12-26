@@ -1069,7 +1069,7 @@
 
   UI.homeTipHtml = function () {
     var d = LCS.data;
-    if (d.seen.homeTip || !root.LCAn || root.LCAn.platform() !== 'ios' || root.LCAn.standalone()) return '';
+    if (d.seen.homeTip || !root.LCAn || root.LCAn.platform() !== 'ios' || root.LCAn.standalone() || (root.LC_CONFIG && root.LC_CONFIG.target === 'itch')) return '';
     d.seen.homeTip = true; LCS.save();
     return '<div class="addhome"><b>Keep your progress</b> Tap Share, then Add to Home Screen. Otherwise Safari may clear your save if you\'re away for 7 days. You can also back it up with a save code, in Settings (the gear on the map).</div>';
   };
@@ -1182,7 +1182,7 @@
     html += '</div><div class="rr">' + tale;
     var see = r.won && !G.storm && !G.endless && G.night === Camp.last() && d.pendingScene === Camp.last(); // the homecoming is waiting on the map
     if (see) html += '<button class="btn" id="o-see">See the coast<small>Every boat is home</small></button><div class="row2"><button class="btn alt" id="o-again">Play again</button>' + share + '</div>';
-    else if (nxt) html += '<button class="btn" id="o-next">' + (G.firstWin && !G.revealShown && UI.showReveal ? 'See what you won' : 'Next night<small>Night ' + nxt + ' \u00B7 ' + LC.NIGHTS[nxt].name + '</small>') + '</button><div class="row2"><button class="btn alt" id="o-again">Replay this night</button>' + share + '</div>';
+    else if (nxt) html += '<button class="btn" id="o-next">' + (G.firstWin && !G.revealShown && UI.showReveal ? 'See what you won' : 'Next night<small>Night ' + nxt + ' \u00B7 ' + (root.LCE && LCE.gated(nxt) ? 'the full game' : LC.NIGHTS[nxt].name) + '</small>') + '</button><div class="row2"><button class="btn alt" id="o-again">Replay this night</button>' + share + '</div>';
     else html += '<button class="btn" id="o-again">' + (r.won ? 'Play again' : 'Try again') + '</button>';
     if (G.night === 12 && !G.storm && r.won) html += stormBtn();
     html += '<div class="row2">' + (see ? '' : '<button class="btn alt" id="o-nights">All nights</button>') + '<button class="btn alt" id="o-vil">Village</button>' + (nxt || see ? '' : share) + '</div></div></div>';
@@ -1280,10 +1280,12 @@
     // two columns: the backup button takes the last free cell, or a whole row of its own when the switches come out even
     card('<div class="modal prefs"><div class="pf-top"><button class="pf-back" id="o-sback" aria-label="Back"><i>\u2039</i></button><h2>Settings</h2></div><div class="pf-grid">' +
       list.map(function (s) { return '<button class="pf-row" id="' + s.id + '" role="switch" aria-checked="' + s.get() + '"><span>' + s.label + '</span><i></i></button>'; }).join('') +
-      '<button class="btn alt' + (list.length % 2 ? '' : ' wide') + '" id="o-save">Back up your progress</button></div></div>');
+      '<button class="btn alt' + (list.length % 2 ? '' : ' wide') + '" id="o-save">Back up your progress</button>' +
+      (root.LCE && LCE.demo ? (LCE.owned() ? '<p class="pf-own">The full game is unlocked. Thank you for playing.</p>' : '<button class="btn alt wide" id="o-full">Unlock the full game</button>') : '') + '</div></div>');
     list.forEach(function (s) { on('#' + s.id, function () { s.flip(); $(s.id).setAttribute('aria-checked', String(s.get())); }); });
     on('#o-sback', function (ev) { if ($('sheet')) closeSheet(ev); else pauseCard(true); });
     on('#o-save', function () { UI.showSaveCode(showSettings); });
+    on('#o-full', function () { UI.showGate(0, showSettings); });
   }
   UI.showMenu = showMenu; UI.GEAR = GEAR;
 
@@ -1295,6 +1297,8 @@
     if (unc && opts.seed != null) App.coast = opts.seed; // Uncharted Coast: the pause menu's Restart sails the same one
     if (mode === 'normal') { mode = 'night'; night = 12; }
     if (mode === 'storm') night = night >= 1 && night <= Camp.last() ? night : 12;
+    // the free version stops after its last free night
+    if (root.LCE && LCE.demo && ((mode === 'night' && LCE.gated(night)) || ((mode === 'storm' || mode === 'endless') && !LCE.owned()))) { UI.showGate(mode === 'night' ? night : 0); return; }
     if (!opts.quiet && !opts.loadout && !opts.resume && mode !== 'endless') {
       var pool = null, lock = null, nd = LC.NIGHTS[night];
       if (unc) pool = UI.unchartedTowers();
@@ -1349,6 +1353,7 @@
     LCS.requestPersist().then(appOpen); setTimeout(appOpen, 700);
     if (!Camp.started()) { if (/[?&]coast=/.test(root.location.search || '')) { UI.startRun('night', 1, { quiet: true }); if (UI.unchartedBoot()) return; } UI.startRun('night', 1); return; }
     var n = Camp.next();
+    if (root.LCE && LCE.gated(n)) n = LCE.freeNights; // the free version's board behind the map is its last free night
     UI.startRun('night', n, { quiet: true });
     UI.showNights();
     UI.unchartedBoot();
