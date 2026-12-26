@@ -1261,6 +1261,7 @@
     if (Camp.won(5) >= 1) add('o-keep', 'Auto-Burst', function () { return !!d.keeper; }, function () { d.keeper = !d.keeper; LCS.save(); });
     if (root.LCGL && root.LCGL.available()) {
       add('o-drw', 'Smooth drawing', function () { return LCR.backend() === 'gl'; }, function () { LCR.setBackend(LCR.backend() === 'gl' ? '2d' : 'gl', true); });
+      add('o-fx', 'Glow and mist', function () { return LCR.fxOn(); }, function () { LCR.setFx(!LCR.fxOn()); });
       add('o-fps', 'Show frame rate', function () { return LCR.fpsOn(); }, function () { LCR.showFps(!LCR.fpsOn()); });
     }
     add('o-an', 'Share play data', function () { return !d.analyticsOff; }, function () { d.analyticsOff = !d.analyticsOff; LCS.save(); });

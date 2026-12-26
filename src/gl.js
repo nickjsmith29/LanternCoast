@@ -19,17 +19,18 @@
   var FS_BLUR = '#version 300 es\nprecision mediump float;\nuniform sampler2D u_tex; uniform vec2 u_dir; in vec2 v_uv; out vec4 o;\n' +
     'void main(){ vec3 s = texture(u_tex, v_uv).rgb * 0.2270270; s += (texture(u_tex, v_uv + u_dir * 1.3846153).rgb + texture(u_tex, v_uv - u_dir * 1.3846153).rgb) * 0.3162162;' +
     ' s += (texture(u_tex, v_uv + u_dir * 3.2307692).rgb + texture(u_tex, v_uv - u_dir * 3.2307692).rgb) * 0.0702702; o = vec4(s, 1.0); }';
-  var FS_FIN = '#version 300 es\nprecision highp float;\nuniform sampler2D u_scene; uniform sampler2D u_bloom; uniform sampler2D u_mask;\n' +
-    'uniform float u_time; uniform vec2 u_px; uniform vec4 u_maskMap; uniform float u_bloomK; uniform float u_mist; in vec2 v_uv; out vec4 o;\n' +
+  // the mist is worked out on a small picture (it is soft anyway): noise drifting over the board, warm where the lanterns reach and cool elsewhere
+  var FS_MIST = '#version 300 es\nprecision highp float;\nuniform sampler2D u_mask; uniform float u_time; uniform vec2 u_px; uniform vec4 u_maskMap; uniform float u_mist; in vec2 v_uv; out vec4 o;\n' +
     'float h(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }\n' +
     'float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y); }\n' +
-    'float fbm(vec2 p){ return n(p) * 0.55 + n(p * 2.03 + 7.1) * 0.3 + n(p * 4.1 + 3.3) * 0.15; }\n' +
-    'void main(){ vec2 uv = v_uv; vec2 tuv = vec2(uv.x, 1.0 - uv.y); vec3 c = texture(u_scene, tuv).rgb; vec3 b = texture(u_bloom, tuv).rgb; c += b * u_bloomK;\n' +
-    ' if (u_mist > 0.0) { vec2 sp = vec2(uv.x * u_px.x / u_px.y, tuv.y) * 2.6; float t = u_time * 0.022;\n' +
-    '  float m = fbm(sp + vec2(t * 1.0, t * 0.4)) * 0.6 + fbm(sp * 1.7 - vec2(t * 1.3, t * 0.2) + 5.0) * 0.4; m = smoothstep(0.42, 0.78, m);\n' +
-    '  float lit = 1.0 - texture(u_mask, vec2((uv.x * u_px.x + u_maskMap.x) * u_maskMap.z, (tuv.y * u_px.y + u_maskMap.y) * u_maskMap.w)).a;\n' +
-    '  vec3 cool = vec3(0.50, 0.62, 0.92), warm = vec3(1.0, 0.80, 0.50); c += mix(cool * 0.05, warm * 0.18, clamp(lit * 1.3, 0.0, 1.0)) * m * u_mist; }\n' +
-    ' o = vec4(c, 1.0); }';
+    'float fbm(vec2 p){ return n(p) * 0.6 + n(p * 2.03 + 7.1) * 0.4; }\n' +
+    'void main(){ vec2 tuv = vec2(v_uv.x, 1.0 - v_uv.y); vec2 sp = vec2(tuv.x * u_px.x / u_px.y, tuv.y) * 2.6; float t = u_time * 0.022;\n' +
+    ' float m = fbm(sp + vec2(t, t * 0.4)) * 0.6 + fbm(sp * 1.7 - vec2(t * 1.3, t * 0.2) + 5.0) * 0.4; m = smoothstep(0.42, 0.78, m);\n' +
+    ' float lit = 1.0 - texture(u_mask, vec2((tuv.x * u_px.x + u_maskMap.x) * u_maskMap.z, (tuv.y * u_px.y + u_maskMap.y) * u_maskMap.w)).a;\n' +
+    ' o = vec4(mix(vec3(0.50, 0.62, 0.92) * 0.05, vec3(1.0, 0.80, 0.50) * 0.18, clamp(lit * 1.3, 0.0, 1.0)) * m * u_mist, 1.0); }';
+  // the finishing pass: the board plus its glow and mist, at full size; only three picture lookups per pixel
+  var FS_FIN = '#version 300 es\nprecision mediump float;\nuniform sampler2D u_scene; uniform sampler2D u_bloom; uniform sampler2D u_mistT; uniform float u_bloomK; in vec2 v_uv; out vec4 o;\n' +
+    'void main(){ vec2 tuv = vec2(v_uv.x, 1.0 - v_uv.y); o = vec4(texture(u_scene, tuv).rgb + texture(u_bloom, tuv).rgb * u_bloomK + texture(u_mistT, v_uv).rgb, 1.0); }';
 
   var colorCache = {};
   function parseColor(str) { // -> [r, g, b, a] (0..1), from the browser's own normal form
@@ -75,26 +76,61 @@
     gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 32, 16);
     this.texOf = new WeakMap(); this.live = []; this.nTex = 0;
     this.cur = { tex: null, blend: -1, tgt: null, sc: null }; this.target = null;
-    this.white = this.mkTex(1, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
-    // an anti-aliased white disc: filled circles and ellipses are one quad each
-    var d = document.createElement('canvas'); d.width = d.height = 64; var dx = d.getContext('2d'); dx.fillStyle = '#fff'; dx.beginPath(); dx.arc(32, 32, 31, 0, 6.2832); dx.fill();
-    this.disc = this.upload(d);
-    this.stage = document.createElement('canvas'); this.stageTex = this.mkTex(1, 1);
+    this.pages = []; this.shelf = null;
+    this.stage = document.createElement('canvas');
+    this.basics();
     this.fx = null;
+  };
+  Core.prototype.basics = function () {
+    // a white pixel block for solid colours, and an anti-aliased white disc: filled circles and ellipses are one quad each
+    var w = document.createElement('canvas'); w.width = w.height = 4; var wx = w.getContext('2d'); wx.fillStyle = '#fff'; wx.fillRect(0, 0, 4, 4); this.white = this.upload(w);
+    var d = document.createElement('canvas'); d.width = d.height = 64; var dx = d.getContext('2d'); dx.fillStyle = '#fff'; dx.beginPath(); dx.arc(32, 32, 31, 0, 6.2832); dx.fill();
+    this.disc = this.upload(d); this.basicSrc = [w, d];
+  };
+  // all the small pictures (sprites, glows, the white block) share a few big pages, so a run of different sprites is still one draw call
+  var PAGE = 2048, ATLAS_MAX = 512, GUT = 2;
+  Core.prototype.place = function (e, src) {
+    var gl = this.gl, w = src.width, h = src.height, pg = this.shelf, i;
+    if (!pg || pg.x + w + GUT > PAGE) { // next shelf on the same page, or a new page
+      if (pg && pg.y + pg.rowH + h + GUT <= PAGE && pg.page) { pg.y += pg.rowH + GUT; pg.x = 0; pg.rowH = 0; }
+      else { pg = null; }
+    }
+    if (pg && pg.y + h + GUT > PAGE) pg = null;
+    if (!pg) {
+      var t = this.mkTex(PAGE, PAGE); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, PAGE, PAGE, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      this.pages.push(t); pg = this.shelf = { page: t, x: 0, y: 0, rowH: 0 };
+    }
+    var ox = pg.x, oy = pg.y; pg.x += w + GUT; pg.rowH = Math.max(pg.rowH, h);
+    this.flush(); gl.bindTexture(gl.TEXTURE_2D, pg.page.t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, ox, oy, gl.RGBA, gl.UNSIGNED_BYTE, src);
+    e.t = pg.page.t; e.ux = (ox + 0.5) / PAGE; e.uw = (w - 1) / PAGE; e.vy = (oy + 0.5) / PAGE; e.vh = (h - 1) / PAGE;
+    this.cur.tex = null;
+  };
+  // every small picture is forgotten (after a resize rebuilt them all); whatever is still drawn is put back on demand
+  Core.prototype.reset = function () {
+    var gl = this.gl; this.flush();
+    this.pages.forEach(function (t) { gl.deleteTexture(t.t); }); this.pages = []; this.shelf = null;
+    this.live.forEach(function (r) { gl.deleteTexture(r.e.t); }); this.live = []; this.texOf = new WeakMap(); this.nTex = 0; this.cur.tex = null;
+    this.basics();
   };
   Core.prototype.mkTex = function (w, h) {
     var gl = this.gl, t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    return { t: t, w: w, h: h };
+    return { t: t, w: w, h: h, ux: 0, uw: 1, vy: 0, vh: 1 };
   };
   // a picture (canvas or image) as a texture; kept for as long as the picture lives. Pictures here are painted once, then only drawn.
-  Core.prototype.upload = function (src, force) {
+  Core.prototype.upload = function (src, force, solo) {
     var gl = this.gl, e = this.texOf.get(src), w = src.width, h = src.height;
     if (e && !force && e.w === w && e.h === h) return e;
-    if (!e) { e = this.mkTex(w, h); this.texOf.set(src, e); if (root.WeakRef) this.live.push({ ref: new WeakRef(src), e: e }); this.nTex++; }
-    gl.bindTexture(gl.TEXTURE_2D, e.t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); e.w = w; e.h = h; GL.stats.uploads++;
+    var small = !solo && w <= ATLAS_MAX && h <= ATLAS_MAX && w > 0 && h > 0;
+    if (e && small !== !!e.atlas) e = null;
+    if (e && small) e = null; // a small picture that changed size gets a new place
+    if (!e) { e = small ? { t: null, w: w, h: h, atlas: true } : this.mkTex(w, h); this.texOf.set(src, e); if (root.WeakRef && !small) this.live.push({ ref: new WeakRef(src), e: e }); if (!small) this.nTex++; }
+    GL.stats.uploads++;
+    if (small) { this.place(e, src); e.w = w; e.h = h; return e; }
+    this.flush(); gl.bindTexture(gl.TEXTURE_2D, e.t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); e.w = w; e.h = h;
     this.cur.tex = null;
     return e;
   };
@@ -125,8 +161,9 @@
   // queue one textured quad; corners in target pixels (x0,y0)-(x1,y1)-(x2,y2) (top left, top right, bottom left), the fourth follows
   Core.prototype.quad = function (e, blend, tg, sc, ax, ay, bx, by, cx, cy, u0, v0, u1, v1, r, g, b, a) {
     var cur = this.cur;
-    if (cur.tex !== e || cur.blend !== blend || cur.sc !== sc || this.n >= this.cap) { this.flush(); cur.tex = e; this.setBlend(blend); this.setScissor(sc); this.gl.bindTexture(this.gl.TEXTURE_2D, e.t); }
+    if (cur.tex !== e.t || cur.blend !== blend || cur.sc !== sc || this.n >= this.cap) { this.flush(); cur.tex = e.t; this.setBlend(blend); this.setScissor(sc); this.gl.bindTexture(this.gl.TEXTURE_2D, e.t); }
     var v = this.vb, o = this.n * 48, dx = bx + cx - ax, dy = by + cy - ay;
+    u0 = e.ux + u0 * e.uw; u1 = e.ux + u1 * e.uw; v0 = e.vy + v0 * e.vh; v1 = e.vy + v1 * e.vh;
     v[o] = ax; v[o + 1] = ay; v[o + 2] = u0; v[o + 3] = v0; v[o + 4] = r; v[o + 5] = g; v[o + 6] = b; v[o + 7] = a;
     v[o + 8] = bx; v[o + 9] = by; v[o + 10] = u1; v[o + 11] = v0; v[o + 12] = r; v[o + 13] = g; v[o + 14] = b; v[o + 15] = a;
     v[o + 16] = cx; v[o + 17] = cy; v[o + 18] = u0; v[o + 19] = v1; v[o + 20] = r; v[o + 21] = g; v[o + 22] = b; v[o + 23] = a;
@@ -223,7 +260,7 @@
       core.flush(); GL.stats.vec++;
       if (st.width !== w || st.height !== h) { st.width = w; st.height = h; } else st.getContext('2d').clearRect(0, 0, w, h);
       st.getContext('2d').drawImage(this.scratch, x0, y0, w, h, 0, 0, w, h);
-      var e = core.upload(st, true);
+      var e = core.upload(st, true, true);
       var tg = this.tgt(); core.bindTarget(tg);
       core.setBlend(this.vcomp); core.setScissor(null);
       core.quad(e, this.vcomp, tg, null, x0, y0, x1, y0, x0, y1, 0, 0, 1, 1, 1, 1, 1, 1); core.flush();
@@ -340,7 +377,7 @@
     fxState = { fbo: null, w: 0, h: 0, e: null, bloom: [], passes: null };
     var q = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, q); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     fxState.q = q; fxState.vao = gl.createVertexArray(); gl.bindVertexArray(fxState.vao); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    fxState.pBright = prog(gl, VS_Q, FS_BRIGHT, ['a_pos']); fxState.pBlur = prog(gl, VS_Q, FS_BLUR, ['a_pos']); fxState.pFin = prog(gl, VS_Q, FS_FIN, ['a_pos']);
+    fxState.pMist = prog(gl, VS_Q, FS_MIST, ['a_pos']); fxState.pBright = prog(gl, VS_Q, FS_BRIGHT, ['a_pos']); fxState.pBlur = prog(gl, VS_Q, FS_BLUR, ['a_pos']); fxState.pFin = prog(gl, VS_Q, FS_FIN, ['a_pos']);
   }
   function target(w, h, filter) {
     var gl = core.gl, e = core.mkTex(w, h); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
@@ -351,15 +388,15 @@
   GL.size = function (w, h) { // the picture's size in device pixels
     if (!core) return;
     canvas.width = w; canvas.height = h;
-    if (fxState && fxState.fbo) { freeT(fxState.sceneT); freeT(fxState.b0); freeT(fxState.b1); fxState.fbo = null; }
+    if (fxState && fxState.fbo) { freeT(fxState.sceneT); freeT(fxState.b0); freeT(fxState.b1); freeT(fxState.m0); fxState.fbo = null; }
   };
   var fxOn = false;
-  GL.useFx = function (on) { fxOn = !!on; if (!on && fxState && fxState.fbo) { freeT(fxState.sceneT); freeT(fxState.b0); freeT(fxState.b1); fxState.fbo = null; } };
+  GL.useFx = function (on) { fxOn = !!on; if (!on && fxState && fxState.fbo) { freeT(fxState.sceneT); freeT(fxState.b0); freeT(fxState.b1); freeT(fxState.m0); fxState.fbo = null; } };
   function ensureFx() {
     if (!fxState) mkFx();
     if (!fxState.fbo) {
       var w = canvas.width, h = canvas.height, bw = Math.max(2, w >> 2), bh = Math.max(2, h >> 2), t = target(w, h);
-      fxState.sceneT = t; fxState.fbo = t.fbo; fxState.w = w; fxState.h = h; fxState.e = t.e; fxState.b0 = target(bw, bh); fxState.b1 = target(bw, bh);
+      fxState.sceneT = t; fxState.fbo = t.fbo; fxState.w = w; fxState.h = h; fxState.e = t.e; fxState.b0 = target(bw, bh); fxState.b1 = target(bw, bh); fxState.m0 = target(Math.max(2, w >> 3), Math.max(2, h >> 3));
       core.cur.tex = null; core.target = undefined; core.cur.tgt = undefined;
     }
   }
@@ -379,24 +416,24 @@
       gl.useProgram(f.pBright.p); gl.uniform1i(f.pBright.u.u_tex, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, f.b0.fbo); gl.viewport(0, 0, f.b0.w, f.b0.h);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, f.e.t); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       gl.useProgram(f.pBlur.p); gl.uniform1i(f.pBlur.u.u_tex, 0);
-      for (var i = 0; i < 2; i++) {
-        gl.bindFramebuffer(gl.FRAMEBUFFER, f.b1.fbo); gl.bindTexture(gl.TEXTURE_2D, f.b0.e.t); gl.uniform2f(f.pBlur.u.u_dir, 1 / f.b0.w * (1 + i), 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, f.b0.fbo); gl.bindTexture(gl.TEXTURE_2D, f.b1.e.t); gl.uniform2f(f.pBlur.u.u_dir, 0, 1 / f.b0.h * (1 + i)); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f.b1.fbo); gl.bindTexture(gl.TEXTURE_2D, f.b0.e.t); gl.uniform2f(f.pBlur.u.u_dir, 1.6 / f.b0.w, 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f.b0.fbo); gl.bindTexture(gl.TEXTURE_2D, f.b1.e.t); gl.uniform2f(f.pBlur.u.u_dir, 0, 1.6 / f.b0.h); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      var d = (L && L.dpr) || 1, sp = (L && L.spare) || 0, mk = f.pMist, mist = GL.mist != null ? GL.mist : 0.55;
+      gl.useProgram(mk.p); gl.bindFramebuffer(gl.FRAMEBUFFER, f.m0.fbo); gl.viewport(0, 0, f.m0.w, f.m0.h);
+      gl.uniform1i(mk.u.u_mask, 0); gl.bindTexture(gl.TEXTURE_2D, nightSurf.ready().e.t); // the mask covers the screen plus `spare` css px all round
+      gl.uniform1f(mk.u.u_time, GL.time || 0); gl.uniform2f(mk.u.u_px, w, h); gl.uniform4f(mk.u.u_maskMap, sp * d, sp * d, 1 / ((L.sw + 2 * sp) * d), 1 / ((L.sh + 2 * sp) * d)); gl.uniform1f(mk.u.u_mist, mist);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h);
       var p = f.pFin; gl.useProgram(p.p);
-      gl.uniform1i(p.u.u_scene, 0); gl.uniform1i(p.u.u_bloom, 1); gl.uniform1i(p.u.u_mask, 2);
+      gl.uniform1i(p.u.u_scene, 0); gl.uniform1i(p.u.u_bloom, 1); gl.uniform1i(p.u.u_mistT, 2);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, f.e.t); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, f.b0.e.t);
-      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, nightSurf.ready().e.t);
-      var d = (L && L.dpr) || 1, sp = (L && L.spare) || 0;
-      // the mask covers the screen plus `spare` css px all round; map screen pixels onto it
-      gl.uniform1f(p.u.u_time, GL.time || 0); gl.uniform2f(p.u.u_px, w, h); gl.uniform4f(p.u.u_maskMap, sp * d, sp * d, 1 / ((L.sw + 2 * sp) * d), 1 / ((L.sh + 2 * sp) * d));
-      gl.uniform1f(p.u.u_bloomK, GL.bloom != null ? GL.bloom : 0.55); gl.uniform1f(p.u.u_mist, GL.mist != null ? GL.mist : 0.55);
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, f.m0.e.t);
+      gl.uniform1f(p.u.u_bloomK, GL.bloom != null ? GL.bloom : 0.55);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0);
       gl.bindVertexArray(core.vao); gl.useProgram(core.main.p); core.cur.tex = null; core.cur.blend = -1; core.target = undefined; core.cur.tgt = undefined;
     }
   };
-  GL.sweep = function () { if (core) core.sweep(); };
+  GL.sweep = function () { if (core) { core.sweep(); core.reset(); } };
   root.LCGL = GL;
 })(window);
