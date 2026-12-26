@@ -241,7 +241,7 @@ Newcomer wins at 16 runs: Night 6 88%, Night 8 75% (after lowering their fog HP 
 
 - Keeper's lens tree: 8 nodes, about 390 pearls in total (extra Flash charge 60, faster recharge 50, wider cone 40, hotter burn 50, lens 50, shorter Bell cooldown 60, longer stun 40, Clockwork Keeper at 60% 40). Respec refunds everything.
 - Village buildings now carry an A/B perk each (chapel, netloft, lamp, seawall, shipwright). Swapping is free, so players can try both.
-- Endless: all towers, Storm Bell available, waves generated from a cycle of three light and three heavy tides. Pearls = waves cleared / 2.
+- Endless: all towers, Storm Bell available, waves generated from a cycle of three light and three heavy tides. Pearls = waves cleared / 4, at most 8 (was /2; the Village now costs 680 pearls).
 - Weekly Tide: one seed per week with three rules, unlocked with Daily after Night 3. It does not touch the Daily streak.
 - Endless bot probe (4 runs each, 70-wave cap): newcomer 11 to 31 waves, casual 29 to 49, skilled 34 to 49.
 - Not measured: real-device feel, and how long the village tree takes to complete in real play.
@@ -465,7 +465,7 @@ A stranger decides on these four nights whether to pay, so each one now has some
 - A replay mode meant to replace Daily and Weekly Tide later; both stay for now. No server: a run is a seed, shared as a six-character code.
 - The coast maker builds on a coarse lattice and rejects anything that fails `checkCoast`, so lanes never touch, always fork after a short shared start and have room to build.
 - 40 finds in five families. Offers lean toward families you hold and always include one other. One free "Look again" a run.
-- Lamp Post and Bell Buoy are lent in this mode so every family can be built. Village perks and Flotsam are off, so a shared code plays the same for both players. Pearls are half the waves survived.
+- Lamp Post and Bell Buoy are lent in this mode so every family can be built. Village perks and Flotsam are off, so a shared code plays the same for both players. Pearls are a quarter of the waves survived, at most 8.
 - Wave 1 is six Puffs: with ten, two Harpoons lost most of the lives before the player had done anything wrong.
 
 ## Uncharted replaces Daily and Weekly Tide (2026-12-26)
@@ -518,3 +518,6 @@ The owner does not want to keep putting out new things after release, so the two
 - A message said only once (`must`, now including the twist lines) that a card covers before it has been read is said again when the card closes.
 - A height change under 8 px (same width) neither lays the board out again nor closes the build ring.
 - Computer-size windows only: the Night 1 suggested pad's light sits under its arrow, and the marker's lines grow with the window.
+
+## 2026-12-26 Village prices
+Net Loft 60, Lamplighters 90, Sea Wall 130, Chapel 170, Shipwright 230 (680 in all). Winning free Nights 1-4 pays 74 pearls, so a player affords one building and saves toward the second. Replaying a won night or Storm Tide pays half the pearls. Typical first-win schedule: Nights 3, 10, 14, 18, 22 (later still if pearls also go to the Keeper tree).

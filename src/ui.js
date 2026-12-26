@@ -1177,6 +1177,8 @@
     var d = LCS.data, c = d.campaign;
     G.paid = true;
     track('night_end', { mode: runMode(G), night: G.night || 12, won: r.won, stars: r.stars, waves: r.waves, lives: r.lives, secs: Math.round(G.t), rewound: !!r.rewound, towers: towerCounts(G) });
+    // pearls are paid in full the first time a night is won; replaying a night or Storm Tide pays half, so the Village is earned by moving on
+    if (!G.endless && (G.storm || (c.won[G.night || 12] || 0) > 0)) { r.pearls = Math.ceil(r.pearls / 2); G.halfPay = true; }
     d.pearls += r.pearls; d.runs = (d.runs || 0) + 1; d.tutorialDone = true;
     if (G.endless) { G.newBest = r.waves > (d.endlessBest || 0); if (G.newBest) d.endlessBest = r.waves;
     } else if (G.storm) { if (r.stars > (d.stormStars || 0)) d.stormStars = r.stars; if (r.won) { d.stormWins = (d.stormWins || 0) + 1; d.stormWon = d.stormWon || {}; d.stormWon[G.night || 12] = 1; } }

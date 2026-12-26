@@ -491,11 +491,11 @@
 
   // Village: rebuild a building with pearls, then set one of its two perks (changeable between nights)
   var UPGRADES = {
-    chapel: { name: 'Chapel', cost: 25, a: 'Bell Buoys cost 20% less', b: 'Storm Bell recharges 8 seconds faster' },
-    netloft: { name: 'Net Loft', cost: 15, a: 'Start with 30 extra shells', b: 'Move two towers each tide' },
-    lamp: { name: 'Lamplighters', cost: 20, a: 'Burst recharges 1 second faster', b: 'Lamp Posts give a 10% bigger boost' },
-    seawall: { name: 'Sea Wall', cost: 20, a: 'Start with 5 extra lives', b: 'Rewinding a wave gives 100 shells, not 50' },
-    shipwright: { name: 'Shipwright', cost: 30, a: 'Towers on docks and rocks reach 15% farther', b: 'Sell towers for 80% of their cost' }
+    chapel: { name: 'Chapel', cost: 170, a: 'Bell Buoys cost 20% less', b: 'Storm Bell recharges 8 seconds faster' },
+    netloft: { name: 'Net Loft', cost: 60, a: 'Start with 30 extra shells', b: 'Move two towers each tide' },
+    lamp: { name: 'Lamplighters', cost: 90, a: 'Burst recharges 1 second faster', b: 'Lamp Posts give a 10% bigger boost' },
+    seawall: { name: 'Sea Wall', cost: 130, a: 'Start with 5 extra lives', b: 'Rewinding a wave gives 100 shells, not 50' },
+    shipwright: { name: 'Shipwright', cost: 230, a: 'Towers on docks and rocks reach 15% farther', b: 'Sell towers for 80% of their cost' }
   };
   // Keeper tree: permanent lighthouse upgrades bought with pearls, free respec
   var KEEPER_TREE = [
@@ -1501,8 +1501,8 @@
   }
 
   function result(G) {
-    if (G.un) return { won: G.wavesCleared >= TOTAL_WAVES, stars: 0, pearls: Math.floor(G.wavesCleared / 2), score: G.wavesCleared, waves: G.wavesCleared, lives: G.lives, rewound: G.rewound, challenge: false, challengeMet: false, lost: G.st.lives0 - G.lives };
-    if (G.endless) return { won: false, stars: 0, pearls: Math.floor(G.wavesCleared / 2), score: G.wavesCleared, waves: G.wavesCleared, lives: G.lives, rewound: G.rewound, challenge: false, challengeMet: false, lost: G.st.lives0 - G.lives };
+    if (G.un) return { won: G.wavesCleared >= TOTAL_WAVES, stars: 0, pearls: Math.min(8, Math.floor(G.wavesCleared / 4)), score: G.wavesCleared, waves: G.wavesCleared, lives: G.lives, rewound: G.rewound, challenge: false, challengeMet: false, lost: G.st.lives0 - G.lives };
+    if (G.endless) return { won: false, stars: 0, pearls: Math.min(8, Math.floor(G.wavesCleared / 4)), score: G.wavesCleared, waves: G.wavesCleared, lives: G.lives, rewound: G.rewound, challenge: false, challengeMet: false, lost: G.st.lives0 - G.lives };
     var won = G.phase === 'victory';
     var stars = 0;
     var chal = !!(G.night && !G.storm && G.nightDef); // every campaign night has star rules
@@ -1512,6 +1512,7 @@
       else { if (G.lives >= 15) stars++; if (!G.rewound) stars++; } // Storm Tide keeps the original rule
     }
     var pearls = G.wavesCleared + (won ? (G.night && G.night < 12 ? 5 : 10) : 0);
+    if (G.halfPay) pearls = Math.ceil(pearls / 2); // replays and Storm Tide pay half (flag set when the run is paid)
     var score = 100 * G.wavesCleared + 20 * G.lives + (won ? 500 : 0) + 60 * (G.st.bargains || 0) + 15 * (G.st.early || 0);
     return { won: won, stars: stars, pearls: pearls, score: score, waves: G.wavesCleared, lives: G.lives, rewound: G.rewound, challenge: chal, challengeMet: chal && won && challengeMet(G), lost: G.st.lives0 - G.lives, storm: !!G.storm, night: G.night || 0, total: G.total };
   }
