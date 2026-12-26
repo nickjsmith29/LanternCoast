@@ -602,6 +602,9 @@ const node = (n) => async (p) => {
 };
 const mapButton = (id, then) => async (p) => { await p.adv(800); await p.tap(id); await p.adv(1200); if (then) { await p.tap(then); await p.adv(2000); } };
 
+// a sentence that brings up moving a tower, other than to say you can't
+function asksForMove(text) { return text.split(/(?<=[.!?])\s+/).some((s) => /\bmov(e|es|ed|ing)\b/i.test(s) && !/\b(can't|cannot|can\u2019t)\b[^,.]{0,20}\bmov/i.test(s)); }
+
 // ---------- self-test: each kind of rule must be able to fail ----------
 async function selftest() {
   const p = new Player('selftest', 'hoarder', SEED, null);
@@ -638,6 +641,8 @@ async function selftest() {
     ['promised moves do not arrive', null, async () => { await p.ev(() => { const G = App.G; G.phase = 'prep'; G.haul = 0; __mem.moveClaim = { perk: !!G.meta.netloftB, n: 2, text: 'You get 2 moves each time the tide turns.', night: G.night || 0, turns: G.tideTurns - 1 }; }); }]
   ];
   let bad = 0;
+  const desc = 'The fog that started it all. It changes as it weakens, and the tide turns mid-fight.';
+  for (const [s, want] of [[desc + " Burst its fog banks. Towers can't move by then, so build on grass as well as beach.", false], [desc + ' Be ready to move a tower when the tide turns.', true], [desc + " Towers can't hide, so move them to the grass.", true]]) if (asksForMove(s) !== want) { bad++; console.log('NOT PROVED  Old Fog move rule on: ' + s); }
   for (const [rule, js, fn] of cases) {
     await p.ev(() => { window.__found = {}; window.__new.length = 0; document.querySelectorAll('.pill').forEach((e) => e.remove()); });
     findings.length = 0;
@@ -689,8 +694,10 @@ await session('probe-oldfog', 'hoarder', S + 16, saveFor(12, { upgrades: { netlo
   if (r.turns > 0 && !r.can && r.wave === r.total) {
     await p.closePanels(); await p.ev(() => LCUI.hideBubble());
     await p.tap('#b-pause'); await p.tap('#o-log'); await p.adv(600); await p.tap('.lc[data-i="oldfog"]', { quiet: true, nodead: true }); await p.adv(600);
-    const line = await p.ev(() => [...document.querySelectorAll('.log-detail .td, .log-detail .tip')].map((e) => e.innerText).filter((x) => /tide/.test(x)).join(' '));
-    await p.flag('asks for something that cannot be done', 'Keeper\'s Log, Old Fog page', line || r.desc, 'the tide turns during the last wave, where Move does not exist (only between waves, and there are none left)');
+    const line = await p.ev(() => [...document.querySelectorAll('.log-detail .td, .log-detail .tip')].map((e) => e.innerText).join(' '));
+    // the tide turning mid-fight is true and fine to say; asking for a move then is not, since there is none
+    if (!line) await p.flag('asks for something that cannot be done', 'Keeper\'s Log, Old Fog page', r.desc, 'the page could not be read');
+    else if (asksForMove(line)) await p.flag('asks for something that cannot be done', 'Keeper\'s Log, Old Fog page', line, 'the tide turns during the last wave, where Move does not exist (only between waves, and there are none left)');
   }
 });
 // perks and washed-ashore cards, measured. Patched state: the tide-turn count (so Move shows) and which cards are on offer.

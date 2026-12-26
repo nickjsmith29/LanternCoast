@@ -240,7 +240,7 @@
     var h;
     switch (type) {
       case 'wisp': h = have([['harpoon', 'Harpoons'], ['net', 'Nets']]); return 'They\'re quick, so ' + (h.length ? listOr(h, true) + ' work best.' : 'catch them with a Burst.');
-      case 'puff': h = have([['net', 'Nets'], ['mortar', 'Mortars']]).concat('a Burst'); return (LC.hasTower(G, 'harpoon') ? 'Harpoons barely hurt them, so ' : 'They\'re tough, so ') + 'try ' + listOr(h) + '.';
+      case 'puff': h = have([['net', 'Nets'], ['mortar', 'Mortars']]).concat('a Burst'); return (LC.hasTower(G, 'harpoon') ? 'Harpoons lose some punch on them, so ' : 'They\'re tough, so ') + 'try ' + listOr(h) + '.';
       case 'crawler': h = have([['mortar', 'Mortars']]).concat('a Burst'); return 'Their armor shrugs off small hits, so try ' + listOr(h) + '.';
       case 'snuffer': h = ['a Burst'].concat(have([['bell', 'a Bell Buoy'], ['lamppost', 'a Lamp Post']])); return 'They hide in the dark, so light them up with ' + listOr(h) + '.';
       case 'drifter': h = have([['net', 'Nets'], ['bell', 'Bell Buoys']]); return 'Each one splits into two Wisps, so have ' + (h.length ? listOr(h) : 'a Burst') + ' ready.';
@@ -1554,6 +1554,7 @@
     if (!G || p.c < 0 || p.r < 0 || p.c >= LC.COLS || p.r >= LC.ROWS || (G.phase !== 'prep' && G.phase !== 'wave')) return;
     LCR.addFx('nope', p.c + 0.5, p.r + 0.5, 1, 0.5);
     App.ui.padFlash = performance.now() / 1000 + 2.2;
+    App.ui.padAt = { x: p.tx, y: p.ty }; // the lights answer where the finger was
     var now = Date.now(); if (now - lastNope < 3000) return; lastNope = now;
     var why = LC.canPlace(G, 'harpoon', p.c, p.r).reason, msg, pay = canPay(G), cost = ' A tower costs ' + cheapestTower(G) + ' shells.';
     if (why === 'route') msg = 'That\'s the fog\'s road.' + (pay ? ' Tap one of the glowing lights to build.' : cost);

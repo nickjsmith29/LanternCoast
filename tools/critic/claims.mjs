@@ -1207,7 +1207,7 @@ export const REGISTER = {
     "Puffs are slow, fluffy and hard to pop": "n2"
   },
   "sim:NIGHTS.2.counter": {
-    "Puffs shrug off part of a Harpoon hit. Net one first and your Harpoons hit it full.": "puffFluff"
+    "Puffs shrug off part of a Harpoon hit. Net one first and your Harpoons hit it with full force.": "puffFluff"
   },
   "sim:NIGHTS.3.name": {
     "Armored Crawlers": "flavour: a title or name, states no rule"
@@ -1509,7 +1509,7 @@ export const REGISTER = {
     "They're quick, so ": "advice",
     " work best.": "advice",
     "catch them with a Burst.": "advice",
-    "Harpoons barely hurt them, so ": "puffFluff",
+    "Harpoons lose some punch on them, so ": "puffFluff",
     "They're tough, so ": "advice",
     "Their armor shrugs off small hits, so try ": "crawlerAdvice",
     "a Bell Buoy": "snuffer",

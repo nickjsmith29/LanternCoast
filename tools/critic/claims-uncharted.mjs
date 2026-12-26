@@ -472,7 +472,7 @@ function lampScene(cards, st, n) {
 }
 function castCircle() {
   const G = give(run(), 'biglens'); G.noEvents = false; G.ev.length = 0; LC.castSpot(G, 5, 4); const warn = G.ev.find((e) => e.k === 'flash').r; G.towers = []; steps(G, 1); const land = G.ev.find((e) => e.k === 'lburst').r;
-  mislead('circle drawn as the Burst is cast, with "Big lens"', 'the circle shows where the Burst will hit', near(warn, land), 'the warning circle is ' + fx(warn) + ' tiles, the Burst then lands ' + fx(land) + ' tiles wide');
+  mislead('event behind the warning circle, with "Big lens"', 'the circle shows where the Burst will hit', near(warn, land), 'the warning circle is ' + fx(warn) + ' tiles, the Burst then lands ' + fx(land) + ' tiles wide');
 }
 claimFind('network', 'Lamp Posts within 4 tiles of each other share their light. For each partner, towers beside them fire 25% faster.', (c) => {
   for (const [name, st] of STATES) for (const n of [1, 2]) {
@@ -899,7 +899,8 @@ const TEXT = new Map([
   ...L('rules', 'Buy a find', 'The Lamp Post is yours to use out here. The towers right beside it fire faster.', 'Snuffers are coming. A Bell Buoy shows the ones near it and relights any tower they put out.', 'Your Storm Bell is on the left. It stuns every fog at once, so save it for a crowd.', 'The village can\'t lose any more lives to this wave. Get ready for the next one!', 'Welcome back. Wave', 'is next on coast', 'You\'ve reached coast', 'waves.', 'You held the coast!', 'waves broke against your lights, and you have', 'to spare.', 'Keep going to see how many waves you can last. The fog gets much tougher, but no wave can take more than', 'lives.', 'from wave', 'Keep going! Spare shells can buy finds, and past wave 15 some finds lose strength.', 'got the better of you. Once a', ', you can turn back the tide and try again from wave', 'You can pick again', 'before every run.'),
   ...L('screens', 'Waves survived', 'Best', 'new best!', 'Lives left', 'Pearls earned', 'What your finds did', 'You didn\'t make it to your first find this time. They turn up after every second wave.', 'Send your friend this coast and see who lasts longer.', 'Finds met:', 'Coasts charted:', ', and you held', 'Won with:', 'no family yet', 'I held the coast for', 'waves!', 'I held out for', 'My finds:', 'Can you beat it?', 'Lantern Coast \u00B7 Uncharted Coast'),
   ...L('did', 'Paid you', 'Hasn\'t paid out yet', 'Saved you', 'Hasn\'t saved you any shells yet', 'Slowed', 'Hasn\'t slowed any fog yet', 'Gave', 'free upgrade', 'free upgrades', 'No free upgrades yet', 'Gave your Burst back early', 'Hasn\'t caught a big enough crowd yet', 'Its second beam caught', 'Hasn\'t made a second beam yet', 'Caught', 'fog a smaller pool would miss', 'No extra fog caught yet', 'Linked', 'Lamp Posts', 'No Lamp Posts linked yet', 'Added', 'extra blast', 'extra blasts', 'No extra blasts yet', 'Lit up', 'Hasn\'t lit any fog yet', 'Helped pop', 'Hasn\'t helped pop any fog yet'),
-  ...L('browser', 'It\'s waterlogged, so it fires 40% slower until the tide goes out.', 'It fires', 'faster near a lamp.', 'High tide!', 'Your tower on the sand is', 'Your', 'towers on the sand are', 'waterlogged and fire slower until the water goes out.', 'High tide! The fog is coming in by sea.', 'Low tide! The fog is back on the beach.')
+  // the shared battle screen's tide and lamp lines: each is read off a real page below and held against the sim
+  ...L('browser', 'It\'s waterlogged, but with Sea legs it fires twice as fast.', 'It\'s waterlogged, so for now it takes longer to grab again.', 'It\'s waterlogged, so for now it fires', 'slower than that.', 'It fires', 'faster near a lamp.', 'High tide!', 'Your tower on the sand is waterlogged and fires slower', 'Your', 'towers on the sand are waterlogged and fire slower', 'until the water goes out.', 'High tide! The fog is coming in by sea.', 'Low tide! The fog is back on the beach.', 'Low tide! The fog is back on its low-tide path.')
 ]);
 function wordingChecks() {
   const dataTexts = new Set();
@@ -919,7 +920,7 @@ function wordingChecks() {
       for (const p of visible(s)) { got.add(p); if (!TEXT.has(p) && !dataTexts.has(p)) report(found, file + ':' + ln, p, 'unverified claim (new or reworded text with no entry)'); }
     }
   };
-  scan('src/uncharted-ui.js'); scan('src/uncharted.js'); scan('src/ui.js', /G\.un|ncharted|waterlogged/); scan('src/screens.js', /ncharted/);
+  scan('src/uncharted-ui.js'); scan('src/uncharted.js'); scan('src/ui.js', /G\.un|ncharted|waterlogged|near a lamp|fog is (coming in by sea|back on)/); scan('src/screens.js', /ncharted/);
   for (const [t] of TEXT) if (!got.has(t)) report(found, 'register', t, 'registered text is gone or reworded: update the register');
   return got.size + dataTexts.size;
 }
@@ -940,9 +941,9 @@ async function browserChecks() {
     const r = await page.evaluate(async () => {
       const wait = (ms) => new Promise((f) => setTimeout(f, ms)), out = {};
       const radii = []; const arc = CanvasRenderingContext2D.prototype.arc; CanvasRenderingContext2D.prototype.arc = function (x, y, r, a, b) { if (window.__rec && r / LCR.L.T > 0.95 && r / LCR.L.T < 4) radii.push(r / LCR.L.T); return arc.call(this, x, y, r, a, b); };
-      const start = async (cards) => {
+      const start = async (cards, loadout = ['harpoon', 'net', 'mortar', 'lamppost', 'bell', 'foghorn']) => {
         LCS.data.campaign.won = {}; for (let n = 1; n <= 11; n++) LCS.data.campaign.won[n] = 1;
-        LCUI.startRun('uncharted', 0, { seed: 1234, loadout: ['harpoon', 'net', 'mortar', 'lamppost', 'bell', 'foghorn'] }); await wait(900);
+        LCUI.startRun('uncharted', 0, { seed: 1234, loadout }); await wait(900);
         const G = App.G; for (const id of cards) { G.offer = { un: true, cards: [{ id }] }; LC.UN.pickCard(G, 0); } G.shells = 2000; LCS.data.seen = LCS.data.seen || {}; return G;
       };
       const spot = (G, type, ter) => { for (let r = 2; r < 8; r++) for (let c = 1; c < 15; c++) if ((!ter || LC.terrain(c, r) === ter) && LC.cellAllows(G, type, c, r)) return [c, r]; };
@@ -951,11 +952,56 @@ async function browserChecks() {
       G = await start(['sealegs']); LC.place(G, 'harpoon', ...spot(G, 'harpoon', 'S')); G.tide = 'high'; LCS.data.seen.tideSwept = true; document.querySelectorAll('#tops .pill').forEach((n) => n.remove()); LCUI.messagesReset(); LCUI.onEvent({ k: 'tide', tide: 'high' }); LCUI.hideBubble(); await wait(1500); out.toast = document.getElementById('tops').textContent;
       G = await start(['warm']); t = LC.place(G, 'lamppost', ...spot(G, 'lamppost')); App.ui.selected = t; await wait(400); window.__rec = true; radii.length = 0; await wait(300); window.__rec = false; out.lamp = radii.slice(); out.lampBase = LC.lvl(t).range;
       G = await start([]); LC.startWave(G); G.queue = []; G.enemies.length = 0; G.queue = [{ t: 0, type: 'puff' }]; G.waveT = 0; await wait(600); out.call = document.getElementById('b-next').getAttribute('aria-label');
+      // the tide and lamp lines, each with the towers that bring it up
+      const panel = async (G, t) => { App.ui.selected = null; await wait(150); LCUI.hideBubble(); App.ui.selected = t; await wait(400); return document.getElementById('tp-s').textContent; };
+      const flood = (G, to) => { G.tide = to; G.tideAnim = to === 'high' ? 1 : 0; };
+      G = await start([]); let at = spot(G, 'harpoon', 'S'); t = LC.place(G, 'harpoon', ...at); flood(G, 'high'); await wait(200); out.wet = await panel(G, t); flood(G, 'low'); await wait(200); out.dry = await panel(G, t);
+      G = await start([], ['harpoon', 'net', 'kelp', 'lamppost', 'bell', 'foghorn']); LCS.data.seen.tideSwept = true;
+      let kelpAt = null; for (let r = 0; r < LC.ROWS && !kelpAt; r++) for (let c = 0; c < LC.COLS; c++) if (LC.terrain(c, r) === 'S') { G.towers = []; flood(G, 'low'); if (LC.cellAllows(G, 'kelp', c, r)) { kelpAt = [c, r]; break; } }
+      out.kelp = null; if (kelpAt) { t = LC.place(G, 'kelp', ...kelpAt); flood(G, 'high'); await wait(200); if (t) out.kelp = await panel(G, t); }
+      G = await start([]); let pair = null; for (let r = 1; r < LC.ROWS && !pair; r++) for (let c = 1; c < LC.COLS - 1; c++) if (LC.cellAllows(G, 'harpoon', c, r) && LC.cellAllows(G, 'lamppost', c + 1, r)) { pair = [c, r]; break; }
+      t = LC.place(G, 'harpoon', ...pair); LC.place(G, 'lamppost', pair[0] + 1, pair[1]); await wait(200); out.lit = await panel(G, t);
+      const banner = async (towers, to) => {
+        const G = await start([]); LCS.data.seen.tideSwept = true;
+        for (let i = 0; i < towers; i++) LC.place(G, 'harpoon', ...spot(G, 'harpoon', 'S'));
+        flood(G, to); App.ui.selected = null; document.querySelectorAll('#tops .pill').forEach((n) => n.remove()); LCUI.messagesReset(); LCUI.onEvent({ k: 'tide', tide: to }); LCUI.hideBubble(); await wait(1500);
+        return [...document.querySelectorAll('#tops .pill')].map((n) => n.textContent.trim()).find((x) => /tide!/.test(x)) || '';
+      };
+      out.banner = [await banner(0, 'high'), await banner(1, 'high'), await banner(2, 'high')];
+      out.ebb = await banner(0, 'low');
+      // where a real fog walks at each tide, on the last coast shown: the squares only one of the two ways uses
+      G = await start([]);
+      const walk = (to) => { const g = LC.newGame({ seed: 1, meta: {}, night: 4, noEvents: true }); LC.useMap(G.map); flood(g, to); g.map = G.map; g.phase = 'wave'; g.wave = 1; g.queue = [{ t: 0, type: 'drifter' }]; g.waveT = 0; LC.step(g, 1e-9); const e = g.enemies[0], cells = new Set(); e.hp = e.maxhp = 1e9; g.lives = 1e9; for (let i = 0; i < 6000 && !e.dead; i++) { const c = Math.floor(e.x), r = Math.floor(e.y); if (c >= 0 && r >= 0 && c < LC.COLS && r < LC.ROWS) cells.add(c + ',' + r); LC.step(g, 0.05); } return cells; };
+      const lo = walk('low'), hi = walk('high'), sand = (set, other) => { const own = [...set].filter((k) => !other.has(k)); return { n: own.length, sand: own.filter((k) => 'SI'.includes(LC.terrain(...k.split(',').map(Number)))).length, wet: own.filter((k) => 'SIW'.includes(LC.terrain(...k.split(',').map(Number)))).length }; };
+      out.ways = { low: sand(lo, hi), high: sand(hi, lo) };
+      // the warning circle as the Burst is cast, read off the canvas, against where it then lands
+      G = await start(['biglens']); LC.startWave(G); await wait(300);
+      const warns = [], a2 = CanvasRenderingContext2D.prototype.arc;
+      CanvasRenderingContext2D.prototype.arc = function (x, y, r, a, b) { if (this.getLineDash().length && String(this.strokeStyle).toLowerCase() === '#ffe9a0') warns.push(r / LCR.L.T); return a2.call(this, x, y, r, a, b); };
+      const onEv = LCUI.onEvent; let landed = 0; LCUI.onEvent = function (e) { if (e.k === 'lburst') landed = e.r; return onEv.apply(this, arguments); };
+      G.ab.charges = G.ab.max; G.spot = null; LC.castSpot(G, 5, 4); for (let i = 0; i < 30 && !landed; i++) await wait(100);
+      CanvasRenderingContext2D.prototype.arc = a2; LCUI.onEvent = onEv; out.warn = { drawn: warns.length ? Math.max(...warns) : 0, landed };
       return out;
     });
+    // what those lines promise, measured by counting shots in the sim
+    const rate = (tower, high) => shots(tower, [], {}, { sand: true, high });
+    const slower = Math.round((1 - rate('harpoon', true) / rate('harpoon', false)) * 100), pc = /fires (\d+)% slower than that/.exec(r.wet);
+    claim('tower panel, waterlogged Harpoon', r.wet, !!pc && Math.abs(+pc[1] - slower) <= 3 && !/waterlogged/.test(r.dry), 'it fires ' + slower + '% slower at high tide; at low tide the panel says ' + JSON.stringify(r.dry));
+    // how long after a grab the Kelp Snare is ready for the next one
+    const regrab = (wet) => { const G = run(); G.tide = 'low'; G.tideAnim = 0; for (let y = 0; y < LC.ROWS; y++) for (let x = 0; x < LC.COLS; x++) { if (terr(x, y) !== 'S' || !LC.cellAllows(G, 'kelp', x, y)) continue; const t = build(G, 'kelp', x, y); G.tide = wet ? 'high' : 'low'; G.tideAnim = wet ? 1 : 0; const e = fog(G, t.x, t.y); e.stun = 0; t.cd = 0; let from = null, took = null; steps(G, 30, (at) => { e.x = t.x; e.y = t.y; e.s = 0; if (from === null) { if (t.cd > 1) from = at; } else if (t.cd <= 0) { took = at - from; return false; } }); return { took, wet: t.wet }; } return null; };
+    if (r.kelp !== null) { const wet = regrab(true), dry = regrab(false); claim('tower panel, waterlogged Kelp Snare', r.kelp, /takes longer to grab again/.test(r.kelp) && !!wet && wet.wet && !dry.wet && wet.took > dry.took * 1.2, 'ready to grab again, flooded and dry: ' + JSON.stringify([wet, dry])); }
+    else claim('tower panel, waterlogged Kelp Snare', 'It takes longer to grab again.', false, 'the page never showed it: no sand square takes a Kelp Snare at high tide');
+    const lampRate = (lamp) => { lay(); const at = LAY.pair, G = scene({}, [], at.seed, [['harpoon', ...at.a]].concat(lamp ? [['lamppost', ...at.b]] : [])), t = G.grid[at.a[1]][at.a[0]]; fog(G, t.x + 1.2, t.y); quiet(G, t); t.cd = 0; let n = 0, last; steps(G, 90, () => { if (t.fireT !== last && t.fireT !== undefined) { n++; last = t.fireT; } }); return n; };
+    const faster = Math.round((lampRate(true) / lampRate(false) - 1) * 100), lp = /It fires (\d+)% faster near a lamp/.exec(r.lit);
+    claim('tower panel beside a Lamp Post', r.lit, !!lp && Math.abs(+lp[1] - faster) <= 3, 'a Harpoon beside a Lamp Post fires ' + faster + '% faster');
+    claim('high tide banner, one tower on the sand', r.banner[1], /Your tower on the sand is waterlogged and fires slower until the water goes out\./.test(r.banner[1]) && slower > 0, 'one Harpoon stood on the sand');
+    claim('high tide banner, two towers on the sand', r.banner[2], /Your 2 towers on the sand are waterlogged and fire slower until the water goes out\./.test(r.banner[2]) && slower > 0, 'two Harpoons stood on the sand');
+    claim('high tide banner, nothing on the sand', r.banner[0], /fog is coming in by sea/.test(r.banner[0]) && r.ways.high.n > 0 && r.ways.high.wet >= r.ways.high.n * 0.5, 'the squares only the high-tide way uses, and how many are sea or flooded sand: ' + JSON.stringify(r.ways.high) + '  by ' + JSON.stringify(r.ways));
+    claim('low tide banner', r.ebb, /back on the beach/.test(r.ebb) ? r.ways.low.sand >= r.ways.low.n * 0.34 : /low-tide path/.test(r.ebb) && r.ways.low.n > 0, 'the low-tide way has ' + r.ways.low.sand + ' of its own ' + r.ways.low.n + ' squares on sand');
+    mislead('circle drawn as the Burst is cast, with "Big lens"', 'the circle shows where the Burst will hit', r.warn.landed > 0 && near(r.warn.drawn, r.warn.landed), 'the circle drawn is ' + fx(r.warn.drawn) + ' tiles, the Burst lands ' + fx(r.warn.landed) + ' tiles wide');
     claim('before a run', 'Pick six towers ... You can pick again before every run.', /Pick six towers/.test(r.pick) && /before every run/.test(r.pick), 'no tower pick when sailing: ' + r.pick.slice(0, 80));
     claim('button during a wave', 'Call wave 2', /Call wave 2/.test(r.call || ''), 'the Call button was not offered mid-wave: ' + r.call);
-    claim('tower panel with "Sea legs"', r.panel, !/slower/.test(r.panel), 'with Sea legs that waterlogged Harpoon fires twice as fast (measured above)');
+    claim('tower panel with "Sea legs"', r.panel, !/slower/.test(r.panel) && /with Sea legs it fires twice as fast/.test(r.panel), 'with Sea legs that waterlogged Harpoon fires twice as fast (measured above)');
     claim('high tide banner with "Sea legs"', r.toast.trim(), /High tide/.test(r.toast) && !/fire slower/.test(r.toast), 'with Sea legs waterlogged towers fire faster, not slower');
     mislead('selected Lamp Post circle with "Warm lamps"', 'the circle shows how far its light reaches', r.lamp.some((x) => Math.abs(x - r.lampBase - 1) < 0.02), 'circle drawn at ' + r.lamp.map(fx).filter((v, i, a) => a.indexOf(v) === i).join('/') + ' tiles, its light reaches ' + fx(r.lampBase + 1));
     return r;

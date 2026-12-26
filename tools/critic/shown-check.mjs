@@ -35,6 +35,8 @@ const KNOWN = [
 
 // ---- sabotages: text replacements in the served page, one per kind of check ----
 const S = {
+  'hud-thick': { sec: 'hud', add: /Thick fog/, rep: [['G.thickUntil = G.wave + 2;', 'G.thickUntil = G.wave + 3;']] },
+  'hud-bounty': { sec: 'hud', add: /Bountiful Sea/, rep: [['rewardMul: rules.bounty ? 1.3 : 1,', 'rewardMul: 1,']] },
   'light-missing': { sec: 'lights', add: /no light/, rep: [['if (!ok) continue;\n      var kind = spotKind', 'if (!ok || r === 4) continue;\n      var kind = spotKind']] },
   'light-extra': { sec: 'lights', add: /light on a spot where a tap opens no ring/, rep: [['if (!ok) continue;\n      var kind = spotKind', 'if (!ok && r !== 0) continue;\n      var kind = spotKind']] },
   'light-offcell': { sec: 'lights', add: /drawn outside its cell/, rep: [['q.x = q.c * T + T / 2;', 'q.x = q.c * T + T * 1.6;']] },
@@ -359,7 +361,9 @@ async function lights() {
       const w = where + ' ' + tide + ' tide';
       await page.evaluate(() => SC.clearBoard()); await frame(page);
       if (n >= 1 && n <= 4) await checkLights(page, w, 'prep lights (Nights 1-4)', {});
-      await checkLights(page, w, 'lights after a wrong tap', { padFlash: 1e12, overlayOpen: false });
+      // the lights answer the tap, so the faintest case (a tap far off the board) must still show every spot, and a tap mid-board too
+      await checkLights(page, w, 'lights after a wrong tap', { padFlash: 1e12, padAt: { x: -9, y: -9 }, overlayOpen: false });
+      await checkLights(page, w, 'lights after a wrong tap', { padFlash: 1e12, padAt: { x: 8, y: 4.5 }, overlayOpen: false });
     }
   }
   const page = await open(852, 393);
@@ -889,16 +893,36 @@ async function hud() {
   const eff = await page.evaluate(() => {
     const game = (card, night, extra) => { const G = LC.newGame(Object.assign({ seed: 3, meta: {}, night: night || 9, noEvents: true }, extra || {})); if (card) { G.offer = { cards: [{ id: card }] }; LC.pickFlotsam(G, 0); } return G; };
     const first = (G) => { G.lives = 1e9; LC.startWave(G); const n = G.queue.length; SC.step(G, 0.05); const e = G.enemies[0]; return { n, hp: e.maxhp, reward: e.d.reward }; };
-    const a = first(game()), thick = first(game('thick'));
     const slowOf = (card) => SC.lab({}, (L) => { if (card) L.G.boost.tar = 0.15; const t = L.put('net', 0, 0, 6, 4); const e = L.dummy(t.x + 1.5, t.y); let f = 1; L.step(3, () => { if (e.slowT > 0) f = Math.min(f, e.slowF); }); return Math.round((1 - f) * 100); });
-    const income = (opts) => { const G = LC.newGame(Object.assign({ seed: 3, meta: {}, night: 10, noEvents: true }, opts)); G.lives = 1e9; G.shells = 0; LC.startWave(G); let kills = 0, guard = 0; while (G.phase === 'wave' && guard++ < 4000) { SC.step(G, 0.1); for (const e of G.enemies) if (!e.dead) { LC.hit(G, e, 1e9); } } return G.shells; };
+    // Thick fog, wave by wave against the same night without the card
+    const wave = (card, k) => { const G = game(card); G.wave = k - 1; G.lives = 1e9; LC.startWave(G); const n = G.queue.length; SC.step(G, 0.05); return { n, hp: G.enemies[0].maxhp }; };
+    const shells = game('thick').shells - game().shells;
+    const waves = [1, 2, 3, 4].map((k) => { const a = wave(null, k), b = wave('thick', k); return { k, plain: a.n, thick: b.n, hp: b.hp / a.hp }; });
+    // Bountiful Sea (the rule of Storm Tide Night 11) against the same Storm Tide without it
+    const storm = (rule) => { const G = LC.newGame({ seed: 3, meta: {}, night: 11, storm: true, noEvents: true }); if (!rule) { G.costMul = 1; G.rewardMul = 1; } G.lives = 1e9; return G; };
+    const pops = (G) => { G.shells = 0; LC.startWave(G); let got = 0, guard = 0; while (G.phase === 'wave' && guard++ < 4000) { SC.step(G, 0.1); for (const e of G.enemies) if (!e.dead) { const was = G.shells; LC.hit(G, e, 1e9); got += G.shells - was; } } return got; };
+    const price = (G) => { G.shells = 1000; for (let r = 0; r < LC.ROWS; r++) for (let c = 0; c < LC.COLS; c++) if (LC.place(G, 'harpoon', c, r)) return 1000 - G.shells; return 0; };
+    const bounty = { pops: [pops(storm(false)), pops(storm(true))], price: [price(storm(false)), price(storm(true))] };
+    const desc = { thick: LC.FLOTSAM.thick.desc };
     LC.useMap('harbor');
-    return { thickN: [a.n, thick.n], thickHp: thick.hp / a.hp, tar: [slowOf(false), slowOf(true)], plain: income({}), bounty: income({ storm: true }) && (() => { const G = LC.newGame({ seed: 3, meta: {}, night: 10, noEvents: true }); G.rewardMul = 1.3; G.lives = 1e9; G.shells = 0; LC.startWave(G); let guard = 0; while (G.phase === 'wave' && guard++ < 4000) { SC.step(G, 0.1); for (const e of G.enemies) if (!e.dead) LC.hit(G, e, 1e9); } return G.shells; })() };
+    return { shells, waves, tar: [slowOf(false), slowOf(true)], bounty, desc };
   });
-  checks += 3;
-  if (eff.thickN[1] <= eff.thickN[0] * 1.2) await fail('card "Thick fog: 100 shells now, but 30% more fog for 2 waves": the number of fog does not change (' + eff.thickN[0] + ' and ' + eff.thickN[1] + '); each one has ' + Math.round((eff.thickHp - 1) * 100) + '% more health', 'Flotsam card, Night 6 on', page);
+  // the words on screen: a reworded card or rule fails until the measurement below is matched to the new words
+  const words = await page.evaluate(() => ({ thick: LC.FLOTSAM.thick.desc }));
+  const said = /^(\d+) shells now, but the fog is (\d+)% tougher for (\d+) waves$/.exec(words.thick);
+  checks += 6;
+  if (!said) await fail('card "Thick fog: ' + words.thick + '" was reworded and is no longer measured: update this check', 'Flotsam card', page);
+  else {
+    const [, sh, pc, n] = said.map(Number);
+    if (eff.shells !== sh) await fail('card "Thick fog" promises ' + sh + ' shells now and pays ' + eff.shells, 'Flotsam card, Night 6 on', page);
+    const tough = eff.waves.filter((w) => w.hp > 1.001);
+    if (tough.length !== n || tough.some((w) => Math.abs((w.hp - 1) * 100 - pc) > 1) || eff.waves.some((w) => w.plain !== w.thick)) await fail('card "Thick fog: ' + words.thick + '": ' + eff.waves.map((w) => 'wave ' + w.k + ' has ' + w.thick + ' fog (' + w.plain + ' without), ' + Math.round((w.hp - 1) * 100) + '% tougher').join('; '), 'Flotsam card, Night 6 on', page);
+  }
   if (eff.tar[1] - eff.tar[0] !== 15) await fail('card "Tarred nets: Nets slow fog 15% more": slow goes from ' + eff.tar[0] + '% to ' + eff.tar[1] + '%', 'Flotsam card', page);
-  if (eff.bounty < eff.plain * 1.27) await mislead('Storm Tide rule "Bountiful Sea: You earn 30% more": a whole wave pays ' + eff.bounty + ' against ' + eff.plain + ' shells (+' + Math.round((eff.bounty / eff.plain - 1) * 100) + '%), only the pops pay more, not the wave bonus', 'Storm Tide with Bountiful Sea', page);
+  const BOUNTY = 'Popping fog pays more, but towers cost 20% more';
+  if (!fs.readFileSync(new URL('../../src/sim.js', import.meta.url), 'utf8').includes("desc: '" + BOUNTY + "'")) await fail('the Bountiful Sea rule was reworded and is no longer measured: update this check', 'Storm Tide', page);
+  const up = eff.bounty.price[1] / eff.bounty.price[0] - 1;
+  if (!(eff.bounty.pops[1] > eff.bounty.pops[0] * 1.1) || Math.abs(up - 0.2) > 0.01) await fail('Storm Tide rule "Bountiful Sea: ' + BOUNTY + '": pops pay ' + eff.bounty.pops[1] + ' against ' + eff.bounty.pops[0] + ', a Harpoon costs ' + eff.bounty.price[1] + ' against ' + eff.bounty.price[0] + ' (+' + Math.round(up * 100) + '%)', 'Storm Tide with Bountiful Sea', page);
   await page.context().close();
   // HUD numbers must be on screen at every size
   for (const [W, H] of [[640, 360], [667, 375], [1280, 800]]) {

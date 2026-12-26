@@ -1487,13 +1487,17 @@
       q = list[i];
       var n = q.c * 31 + q.r * 57, a = hs(n + 1), b = hs(n + 2), d = hs(n + 3), tw = Math.sin(t * (0.55 + 1.5 * hs(n + 4)) + hs(n + 5) * 6.283) * Math.sin(t * (0.3 + 0.5 * a) + d * 6.283);
       var near = touch ? Math.max(0, Math.min(1, 1 - (Math.hypot(q.c + 0.5 - touch.x, q.r + 0.5 - touch.y) - 0.6) / 1.9)) : 0;
-      var k = Math.max(0, Math.min(1, q.k * (0.75 + 0.5 * b) + (b - 0.5) * 0.2));
+      var k = Math.max(0, Math.min(1, q.k * (0.75 + 0.5 * b) + (b - 0.5) * 0.2)), f = q.f === undefined ? 1 : q.f;
+      if (q.f !== undefined) { k = f * (0.45 + 0.55 * k); tw *= f; } // the answer to a tap: loud beside it, embers far off
+      // how much of the light is there at all: far from the tap, and out on water nobody can pay to use, it is barely a speck
+      q.dim = (0.3 + 0.7 * f) * (q.quiet ? 0.55 : 1);
       q.x = q.c * T + T / 2; q.y = q.r * T + T / 2; q.v = Math.floor(d * 997);
-      q.lv = Math.max(0, Math.min(1, k + 0.75 * near + tw * (0.2 - 0.1 * k)));
+      q.lv = Math.max(0, Math.min(1, (k + 0.75 * near + tw * (0.2 - 0.1 * k)) * (q.quiet ? 0.45 : 1)));
+      q.dim = Math.max(q.dim, near * (q.quiet ? 0.6 : 1));
       q.big = 0.8 + 0.4 * a;
     }
     // a soft dark seat first, so a light reads on pale sand and ice as well as on dark ground
-    for (i = 0; i < list.length; i++) { q = list[i]; var sw = Math.max(T * (0.42 + 0.22 * q.lv), 17) * q.big; ctx.globalAlpha = (ice || LC.terrain(q.c, q.r) === 'S' ? 0.72 : 0.45) + 0.25 * q.lv; ctx.drawImage(lightArt.shade, q.x - sw / 2, q.y - sw * 0.4, sw, sw * 0.8); }
+    for (i = 0; i < list.length; i++) { q = list[i]; var sw = Math.max(T * (0.42 + 0.22 * q.lv), 17) * q.big; ctx.globalAlpha = ((ice || LC.terrain(q.c, q.r) === 'S' ? 0.72 : 0.45) + 0.25 * q.lv) * q.dim; ctx.drawImage(lightArt.shade, q.x - sw / 2, q.y - sw * 0.4, sw, sw * 0.8); }
     ctx.globalCompositeOperation = ice ? 'source-over' : 'lighter'; // on the pale ice added light only turns white, so it is laid on as amber instead
     for (i = 0; i < list.length; i++) {
       q = list[i];
@@ -1505,8 +1509,8 @@
     ctx.globalCompositeOperation = 'source-over';
     for (i = 0; i < list.length; i++) {
       q = list[i];
-      var cores = lightArt[q.kind].core, cw = Math.max(10, T * 0.27) * (0.82 + 0.8 * q.lv) * (0.88 + 0.24 * hs(q.v)) * (q.kind === 'path' && !q.asked ? 0.85 : 1) * (z > 1 ? 1.1 : 1);
-      ctx.globalAlpha = Math.min(1, (q.kind === 'land' || q.asked ? 0.76 : 0.5 + 0.3 * hs(q.v + 3)) + 0.4 * q.lv);
+      var cores = lightArt[q.kind].core, cw = Math.max(10, T * 0.27) * (0.62 + 0.38 * q.dim) * (0.82 + 0.8 * q.lv) * (0.88 + 0.24 * hs(q.v)) * (q.kind === 'path' && !q.asked ? 0.85 : 1) * (z > 1 ? 1.1 : 1);
+      ctx.globalAlpha = Math.min(1, ((q.kind === 'land' || q.asked ? 0.76 : 0.5 + 0.3 * hs(q.v + 3)) + 0.4 * q.lv) * (0.25 + 0.75 * q.dim));
       ctx.drawImage(cores[q.v % cores.length], q.x - cw / 2, q.y - cw / 2, cw, cw);
     }
     ctx.globalAlpha = 1;
@@ -1519,6 +1523,9 @@
   function spotKind(G, c, r) { if (LC.isRouteCell(c, r)) return 'path'; return LC.terrain(c, r) === 'W' ? 'water' : 'land'; }
   function drawPlacing(G, ui, now) {
     var T = L.T, type = ui.placing, hint = ui.subtle, h = ui.hover, list = [], r, c, i;
+    var at = ui.answer;
+    function canPayFor(on) { return G.towerSet.some(function (q) { var d = LC.TOWER_DEFS[q]; return (on === 'path' ? d.place === 'path' : d.water) && G.shells >= LC.towerCost(G, q); }); }
+    var loud = at && { land: true, water: canPayFor('water'), path: canPayFor('path') };
     for (r = 0; r < ROWS; r++) for (c = 0; c < COLS; c++) {
       // the hint lights mark every spot where a tap opens the build ring; placing or moving marks where this tower can go
       var ok = false;
@@ -1529,7 +1536,12 @@
       if (!hint && type === 'kelp') { // a snare where both tides' routes cross works all night, so those spots are the gold lanterns
         if (LC.ROUTE.low.cells[r * COLS + c] && LC.ROUTE.high.cells[r * COLS + c]) { kind = 'land'; k = 1; } else k = 0.3 + 0.3 * k;
       } else if (!hint) k = 0.5 + 0.5 * k; else if (kind === 'path') k = 0.05; else if (kind === 'water') k *= 0.5;
-      list.push({ c: c, r: r, kind: kind, k: k, asked: !hint });
+      var q = { c: c, r: r, kind: kind, k: k, asked: !hint };
+      if (at) { // after a wrong tap: strong near the finger, falling away to embers, and water stays quiet unless it can be bought
+        var u = Math.max(0, Math.min(1, 1 - (Math.hypot(c + 0.5 - at.x, r + 0.5 - at.y) - 1.2) / 3.8));
+        q.f = u * u * (3 - 2 * u); q.quiet = !loud[kind];
+      }
+      list.push(q);
     }
     drawLights(list, now);
     if (type === 'kelp' && !hint) { // kelp: red dot where sand floods at high tide
@@ -1690,7 +1702,10 @@
     drawFireflies(G, ui, now); if (PF) PF('drawFireflies');
     if (ui.placing) drawPlacing(G, ui, now);
     else if (ui.ring) drawRing(G, ui, now);
-    else if (ui.hint === 'build' || ui.padFlash > now || (G.phase === 'prep' && G.night >= 1 && G.night <= 4 && !ui.selected && !ui.overlayOpen)) drawPlacing(G, { placing: 'harpoon', hover: null, subtle: true }, now); // Night 1: show where the first tower can go
+    else { // Night 1 to 4 (and the first hint) light the whole board; a wrong tap answers round where it landed
+      var whole = ui.hint === 'build' || (G.phase === 'prep' && G.night >= 1 && G.night <= 4 && !ui.selected && !ui.overlayOpen);
+      if (whole || ui.padFlash > now) drawPlacing(G, { placing: 'harpoon', hover: null, subtle: true, answer: whole ? null : ui.padAt }, now);
+    }
     if (ui.suggest && ui.hint === 'build' && !ui.ring && !ui.placing && !G.grid[ui.suggest.r][ui.suggest.c]) drawSuggest(ui.suggest, now);
     drawBeam(G, now); if (PF) PF('drawBeam');
     drawHaze(G, now);

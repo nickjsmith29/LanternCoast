@@ -315,7 +315,7 @@
         [['wisp', 12, 1.0]],
         [['wisp', 15, 0.9]]] },
     { n: 2, name: 'Puffs Drift In', sub: 'Puffs are slow, fluffy and hard to pop', towers: ['harpoon', 'net'], lens: false, tides: 'LLLHLL', shells: 150, hpGrow: 0.10, bonus: 1.0, cmul: 1.2,
-      counter: 'Puffs shrug off part of a Harpoon hit. Net one first and your Harpoons hit it full.',
+      counter: 'Puffs shrug off part of a Harpoon hit. Net one first and your Harpoons hit it with full force.',
       newTower: 'net', newEnemy: 'puff',
       reward: { kind: 'tower', id: 'mortar' },
       waves: [null,
@@ -1086,7 +1086,7 @@
     G.beam.angle = Math.atan2(y - LAMP_POS.y, x - LAMP_POS.x); G.beam.len = Math.sqrt((x - LAMP_POS.x) * (x - LAMP_POS.x) + (y - LAMP_POS.y) * (y - LAMP_POS.y));
     if (!(power && power < 1)) G.st.casts++;
     G.st.beam = true;
-    ev(G, { k: 'flash', a: G.beam.angle, x: x, y: y, r: G.fl.r });
+    ev(G, { k: 'flash', a: G.beam.angle, x: x, y: y, r: burstRadius(G) });
     return true;
   }
   function castFlash(G, angle, power) {
