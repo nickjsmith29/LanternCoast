@@ -869,7 +869,7 @@ body.boss #pv *,body.tpo #pv *{pointer-events:none}
 .ns-arrow.prev{left:var(--l)}.ns-arrow.nxt{right:var(--r)}
 .ns-arrow svg{width:24px;height:24px;fill:none;stroke:#ffd98a;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
 .ns-arrow.home{animation:nsglow 1.4s ease-in-out infinite;border-color:#ffd98a}
-.ns-bar{position:absolute;z-index:2;left:var(--l);bottom:var(--b);display:flex;align-items:flex-start;gap:7px;height:62px}
+.ns-bar{position:absolute;z-index:2;left:var(--l);bottom:var(--b);display:flex;align-items:flex-start;gap:3px;height:62px}
 .ns .mode{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:46px;padding:0;border:0;background:none;color:var(--cream)}
 .ns .mode .mi{position:relative;display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;border:2px solid var(--brass);background:var(--enamel);box-shadow:var(--lift)}
 .ns .mode .mi img{width:29px;height:29px;object-fit:contain}

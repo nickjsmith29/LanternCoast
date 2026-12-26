@@ -1053,7 +1053,8 @@
     el.style.setProperty('--l', g.l + 'px'); el.style.setProperty('--r', g.r + 'px'); el.style.setProperty('--t', g.t + 'px'); el.style.setProperty('--b', g.b + 'px');
     el.style.setProperty('--k', g.k); el.style.setProperty('--mid', Math.round((g.y0 + g.y1) / 2) + 'px');
     if (g.narrow) el.classList.add('narrow');
-    el.style.setProperty('--bar', el.querySelector('.ns-bar').offsetWidth + 'px');
+    var bar = el.querySelector('.ns-bar'); if (bar.children.length < 6) bar.style.minWidth = bar.offsetWidth + bar.lastElementChild.offsetWidth + 'px'; // the map and card keep clear of the village as if the bar had six buttons
+    el.style.setProperty('--bar', bar.offsetWidth + 'px');
     // the long form of the boat count, where the header has room for it
     var boats = el.querySelector('.ns-top .boats');
     if (homeBoats === 1) {
