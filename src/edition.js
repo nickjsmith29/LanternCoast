@@ -58,7 +58,7 @@
       var d = root.LCS && root.LCS.data; return !!(d && d.fullGame && check(d.fullGame, cfg.salt || '').ok); // a save moved to another device brings its code along
     },
     // a night that the free version doesn't include
-    gated: function (n) { return demo && !E.owned() && n > FREE_NIGHTS; },
+    gated: function (n) { return demo && !E.owned() && !(n <= FREE_NIGHTS); },
     // true when the free version should still open Uncharted Coast (it replaces the old daily game, so it is free by default)
     unchartedFree: function () { return cfg.unchartedFree !== false; },
     // try a code the player typed; on success the save remembers it
