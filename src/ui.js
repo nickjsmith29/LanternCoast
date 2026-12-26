@@ -768,6 +768,14 @@
   }
 
   // ---------- events ----------
+  function tideWarning(G) {
+    if (LC.tideTurnsIn(G) === 1 && !surprise(G)) UI.toast(G.tide === 'low' ? 'The tide comes in after this wave. The dotted line shows where the fog will swim.' : 'The tide goes out after this wave. The dotted line shows where the fog will walk.', 'tide', 4200);
+  }
+  // the rewind message is about the wait before the wave: it goes once one starts
+  function dropRewound() {
+    msgQ = msgQ.filter(function (m) { return !/\brw\b/.test(m.cls || ''); });
+    if (pillEl && /\brw\b/.test(pillEl.className)) clearPill();
+  }
   UI.onEvent = function (e) {
     var G = App.G;
     if (G.un) { UI.unchartedEvent(e, G); if (e.k === 'offer') return; }
@@ -777,7 +785,7 @@
         LCA.play('clear');
         if (G.phase === 'prep') {
           UI.tutorialNext(e.w + 1);
-          if (LC.tideTurnsIn(G) === 1 && !surprise(G)) UI.toast(G.tide === 'low' ? 'The tide comes in after this wave. The dotted line shows where the fog will swim.' : 'The tide goes out after this wave. The dotted line shows where the fog will walk.', 'tide', 4200);
+          tideWarning(G);
         }
         break;
       case 'tide': onTide(e.tide); break;
@@ -791,6 +799,7 @@
         }
         break;
       case 'wave':
+        dropRewound();
         if (G.wave >= 4) App.ui.spots = null;
         if (e.bank) { UI.big('A fog bank rolls in'); LCA.play('boss'); }
         break;
@@ -1087,7 +1096,9 @@
     function early() { return performance.now() - at < ARM_DEAF; }
     on('#o-rw', function () {
       if (early()) return;
-      if (LC.rewind(G)) { document.body.classList.remove('dusk'); afterSweep = null; App.ui.spots = null; UI.closeOverlay(); App.ui.selected = null; App.ui.placing = null; LCR.clearFx(); UI.toast('The tide turned back. Wave ' + (G.wave + 1) + ' is waiting whenever you\'re ready.', 'tide', 3400); UI.fillAfter(); }
+      if (LC.rewind(G)) { document.body.classList.remove('dusk'); afterSweep = null; App.ui.spots = null; UI.closeOverlay(); App.ui.selected = null; App.ui.placing = null; LCR.clearFx();
+        UI.messagesReset(); // what was still waiting to be said belongs to the lost wave
+        UI.toast('The tide turned back. Wave ' + (G.wave + 1) + ' is waiting whenever you\'re ready.', 'tide rw', 3400); tideWarning(G); UI.fillAfter(); }
     });
     on('#o-end', function () { if (!early()) showResults(); });
   }
@@ -1384,7 +1395,7 @@
   function bindInput() {
     cv = $('cv');
     cv.addEventListener('pointerdown', function (ev) {
-      if (App.ui.overlayOpen || App.ui.paused) return;
+      if (App.ui.overlayOpen || App.ui.paused || performance.now() < boardFrom) return;
       LCA.unlock();
       try { cv.setPointerCapture(ev.pointerId); } catch (e) { /* ignore */ }
       var G = App.G, ui = App.ui, p = ptr(ev);
@@ -1514,6 +1525,8 @@ html += '<div class="brs" id="lo">';
     });
   };
   // cards wait while a tower is picked, moved or placed, the ring is open, a finger is down or a tip is up
+  var boardFrom = 0; // board taps before this are the tail of a tap on a card that has just closed
+  UI.hushBoard = function (ms) { boardFrom = performance.now() + ms; };
   UI.handsBusy = function () { var U = App.ui; return !!(U.selected || U.placing || U.hauling || U.ring || U.lensOpen || U.burstArmed || down || bubbleOn()); };
   UI.tick = function () {
     if (afterSweep && !LCR.sweeping() && !App.ui.overlayOpen) { var f = afterSweep; afterSweep = null; f(); }
@@ -1548,6 +1561,7 @@ html += '<div class="brs" id="lo">';
     ['pointerover', 'pointerdown'].forEach(function (n) { rg.addEventListener(n, function (ev) { var el = ev.target.closest ? ev.target.closest('.rb') : null; if (el) ringPreview(el.getAttribute('data-type')); }); });
     ['pointerout', 'pointerup', 'pointercancel'].forEach(function (n) { rg.addEventListener(n, function () { ringPreview(null); }); });
     rg.addEventListener('pointerdown', function (ev) { LCA.unlock(); ev.stopPropagation(); });
+    root.addEventListener('resize', function () { UI.closeRing(); }); // the ring is laid out in pixels, and its tile has just moved
     $('beamwrap').addEventListener('click', function () {
       var G = App.G, ui = App.ui; LCA.unlock();
       if (G.phase !== 'wave' && G.phase !== 'prep') return;

@@ -29,7 +29,7 @@
   function share(G, btn, ta) {
     var text = UN.shareText(G, link(G.un.code));
     function said(m) { btn.textContent = m; }
-    function byHand() { ta.parentNode.classList.add('text'); ta.style.display = 'block'; ta.value = text; ta.focus(); ta.select(); said('Copy the text below'); }
+    function byHand() { ta.parentNode.classList.add('text'); ta.style.display = 'block'; ta.value = text; ta.focus(); ta.select(); ta.scrollTop = 0; said('Copy the text above'); }
     function copy() {
       try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).then(function () { said('Copied, now send it'); }, byHand); return; } } catch (e) { /* fall through */ }
       byHand();
@@ -42,6 +42,9 @@
   function chart(seed) { return function () { return !!UN.someCoast(seed, 24); }; }
   function sail(seed, ev) { UI.go(ev, function () { UI.startRun('uncharted', 0, { seed: seed }); }, chart(seed)); }
   function newSeed() { var a = new Uint32Array(1); try { root.crypto.getRandomValues(a); } catch (e) { a[0] = (Math.random() * 4294967296) >>> 0; } return (a[0] ^ (Date.now() & 0xffff)) >>> 2; }
+
+  // a second tap on the button that just closed a card isn't meant for the board under it
+  function hush(ev) { if (ev && ev.isTrusted) UI.hushBoard(350); }
 
   // ---------- the sea chart: a coast drawn in ink and wash on parchment ----------
   var chartN = 0; // each drawing needs its own ids
@@ -204,7 +207,8 @@
     words += '<p class="sub un-best">' + best + '</p>';
     var back = mid || kept, small = back || friend;
     var acts = '<button class="btn alt" id="un-type">I have a code</button>';
-    if (u.last && u.last !== friend) acts += '<button class="btn alt" id="un-last">Try ' + u.last + ' again</button>';
+    var here = mid ? mid.un.code : kept ? UN.codeOf(kept.seed) : ''; // trying the waiting coast again would only wipe it
+    if (u.last && u.last !== friend && u.last !== here) acts += '<button class="btn alt" id="un-last">Try ' + u.last + ' again</button>';
     if (back && friend) acts += '<button class="btn alt" id="un-friend">Friend\'s coast<small>' + friend + '</small></button>';
     acts += '<button class="btn' + (small ? ' alt' : ' un-gold') + '" id="un-new">Sail to a new coast</button>';
     if (mid) acts += '<button class="btn un-gold" id="un-res">Back to your coast<small>wave ' + wave + '</small></button>';
@@ -219,13 +223,15 @@
     var card = $('overlay').querySelector('.un-in'), rowA = card.querySelector('.un-acts'), rowB = card.querySelector('.un-typing'), typedAt = -ARM, cancelledAt = -ARM;
     function typing(on) { card.classList.toggle('coding', on); rowA.hidden = on; rowB.hidden = !on; }
     UI.on('#un-back', function (ev) { UI.go(ev, function () { UI.showNights(mid ? UI.showMenu : undefined); }); });
-    UI.on('#un-res', function () { App.ui.paused = false; UI.closeOverlay(); });
-    armed('#un-kept', function (ev) { UI.go(ev, function () { resume(kept); }, chart(kept.seed)); });
-    armed('#un-new', function (ev) { sail(newSeed(), ev); });
+    UI.on('#un-res', function (ev) { App.ui.paused = false; UI.closeOverlay(); hush(ev); });
+    armed('#un-kept', function (ev) { UI.go(ev, function () { resume(kept); hush(ev); }, chart(kept.seed)); });
+    // a new coast drops the one that's waiting, so it asks once more
+    armed('#un-new', function (ev) { if (back && !UI.confirmTap($('un-new'), 'Tap again to leave your coast')) return; sail(newSeed(), ev); });
     armed('#un-friend', function (ev) { u.friend = ''; LCS.save(); sail(UN.seedOf(friend), ev); });
     armed('#un-last', function (ev) { sail(UN.seedOf(u.last), ev); });
     UI.on('#un-type', function (ev) { if (ev && ev.isTrusted && performance.now() - cancelledAt < ARM) return; typing(true); typedAt = performance.now(); $('un-msg').textContent = ''; $('un-in').focus({ preventScroll: true }); });
     // Cancel and "I have a code" share a spot: the second half of a double tap on one isn't meant for the other
+    $('un-cancel').addEventListener('mousedown', function (ev) { if (performance.now() - typedAt < ARM) ev.preventDefault(); }); // and it mustn't take the keyboard from the box
     UI.on('#un-cancel', function (ev) { if (ev && ev.isTrusted && performance.now() - typedAt < ARM) return; cancelledAt = performance.now(); $('un-in').blur(); typing(false); });
     function go(ev) { var sd = UN.seedOf($('un-in').value); if (sd === null) { $('un-msg').textContent = 'A coast code has six letters or numbers, like ' + UN.codeOf(123456789) + '.'; return; } $('un-in').blur(); sail(sd, ev); }
     UI.on('#un-go', go);
@@ -252,6 +258,7 @@
   // ---------- finds ----------
   function famHeld(G, fam) { return G.un.list.filter(function (id) { return UN.CARDS[id].fam === fam; }); }
   function cardArt(c) { return '<span class="un-art">' + ic(c.art) + '</span>'; }
+  function moreChip(G, shown) { return '<button class="un-chip un-more" data-id="" aria-label="All ' + G.un.list.length + ' of your finds">+' + (G.un.list.length - shown) + '</button>'; }
   function chipsHtml(G, last) {
     return (last ? G.un.list.slice(-last) : G.un.list).map(function (id) { var c = UN.CARDS[id]; return '<button class="un-chip" data-id="' + id + '" style="--fam:' + UN.FAMILIES[c.fam].color + '" aria-label="' + c.name + ': ' + c.desc.replace(/"/g, '') + '">' + ic(c.art) + '</button>'; }).join('');
   }
@@ -266,7 +273,8 @@
       var note = pair ? 'Pairs with your ' + UN.CARDS[pair[0]].name : mine.length ? 'You already have ' + (mine.length === 1 ? 'a ' + f.name + ' find' : mine.length + ' ' + f.name + ' finds') : c.kind === 'rare' ? 'Rare. It changes how you play.' : f.line;
       html += '<button class="brb pick un-card ' + c.kind + '" data-i="' + i + '" style="--fam:' + f.color + '">' + cardArt(c) + '<b>' + c.name + '</b><em>' + f.name + (c.kind === 'rare' ? ' \u00B7 rare' : '') + '</em><span>' + c.desc + '</span><small>' + note + '</small></button>';
     });
-    html += '</div><div class="un-foot">' + (G.un.list.length ? '<div class="un-chips">' + chipsHtml(G) + '</div>' : '') +
+    var held = G.un.list.length, few = held > 6; // one row: the latest few pictures, and the rest behind a count
+    html += '</div><div class="un-foot">' + (held ? '<div class="un-chips">' + (few ? moreChip(G, 5) + chipsHtml(G, 5) : chipsHtml(G)) + '</div>' : '') +
       (G.un.rerolls > 0 ? '<button class="btn alt" id="un-re">Look again<small>once a run</small></button>' : '') + '</div><p class="sub un-read" id="un-read" hidden></p></div>';
     UI.overlay(html, 'finds');
     var at = performance.now();
@@ -277,11 +285,14 @@
         var i = +b.getAttribute('data-i'), id = UN.pickCard(G, i);
         if (!id) return;
         UI.track('flotsam', { id: 'un_' + id, night: 0 });
-        UI.closeOverlay();
+        UI.closeOverlay(); hush(ev);
         if (!UN.comboWith(G.un.cards, id)) UI.toast(UN.CARDS[id].name + ' is yours. ' + UN.CARDS[id].desc, 'tide', 3200);
       });
     });
     readChips($('un-read'));
+    var more = $('overlay').querySelector('.un-more'); // all of them, and then back to this choice
+    if (more) more.addEventListener('click', function (ev) { ev.stopPropagation(); LCA.play('tap'); showHeld('', showFinds); });
+    $('un-read').addEventListener('click', function (ev) { ev.stopPropagation(); this.hidden = true; });
     armed('#un-re', function () { if (UN.redeal(G)) { LCA.play('tap'); showFinds(); } });
   }
   // two finds that feed each other: named, with both pictures and a little burst of light
@@ -295,29 +306,29 @@
     LCA.play('reveal'); if (LCA.haptic) LCA.haptic('medium');
     setTimeout(function () { if (el.parentNode) el.remove(); }, 2300);
   }
-  UI.unchartedFinds = function () { offerAt = 0; LCA.play('reveal'); showFinds(); };
+  UI.unchartedFinds = function () { offerAt = findsFrom = 0; LCA.play('reveal'); showFinds(); };
   function readChips(out) {
-    Array.prototype.forEach.call($('overlay').querySelectorAll('.un-chip'), function (b) {
+    Array.prototype.forEach.call($('overlay').querySelectorAll('.un-chip[data-id]:not(.un-more)'), function (b) {
       b.addEventListener('click', function (ev) { ev.stopPropagation(); var c = UN.CARDS[b.getAttribute('data-id')]; out.hidden = false; out.innerHTML = '<b>' + c.name + '.</b> ' + c.desc; LCA.play('tap'); });
     });
   }
   // everything you're holding, opened from a chip on the board
-  function showHeld(sel) {
+  function showHeld(sel, then) { // then: the card it was opened from, to go back to
     var G = App.G, was = App.ui.paused; App.ui.paused = true;
     var html = '<div class="modal un-held"><h2>Your finds</h2><div class="un-list">' + G.un.list.map(function (id) {
       var c = UN.CARDS[id], f = UN.FAMILIES[c.fam];
       return '<div class="un-row' + (id === sel ? ' on' : '') + '" style="--fam:' + f.color + '">' + cardArt(c) + '<div><b>' + c.name + '</b><em>' + f.name + '</em><p>' + c.desc + '</p></div></div>';
-    }).join('') + '</div><button class="btn" id="un-close">Back to the coast</button></div>';
+    }).join('') + '</div><button class="btn" id="un-close">' + (then ? 'Back to your choice' : 'Back to the coast') + '</button></div>';
     UI.overlay(html);
     var row = $('overlay').querySelector('.un-row.on'); if (row && row.scrollIntoView) row.scrollIntoView({ block: 'nearest' });
-    UI.on('#un-close', function () { App.ui.paused = was; UI.closeOverlay(); });
+    UI.on('#un-close', function (ev) { App.ui.paused = was; if (then) { then(); return; } UI.closeOverlay(); hush(ev); });
   }
 
   // ---------- on the board ----------
-  var shown = '', offerAt = 0, savedKey = '', buyShown = null;
+  var shown = '', offerAt = 0, findsFrom = 0, savedKey = '', buyShown = null;
   function chips(box, G) {
     box.classList.add('un');
-    box.innerHTML = (UN.canBuy(G) ? '<button class="un-buy">Buy a find<small>' + ic('ui-shell') + UN.price(G) + '</small></button>' : '') + (G.un.list.length > 4 ? '<button class="un-chip un-more" data-id="" aria-label="All ' + G.un.list.length + ' of your finds">+' + (G.un.list.length - 3) + '</button>' + chipsHtml(G, 3) : chipsHtml(G)); // a few pictures, and the rest behind a count
+    box.innerHTML = (UN.canBuy(G) ? '<button class="un-buy">Buy a find<small>' + ic('ui-shell') + UN.price(G) + '</small></button>' : '') + (G.un.list.length > 4 ? moreChip(G, 3) + chipsHtml(G, 3) : chipsHtml(G)); // a few pictures, and the rest behind a count
     Array.prototype.forEach.call(box.querySelectorAll('.un-chip'), function (b) { b.addEventListener('click', function (ev) { ev.stopPropagation(); LCA.unlock(); LCA.play('tap'); showHeld(b.getAttribute('data-id')); }); });
     var buy = box.querySelector('.un-buy');
     if (buy) buy.addEventListener('click', function (ev) { ev.stopPropagation(); LCA.unlock(); if (UN.buyFind(G)) LCA.play('mill'); });
@@ -354,10 +365,10 @@
     // the finds wait for the tide to finish turning, and for a banner or tip to be read; a pause menu opened first doesn't lose them
     if (G.offer && G.offer.un && !App.ui.overlayOpen && !App.ui.paused && !LCR.sweeping() && !$('un-combo') && !UI.handsBusy()) { // the same patience as the washed-up cards; calling the next wave brings them at once
       if (!offerAt) offerAt = performance.now();
-      else if (performance.now() - offerAt > 700) { offerAt = 0; LCA.play('reveal'); showFinds(); }
+      else if (findsFrom ? performance.now() >= findsFrom : performance.now() - offerAt > 700) { offerAt = findsFrom = 0; LCA.play('reveal'); showFinds(); }
     } else offerAt = 0;
   };
-  UI.unchartedClear = function () { shown = ''; offerAt = 0; savedKey = ''; var box = $('held'), el = $('un-combo'); box.classList.remove('un'); box.innerHTML = ''; if (el) el.remove(); };
+  UI.unchartedClear = function () { shown = ''; offerAt = 0; findsFrom = 0; savedKey = ''; var box = $('held'), el = $('un-combo'); box.classList.remove('un'); box.innerHTML = ''; if (el) el.remove(); };
   UI.unchartedEvent = function (e, G) {
     if (e.k === 'clear') { var u = save(); u.charted[G.un.code] = Math.max(u.charted[G.un.code] || 0, G.wavesCleared); if (G.wavesCleared > u.best) { u.best = G.wavesCleared; G.newBest = true; } LCS.save(); }
     else if (e.k === 'boom') LCA.play('burst');
@@ -408,6 +419,7 @@
     armed('#un-keep', function () {
       if (!UN.keepGoing(G)) return;
       document.body.classList.remove('dawn'); UI.closeOverlay(); UI.fillAfter();
+      UI.messagesReset(); findsFrom = performance.now() + 2500; // read this first: the finds follow 2.5 s after the tap, or as soon as the tide has turned
       UI.toast('Keep going! Every three waves brings something new, and spare shells can buy more finds.', 'tide two', 4600);
     });
     armed('#un-fin', function () { G.finished = true; UI.unchartedEnd(G); });

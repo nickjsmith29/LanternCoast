@@ -505,3 +505,10 @@ The owner does not want to keep putting out new things after release, so the two
 - **The 15-wave win** inks the chart in once and lights the lamp (about 1.5 s, buttons live at once, still with reduced motion). The end card that follows has its own heading.
 - **Night 4's reveal** says that Uncharted Coast is now open on the map.
 
+
+## Uncharted Coast cards: review fixes (2026-12-26)
+- The finds card keeps its foot to one row: up to six held finds show as pictures, and with more you see the last five and a "+N" chip that opens the whole list and comes back to the same choice. A find being read floats over the foot of the choices, so it is never below the edge.
+- With a run waiting, "Sail to a new coast" asks with a second tap (the Restart guard), and "Try CODE again" is left out when CODE is the waiting coast.
+- After "Keep going" the finds come 2.5 s after the tap (or when the tide has finished turning), so the message is read first.
+- A rewind clears what was still queued from the lost wave, says so first, and drops that line when the next wave starts.
+- Board taps are ignored for 350 ms after "Back to your coast", "Back to the coast" or a find closes its card. The build ring closes when the window is resized.
