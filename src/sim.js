@@ -1512,6 +1512,7 @@
       else { if (G.lives >= 15) stars++; if (!G.rewound) stars++; } // Storm Tide keeps the original rule
     }
     var pearls = G.wavesCleared + (won ? (G.night && G.night < 12 ? 5 : 10) : 0);
+    if (G.halfPay) pearls = Math.ceil(pearls / 2); // replays and Storm Tide pay half (flag set when the run is paid)
     var score = 100 * G.wavesCleared + 20 * G.lives + (won ? 500 : 0) + 60 * (G.st.bargains || 0) + 15 * (G.st.early || 0);
     return { won: won, stars: stars, pearls: pearls, score: score, waves: G.wavesCleared, lives: G.lives, rewound: G.rewound, challenge: chal, challengeMet: chal && won && challengeMet(G), lost: G.st.lives0 - G.lives, storm: !!G.storm, night: G.night || 0, total: G.total };
   }
