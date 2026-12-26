@@ -88,8 +88,8 @@
   // ---------- finds ----------
   function famHeld(G, fam) { return G.un.list.filter(function (id) { return UN.CARDS[id].fam === fam; }); }
   function cardArt(c) { return '<span class="un-art">' + ic(c.art) + '</span>'; }
-  function chipsHtml(G) {
-    return G.un.list.map(function (id) { var c = UN.CARDS[id]; return '<button class="un-chip" data-id="' + id + '" style="--fam:' + UN.FAMILIES[c.fam].color + '" aria-label="' + c.name + ': ' + c.desc.replace(/"/g, '') + '">' + ic(c.art) + '</button>'; }).join('');
+  function chipsHtml(G, last) {
+    return (last ? G.un.list.slice(-last) : G.un.list).map(function (id) { var c = UN.CARDS[id]; return '<button class="un-chip" data-id="' + id + '" style="--fam:' + UN.FAMILIES[c.fam].color + '" aria-label="' + c.name + ': ' + c.desc.replace(/"/g, '') + '">' + ic(c.art) + '</button>'; }).join('');
   }
   function showFinds() {
     var G = App.G; if (!G || !G.offer || !G.offer.un) return;
@@ -131,6 +131,7 @@
     LCA.play('reveal'); if (LCA.haptic) LCA.haptic('medium');
     setTimeout(function () { if (el.parentNode) el.remove(); }, 2300);
   }
+  UI.unchartedFinds = function () { offerAt = 0; LCA.play('reveal'); showFinds(); };
   function readChips(out) {
     Array.prototype.forEach.call($('overlay').querySelectorAll('.un-chip'), function (b) {
       b.addEventListener('click', function (ev) { ev.stopPropagation(); var c = UN.CARDS[b.getAttribute('data-id')]; out.hidden = false; out.innerHTML = '<b>' + c.name + '.</b> ' + c.desc; LCA.play('tap'); });
@@ -152,7 +153,7 @@
   var shown = '', offerAt = 0, savedKey = '', buyShown = null;
   function chips(box, G) {
     box.classList.add('un');
-    box.innerHTML = (UN.canBuy(G) ? '<button class="un-buy">Buy a find<small>' + ic('ui-shell') + UN.price(G) + '</small></button>' : '') + chipsHtml(G);
+    box.innerHTML = (UN.canBuy(G) ? '<button class="un-buy">Buy a find<small>' + ic('ui-shell') + UN.price(G) + '</small></button>' : '') + (G.un.list.length > 4 ? '<button class="un-chip un-more" data-id="" aria-label="All ' + G.un.list.length + ' of your finds">+' + (G.un.list.length - 3) + '</button>' + chipsHtml(G, 3) : chipsHtml(G)); // a few pictures, and the rest behind a count
     Array.prototype.forEach.call(box.querySelectorAll('.un-chip'), function (b) { b.addEventListener('click', function (ev) { ev.stopPropagation(); LCA.unlock(); LCA.play('tap'); showHeld(b.getAttribute('data-id')); }); });
     var buy = box.querySelector('.un-buy');
     if (buy) buy.addEventListener('click', function (ev) { ev.stopPropagation(); LCA.unlock(); if (UN.buyFind(G)) LCA.play('mill'); });
@@ -172,7 +173,7 @@
   // the things a new player hasn't met are each introduced once, when they first matter
   function introduce(G) {
     var seen = LCS.data.seen, bb = $('bubble');
-    if (App.ui.overlayOpen || App.ui.paused || G.offer || bb.classList.contains('show')) return;
+    if (App.ui.overlayOpen || App.ui.paused || G.offer || bb.classList.contains('show') || LCR.sweeping() || document.body.classList.contains('bigon')) return;
     function tip(key, text) { seen[key] = true; LCS.save(); UI.showBubble(text, 'hint'); }
     var next = G.waves[G.wave + 1] || [], coming = function (t) { return next.some(function (g) { return g[0] === t; }); };
     if (!seen['t-lamppost'] && !UI.camp.tower('lamppost') && G.phase === 'prep' && G.wave >= 2 && G.towers.length >= 3) tip('t-lamppost', 'The Lamp Post is yours to use out here. The towers right beside it fire faster.');

@@ -1442,6 +1442,7 @@ html += '<div class="brs" id="lo">';
   // Flotsam: three cards washed up at each tide turn, keep one
   UI.showOffer = function () {
     var G = App.G, o = G.offer; if (!o) return;
+    if (o.un) { UI.unchartedFinds(); return; } // Uncharted Coast has its own cards
     var html = '<div class="modal br"><h2>Something washed ashore</h2><p class="sub">The tide left these on the sand. Choose one to keep.</p><div class="brs">';
     o.cards.forEach(function (c, i) {
       var d = LC.FLOTSAM[c.id], desc = c.id === 'driftwood' && c.type ? 'A free ' + LC.TOWER_DEFS[c.type].name + ', whenever you want it' : d.desc;
@@ -1462,7 +1463,7 @@ html += '<div class="brs" id="lo">';
     if (afterSweep && !LCR.sweeping() && !App.ui.overlayOpen) { var f = afterSweep; afterSweep = null; f(); }
     // Flotsam waits for the sweep and for a tip to be read (not for ever). Anything else that opens meanwhile only puts it off.
     var Go = App.G, t = performance.now();
-    if (Go && Go.offer && Go.phase === 'prep' && !App.ui.overlayOpen && !afterSweep && !LCR.sweeping() && t >= offerAt && (!bubbleOn() || t >= offerAt + 8000)) UI.showOffer();
+    if (Go && Go.offer && !Go.offer.un && Go.phase === 'prep' && !App.ui.overlayOpen && !afterSweep && !LCR.sweeping() && t >= offerAt && (!bubbleOn() || t >= offerAt + 8000)) UI.showOffer();
 
     // Night 1: show the signature verb in wave 1, as soon as the sturdy Wisp is on the board
     var G0 = App.G;

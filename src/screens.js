@@ -1151,7 +1151,13 @@
     UI.on('.ns-arrow.prev', function () { show(cur - 1); });
     UI.on('.ns-arrow.nxt', function () { show(cur + 1); });
     function mode(sel, open, args, locked) { UI.on(sel, function (ev) { if (open) leave(sel, function () { UI.startRun.apply(UI, args); }, ev); else msg(locked); }); }
-    UI.on('#m-uncharted', function (ev) { if (Camp.won(4) >= 1) UI.go(ev, function () { UI.showUncharted(); }); else msg('Win Night 4 to sail to uncharted coasts.'); });
+    // the first look at the map after Night 4: one short highlight and line, never a card in the way of Night 5
+    var unc = $('m-uncharted');
+    if (unc && Camp.won(4) >= 1 && !d.seen.uncharted) {
+      unc.classList.add('hl');
+      if (!d.seen.unchartedLine && !scene) { setTimeout(function () { if (!document.querySelector('#overlay .ns') || $('sheet') || d.seen.unchartedLine) return; d.seen.unchartedLine = true; LCS.save(); msg('New: Uncharted Coast, a different coast every time you sail.'); clearTimeout(msgT); msgT = setTimeout(hush, 4800); }, 700); }
+    }
+    UI.on('#m-uncharted', function (ev) { d.seen.uncharted = true; LCS.save(); if (Camp.won(4) >= 1) UI.go(ev, function () { UI.showUncharted(); }); else msg('Win Night 4 to sail to uncharted coasts.'); });
     mode('#m-storm', Camp.storm(), ['storm', 12], 'Win Night 12 to unlock Storm Tide.');
     mode('#m-endless', Camp.won(8) >= 1, ['endless'], 'Win Night 8 to unlock Endless.');
     UI.on('#ns-vil', function () { UI.showVillage(function () { UI.showNights(back); }); });

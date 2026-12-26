@@ -869,7 +869,7 @@ body.boss #pv *,body.tpo #pv *{pointer-events:none}
 .ns-arrow.prev{left:var(--l)}.ns-arrow.nxt{right:var(--r)}
 .ns-arrow svg{width:24px;height:24px;fill:none;stroke:#ffd98a;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
 .ns-arrow.home{animation:nsglow 1.4s ease-in-out infinite;border-color:#ffd98a}
-.ns-bar{position:absolute;z-index:2;left:var(--l);bottom:var(--b);display:flex;align-items:flex-start;gap:3px;height:62px}
+.ns-bar{position:absolute;z-index:2;left:var(--l);bottom:var(--b);display:flex;align-items:flex-start;gap:7px;height:62px}
 .ns .mode{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:46px;padding:0;border:0;background:none;color:var(--cream)}
 .ns .mode .mi{position:relative;display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;border:2px solid var(--brass);background:var(--enamel);box-shadow:var(--lift)}
 .ns .mode .mi img{width:29px;height:29px;object-fit:contain}
@@ -1116,11 +1116,18 @@ body.ovl #paused{display:none} /* the card says it; the word must not show throu
 @media (prefers-reduced-motion:reduce){.vl{background:#081024;transition-duration:.06s}.vl.gone{transition-duration:.08s}}
 
 /* ---------- Uncharted Coast ---------- */
+/* nothing at the top of the board covers anything else: a tip has the corner to itself, and messages step under a giant's name */
+body.bub #held.un,body.bigon #held.un{visibility:hidden}
+body.boss #tops{top:34px}body.boss #held.un{top:24px}
+#held.un .un-more{font:800 11px/1 Nunito,sans-serif;color:var(--warm);border-color:var(--brass)}
+.ns-bar .mode.hl .mi{animation:uc-hl 1.3s ease-in-out infinite;border-radius:50%}
+@keyframes uc-hl{0%,100%{box-shadow:0 0 0 2px #FFD25A,0 0 8px 2px rgba(255,200,90,.5)}50%{box-shadow:0 0 0 4px #FFE9A8,0 0 18px 7px rgba(255,200,90,.85)}}
+@media (prefers-reduced-motion:reduce){.ns-bar .mode.hl .mi{animation:none;box-shadow:0 0 0 3px #FFD25A}}
 .btn[hidden]{display:none!important}
-.un-did{display:grid;grid-template-columns:1fr 1fr;gap:4px;max-height:150px;overflow:auto;text-align:left;align-content:start}
+.un-did{display:grid;grid-template-columns:1fr 1fr;gap:4px;max-height:max(100px,calc(100vh - 225px));overflow:auto;text-align:left;align-content:start}
 .un-did>div{display:flex;gap:6px;align-items:center;padding:3px 6px;border-radius:9px;background:rgba(5,10,30,.45);border-left:3px solid var(--fam);min-width:0}
 .un-did img{width:22px;height:22px;flex:0 0 auto;object-fit:contain}
-.un-did p{margin:0;min-width:0;line-height:1.15}.un-did b{display:block;font:700 11.5px/1.15 Fredoka,sans-serif;color:var(--warm)}.un-did span{font:700 10px/1.2 Nunito,sans-serif;color:#eaf0ff}
+.un-did p{margin:0;min-width:0;font-size:10px;line-height:1.2}.un-did b{display:block;font:700 11.5px/1.15 Fredoka,sans-serif;color:var(--warm)}.un-did span{font:700 10px/1.2 Nunito,sans-serif;color:#eaf0ff}
 #held.un .un-buy{pointer-events:auto;display:flex;align-items:center;gap:5px;height:30px;padding:0 10px;border-radius:15px;border:2px solid #0A1226;background:linear-gradient(#ffe3a0,#e8a840);color:#3a2306;font:700 12px/1 Fredoka,sans-serif}
 #held.un .un-buy small{display:flex;align-items:center;gap:2px;font:800 11px Nunito,sans-serif}#held.un .un-buy img{width:14px;height:14px}
 #un-combo{position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;pointer-events:none;animation:uc-life 2.3s ease both}
@@ -1133,7 +1140,7 @@ body.ovl #paused{display:none} /* the card says it; the word must not show throu
 @keyframes uc-life{0%,85%{opacity:1}100%{opacity:0}}
 @media (prefers-reduced-motion:reduce){.uc-card,.uc-sparks i{animation:none}.uc-sparks{display:none}}
 .lg-finds{display:flex;align-items:center;gap:5px;margin-right:8px;height:34px;padding:0 12px;border-radius:17px;border:2px solid #0A1226;background:linear-gradient(#ffe3a0,#e8a840);color:#3a2306;font:700 13px Fredoka,sans-serif}.lg-finds img{width:20px;height:20px}
-.modal.un-log{position:relative;width:100%;max-width:700px}.modal.un-log h2{padding:0 40px}
+.modal.un-log{position:relative;width:100%;max-width:700px;margin:auto}.modal.un-log h2{padding:0 40px}
 .ul-cols{display:flex;gap:12px;text-align:left;align-items:center}.ul-left{flex:0 0 auto}.ul-right{flex:1 1 0;min-width:0}
 .ul-fam{display:flex;align-items:center;gap:3px;margin:5px 0}.ul-fam em{width:44px;font:800 11px Nunito,sans-serif;font-style:normal;color:var(--fam)}
 .ul-fam .un-chip,.ul-unk{width:34px;height:34px;flex:0 0 auto}
