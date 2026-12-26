@@ -19,7 +19,8 @@
     return (h >>> 0) / 4294967296;
   }
   function hashStr(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
-  function mkc(w, h) { var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; }
+  var made = null; // while a layer is painted in pieces: the canvases it made, so each piece can be flushed on its own
+  function mkc(w, h) { var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); if (made) made.push(c); return c; }
   function rgba(c, a) { return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')'; }
   function mix(a, b, t) { return [Math.round(a[0] + (b[0] - a[0]) * t), Math.round(a[1] + (b[1] - a[1]) * t), Math.round(a[2] + (b[2] - a[2]) * t)]; }
 
@@ -820,7 +821,20 @@
     out.low = paintNow('low');
     out.glints.forEach(function (q) { q.low = water(out.low, q.x, q.y); q.high = false; });
     // the high-tide painting waits for a quiet moment (or the tide), so the board comes up sooner
-    out.addHigh = function () { if (out.high) return; out.high = paintNow('high'); out.glints.forEach(function (q) { q.high = water(out.high, q.x, q.y); }); };
+    var hb = null, hi = 0, hcv = [];
+    function flushAll() { hcv.forEach(function (c) { try { c.getContext('2d').getImageData(0, 0, 1, 1); } catch (e) { /* optional */ } }); } // drawing is queued by the browser: reading a pixel makes it happen now, inside this piece
+    function finishHigh() { out.high = hb.layer(); hb = null; out.glints.forEach(function (q) { q.high = water(out.high, q.x, q.y); }); }
+    // painted in pieces, a few milliseconds a frame, so no single frame stalls; returns true once it is all there
+    out.stepHigh = function (ms) {
+      if (out.high) return true;
+      var t0 = performance.now();
+      if (!hb) { made = hcv = []; hb = buildLayer('high'); made = null; hi = 0; flushAll(); if (performance.now() - t0 > ms) return false; }
+      while (hi < hb.stages.length) { made = hcv; hb.stages[hi++](); made = null; flushAll(); if (performance.now() - t0 > ms) break; }
+      if (hi >= hb.stages.length) { finishHigh(); return true; }
+      return false;
+    };
+    // all at once (the tide is turning and the picture is needed now)
+    out.addHigh = function () { if (out.high) return; if (!hb) { made = hcv = []; hb = buildLayer('high'); made = null; hi = 0; } while (hi < hb.stages.length) hb.stages[hi++](); finishHigh(); };
     return out;
   }
 
@@ -1244,9 +1258,9 @@
   T_.draw = function (ctx, G, now, env) {
     var L = env.L, anim = G.tideAnim || 0, pad = L.pad;
     var key = env.LC.curMap() + '|' + L.T + '|' + L.dpr + '|' + (env.spr['tile-path'] ? 1 : 0) + (env.spr['tile-rock'] ? 1 : 0) + '|' + pad.l + ',' + pad.r + ',' + pad.t + ',' + pad.b;
-    if (!cache || cache.key !== key) { var ext = extend(env, pad); ext.key = key; cache = build(ext); cache.view = { MAP: ext.LC.MAP, X: ext.X, Y: ext.Y, cols: ext.COLS, T: L.T }; later(cache); }
+    if (!cache || cache.key !== key) { var ext = extend(env, pad); ext.key = key; cache = build(ext); cache.view = { MAP: ext.LC.MAP, X: ext.X, Y: ext.Y, cols: ext.COLS, T: L.T }; cache.age = 0; }
     var sw0 = env.sweep; // the tide is sweeping across: render.js gives the waterline
-    if (!cache.high && (anim > 0 || G.tide === 'high' || sw0)) cache.addHigh();
+    if (!cache.high) { if (anim > 0 || G.tide === 'high' || sw0) cache.addHigh(); else if (++cache.age > 24) cache.stepHigh(1); } // the high-tide painting comes in pieces once the board has been up a while
     if (sw0) anim = 0;
     var C = cache, T = L.T, ox = -pad.l * T, oy = -pad.t * T, bw = C.bw, bh = C.bh, rm = !!(root.App && root.App.ui && root.App.ui.reduceMotion);
     ctx.save(); ctx.translate(ox, oy);
