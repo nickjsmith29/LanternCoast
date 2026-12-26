@@ -606,7 +606,8 @@
       if (!LCS.data.seen.firstTower) { LCS.data.seen.firstTower = true; LCS.save(); track('first_tower', { type: type, night: G.night || 0 }); }
       LCA.play('place'); LCA.haptic('build');
       ui.placing = null;
-      if (tut.on && tut.key === 'build') {
+      if ($('bubble').classList.contains('show') && tut.key === 'hint' && G.nightDef && G.nightDef.newTower === type) UI.hideBubble(); // the tip about this tower has done its job
+      if (tut.on && (tut.key === 'build' || tut.key === 'play') && G.night === 1) {
         var more = Math.floor(G.shells / LC.towerCost(G, type));
         UI.showBubble(more > 0 ? 'Nice! Your ' + G.shells + ' shells left are enough for ' + (more === 1 ? 'one more Harpoon' : more + ' more') + '. Build ' + (more === 1 ? 'it' : 'them') + ', then tap Start.' : READY, 'play');
       }
@@ -1188,7 +1189,7 @@
       Object.keys(lk).forEach(function (k) { if (!worst || lk[k] > lk[worst]) worst = k; });
       if (worst) {
         var wd = LC.ENEMY_DEFS[worst], who = wd.boss ? (worst === 'oldfog' ? wd.name : 'The ' + wd.name) : wd.name + 's';
-        html += '<div class="dly"><b>' + who + '</b> cost you the most, ' + lk[worst] + (lk[worst] === 1 ? ' life. ' : ' lives. ') + fogAdvice(worst, G) + '</div>';
+        html += '<div class="dly"><b>' + who + '</b> cost you the most, ' + Math.min(lk[worst], G.st ? G.st.lives0 : 20) + (Math.min(lk[worst], G.st ? G.st.lives0 : 20) === 1 ? ' life. ' : ' lives. ') + fogAdvice(worst, G) + '</div>';
       }
     }
     var goal = resultGoal(G, r);
@@ -1410,7 +1411,7 @@
     else if (why === 'flooded') msg = 'The sea covers that spot right now. Tap one of the glowing lights.';
     else if (why === 'terrain') msg = 'Towers can\'t stand there. Tap one of the glowing lights.';
     else msg = 'You can\'t build there. Tap one of the glowing lights.';
-    UI.toast(msg, 'warn', 2400);
+    UI.toast(msg, 'warn', 1600); // a short pill: it shows even while a tip is up
   }
   function bindInput() {
     cv = $('cv');

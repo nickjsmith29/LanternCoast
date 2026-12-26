@@ -1390,6 +1390,14 @@
     ctx.lineWidth = 2; ctx.strokeStyle = col || 'rgba(255,240,200,0.7)'; ctx.setLineDash([6, 5]); ctx.stroke(); ctx.setLineDash([]);
   }
 
+  var nearMemo = { id: '', m: {} };
+  function padNearRoad(c, r) {
+    var id = LC.curMap(); if (nearMemo.id !== id) { nearMemo.id = id; nearMemo.m = {}; }
+    var k = r * 32 + c, v = nearMemo.m[k]; if (v !== undefined) return v;
+    v = false;
+    for (var dr = -2; dr <= 2 && !v; dr++) for (var dc = -2; dc <= 2; dc++) { if (dr * dr + dc * dc <= 5 && c + dc >= 0 && c + dc < COLS && r + dr >= 0 && r + dr < ROWS && LC.isRouteCell(c + dc, r + dr)) { v = true; break; } }
+    return (nearMemo.m[k] = v);
+  }
   function drawPlacing(G, ui, now) {
     var T = L.T, type = ui.placing, def = LC.TOWER_DEFS[type];
     var pulse = 0.5 + 0.5 * Math.sin(now * 4);
@@ -1401,8 +1409,10 @@
       var ok = LC.cellAllows(G, type, c, r);
       if (!ok) continue;
       var cx = c * T + T / 2, cy = r * T + T / 2, hv = ui.hover, near = hv && hv.c >= 0 && hv.c < COLS && hv.r >= 0 && hv.r < ROWS;
+      if ((ui.subtle || !near) && !padNearRoad(c, r)) continue; // only spots that can reach the road get a light: the rest of the coast stays painted, not dotted
       if (ui.subtle || !near) { // the painted coast stays the hero: each build spot is a small lantern light that breathes, with no tile boxes. Bright enough to find at 640 px wide.
-        var ph = 0.5 + 0.5 * Math.sin(now * (2.0 + ((c * 7 + r * 13) % 5) * 0.3) + c * 1.9 + r * 2.7), gs = Math.max(T * 0.42, 12), rr0 = ((now * 0.45 + (c * 3 + r * 5) % 7 * 0.14) % 1);
+        var hj = ((c * 37 + r * 91) % 17) / 17; cx += (hj - 0.5) * T * 0.2; cy += (((c * 53 + r * 29) % 13) / 13 - 0.5) * T * 0.2; // a little scatter, so the lights don't line up like a grid
+        var ph = 0.5 + 0.5 * Math.sin(now * (2.0 + ((c * 7 + r * 13) % 5) * 0.3) + c * 1.9 + r * 2.7), gs = Math.max(T * (0.34 + 0.16 * hj), 11), rr0 = ((now * 0.45 + (c * 3 + r * 5) % 7 * 0.14) % 1);
         ctx.globalCompositeOperation = 'lighter';
         var gr = ctx.createRadialGradient(cx, cy, 0, cx, cy, gs);
         gr.addColorStop(0, 'rgba(255,222,140,' + (0.34 + 0.22 * ph).toFixed(3) + ')'); gr.addColorStop(0.45, 'rgba(255,196,96,' + (0.14 + 0.1 * ph).toFixed(3) + ')'); gr.addColorStop(1, 'rgba(255,180,80,0)');
