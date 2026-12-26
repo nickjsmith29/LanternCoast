@@ -36,6 +36,15 @@ The daily run looked at the live game on December 22-25 and passed over most of 
 
 - "Tap bunched-up fog" stayed on Night 1 after the first wave was thinned out, so no fog was bunched up. Lesson: when a wave changes, reread every tip shown during it.
 
+## Round 4: the end-of-night stutter that every review passed (2026-12-26)
+
+Nick, from his iPhone: the game "still lags at the end when there's 1 sprite left with that animation", even in Classic drawing.
+
+| What was missed | Why our reviews missed it | What changes now |
+|---|---|---|
+| The slow-motion beat on the last fog of the final wave moved the fog only every third frame (65 of 91 frames showed no movement at all), so it looked like a stutter on any phone, even at a perfect 60 fps. The beat also started and ended with a hard jump from full speed to 30%. | Reviews judged still screenshots and short clips at normal speed. Frame rate was only ever measured as an average. Nobody looked at how far a sprite moves on each single frame, and the beat was read as "deliberate slow motion" on paper. Headless Chromium also cannot show phone-style lag (its software compositing is slow in different places), so "I could not reproduce it" was taken as "it is fine". | `tools/perf/slowmo-trace.mjs` prints the step a sprite moves on every frame of the slow beat on a fake 60 fps clock. Smooth motion is an even step, a stutter is a repeating 0 0 d. Any effect that changes game speed or time must pass it (no frame without movement, no jump larger than a third of the step). `tools/perf/last-enemy.mjs` records frame times through the end of a wave with a CPU slowdown. The review question added: for every effect that changes timing, look at per-frame motion, not at pictures. |
+| A one-time 0.4 s stall about 3 s into a night (the high-tide terrain is painted on demand when the browser is busy). | Frame-time checks averaged over long runs, so a single long frame vanished. | Perf checks report the worst frame and the longest frames with their cause, not just the median. Still open: paint the high-tide terrain while a card is covering the board. |
+
 ## Standing review steps (all reviews, including the daily critic)
 1. Play as a first-time player on a clean save, with real taps, at 640x360 first, then 960x540 and 852x393 (`node tools/critic/first-time.mjs URL OUT`).
 2. Sit idle at least 12 s at every prep screen. Nothing may happen that the player was not shown.

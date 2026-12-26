@@ -1367,8 +1367,14 @@
     ctx.globalAlpha = 1;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     // while a banner shows, floating numbers that would cross it are held just under it
-    var ban = texts.length && R.banner, pill = ban && document.querySelector('#tops .pill'); // a message steps down under the banner: stay below that too
-    var under = ban ? (pill ? pill.getBoundingClientRect().bottom : (root.App && root.App.uiZ > 1 ? ban.getBoundingClientRect().bottom : ban.offsetTop + ban.offsetHeight)) - L.oy + L.cy : 0;
+    var ban = texts.length && R.banner, under = 0;
+    if (ban) { // measuring the page forces a layout, so it is done a few times a second, not every frame
+      if (!underAt || performance.now() - underAt > 250 || underFor !== ban) {
+        var pill = document.querySelector('#tops .pill'); // a message steps down under the banner: stay below that too
+        underV = (pill ? pill.getBoundingClientRect().bottom : (root.App && root.App.uiZ > 1 ? ban.getBoundingClientRect().bottom : ban.offsetTop + ban.offsetHeight)) - L.oy + L.cy; underAt = performance.now(); underFor = ban;
+      }
+      under = underV;
+    }
     for (i = texts.length - 1; i >= 0; i--) {
       var tx = texts[i]; tx.t += dt;
       if (tx.t > tx.max) { texts.splice(i, 1); continue; }
@@ -1585,6 +1591,7 @@
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
   }
 
+  var underAt = 0, underV = 0, underFor = null;
   var PF = null; // profiling hook: R.prof = {} collects ms per stage
   R.draw = function (G, ui, now, again) {
     lastDraw = [G, ui, now]; if (!again) { fpsTick(now); if (backend === 'gl') fxGuard(now, ui); } if (backend === 'gl') LCGL.begin(now);

@@ -69,16 +69,33 @@
     } catch (e) { /* optional */ }
   }
 
+  // the slow beat on the last fog of the final wave: 1 = normal speed. It eases down for a quarter second, holds, and eases back, so it reads as deliberate.
+  var SLOW_MIN = 0.4, SLOW_IN = 0.25, SLOW_OUT = 0.5;
+  function slowK(ui) {
+    var s = ui.slow; if (!s) return 1;
+    var nw = performance.now(); if (s.last != null && (ui.paused || ui.overlayOpen)) s.at += nw - s.last; s.last = nw; // a pause or a card holds the beat
+    var e = (nw - s.at) / 1000;
+    if (e >= s.dur) { ui.slow = null; return 1; }
+    var k = e < SLOW_IN ? e / SLOW_IN : e > s.dur - SLOW_OUT ? (s.dur - e) / SLOW_OUT : 1;
+    k = k * k * (3 - 2 * k);
+    return 1 - (1 - SLOW_MIN) * k;
+  }
   function frame(ts) {
     var now = ts / 1000, dt = Math.min(0.1, now - last); last = now;
     var G = App.G, ui = App.ui;
     UI.tick();
     if (!ui.paused && !ui.overlayOpen && !rotating) {
-      acc += dt * ui.speed * (performance.now() < (ui.slowUntil || 0) ? 0.3 : 1); G.rtScale = 1 / ui.speed;
-      var n = 0;
-      while (acc >= STEP && n < 8) {
-        LC.step(G, STEP); acc -= STEP; n++;
+      var k = slowK(ui), n = 0; G.rtScale = 1 / ui.speed;
+      if (k < 1) { // the slow beat: every frame advances the game a little less (never whole frames skipped), eased in and out
+        var d = Math.min(dt * ui.speed * k, 1 / 30); acc = 0;
+        LC.step(G, d); n = 1;
         if (G.ev.length) { processEvents(G); }
+      } else {
+        acc += dt * ui.speed;
+        while (acc >= STEP && n < 8) {
+          LC.step(G, STEP); acc -= STEP; n++;
+          if (G.ev.length) { processEvents(G); }
+        }
       }
       if (n === 8) acc = 0;
     }
