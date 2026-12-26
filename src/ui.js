@@ -1488,13 +1488,15 @@ html += '<div class="brs" id="lo">';
       });
     });
   };
+  // cards wait while a tower is picked, moved or placed, the ring is open, a finger is down or a tip is up
+  UI.handsBusy = function () { var U = App.ui; return !!(U.selected || U.placing || U.hauling || U.ring || U.lensOpen || U.burstArmed || down || bubbleOn()); };
   UI.tick = function () {
     if (afterSweep && !LCR.sweeping() && !App.ui.overlayOpen) { var f = afterSweep; afterSweep = null; f(); }
     if (cine && cine.kind === 'pass' && (!LCR.oldFog() || LCR.oldFog().t >= 4)) endPass();
     // The Flotsam cards never interrupt: they wait for the sweep, for a tip to be read, and for your hands to be free
     // (no tower picked, being moved or placed, no build ring, no finger on the board). Asking for the next wave brings them up.
     var Go = App.G, t = performance.now(), U = App.ui;
-    var busy = U.selected || U.placing || U.hauling || U.ring || U.lensOpen || U.burstArmed || down || bubbleOn();
+    var busy = UI.handsBusy();
     if (Go && Go.offer && !Go.offer.un && Go.phase === 'prep' && !U.overlayOpen && !afterSweep && !LCR.sweeping() && t >= offerAt && !busy) UI.showOffer();
 
     // Night 1: show the signature verb in wave 1, as soon as the sturdy Wisp is on the board

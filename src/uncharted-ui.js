@@ -188,10 +188,9 @@
     keepSafe(G);
     introduce(G);
     // the finds wait for the tide to finish turning, and for a banner or tip to be read; a pause menu opened first doesn't lose them
-    if (G.offer && G.offer.un && !App.ui.overlayOpen && !App.ui.paused && !LCR.sweeping() && !$('un-combo')) {
-      var bb = $('bubble');
+    if (G.offer && G.offer.un && !App.ui.overlayOpen && !App.ui.paused && !LCR.sweeping() && !$('un-combo') && !UI.handsBusy()) { // the same patience as the washed-up cards; calling the next wave brings them at once
       if (!offerAt) offerAt = performance.now();
-      else if (performance.now() - offerAt > 700 && !(bb && bb.classList.contains('show') && performance.now() - offerAt < 12000)) { offerAt = 0; LCA.play('reveal'); showFinds(); }
+      else if (performance.now() - offerAt > 700) { offerAt = 0; LCA.play('reveal'); showFinds(); }
     } else offerAt = 0;
   };
   UI.unchartedClear = function () { shown = ''; offerAt = 0; savedKey = ''; var box = $('held'), el = $('un-combo'); box.classList.remove('un'); box.innerHTML = ''; if (el) el.remove(); };
