@@ -21,7 +21,7 @@ const rank = { rare: 3, combo: 2, start: 1 };
 // which finds feed each other: the game's own list of combinations
 const PAIRS = UN.COMBOS;
 // how strong each find has proved on its own (1 weak to 4 strong), as a player who has seen them all would rank them
-const WORTH = { rising: 4, wreck: 4, richc: 4, sunfire: 4, haul: 4, cluster: 4, knots: 3.5, tar: 3.5, allsnag: 3.5, gift: 3.5, lonely: 3.5, twofor: 3, cold: 3, twin: 3, crossfire: 2.5, glue: 2.5, chain: 2.5, kegs: 2.5, tips: 2.5, biglens: 2.5,
+const WORTH = { rising: 4, wreck: 4, richc: 4, sunfire: 4, haul: 4, cluster: 4, knots: 3.5, tar: 3.5, allsnag: 3.5, gift: 3.5, lonely: 3.5, twofor: 3, cold: 3, twin: 3, crossfire: 2.5, glue: 2.5, chain: 1.5, kegs: 2.5, tips: 2.5, biglens: 2.5,
   keen: 2, crew: 2, breakers: 2, bigger: 2, drag: 2, catch: 2, sealegs: 2, saltpay: 1.5, refund: 1.5, bulk: 1.5, elbow: 1.5, purse: 1.5, spear: 2, deepw: 1.5, fusep: 1.5, holdfast: 1.5, network: 1, undertow: 1, stilts: 1, warm: 1 };
 function score(G, id) { // what a player who plans would value: it works with what they hold and with the towers they have
   const c = UN.CARDS[id], held = G.un.list.filter((q) => famOf(q) === c.fam).length;
@@ -58,13 +58,15 @@ function tilt(G, c) {
   return out;
 }
 
-export function playOne(pid, strategy, i, seed) {
+export function playOne(pid, strategy, i, seed, keep) {
   const persona = personas().find((p) => p.id === pid), finds = [];
   const r = runGame(persona, i, { make: () => {
     const G = UN.newRun({ seed, noEvents: true, towers: LOADOUT });
     if (strategy.startsWith('only:')) for (const id of strategy.slice(5).split('+')) { G.offer = { un: true, cards: [{ id }] }; UN.pickCard(G, 0); }
     return G;
-  }, pick: picker(strategy, finds), tilt, keep: true });
+  }, pick: picker(strategy, finds), tilt, keep: true,
+    carryOn: keep ? (G) => { UN.keepGoing(G); } : null,
+    shop: keep ? (G) => { if (UN.canBuy(G) && G.shells >= UN.price(G) + 100) UN.buyFind(G); while (G.offer) picker(strategy, finds)(G, Math.random); } : null });
   return { pid, strategy, i, seed, code: UN.codeOf(seed), won: r.won, waves: r.cleared, min: r.sessionMin, simMin: r.simSec / 60, lives: r.lives, rewound: r.rewindUsed, finds, list: r.G.un.list, towers: r.mix, booms: r.G.un.booms };
 }
 // the six a player with everything unlocked would most likely bring
@@ -79,7 +81,7 @@ if (!isMainThread) {
   const argv = process.argv.slice(2);
   const arg = (n, d) => { const i = argv.indexOf('--' + n); return i >= 0 && argv[i + 1] ? argv[i + 1] : d; };
   const seeds = +arg('seeds', 60), out = arg('out', 'playtest-out/uncharted'), dt = +arg('dt', 1 / 60);
-  const P = arg('personas', 'newcomer,casual,skilled').split(','), S = arg('strategies', 'random,combiner,nets,blast,tide,light,shells').split(','), worstN = +arg('worst', 10);
+  const P = arg('personas', 'newcomer,casual,skilled').split(','), S = arg('strategies', 'random,combiner,nets,blast,tide,light,shells').split(','), worstN = +arg('worst', 10), keepSeeds = +arg('keep', 30);
   const hp = arg('hp', '') ? JSON.parse(arg('hp', '')) : null;
   const t0 = Date.now();
   const n = Math.max(1, os.cpus().length);
@@ -112,6 +114,13 @@ if (!isMainThread) {
     const res = await run(again);
     L.push('', '## The worst coasts, replayed 10 times each by the skilled bot', '', '| Coast | wins of 10 | mean waves |', '|---|---|---|');
     worst.forEach((w, j) => { const m = res.slice(j * 10, j * 10 + 10); L.push(`| ${w.code} | ${m.filter((r) => r.won).length} | ${mean(m.map((r) => r.waves)).toFixed(1)} |`); });
+  }
+  if (keepSeeds) {
+    // "Keep going": how far a run that has won the fifteenth wave can get
+    const kj = []; for (const p of P) for (let i = 0; i < keepSeeds; i++) kj.push([p, 'combiner', i, coastSeed(i), true]);
+    const far = (await run(kj)).filter((r) => r.won);
+    L.push('', '## Keep going (runs that held 15 waves, combining finds)', '', '| Persona | runs | waves: 10th / median / 90th / best |', '|---|---|---|');
+    for (const p of P) { const w = far.filter((r) => r.pid === p).map((r) => r.waves).sort((a, b) => a - b); if (w.length) L.push(`| ${p} | ${w.length} | ${w[Math.floor(w.length * 0.1)]} / ${w[w.length >> 1]} / ${w[Math.floor(w.length * 0.9)]} / ${w[w.length - 1]} |`); }
   }
   L.push('', '## Cards', '', 'Taken = share of times taken when offered. In wins = share of winning runs offered it that took it. Effect = mean waves of runs that took it minus runs that were offered it and passed.', '', '| Card | family | offered (runs) | taken | in wins | effect |', '|---|---|---|---|---|---|');
   for (const id of UN.CARD_ORDER) {

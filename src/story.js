@@ -6,7 +6,7 @@
   var LINES = [null,
     ['The fleet is lost in the fog. Keep the light on.', 'The Second Helping is home! Marnie Tuck lost the fish but kept her nets.'],
     ['One boat is home. Now the fog is sending something fluffier.', 'Bram Stone rows in on the Stubborn Goat with a quarry mortar. Nobody asks.'],
-    ['The fog has found some armor.', 'The mail boat Late Again is home with a tide almanac. It has a new tide for every day.'],
+    ['The fog has found some armor.', 'The mail boat Late Again is home with the village savings and an old sea chart. Its edges are still blank.'],
     ['The water is coming up high tonight. Watch your boots.', 'Brother Tam brings the chapel bell home, and news: he saw Nan\'s lamp, far out, still lit.'],
     ['Something out there is stealing lamps.', 'Cobb came home in the dark, steering by the sound of a buoy. Pip pretends not to cry.'],
     ['Pop one and you get two. Pip calls that cheating.', 'Odette Keel is back on the Loose Plank. She turned its funnel into a foghorn.'],

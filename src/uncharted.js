@@ -397,20 +397,20 @@
   card('kegs', 'blast', 'start', 'Powder kegs', 'fx-burst', 'Fog you pop explodes, hurting fog within a tile for a quarter of its own full health. Those blasts don\'t set off more without Chain reaction.', {});
   card('crossfire', 'blast', 'start', 'Crossfire', 'tower-mortar', 'A Mortar with a Harpoon right beside it fires 60% faster.', { need: 'mortar' });
   card('tips', 'blast', 'start', 'Powder tips', 'cap-harpoon-0', 'Every fourth shot from each Harpoon explodes, hitting all the fog within a tile.', { need: 'harpoon' });
-  card('chain', 'blast', 'combo', 'Chain reaction', 'flot-fuse', 'Fog popped by an explosion explodes too, so one pop can run down a whole crowd.', { after: ['kegs', 'fusep'] });
+  card('chain', 'blast', 'combo', 'Chain reaction', 'flot-fuse', 'Fog popped by an explosion explodes too, at half the strength.', { after: ['kegs', 'fusep'] });
   card('wreck', 'blast', 'combo', 'Salvage the wreck', 'flot-salvage', 'Fog popped by an explosion or a Mortar shell drops double shells.', { need: 'mortar' });
   card('bigger', 'blast', 'combo', 'Bigger bangs', 'cap-mortar-0', 'Explosions and Mortar blasts reach a little farther for every Mortar you have, up to a whole tile.', { need: 'mortar' });
   card('fusep', 'blast', 'rare', 'Lit fuses', 'flot-wrecker', 'Fog your Burst hits is primed. When it pops, it explodes with all of its full health.', {});
   card('cluster', 'blast', 'rare', 'Cluster shot', 'cap-mortar-1', 'Every Mortar shell splits, so two more blasts land beside the first for half damage.', { need: 'mortar' });
 
-  card('sealegs', 'tide', 'start', 'Sea legs', 'ui-tide-high', 'Waterlogged towers on flooded sand fire 60% faster instead of 40% slower.', {});
-  card('gift', 'tide', 'start', 'Gifts from the tide', 'flot-driftwood', 'Every time the tide turns, one of your towers that is still at level 1 gets a free upgrade.', {});
-  card('deepw', 'tide', 'start', 'Deep water', 'cap-crabpot-0', 'Fog wading through water takes 40% more damage. That matters most at high tide, when the fog swims.', {});
-  card('saltpay', 'tide', 'combo', 'Salt pay', 'ui-shell', 'After every high tide wave, each tower standing on flooded sand pays you 20 shells.', {});
-  card('undertow', 'tide', 'combo', 'Undertow', 'flot-slack', 'Waterlogged towers hit 25% harder, and their hits slow the fog by half for 2 seconds.', {});
-  card('rising', 'tide', 'combo', 'Rising sea', 'ui-wave', 'Each time the tide turns from now on, all your towers hit 8% harder for the rest of the run.', {});
-  card('stilts', 'tide', 'rare', 'Stilts', 'tower-crabpot', 'You can build on flooded sand at high tide, and every tower standing in the water hits 50% harder.', {});
-  card('breakers', 'tide', 'rare', 'Breakers', 'ui-storm', 'At high tide the surf crashes every 4 seconds, taking 15% of the full health of all the fog on water.', {});
+  card('sealegs', 'tide', 'start', 'Sea legs', 'ui-tide-high', 'Waterlogged towers on flooded sand fire twice as fast instead of 40% slower.', {});
+  card('gift', 'tide', 'start', 'Gifts from the tide', 'flot-driftwood', 'Every time the tide turns, two of your towers that are still at level 1 get a free upgrade.', {});
+  card('deepw', 'tide', 'start', 'Deep water', 'cap-crabpot-0', 'Fog wading through water takes 70% more damage. That matters most at high tide, when the fog swims.', {});
+  card('saltpay', 'tide', 'combo', 'Salt pay', 'ui-shell', 'After every high tide wave, each tower standing on flooded sand pays you 35 shells.', {});
+  card('undertow', 'tide', 'combo', 'Undertow', 'flot-slack', 'Waterlogged towers hit 60% harder, and their hits slow the fog by half for 2 seconds.', {});
+  card('rising', 'tide', 'combo', 'Rising sea', 'ui-wave', 'Each time the tide turns from now on, all your towers hit 14% harder for the rest of the run.', {});
+  card('stilts', 'tide', 'rare', 'Stilts', 'tower-crabpot', 'You can build on flooded sand at high tide, and every tower standing in the water hits twice as hard.', {});
+  card('breakers', 'tide', 'rare', 'Breakers', 'ui-storm', 'At high tide the surf crashes every 4 seconds, taking 25% of the full health of all the fog on water.', {});
 
   card('twin', 'light', 'start', 'Twin beam', 'fx-beam', 'After your Burst lands, it jumps to a second bunch of fog.', {});
   card('glue', 'light', 'start', 'Sticky light', 'flot-lampoil', 'Lit fog moves half as fast.', {});
@@ -566,7 +566,7 @@
 
   // The difficulty curve. Longer lanes give your towers more time, so their fog is a bit tougher to match.
   // `wave` shapes it: more pressure from 6 to 9 and 11 to 14, less on the three waves that bring something new and big.
-  var HP = { a: 0.12, b: 0.02, base: 1.16, keep: 1.14, wave: [1, 1, 1, 0.85, 0.86, 0.88, 0.76, 0.92, 0.99, 1.04, 0.76, 1.34, 1.72, 2.14, 2.46, 1.3], whale: 0.75, oldfog: 0.5, oldfogLives: 12 };
+  var HP = { a: 0.12, b: 0.02, base: 1.16, keep: 1.24, wave: [1, 1, 1, 0.85, 0.86, 0.88, 0.76, 0.92, 0.99, 1.04, 0.76, 1.3, 1.68, 2.1, 2.39, 1.17], whale: 0.75, oldfog: 0.5, oldfogLives: 12 };
   function hp(G) {
     var w = G.wave, n = Math.min(w, WAVES) - 1;
     var v = HP.base * (1 + HP.a * n + HP.b * n * n) * G.un.lenMul * HP.wave[Math.min(w, WAVES)];
@@ -579,7 +579,7 @@
     { id: 'hides', name: 'Thick hides', line: 'Every fog now shrugs off a little of each hit.' },
     { id: 'dark', name: 'Dark lanterns', line: 'Snuffers slip into every wave. Light them up.' },
     { id: 'whales', name: 'Whale road', line: 'A Fog Whale leads every wave now.' },
-    { id: 'night', name: 'The longest night', line: 'The fog is half as tough again.' }
+    { id: 'night', name: 'The longest night', line: 'The fog is half as tough again, and keeps getting tougher every three waves.' }
   ];
   function twistsAt(w) { return Math.max(0, Math.min(TWISTS.length, Math.floor((w - WAVES - 1) / 3) + 1)); }
   function newTwist(w) { var i = (w - WAVES - 1) / 3; return w > WAVES && i % 1 === 0 && TWISTS[i] || null; }
@@ -589,7 +589,7 @@
     var d = e.d, k = 1;
     if (d.boss) k = d === LC.ENEMY_DEFS.oldfog || e.type === 'oldfog' ? HP.oldfog : HP.whale;
     if (G.wave > WAVES) {
-      if (twisted(G, 'night')) k *= 1.5;
+      if (twisted(G, 'night')) k *= Math.pow(1.5, 1 + Math.floor((G.wave - (WAVES + 1 + 3 * (TWISTS.length - 1))) / 3)); // and again every three waves, so no run lasts for ever
       var quick = twisted(G, 'quick'), hides = twisted(G, 'hides');
       if (quick || hides) { d = Object.assign({}, d); if (quick) d.speed *= 1.2; if (hides) d.armor += 3; e.d = d; }
     }
@@ -613,17 +613,17 @@
       if (has(G, 'tar')) add('tar', 0.3);
       if (has(G, 'knots')) add('knots', Math.min(0.4, 0.08 * count(G, 'net')));
     }
-    if (has(G, 'deepw') && onWater(G, e)) add('deepw', 0.4);
+    if (has(G, 'deepw') && onWater(G, e)) add('deepw', 0.7);
     if (!t) return m;
     if (has(G, 'spear') && t.type === 'harpoon' && slowed(e) && beside(G, t, 'net')) add('spear', 0.7);
     if (has(G, 'crossfire') && t.type === 'mortar' && beside(G, t, 'harpoon')) mark(G, e, 'crossfire');
     if (has(G, 'sealegs') && t.wet) mark(G, e, 'sealegs');
     if (has(G, 'keen') && lit(G, e)) add('keen', 0.35);
-    if (has(G, 'undertow') && t.wet) add('undertow', 0.25);
-    if (has(G, 'rising')) add('rising', 0.08 * G.un.rise);
+    if (has(G, 'undertow') && t.wet) add('undertow', 0.6);
+    if (has(G, 'rising')) add('rising', 0.14 * G.un.rise);
     if (has(G, 'purse')) add('purse', Math.min(0.4, Math.floor(G.shells / 8) * 0.01));
     if (has(G, 'elbow') && alone(G, t)) add('elbow', 0.6);
-    if (has(G, 'stilts') && G.tide === 'high' && LC.terrain(t.c, t.r) === 'S') add('stilts', 0.5);
+    if (has(G, 'stilts') && G.tide === 'high' && LC.terrain(t.c, t.r) === 'S') add('stilts', 1);
     return m;
   }
   function hurt(G, e, dmg) { return dmg * mult(G, e, G.un.src); }
@@ -632,6 +632,8 @@
     if (t && has(G, 'undertow') && t.wet) slow(e, 0.5, 2);
   }
 
+  // damage that takes a share of a fog's health would never fall behind, so past the fifteenth wave it wears off
+  function share_(G) { return G.wave > WAVES ? Math.pow(0.82, G.wave - WAVES) : 1; }
   function boomR(G, r) { return r + (has(G, 'bigger') ? Math.min(1, 0.25 * count(G, 'mortar')) : 0); }
   // an explosion: `depth` counts the links of a chain
   function explode(G, x, y, r, dmg, depth, by) {
@@ -660,11 +662,11 @@
     if (e.primed) { share = 1; by = 'fusep'; }
     else if (has(G, 'kegs')) { share = 0.25; by = 'kegs'; }
     // a blast's own victims only go off with Chain reaction
-    if (u.depth > 0 && has(G, 'chain')) { share = share || 0.25; by = 'chain'; }
+    if (u.depth > 0 && has(G, 'chain')) { share = 0.12; by = 'chain'; }
     else if (u.depth > 0 && !e.primed) share = 0;
     if (share) {
       var depth = u.depth + 1;
-      if (depth <= 6) u.queue.push({ x: e.x, y: e.y, r: 1, dmg: e.maxhp * share, depth: depth, by: by, at: G.t + 0.09 });
+      if (depth <= 4) u.queue.push({ x: e.x, y: e.y, r: 1, dmg: e.maxhp * share * share_(G), depth: depth, by: by, at: G.t + 0.09 });
     }
   }
 
@@ -751,7 +753,7 @@
       e = G.enemies[i]; if (e.dead || !lit(G, e)) continue;
       if (glue) { slow(e, 0.5, 0.2); mark(G, e, 'glue'); }
       if (fire) mark(G, e, 'sunfire');
-      if (fire) LC.burn(G, e, e.maxhp * (e.d.boss ? 0.008 : 0.05) * dt);
+      if (fire) LC.burn(G, e, e.maxhp * (e.d.boss ? 0.008 : 0.05) * share_(G) * dt);
     }
     if (has(G, 'breakers') && G.tide === 'high' && G.phase === 'wave') {
       u.surf += dt;
@@ -761,7 +763,7 @@
           e = G.enemies[i]; if (e.dead || !onWater(G, e)) continue;
           ev(G, { k: 'surf', x: e.x, y: e.y });
           mark(G, e, 'breakers');
-          LC.burn(G, e, e.maxhp * (e.d.boss ? 0.03 : 0.15));
+          LC.burn(G, e, e.maxhp * (e.d.boss ? 0.05 : 0.25) * share_(G));
         }
       }
     }
@@ -774,7 +776,7 @@
     for (i = 0; i < G.towers.length; i++) {
       var t = G.towers[i]; kinds[t.type] = 1;
       if (has(G, 'lonely') && alone(G, t)) { v += 6; note(G, 'lonely', 6); }
-      if (has(G, 'saltpay') && LC.isWaterlogged(G, t)) { v += 20; note(G, 'saltpay', 20); }
+      if (has(G, 'saltpay') && LC.isWaterlogged(G, t)) { v += 35; note(G, 'saltpay', 35); }
     }
     if (has(G, 'crew')) { var c = 7 * Object.keys(kinds).length; v += c; note(G, 'crew', c); }
     if (v) { G.shells += v; u.paid += v; ev(G, { k: 'finds', v: v }); }
@@ -783,10 +785,10 @@
   function turned(G) {
     var u = G.un; u.turns++;
     if (has(G, 'rising')) u.rise++;
-    if (has(G, 'gift')) {
+    if (has(G, 'gift')) for (var g = 0; g < 2; g++) {
       var list = G.towers.filter(function (t) { return t.level === 0; });
       if (list.length) {
-        var t = list[LC.hashStr(u.seed + ':gift:' + u.turns) % list.length];
+        var t = list[LC.hashStr(u.seed + ':gift:' + u.turns + ':' + g) % list.length];
         t.level++; t.flash = 1; note(G, 'gift'); ev(G, { k: 'upgrade', t: t });
       }
     }
@@ -821,7 +823,7 @@
     }
   }
   function cost(G, type, base) { return has(G, 'bulk') ? Math.round(base * (1 - Math.min(0.5, 0.15 * count(G, type)))) : base; }
-  function wetRate(G) { return has(G, 'sealegs') ? 1.6 : 0.6; }
+  function wetRate(G) { return has(G, 'sealegs') ? 2 : 0.6; }
   // extra Lamp Post boost from the network
   function lampBoost(G, t) {
     if (!has(G, 'network')) return 0;

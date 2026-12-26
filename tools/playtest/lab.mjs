@@ -50,7 +50,7 @@ ctx.runtimeSec = (Date.now() - t0) / 1000;
 fs.mkdirSync(opts.out, { recursive: true });
 fs.writeFileSync(path.join(opts.out, 'lab.md'), renderMarkdown(ctx));
 fs.writeFileSync(path.join(opts.out, 'lab.json'), JSON.stringify({
-  opts, runtimeSec: ctx.runtimeSec, personas: list.map(p => ({ id: p.id, label: p.label, group: p.group, meta: p.meta, daily: p.daily, buildSec: p.buildSec, beam: p.beam })),
+  opts, runtimeSec: ctx.runtimeSec, personas: list.map(p => ({ id: p.id, label: p.label, group: p.group, meta: p.meta, buildSec: p.buildSec, beam: p.beam })),
   integrity: { beamDpsAt30: ctx.beamDps30, beamDpsAt60: ctx.beamDps60 }, flags: ctx.flags, aggregates: A, tide, optChoices, runs: runsBy
 }));
 process.stderr.write(`done in ${ctx.runtimeSec.toFixed(1)}s -> ${opts.out}/lab.md, lab.json\n`);

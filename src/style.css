@@ -1116,6 +1116,30 @@ body.ovl #paused{display:none} /* the card says it; the word must not show throu
 @media (prefers-reduced-motion:reduce){.vl{background:#081024;transition-duration:.06s}.vl.gone{transition-duration:.08s}}
 
 /* ---------- Uncharted Coast ---------- */
+.btn[hidden]{display:none!important}
+.un-did{display:grid;grid-template-columns:1fr 1fr;gap:4px;max-height:150px;overflow:auto;text-align:left;align-content:start}
+.un-did>div{display:flex;gap:6px;align-items:center;padding:3px 6px;border-radius:9px;background:rgba(5,10,30,.45);border-left:3px solid var(--fam);min-width:0}
+.un-did img{width:22px;height:22px;flex:0 0 auto;object-fit:contain}
+.un-did p{margin:0;min-width:0;line-height:1.15}.un-did b{display:block;font:700 11.5px/1.15 Fredoka,sans-serif;color:var(--warm)}.un-did span{font:700 10px/1.2 Nunito,sans-serif;color:#eaf0ff}
+#held.un .un-buy{pointer-events:auto;display:flex;align-items:center;gap:5px;height:30px;padding:0 10px;border-radius:15px;border:2px solid #0A1226;background:linear-gradient(#ffe3a0,#e8a840);color:#3a2306;font:700 12px/1 Fredoka,sans-serif}
+#held.un .un-buy small{display:flex;align-items:center;gap:2px;font:800 11px Nunito,sans-serif}#held.un .un-buy img{width:14px;height:14px}
+#un-combo{position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;pointer-events:none;animation:uc-life 2.3s ease both}
+.uc-card{position:relative;text-align:center;padding:12px 26px 10px;border-radius:18px;background:linear-gradient(#2c467f,#182750);border:2.5px solid #D9A23F;box-shadow:0 0 0 2px #0A1226,0 0 40px rgba(255,200,90,.55);color:var(--cream);animation:uc-pop .45s cubic-bezier(.2,1.6,.4,1) both}
+.uc-pair{display:flex;align-items:center;justify-content:center;gap:8px}.uc-plus{font:700 22px Fredoka,sans-serif;color:var(--warm)}
+.uc-card small{display:block;margin-top:5px;font:800 11px Nunito,sans-serif;color:#bfd0ff}.uc-card b{display:block;font:700 24px/1.1 Fredoka,sans-serif;color:var(--warm)}.uc-card p{margin:3px 0 0;font:700 12px Nunito,sans-serif}
+.uc-sparks{position:absolute;left:50%;top:40%}.uc-sparks i{position:absolute;width:6px;height:6px;margin:-3px;border-radius:50%;background:#FFE39A;box-shadow:0 0 8px #FFB84D;animation:uc-spark .9s .15s ease-out both}
+@keyframes uc-spark{from{transform:rotate(var(--a)) translateX(20px);opacity:1}to{transform:rotate(var(--a)) translateX(calc(var(--r) * 1.4));opacity:0}}
+@keyframes uc-pop{from{transform:scale(.5);opacity:0}to{transform:none;opacity:1}}
+@keyframes uc-life{0%,85%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.uc-card,.uc-sparks i{animation:none}.uc-sparks{display:none}}
+.lg-finds{display:flex;align-items:center;gap:5px;margin-right:8px;height:34px;padding:0 12px;border-radius:17px;border:2px solid #0A1226;background:linear-gradient(#ffe3a0,#e8a840);color:#3a2306;font:700 13px Fredoka,sans-serif}.lg-finds img{width:20px;height:20px}
+.modal.un-log{position:relative;width:100%;max-width:700px}.modal.un-log h2{padding:0 40px}
+.ul-cols{display:flex;gap:12px;text-align:left;align-items:center}.ul-left{flex:0 0 auto}.ul-right{flex:1 1 0;min-width:0}
+.ul-fam{display:flex;align-items:center;gap:3px;margin:5px 0}.ul-fam em{width:44px;font:800 11px Nunito,sans-serif;font-style:normal;color:var(--fam)}
+.ul-fam .un-chip,.ul-unk{width:34px;height:34px;flex:0 0 auto}
+.ul-unk{display:flex;align-items:center;justify-content:center;border-radius:50%;border:2px dashed rgba(160,175,220,.35);font:700 14px Fredoka,sans-serif;font-style:normal;color:#8a98c4}
+.ul-right .un-read{min-height:74px}
+@media (max-width:700px){.ul-fam .un-chip,.ul-unk{width:28px;height:28px}.ul-fam{gap:2px}}
 .modal .btn small{display:block;width:100%;font:700 11px/1.2 Nunito,sans-serif;opacity:.85}
 .modal .btn:has(small){flex-direction:column;gap:1px}
 .modal.un-in{position:relative;max-width:440px}
