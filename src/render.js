@@ -7,7 +7,7 @@
   var ASSETS = ['tile-kelp-deep', 'tile-kelp-water', 'tile-kelp-bed', 'tile-kelp-shore', 'tile-ice', 'tile-deep-water', 'tile-shallow-water', 'tile-sand', 'tile-sand-flooded', 'tile-path', 'tile-grass', 'tile-rock', 'tile-dock',
     'house-seawall', 'house-seawall-old', 'decor-lamp', 'tower-harpoon', 'tower-net', 'tower-mortar', 'tower-bell', 'tower-lighthouse',
     'tower-lamppost', 'tower-foghorn', 'tower-tidemill', 'tower-kelp', 'tower-crabpot',
-    'enemy-wisp', 'enemy-puff', 'enemy-crawler', 'enemy-snuffer', 'enemy-fogwhale', 'enemy-oldfog', 'enemy-drifter', 'enemy-shellback',
+    'enemy-wisp', 'enemy-puff', 'enemy-crawler', 'enemy-snuffer', 'enemy-fogwhale', 'enemy-oldfog', 'enemy-oldfog-far', 'fx-oldfog-lamps', 'enemy-drifter', 'enemy-shellback',
     'fx-harpoon', 'fx-net', 'fx-burst', 'fx-bell-ring', 'fx-flare', 'fx-beam',
     'ui-beam', 'ui-daily', 'ui-fast', 'ui-lives', 'ui-pause', 'ui-play', 'ui-rewind', 'ui-sell', 'ui-shell', 'ui-tide-high', 'ui-tide-low', 'ui-upgrade', 'ui-wave',
     'ui-pearl', 'ui-stormbell', 'ui-haul', 'ui-storm', 'ui-weekly', 'ui-endless', 'ui-book', 'ui-moonlamp',
@@ -453,13 +453,19 @@
         R.addFx('leakcue', lx, ly, 1.1, 0.8);
         break;
       case 'gift':
-        R.addText(COLS * 0.3, ROWS * 0.62, '+' + e.n + ' shells washed up', '#FFE9B0', 22);
-        for (i = 0; i < cnt(18); i++) R.addPart(COLS * 0.3 + rnd(-2, 2), ROWS * 0.68 + rnd(-0.5, 0.5), rnd(-0.3, 0.3), -rnd(0.3, 1.3), rnd(0.8, 1.6), 0.07, '#FFD98A', true);
+        if (sweep && sweep.to === 'high') sweep.gift = e.n; else washedUp(e.n, ROWS * 0.68); // the sweep tells it as the water gets there
         break;
       case 'clear': R.addText(COLS / 2, ROWS * 0.5, 'Wave ' + e.w + ' cleared!  +' + e.bonus, '#FFE9B0', 18); break;
       case 'snuff': break;
     }
   };
+
+  function washedUp(n, y) {
+    var x = 3.4, t = R.addText(x, y - 0.12, '+' + n + ' shells washed up', '#FFE9B0', 22);
+    t.max = 1.9; t.rise = 0;
+    for (var i = 0; i < cnt(22); i++) R.addPart(x + rnd(-2.4, 2.4), y + rnd(-0.12, 0.12), rnd(-0.25, 0.25), -rnd(0.2, 0.9), rnd(0.9, 1.7), 0.07, '#FFD98A', true);
+    return t;
+  }
 
   // ---------- the tide turns: the water sweeps the sand, about two and a half seconds ----------
   // Drawn from one clock (seconds), so it runs the same at either game speed, stops while paused, and a tap hurries it along.
@@ -471,6 +477,7 @@
     var high = to === 'high', lead = high ? (first ? 0.5 : 0.25) : 0.15, travel = high ? (first ? 2.3 : 1.85) : 1.35, settle = high ? (first ? 0.5 : 0.4) : 0.25;
     sweep = { to: to, t: 0, lead: lead, travel: travel, dur: lead + travel + settle, y0: top - 0.7, y1: ROWS + L.pad.b + 0.7, rate: 1, G: G, front: 0, p: 0 };
     sweepStep(0);
+    if (first) texts = texts.filter(function (q) { return q.txt.indexOf('Wave ') !== 0; }); // nothing else talks over the first tide
   };
   R.sweeping = function () { return !!sweep; };
   R.sweepTime = function () { return sweep ? { t: sweep.t, dur: sweep.dur } : null; };
@@ -480,6 +487,8 @@
     var k = Math.max(0, Math.min(1, (w.t - w.lead) / w.travel)); k = k * k * (3 - 2 * k);
     w.p = k;
     w.front = w.to === 'high' ? w.y0 + (w.y1 - w.y0) * k : w.y1 - (w.y1 - w.y0) * k;
+    if (w.gift && w.front >= ROWS * 0.55) { w.note = washedUp(w.gift, w.front); w.gift = 0; }
+    if (w.note) w.note.y = Math.min(ROWS - 0.45, w.front - 0.12); // the words ride the wet line
   }
   // the waterline, in board tiles: a gently rolling edge
   function frontAt(x) { var w = sweep, a = w.to === 'high' ? 1 : 0.7; return w.front + a * (0.24 * Math.sin(x * 1.15 + w.t * 2.6) + 0.1 * Math.sin(x * 2.9 - w.t * 4.1)); }
@@ -522,51 +531,92 @@
     ctx.globalAlpha = 1; ctx.lineCap = 'butt';
   }
 
-  // ---------- the Old Fog drifts past on the last wave of Night 4: far out, behind the lane and everything on it ----------
+  // ---------- the Old Fog, far out at sea, once the last fog of Night 4 is popped ----------
+  // Two parts on one clock: the pass (it comes, stops, and looks at your light) and, behind the ending card, the leaving (it
+  // turns away and drifts off small towards the horizon). No fog is left on the sea by then, so it covers nothing in play.
+  // Everything here is drawn after the night shading: the haze is baked into its picture and its stolen lamps stay warm.
   var far = null, farS = null;
-  var FAR = { in: 6.5, look: 11.5, end: 18, x0: COLS + 3.2, x1: 9.2, x2: 4.2, y: 0.72, w: 4.8 };
-  R.oldFogStart = function () { far = { t: 0, x: FAR.x0, y: FAR.y, a: 0, look: 0 }; };
+  var FAR = { pass: 4, come: 2.3, x0: 6.6, x1: 9.6, w: 2.9, x2: 6.9, w2: 2.15, turn: 1.1, gone: 9 };
+  R.oldFogStart = function () { far = { t: 0, g: -1 }; farPose(); };
   R.oldFog = function () { return far; };
-  R.oldFogLeave = function () { if (far && far.t < FAR.look) { far.t = FAR.look; far.from = far.x; } }; // the night is won: it has seen enough
-  function farStep(dt) {
-    var f = far; f.t += dt;
-    var t = f.t, k;
-    if (t < FAR.in) { k = t / FAR.in; k = 1 - (1 - k) * (1 - k); f.x = FAR.x0 + (FAR.x1 - FAR.x0) * k; f.a = Math.min(1, t / 1.5); f.y = FAR.y; f.look = 0; f.s = 1; }
-    else if (t < FAR.look) { f.x = FAR.x1; f.a = 1; f.look = Math.min(1, (t - FAR.in) / 1.2, (FAR.look - t) / 0.8); f.y = FAR.y + 0.12 * Math.min(1, (t - FAR.in) / 2); f.s = 1; }
-    else { k = Math.min(1, (t - FAR.look) / (FAR.end - FAR.look)); f.look = 0; f.x = (f.from || FAR.x1) + (FAR.x2 - (f.from || FAR.x1)) * k * k; f.a = 1 - k; f.y = FAR.y + 0.12 - 0.9 * k; f.s = 1 - 0.25 * k; }
-    if (t >= FAR.end) far = null;
+  R.oldFogLeave = function () { if (far && far.g < 0) far.g = 0; }; // the ending card is up: it has seen enough
+  R.oldFogClear = function () { far = null; };
+  function ease(k) { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); }
+  function farPose() {
+    var f = far, still = reduced();
+    f.a = Math.min(1, f.t / 0.7);
+    f.look = ease((f.t - 1.6) / 0.8); // the light finds it, and it looks back
+    f.x = still ? FAR.x1 : FAR.x0 + (FAR.x1 - FAR.x0) * (1 - Math.pow(1 - Math.min(1, f.t / FAR.come), 2));
+    f.w = FAR.w; f.face = 1; // 1 faces right, towards the lighthouse
+    if (f.g < 0) return;
+    var away = ease((f.g - FAR.turn - 0.3) / FAR.gone);
+    f.face = still ? (f.g > FAR.turn ? -1 : 1) : 1 - 2 * ease((f.g - FAR.turn) / 0.9);
+    f.look *= 1 - ease((f.g - FAR.turn) / 0.6);
+    if (!still) { f.x = FAR.x1 + (FAR.x2 - FAR.x1) * away; f.w = FAR.w + (FAR.w2 - FAR.w) * away; }
   }
+  function farStep(dt) { far.t += dt; if (far.g >= 0) far.g += dt; farPose(); }
+  // the body, sunk into the night and the haze
   function farSprite() {
     var key = L.T + ':' + L.dpr;
-    if (!farS || farS.key !== key) farS = { key: key, c: raster('enemy-oldfog', FAR.w * L.T * L.dpr, FAR.w * 0.75 * L.T * L.dpr) };
-    return farS.c;
+    if (farS && farS.key === key) return farS;
+    var w = FAR.w * L.T * L.dpr, h = w * 0.75, body = raster('enemy-oldfog-far', w, h), x = body.getContext('2d');
+    x.globalCompositeOperation = 'source-atop';
+    var g = x.createLinearGradient(0, 0, 0, body.height);
+    g.addColorStop(0, 'rgba(26,48,98,0.34)'); g.addColorStop(0.55, 'rgba(34,62,112,0.42)'); g.addColorStop(1, 'rgba(46,88,136,0.85)');
+    x.fillStyle = g; x.fillRect(0, 0, body.width, body.height);
+    var mist = mk(w * 1.5, h * 0.5), m = mist.getContext('2d');
+    m.translate(mist.width / 2, mist.height / 2); m.scale(mist.width / 2, mist.height / 2);
+    var mg = m.createRadialGradient(0, 0, 0, 0, 0, 1);
+    mg.addColorStop(0, 'rgba(120,165,205,0.6)'); mg.addColorStop(0.55, 'rgba(100,145,195,0.3)'); mg.addColorStop(1, 'rgba(90,130,185,0)');
+    m.fillStyle = mg; m.fillRect(-1, -1, 2, 2);
+    farS = { key: key, body: body, lamps: raster('fx-oldfog-lamps', w, h), mist: mist };
+    return farS;
   }
-  function farBox(now) {
-    var T = L.T, w = FAR.w * T * far.s, h = w * 0.75, bob = reduced() ? 0 : Math.sin(now * 0.8) * T * 0.09;
-    return { x: far.x * T - w / 2, y: far.y * T - h / 2 + bob, w: w, h: h };
-  }
-  function drawFar(now) { // before the lane, the towers and the fog, so it can never cover them
+  function drawFar(now) {
     if (!far) return;
-    var b = farBox(now);
-    ctx.globalAlpha = 0.72 * far.a;
-    ctx.drawImage(farSprite(), b.x, b.y, b.w, b.h);
+    var T = L.T, sp = farSprite(), w = far.w * T, h = w * 0.75, still = reduced();
+    // the top of the drawing (0.12 down its box) stays inside the screen, and on a tall screen it sits out beyond the board
+    var top = Math.max(-0.55, (L.cy - L.oy) / T) + 0.1, cx = far.x * T, y = top * T - h * 0.12 + (still ? 0 : (Math.sin(now * 0.9) + 1) * T * 0.035);
+    var i, lamps = [[100, 62], [122, 68], [146, 56]], eyes = [[32, 90], [68, 91]], face = Math.abs(far.face) < 0.12 ? (far.face < 0 ? -0.12 : 0.12) : far.face;
+    ctx.save();
+    ctx.translate(cx, y); ctx.scale(-face, 1); // the drawing faces left
+    ctx.globalAlpha = 0.86 * far.a;
+    ctx.drawImage(sp.body, -w / 2, 0, w, h);
+    ctx.globalAlpha = far.a;
+    ctx.drawImage(sp.lamps, -w / 2, 0, w, h);
+    ctx.globalCompositeOperation = 'lighter';
+    for (i = 0; i < lamps.length; i++) {
+      var lx = (lamps[i][0] - 7) / 192 * w - w / 2, ly = lamps[i][1] / 144 * h, r = w * (0.17 + (still ? 0 : 0.012 * Math.sin(now * 3 + i * 2)));
+      ctx.globalAlpha = far.a; ctx.drawImage(warmS, lx - r, ly - r, r * 2, r * 2);
+      ctx.drawImage(warmS, lx - r * 0.5, ly - r * 0.5, r, r);
+    }
+    for (i = 0; i < eyes.length; i++) {
+      var r2 = w * 0.08;
+      ctx.globalAlpha = (0.25 + 0.45 * far.look) * far.a; ctx.drawImage(coolS, (eyes[i][0]) / 192 * w - w / 2 - r2, eyes[i][1] / 144 * h - r2, r2 * 2, r2 * 2);
+    }
+    ctx.restore();
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 0.8 * far.a;
+    var drift = still ? 0 : Math.sin(now * 0.35) * T * 0.12;
+    ctx.drawImage(sp.mist, cx - w * 0.75 + drift, y + h * 0.7, w * 1.5, h * 0.5);
     ctx.globalAlpha = 1;
   }
-  // the stolen lamps glow through the night, and its eyes brighten while it looks
-  function drawFarGlow(now) {
+  // your lighthouse's own beam, reaching out to find it
+  function seaBeam(c2, rgb, alpha, spread) {
+    var T = L.T, ox = LC.LAMP_POS.x * T, oy = LC.LAMP_POS.y * T, tx = FAR.x1 * T, ty = 1.1 * T;
+    var find = reduced() ? 1 : ease((far.t - 0.2) / 1.8), a = Math.atan2(ty - oy, tx - ox) - 0.55 * (1 - find), len = Math.hypot(tx - ox, ty - oy) + 2.5 * T;
+    var g = c2.createLinearGradient(ox, oy, ox + Math.cos(a) * len, oy + Math.sin(a) * len);
+    g.addColorStop(0, 'rgba(' + rgb + ',' + alpha + ')'); g.addColorStop(0.75, 'rgba(' + rgb + ',' + alpha * 0.45 + ')'); g.addColorStop(1, 'rgba(' + rgb + ',0)');
+    c2.fillStyle = g;
+    for (var i = 0; i < 3; i++) { // three wedges, one inside the next, so the edges are soft
+      var half = spread * (1 - i * 0.3);
+      c2.beginPath(); c2.moveTo(ox, oy); c2.arc(ox, oy, len, a - half, a + half); c2.closePath(); c2.fill();
+    }
+  }
+  function drawSeaBeam() {
     if (!far) return;
-    var b = farBox(now), i, lamps = [[100, 62], [122, 68], [146, 56]], eyes = [[38, 90], [74, 92], [60, 56]];
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = 0.3 * far.a; ctx.drawImage(farSprite(), b.x, b.y, b.w, b.h); // lift it out of the dark
-    for (i = 0; i < lamps.length; i++) {
-      var r = b.w * (0.13 + 0.012 * Math.sin(now * 3 + i * 2));
-      ctx.globalAlpha = 0.85 * far.a; ctx.drawImage(warmS, b.x + (lamps[i][0] - 7) / 192 * b.w - r, b.y + lamps[i][1] / 144 * b.h - r, r * 2, r * 2);
-    }
-    if (far.look > 0) for (i = 0; i < eyes.length; i++) {
-      var r2 = b.w * 0.09;
-      ctx.globalAlpha = 0.8 * far.look * far.a; ctx.drawImage(coolS, b.x + (eyes[i][0] - 7) / 192 * b.w - r2, b.y + eyes[i][1] / 144 * b.h - r2, r2 * 2, r2 * 2);
-    }
-    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, far.t / 0.9);
+    seaBeam(ctx, R.beamRGB || '255,226,150', 0.13, 0.11);
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
   }
 
   // ---------- main draw ----------
@@ -592,6 +642,7 @@
         else A = Math.max(0, 1 - sweep.p * 2.2);
       }
       ghost = !sweep && (name !== cur) && turns === 1 && G.tideAnim === (cur === 'high' ? 1 : 0) && !(G.night === 1 && G.tideTurns === 0); // Night 1's first flood is a surprise
+      if (far) { A *= Math.max(0, 1 - far.t * 2); ghost = false; }
       if (A < 0.02 && !ghost) return;
       R2 = LC.ROUTE[name];
       // water flow shimmer on water route cells
@@ -848,8 +899,8 @@
     for (i = 0; i < lights.length; i++) { var lg = lights[i], lk = lg.t / lg.dur; if (lk < 1) lightAt(lg.x * T, lg.y * T, lg.r * T * (0.8 + 0.3 * lk), lg.a * (1 - lk)); }
     var flood = sweep ? (sweep.to === 'high' ? sweep.p : 1 - sweep.p) : G.tideAnim;
     if (flood > 0.01) { var sea = LC.ROUTE.high, q = {}; for (var d = 1; d < sea.len; d += 2) { LC.pointAt(sea, d, q); lightAt(q.x * T, q.y * T, T * 2.1, 0.3 * flood); } }
-    if (far) { var fb = farBox(now); lightAt(fb.x + fb.w / 2, fb.y + fb.h / 2, fb.w * 0.6, 0.55 * far.a); }
     nctx.globalAlpha = 1;
+    if (far) seaBeam(nctx, '255,255,255', 0.3 * Math.min(1, far.t / 0.9), 0.11);
     if (G.beam.on) {
       drawBeamShape(nctx, G, beamGradient(nctx, G, 0.95, 0.5, '255,255,255'), 14);
     }
@@ -1417,20 +1468,20 @@
     var still = ui.paused || ui.overlayOpen;
     if (sweep && sweep.G !== G) sweep = null;
     if (sweep && !ui.paused) { sweepStep(ui.overlayOpen ? 0 : dt); if (sweep.t >= sweep.dur) { G.tideAnim = sweep.to === 'high' ? 1 : 0; sweep = null; } }
-    if (far && !still) farStep(dt);
+    if (far) farStep(dt);
     var z = 1; // the camera leans in a touch while the tide turns
     if (sweep) z = 1 + 0.018 * Math.sin(Math.PI * Math.min(1, sweep.t / sweep.dur));
     ctx.setTransform(dpr * z, 0, 0, dpr * z, (L.ox + sx - (z - 1) * L.bw / 2) * dpr, (L.oy + sy - L.cy - (z - 1) * L.vh / 2) * dpr);
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     fillScreen('#081024');
     drawTerrain(G, now); if (PF) PF('drawTerrain');
-    drawFar(now); drawFarGlow(now);
     drawRoutes(G, now); if (PF) PF('drawRoutes');
     if (sweep) drawFoam(now);
     drawScene(G, ui, now); if (PF) PF('drawScene');
     drawAmbientLow(G, ui, now); if (PF) PF('drawAmbientLow');
     drawNight(G, now); if (PF) PF('drawNight');
     drawGlowAdds(G, now); if (PF) PF('drawGlowAdds');
+    drawSeaBeam(); drawFar(now);
     if (ui.spots) drawSpots(G, ui, now);
     drawFireflies(G, ui, now); if (PF) PF('drawFireflies');
     if (ui.placing) drawPlacing(G, ui, now);

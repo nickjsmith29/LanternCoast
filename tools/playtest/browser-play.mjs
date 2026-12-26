@@ -403,7 +403,8 @@ async function villageTour(back) {
 async function endSequence(s) {
   // wait for end overlay
   for (let i = 0; i < 40; i++) { const o = await page.evaluate(() => document.getElementById('overlay').classList.contains('show')); if (o) break; await sleep(250); }
-  // Night 4's first win shows a short story beat before the results: read it, then tap on
+  // Night 4: the Old Fog passes (about 4 s), then on a first win a short story card before the results: read it, then tap on
+  if (await page.evaluate(() => !!document.querySelector('.cine-pass')).catch(() => false)) { await sleep(1800); await shot('oldfog-pass', 'The Old Fog passes far out'); for (let i = 0; i < 40 && await page.evaluate(() => !!document.querySelector('.cine-pass')).catch(() => false); i++) await sleep(250); }
   if (await page.evaluate(() => !!document.getElementById('bt-on')).catch(() => false)) { await sleep(2600); await shot('story-beat', 'Story beat before the results'); await clickSel('#bt-on'); await sleep(900); }
   const txt = await page.evaluate(() => document.getElementById('overlay').innerText).catch(() => '');
   const hasRw = await page.evaluate(() => !!document.getElementById('o-rw')).catch(() => false);

@@ -35,7 +35,7 @@
   function pump() {
     var now = Date.now();
     msgQ = msgQ.filter(function (m) { return m.keep || now - m.t < 9000; });
-    if (msgBusy() || !msgQ.length || (App.ui && App.ui.overlayOpen)) return;
+    if (msgBusy() || !msgQ.length || (App.ui && App.ui.overlayOpen) || (firstTide && LCR.sweeping())) return;
     msgQ.sort(function (a, b) { return b.pri - a.pri || a.t - b.t; });
     var m = msgQ.shift();
     if (m.key === 'build' && App.G && App.G.towers.length) { m.text = READY; m.key = 'play'; } // built while the opening story line was up
@@ -710,11 +710,14 @@
   // ---------- the tide turns ----------
   var afterSweep = null; // what waits for the water to settle: a tip, never anything the player needs
   var offerAt = 0; // when the Flotsam cards may come up
+  var firstTide = false; // the first flood is on screen: other messages wait
   function onTide(to) {
     var G = App.G, seen = LCS.data.seen, first = !seen.tideSwept, night1 = G.night === 1 && !G.daily;
     seen.tideSwept = true; LCS.save();
     LCR.tideSweep(G, to, first || (night1 && to === 'high'));
     LCA.play(to === 'high' ? 'tide' : 'ebb');
+    firstTide = to === 'high' && (first || night1);
+    if (firstTide) { UI.messagesReset(); UI.hideBubble(); } // the tide line now, one tip after: nothing else
     if (to === 'high') LCA.haptic('medium');
     if (to === 'high' && (first || night1)) UI.big('The tide is coming in!');
     else UI.toast(to === 'high' ? 'High tide! The fog is coming in by sea' : 'Low tide! The fog is back on the beach', 'tide', 3000);
@@ -775,10 +778,6 @@
       case 'wave':
         if (G.wave >= 4) App.ui.spots = null;
         if (e.bank) { UI.big('A fog bank rolls in'); LCA.play('boss'); }
-        if (G.night === 4 && e.w === G.total && !G.daily && !G.storm) { // the last wave of the last free night: something huge goes by, far out
-          LCR.oldFogStart(); LCA.play('deep'); LCS.data.seen.oldfogPass = true; LCS.save();
-          UI.toast('Something very big is drifting by, far out at sea.', 'tide', 4200);
-        }
         break;
       case 'offer': offerAt = performance.now() + 450; break; // UI.tick shows the cards once the board is free
       case 'picked': LCA.play('upgrade'); break;
@@ -789,8 +788,8 @@
       case 'boss': LCA.play('boss'); UI.toast('Here comes a Fog Whale!', 'warn', 3000); break;
       case 'defeat': LCA.play('lose'); LCA.haptic('lose'); document.body.classList.add('dusk'); queueEnd(1000); break;
       case 'victory':
-        LCA.play('win'); LCA.haptic('win'); document.body.classList.add('dawn');
-        if (wantsBeat(G)) { LCR.oldFogLeave(); queueEnd(3400); } else queueEnd(1900);
+        LCA.play('win'); LCA.haptic('win');
+        if (passes(G)) queueEnd(1300); else { dawn(); queueEnd(1900); } // Night 4: the night holds until the Old Fog has gone by
         if (G.night && !G.daily && !G.storm && !G.endless && !Camp.won(G.night) && UI.warmScene) UI.warmScene(G.night); // a first win: start painting the map's scene now
         break;
       case 'kill': onKill(e, G); break;
@@ -821,24 +820,52 @@
       if (App.G !== G) return;
       if ($('lo-go')) { queueEnd(400); return; } // the tower pick is up, and Back may return to this run
       if (G.phase === 'defeat' && LC.canRewind(G)) showRewind();
-      else if (G.phase === 'victory' && wantsBeat(G) && !G.beatShown) showBeat(G);
+      else if (G.phase === 'victory' && passes(G) && !G.passShown) startPass(G);
       else showResults();
     }, ms);
   }
 
-  // ---------- after the first win of Night 4: the thing you just saw, and a reason to come back ----------
-  function wantsBeat(G) { return G.night === 4 && !G.daily && !G.storm && !G.endless && !Camp.won(4); }
+  // ---------- after Night 4's last fog: the Old Fog passes, far out, then (first win) the ending card on the same sea ----------
+  var cine = null; // { kind: 'pass' | 'beat', G, at }
+  function passes(G) { return G.night === 4 && !G.daily && !G.storm && !G.endless; }
+  function wantsBeat(G) { return passes(G) && !Camp.won(4); }
+  function dawn() { document.body.classList.add('dawn'); }
+  function startPass(G) {
+    G.passShown = true; G.beatWanted = wantsBeat(G);
+    if (!G.paid) pay(G, LC.result(G)); // the win is safe even if the game is closed while you watch
+    UI.messagesReset(); UI.hideBubble(); App.ui.selected = null; App.ui.spots = null;
+    LCS.data.seen.oldfogPass = true; LCS.save();
+    document.body.classList.add('cine');
+    LCR.oldFogStart(); LCA.play('deep');
+    cine = { kind: 'pass', G: G, at: performance.now() };
+    overlay('<div class="cine-pass"><small>Tap to skip</small></div>', 'cine');
+    $('overlay').querySelector('.cine-pass').addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      if (performance.now() - cine.at > 400) endPass(); // a last Burst tap must not skip it
+    });
+  }
+  function endPass() {
+    if (!cine || cine.kind !== 'pass') return;
+    var G = cine.G;
+    if (G.beatWanted) showBeat(G); else { endCine(); showResults(); }
+  }
+  function endCine() {
+    if (!cine) return;
+    cine = null; document.body.classList.remove('cine'); LCR.oldFogClear(); dawn();
+  }
   function showBeat(G) {
     G.beatShown = true;
-    overlay('<div class="beat"><div class="beat-sea">' + ic('enemy-oldfog', 'beat-fog') + '</div>' +
-      '<div class="beat-text"><p>Did you see that? The Old Fog is out there, and it has the lost lamps.</p>' +
-      '<p>It looked at your light for the longest time, and then it slipped away.</p>' +
-      '<p>Brother Tam says the Storm Bell is yours now, so you can ring it if the fog gets close.</p></div>' +
-      '<button class="btn" id="bt-on">Go on</button></div>', 'beat-bg');
-    LCA.play('deep');
-    var t0 = Date.now(), done = false;
-    function go(ev) { if (ev) ev.stopPropagation(); if (done || Date.now() - t0 < 700) return; done = true; showResults(); }
-    $('overlay').querySelector('.beat').addEventListener('click', go);
+    LCR.oldFogLeave();
+    cine = { kind: 'beat', G: G, at: performance.now() };
+    overlay('<div class="beat"><div class="beat-text"><p>That was the Old Fog, and it has your lost lamps.</p>' +
+      '<p>It could have come closer. Why did it only look?</p>' +
+      '<button class="btn" id="bt-on">Go on</button></div></div>', 'cine');
+    var done = false;
+    $('overlay').querySelector('.beat').addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      if (done || performance.now() - cine.at < 700) return;
+      done = true; endCine(); showResults();
+    });
   }
 
   // ---------- overlays ----------
@@ -1319,7 +1346,7 @@
     var storm = mode === 'storm' && !daily;
     var towers = opts.loadout || (daily ? LC.TOWER_ORDER.filter(function (t) { return Camp.tower(t) || t === 'bell'; }) : null);
     var G = LC.newGame({ seed: seed, noBargains: (daily || endless) && Camp.won(6) < 1, meta: daily ? {} : UI.meta(d), daily: daily, tutorial: tutorial, storm: storm, night: night, towers: towers || undefined, endless: endless, keeper: !!d.keeper && Camp.won(5) >= 1 });
-    document.body.classList.remove('dawn', 'dusk'); ui.slowUntil = 0; ui.spots = null; afterSweep = null;
+    cine = null; firstTide = false; document.body.classList.remove('dawn', 'dusk', 'cine'); ui.slowUntil = 0; ui.spots = null; afterSweep = null;
     G.lit = d.upgrades;
     App.G = G;
     ui.hauling = null; ui.placing = null; ui.selected = null; ui.hover = null; ui.hint = null; ui.paused = false; ui.lensOpen = false; down = null;
@@ -1491,9 +1518,11 @@ html += '<div class="brs" id="lo">';
     });
     html += '</div></div>';
     overlay(html);
+    var upAt = performance.now();
     Array.prototype.forEach.call($('overlay').querySelectorAll('button[data-i]'), function (b) {
       b.addEventListener('click', function (ev) {
         ev.stopPropagation();
+        if (performance.now() - upAt < 400) return; // a tap meant for the coast must not pick a card
         var c = o.cards[+b.getAttribute('data-i')];
         if (LC.pickFlotsam(G, +b.getAttribute('data-i'))) { track('flotsam', { id: c.id, night: G.night || 0 }); UI.toast(LC.FLOTSAM[c.id].name + ': ' + LC.FLOTSAM[c.id].desc, 'tide', 2600); }
         UI.closeOverlay();
@@ -1502,9 +1531,12 @@ html += '<div class="brs" id="lo">';
   };
   UI.tick = function () {
     if (afterSweep && !LCR.sweeping() && !App.ui.overlayOpen) { var f = afterSweep; afterSweep = null; f(); }
-    // Flotsam waits for the sweep and for a tip to be read (not for ever). Anything else that opens meanwhile only puts it off.
-    var Go = App.G, t = performance.now();
-    if (Go && Go.offer && Go.phase === 'prep' && !App.ui.overlayOpen && !afterSweep && !LCR.sweeping() && t >= offerAt && (!bubbleOn() || t >= offerAt + 8000)) UI.showOffer();
+    if (cine && cine.kind === 'pass' && (!LCR.oldFog() || LCR.oldFog().t >= 4)) endPass();
+    // The Flotsam cards never interrupt: they wait for the sweep, for a tip to be read, and for your hands to be free
+    // (no tower picked, being moved or placed, no build ring, no finger on the board). Asking for the next wave brings them up.
+    var Go = App.G, t = performance.now(), U = App.ui;
+    var busy = U.selected || U.placing || U.hauling || U.ring || U.lensOpen || U.burstArmed || down || bubbleOn();
+    if (Go && Go.offer && Go.phase === 'prep' && !U.overlayOpen && !afterSweep && !LCR.sweeping() && t >= offerAt && !busy) UI.showOffer();
 
     // Night 1: show the signature verb in wave 1, as soon as the sturdy Wisp is on the board
     var G0 = App.G;

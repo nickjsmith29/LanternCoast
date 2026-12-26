@@ -28,7 +28,8 @@ export function runGame(persona, runIdx, opts = {}) {
   if (opts.bell) G.ab.bellOK = true;
   const st = { idx: 0, upg: 0, run: runIdx, safe: false, lastMid: 0, beamSt: {} };
   const act = makeAct(G);
-  const cfgFor = () => { const c = opts.noLens ? Object.assign({}, persona.cfg(st), { lens: 'none' }) : persona.cfg(st); return goalCap < Infinity ? Object.assign({}, c, { maxTowers: Math.min(c.maxTowers, goalCap) }) : c; };
+  const cfgFor = () => { const c = opts.noLens ? Object.assign({}, persona.cfg(st), { lens: 'none' }) : persona.cfg(st); // Nights 1-4: once a life is lost the third star is gone (the game says so), so nobody holds to the tower cap any more
+    return goalCap < Infinity && !(opts.night <= 4 && (G.lives < G.st.lives0 || G.rewound)) ? Object.assign({}, c, { maxTowers: Math.min(c.maxTowers, goalCap) }) : c; };
   const prep = persona.prep || ((g, s, a, r) => build(g, s, a, r, cfgFor()));
 
   const run = { persona: persona.id, run: runIdx, waves: [], rewind: null };

@@ -198,7 +198,7 @@ export function build(G, st, act, rng, cfg) {
   const wantUpgrade = n => {
     switch (cfg.upgrade) {
       case 'skilled': return n >= Math.min(cfg.maxTowers, 4 + Math.floor(st.upg / 2));
-      case 'casual': return n >= 5 && n >= Math.min(cfg.maxTowers, 5 + Math.floor(st.upg / 1.5)); // keeps upgrading once the tower cap is reached (a human with spare shells does)
+      case 'casual': return n >= Math.min(5, cfg.maxTowers) && n >= Math.min(cfg.maxTowers, 5 + Math.floor(st.upg / 1.5)); // keeps upgrading once the tower cap is reached (a human with spare shells does)
       case 'newcomer': return upgLeft > 0;
       case 'first': return n >= Math.min(3, cfg.maxTowers);
       default: return false;

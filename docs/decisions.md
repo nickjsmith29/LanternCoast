@@ -442,10 +442,20 @@ A stranger decides on these four nights whether to pay, so each one now has some
 - **Night 1** (tides LLLHH): three waves on dry sand, then the tide comes in for the first time. It leaves 60 shells, lights three good spots by the new route and gives one tip. The turn is not announced beforehand on this night. A small leak shows only the ring where it slipped by, not the red screen.
 - **Night 2** (LLLHLL): high water for one light wave. The first flooded wave was killing the browser newcomer, so it is small and the final wave stays the big one. A netted Puff loses its fluff, so Harpoons hit it for full damage.
 - **Night 3** (LLLHHH): Crawlers come in packs. A Mortar blast splits armor for good. The first Flotsam (three cards, keep one) comes at the tide turn, with easy gifts only.
-- **Night 4** is now "High Water": towers and tide together, and Haul starts here (it is off on Nights 1 to 3). On the last wave the Old Fog drifts past, high and faint at the back of the sea, behind the lane. It can't be hit. After the first win a short beat (tap to go on) points at Night 5.
+- **Night 4** is now "High Water": towers and tide together, and Haul starts here (it is off on Nights 1 to 3). The Old Fog passes after the last fog is popped (see the review fixes below). It can't be hit.
 - **The tide turn** is about 2.5 s: the waterline sweeps the sand with foam, towers bob and get wet, the new route lights up, and a swell plays. Ebb is quicker. Any tap hurries it. Reduced motion keeps the fade.
 - **Flotsam cards** wait for the sweep and for a tip to be read, in the frame loop, so another panel only puts them off. Asking for the next wave shows them at once.
 - **The dark board** came from the defeat tint staying on after Second Tide. It is removed on rewind, and the flooded lane has some moonlight.
 - **Balance.** Night HP: N2 0.95, N3 0.98, N4 1.16. Harpoon-vs-netted-Puff and Mortar armor-splitting apply on every night, which made some later nights easier for newcomers, so HP on N5 0.72, N20 0.64, N22 1.23 and N28 0.765 takes that back (120-run lab, within about 5 points). Storm Tide on Nights 1 to 4 has the new tides too.
 - **Tests.** The smoke check for Flotsam now waits for the sweep to finish. The browser player taps through the story beat. The lab bots are unchanged.
-- **Not met.** A skilled player still gets three stars every time on Nights 2 and 3, and finishes them in under 4 minutes.
+- **Not met.** Skilled players finish Nights 2 and 3 in under 4 minutes.
+
+## Nights 1 to 4, after review (2026-12-26)
+
+- **The Old Fog's pass** is between waves, not over the lane: there is one tile of sea above the top lane, too little for a creature that size. About 4 s after the last fog, tap to skip (the first 400 ms ignored). The HUD steps aside, the arrows fade, and your lighthouse's beam finds it. It is 40% smaller, hazed, fully in the picture, and drawn after the night shading so the stolen lamps stay warm. It has its own drawing (`enemy-oldfog-far.svg`, `fx-oldfog-lamps.svg`): soft raised brows, no fangs, no small gold eyes, looking at the light. The boss-night art is unchanged.
+- **The ending card** (first win) is on the same sea: two lines and a question, while the Old Fog turns away and drifts off small. The Storm Bell is left to the reward card. The win is saved when the pass starts.
+- **Night 5's opening line** follows on: the lamps are already known to be gone.
+- **Flotsam cards** never interrupt: they wait while a tower is picked, moved or placed, the build ring is open, a finger is down or a tip is up (no time limit; the wave button still brings them), and ignore taps for 400 ms.
+- **The first tide** clears other messages; "+60 shells washed up" rides the wet line.
+- **Third-star goals:** Night 2 is 4 towers or fewer (was 5), Night 3 is 6 towers or fewer (was "no Net"). Fog is unchanged. In the lab a player who tries for it earns it (casual and skilled 94 to 100%) and one who doesn't never does.
+- **Bots:** on Nights 1 to 4 they drop a tower cap once a life is lost (the star is gone, and the game says so), and a casual bot under a cap below 5 now upgrades. Neither touches Night 5 onward.
