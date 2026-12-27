@@ -1046,7 +1046,7 @@
     var tot = Camp.stars(), homeBoats = Story.home(d.campaign.won);
     html += '</div><div class="ns-top">' + (back ? '<button class="bk-btn" id="ns-back" aria-label="Back">&lsaquo;</button>' : '') +
       '<div class="tt"><h1 id="ns-name"></h1><small class="boats">' + homeBoats + ' of ' + Story.FLEET + ' boats ' + (homeBoats === 1 ? 'is' : 'are') + ' home</small></div>' +
-      '<div class="ns-chips"><span class="chip"><b>' + tot + '</b> of ' + (LAST * 3) + STAR1 + '</span><span class="chip">' + ic('ui-pearl') + '<b>' + d.pearls + '</b></span><button class="ns-gear" id="ns-set" aria-label="Settings">' + UI.GEAR + '</button></div></div>' +
+      '<div class="ns-chips"><span class="chip"><b>' + tot + '</b> of ' + (LAST * 3) + STAR1 + '</span><span class="chip">' + ic('ui-pearl') + '<b>' + d.pearls + '</b></span>' + (root.LCFS && LCFS.supported() && !LCFS.chromeless() ? '<button class="ns-gear ns-fs' + (LCFS.active() ? ' on' : '') + '" id="ns-fs" aria-label="Full screen"><svg class="fs-in" viewBox="0 0 24 24" fill="none" stroke="#FFD98A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><svg class="fs-out" viewBox="0 0 24 24" fill="none" stroke="#FFD98A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button>' : '') + '<button class="ns-gear" id="ns-set" aria-label="Settings">' + UI.GEAR + '</button></div></div>' +
       '<div class="ns-dots"><i></i><i></i><i></i></div>' +
       '<button class="ns-arrow prev" aria-label="Previous coast"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>' +
       '<button class="ns-arrow nxt" aria-label="Next coast"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>' +
@@ -1181,6 +1181,7 @@
     UI.on('#ns-log', function () { UI.showLog(function () { UI.showNights(back); }); });
     UI.on('#ns-back', function () { if (back) back(); });
     UI.on('#ns-set', function () { UI.mapSettings(); });
+    UI.on('#ns-fs', function () { LCFS.toggle(); });
   };
 
   // ---------- unlock reveal ----------

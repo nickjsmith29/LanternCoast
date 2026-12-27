@@ -49,4 +49,13 @@
     UI.on('#gt-go', go);
     $('gt-in').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') go(ev); ev.stopPropagation(); });
   };
+
+  // iPhone browsers can't go full screen; the way around is the Home Screen, which opens the game with no browser around it
+  UI.showHomeScreenTip = function (back) {
+    var url = (root.LC_CONFIG && root.LC_CONFIG.homeUrl) || '', shown = url.replace(/^https?:\/\//, '').replace(/\/$/, '');
+    UI.card('<div class="modal gate home"><div class="gt-body"><div class="gt-pip"><button class="pf-back" id="hm-back" aria-label="Back"><i>\u2039</i></button>' + UI.ic('who-pip', 'face') + '</div><div class="gt-text"><h2>Play with nothing around it</h2>' +
+      '<p>iPhone browsers can\'t hide their bars, but a game saved to your Home Screen can. Open <b>' + shown + '</b> in Safari, tap Share, then Add to Home Screen.</p>' +
+      '<p class="gt-price">Your progress there starts fresh. To bring it over, back it up here in Settings first, then paste the code there.</p></div></div></div>');
+    UI.on('#hm-back', function (ev) { UI.go(ev, back || function () { UI.showNights(); }); });
+  };
 })(window);

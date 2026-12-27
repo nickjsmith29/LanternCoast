@@ -1220,7 +1220,8 @@
 
   UI.homeTipHtml = function () {
     var d = LCS.data;
-    if (d.seen.homeTip || !root.LCAn || root.LCAn.platform() !== 'ios' || root.LCAn.standalone() || (root.LC_CONFIG && root.LC_CONFIG.target === 'itch')) return '';
+    if (root.LC_CONFIG && root.LC_CONFIG.target === 'itch') return ''; // the itch.io version points iPhone players to full screen from Settings instead
+    if (d.seen.homeTip || !root.LCAn || root.LCAn.platform() !== 'ios' || root.LCAn.standalone()) return '';
     d.seen.homeTip = true; LCS.save();
     return '<div class="addhome"><b>Keep your progress</b> Tap Share, then Add to Home Screen. Otherwise Safari may clear your save if you\'re away for 7 days. You can also back it up with a save code, in Settings (the gear on the map).</div>';
   };
@@ -1444,6 +1445,7 @@
     on('#o-log', function () { UI.showLog(showMenu); });
     on('#o-set', function () { showSettings(); });
   }
+  function cfgHome() { return (root.LC_CONFIG && root.LC_CONFIG.homeUrl) || ''; }
   function showSettings() {
     var d = LCS.data, list = [];
     var add = function (id, label, get, flip) { list.push({ id: id, label: label, get: get, flip: flip }); };
@@ -1456,15 +1458,17 @@
       add('o-fx', 'Glow and mist', function () { return LCR.fxOn(); }, function () { LCR.setFx(!LCR.fxOn()); });
       add('o-fps', 'Show frame rate', function () { return LCR.fpsOn(); }, function () { LCR.showFps(!LCR.fpsOn()); });
     }
+    if (root.LCFS && LCFS.supported() && !LCFS.chromeless()) add('o-fs', 'Full screen', function () { return LCFS.active(); }, function () { LCFS.toggle(); setTimeout(function () { var b = $('o-fs'); if (b) b.setAttribute('aria-checked', String(LCFS.active())); }, 350); });
     add('o-an', 'Share play data', function () { return !d.analyticsOff; }, function () { d.analyticsOff = !d.analyticsOff; LCS.save(); });
     // two columns: the backup button takes the last free cell, or a whole row of its own when the switches come out even
     card('<div class="modal prefs"><div class="pf-top"><button class="pf-back" id="o-sback" aria-label="Back"><i>\u2039</i></button><h2>Settings</h2></div><div class="pf-grid">' +
       list.map(function (s) { return '<button class="pf-row" id="' + s.id + '" role="switch" aria-checked="' + s.get() + '"><span>' + s.label + '</span><i></i></button>'; }).join('') +
-      '<button class="btn alt' + (list.length % 2 ? '' : ' wide') + '" id="o-save">Back up your progress</button>' +
-      (root.LCE && LCE.demo ? (LCE.owned() ? '<p class="pf-own">The full game is unlocked. Thank you for playing.</p>' : '<button class="btn alt wide" id="o-full">Unlock the full game</button>') : '') + '</div></div>');
+      '<button class="btn alt' + (list.length % 2 || (root.LCFS && LCFS.iphoneBrowser() && cfgHome()) ? '' : ' wide') + '" id="o-save">Back up your progress</button>' +
+      (root.LCFS && LCFS.iphoneBrowser() && cfgHome() ? '<button class="btn alt' + (list.length % 2 ? ' wide' : '') + '" id="o-home">Play without the browser bars</button>' : '') + (root.LCE && LCE.demo ? (LCE.owned() ? '<p class="pf-own">The full game is unlocked. Thank you for playing.</p>' : '<button class="btn alt wide" id="o-full">Unlock the full game</button>') : '') + '</div></div>');
     list.forEach(function (s) { on('#' + s.id, function () { s.flip(); $(s.id).setAttribute('aria-checked', String(s.get())); }); });
     on('#o-sback', function (ev) { if ($('sheet')) closeSheet(ev); else pauseCard(true); });
     on('#o-save', function () { UI.showSaveCode(showSettings); });
+    on('#o-home', function () { UI.showHomeScreenTip(showSettings); });
     on('#o-full', function () { UI.showGate(0, showSettings); });
   }
   UI.showMenu = showMenu; UI.GEAR = GEAR;
