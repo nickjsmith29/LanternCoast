@@ -746,7 +746,7 @@ async function panel() {
       if ((await read()).upOff) await fail('Upgrade shows ' + cost + ' but is greyed with exactly that many shells', where, page);
       else {
         await page.click('#b-up');
-        if (level === 1) { await page.waitForTimeout(250); const btn = await page.$('button[data-i="' + branch + '"]'); if (btn) await btn.click(); else await fail('"Choose" opens no choice', where, page); await page.waitForTimeout(300); }
+        if (level === 1) { await page.waitForTimeout(450); const btn = await page.$('button[data-i="' + branch + '"]'); if (btn) await btn.click(); else await fail('"Choose" opens no choice', where, page); await page.waitForTimeout(300); }
         const res = await page.evaluate((s) => ({ took: s - App.G.shells, level: App.G.towers[0] && App.G.towers[0].level }), cost); checks++;
         if (res.level !== level + 1) await fail('Upgrade shows ' + cost + ' but a click with that many shells does not upgrade', where, page);
         else if (res.took !== cost) await fail('Upgrade shows ' + cost + ' but takes ' + res.took, where, page);
@@ -1040,7 +1040,7 @@ async function cards() {
     }, [n]);
     pearlsBy[n] = pearlsBy[n - 1] + (paid.after.pearls - paid.before.pearls);
     const gainedTowers = paid.after.towers.filter((t) => !paid.before.towers.includes(t));
-    const shownPearls = +(/Pearls earned\+(\d+)/.exec(paid.res) || [])[1];
+    const shownPearls = +(/Pearls (?:earned|\([^)]*\))\+(\d+)/.exec(paid.res) || [])[1];
     const bonus = paid.after.pearls - paid.before.pearls - shownPearls;
     const saidBonus = +(/\+?(\d+) pearls/.exec(card.reward) || [])[1];
     checks += 2;

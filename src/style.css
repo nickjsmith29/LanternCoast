@@ -729,7 +729,7 @@ body.bub #pvg,body.tpo #pvg,body.ovl #pvg{visibility:hidden}
 #pvrow{display:flex;align-items:center;gap:5px}
 #pvstar{position:relative;flex:0 0 auto;width:28px;height:28px;border-radius:50%;border:2px solid var(--brass);background:var(--enamel);box-shadow:var(--lift);pointer-events:auto;display:flex;align-items:center;justify-content:center}
 #pvstar[hidden]{display:none}
-#pvstar::before{content:"";position:absolute;inset:-8px -8px -2px} /* stops short of the middle of the tile below */
+#pvstar::before{content:"";position:absolute;inset:-8px} /* 40 px to tap, and still short of the middle of the tile below */
 #pvstar svg{width:17px;height:17px;fill:#FFD25A;filter:drop-shadow(0 0 4px rgba(255,200,90,.7))}
 #pvstar.lost{border-color:rgba(154,162,194,.45)}
 #pvstar.lost svg{fill:none;stroke:#8F9AC0;stroke-width:2;filter:none}
@@ -1333,3 +1333,14 @@ body.cine #hud,body.cine #bottom,body.cine #tops,body.cine #pv,body.cine #pvg,bo
 #tp .xb,#lp .xb{margin-left:2px}
 /* tower pick: why a tap changed nothing */
 .lo .sub.nope{color:#ffc2b4;font-weight:800}
+
+/* banners never lie on one another: a message pushes the tip down, the held cards step aside, and the chips wrap before a tip */
+#tops .pill~#bubble{margin-top:0}
+body:has(#tops .pill) #held{visibility:hidden}
+@media (max-width:700px){body.bub #pv{max-width:164px}#big{font-size:22px;padding-left:100px}} /* the big words sit right of the fog chips */
+/* PAUSED after a tab switch: a tap anywhere on the board carries on */
+#paused.show{pointer-events:auto;flex-direction:column;gap:8px;cursor:pointer}
+#paused small{font:700 15px/1.2 Nunito,sans-serif;letter-spacing:0}
+.vp-reset:disabled{opacity:.6;border-color:var(--line)}
+/* 640x360: a three-line tip in the Keeper's Log stays above the page arrows */
+@media (max-height:385px){.log .lg-sheet{gap:2px}.log .tip{font-size:11.5px;line-height:1.22;padding:5px 9px 4px;margin-top:0}.log .ld-art{width:96px;height:96px}.log .ld-head.enemy .ld-art{width:80px;height:80px}}

@@ -122,6 +122,17 @@ function watcher() {
     if (l.where === 'tower panel' && (m = /slows the fog by (\d+)%/.exec(t)) && App.ui.selected && App.ui.selected.type === 'net') {
       const got = Math.round((LC.lvl(App.ui.selected).slow + (G.boost.tar || 0)) * 100); if (got !== +m[1]) flag('quoted number is wrong', l.where, t, 'its nets slow by ' + got + '% tonight (Tarred nets)');
     }
+    // lines that have outlived what they were about
+    if (say && over && board && !document.body.classList.contains('cine') && /fog bank|third star|Tap a free spot|High tide|Low tide|Snuffer/i.test(t) && G.phase === 'victory') flag('line still up after the night is over', l.where, t, 'phase ' + G.phase, 'misleading');
+    if (say && /Tap a free spot to move this tower/.test(t) && !App.ui.hauling) flag('asks to finish a move that is over', l.where, t, 'no move is in hand (phase ' + G.phase + ')');
+    if (board && l.where === 'toast' && $('bubble').classList.contains('show') && seen($('bubble')) && seen(l.el)) {
+      const a = l.el.getBoundingClientRect(), b = $('bubble').getBoundingClientRect();
+      if (a.left < b.right - 8 && b.left < a.right - 8 && a.top < b.bottom - 8 && b.top < a.bottom - 8) flag('a tip and a message lie on each other', l.where, t, 'the tip says ' + $('bubble-t').textContent, 'misleading');
+    }
+    if (l.where === 'card' && l.el.classList.contains('tmrw') && !G.firstWin) flag('a replay teases tomorrow as if new', l.where, t, 'Night ' + s.night + ' had been won before');
+    const res = document.querySelector('#overlay .modal.res');
+    if (res && G.bonusPearls && !res.querySelector('#o-next') && !/Bonus pearls/.test(res.innerText)) flag('bonus pearls paid but not shown', l.where, t, G.bonusPearls + ' bonus pearls were paid');
+    if (res && G.halfPay && !/half/.test(res.innerText)) flag('half pay not said', l.where, t, 'this win paid half the pearls');
     if (board && over) return;
     if (board) {
       if (say || l.where === 'tower panel') {

@@ -474,7 +474,7 @@
       }).join('') +
       '</div><div class="ul-right"><p class="sub un-read" id="ul-read">' + (met.length ? 'Tap a find to read it.' : 'The finds you come across are drawn in here.') + '</p>' +
       '<p class="sub">Finds met: <b>' + met.length + ' of ' + UN.CARD_ORDER.length + '</b></p>' +
-      '<p class="sub">Coasts charted: <b>' + coasts.length + '</b>' + (wins ? ', and you held ' + wins : '') + '</p>' +
+      '<p class="sub">' + (coasts.length ? 'You\'ve charted <b>' + coasts.length + '</b> ' + (coasts.length === 1 ? 'coast' : 'coasts') + (!wins ? '' : coasts.length === 1 ? ', and you held it' : ' and held <b>' + wins + '</b> of them') : 'You haven\'t charted a coast yet') + '.</p>' +
       '<p class="sub">Won with: <b>' + (UN.FAMILY_ORDER.filter(function (f) { return u.fam[f]; }).map(function (f) { return UN.FAMILIES[f].name; }).join(', ') || 'no family yet') + '</b></p></div></div></div>';
     UI.overlay(html, 'full desk');
     readChips($('ul-read'));

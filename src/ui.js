@@ -58,7 +58,7 @@
   UI.toast = function (text, cls, ms) {
     ms = ms || 2200;
     if (ms <= 1600) { showPill(text, cls, ms); return; }
-    var pri = cls === 'tide' ? 2 : 1;
+    var pri = /^tide( mv)?$/.test(cls) ? 2 : 1;
     if (pillEl && pri > 1 && pillEl.className.indexOf('tide') < 0) clearPill();
     var must = / must\b/.test(cls || ''); // said only once, so it waits its turn however long the queue is
     msgQ.push({ text: text, cls: cls, ms: ms, pri: pri, t: Date.now(), keep: must });
@@ -434,7 +434,7 @@
       else if (G.countdownOn) t2 = 'in ' + Math.max(0, Math.ceil(G.countdown)) + 's \u00B7 +' + bonus + ' shells';
       else t2 = 'tap when ready';
     } else if (G.phase === 'wave') {
-      if (LC.canCallEarly(G)) { t1 = 'Call wave ' + (G.wave + 1); short = 'WAVE ' + (G.wave + 1); bonus = Math.min(LC.EARLY.waveMax, LC.EARLY.waveBase + G.enemies.length); t2 = '+' + bonus + ' shells, now'; }
+      if (LC.canCallEarly(G)) { t1 = 'Call wave ' + (G.wave + 1); short = 'WAVE ' + (G.wave + 1); bonus = Math.min(LC.EARLY.waveMax, LC.EARLY.waveBase + G.enemies.length); t2 = '+' + bonus + ' bonus shells'; }
       else if (!G.queue.length && G.wave < G.total && LC.tideFor(G, G.wave + 1) !== G.tide && !surprise(G)) { t1 = 'Tide turning'; short = 'TIDE'; t2 = 'finish this wave'; }
       else { t1 = 'Wave ' + G.wave; short = 'WAVE ' + G.wave; t2 = 'fog rolling in'; }
     }
@@ -561,7 +561,7 @@
     $('bossbar').classList.toggle('on', !!boss); document.body.classList.toggle('boss', !!boss);
     if (boss) setText($('bbn'), boss.d.name, 'bbn');
     if (boss) $('bbf').style.width = Math.max(0, Math.round(100 * boss.hp / boss.maxhp)) + '%';
-    if (lastOne(G) && !G._last && G.wave < G.total + 1 && G.waveN > 3) { G._last = G.wave; UI.big('Only one left!'); }
+    if (lastOne(G) && !G._last && G.wave < G.total + 1 && G.waveN > 3) { G._last = G.wave; if (!bubbleOn()) UI.big('Only one left!'); } // never over a tip
     if (G._last && G._last !== G.wave) G._last = 0;
   }
   // small chips for the Flotsam cards still working this night
@@ -905,8 +905,8 @@
   }
   // the rewind and tide messages are about the wave to come: they go once it starts
   function dropWaiting() {
-    msgQ = msgQ.filter(function (m) { return !/\b(rw|bywave)\b/.test(m.cls || ''); });
-    if (pillEl && /\b(rw|bywave)\b/.test(pillEl.className)) clearPill();
+    msgQ = msgQ.filter(function (m) { return !/\b(rw|bywave|mv)\b/.test(m.cls || ''); });
+    if (pillEl && /\b(rw|bywave|mv)\b/.test(pillEl.className)) clearPill();
   }
   // names only what can be used right now
   function douseLine(G) {
@@ -940,6 +940,7 @@
         break;
       case 'wave':
         dropWaiting();
+        if (App.ui.hauling) App.ui.hauling = App.ui.placing = null; // a move not made before the wave is over with
         if (G.wave >= 4) App.ui.spots = null;
         if (e.bank) { UI.big('A fog bank rolls in'); LCA.play('boss'); }
         break;
@@ -950,8 +951,9 @@
       case 'stormbell': LCA.play('boss'); LCA.haptic('medium'); break;
       case 'charge': LCA.play('tap'); break;
       case 'boss': LCA.play('boss'); UI.toast(e.type === 'oldfog' ? 'Here comes the Old Fog!' : 'Here comes a Fog Whale!', 'warn', 3000); break;
-      case 'defeat': LCA.play('lose'); LCA.haptic('lose'); document.body.classList.add('dusk'); queueEnd(1000); break;
+      case 'defeat': UI.messagesReset(); LCA.play('lose'); LCA.haptic('lose'); document.body.classList.add('dusk'); queueEnd(1000); break;
       case 'victory':
+        UI.messagesReset(); // a warning about the fight is over with it
         LCA.play('win'); LCA.haptic('win');
         if (passes(G)) queueEnd(1300); else { dawn(); queueEnd(1900); } // Night 4: the night holds until the Old Fog has gone by
         if (G.night && !G.storm && !G.endless && !Camp.won(G.night) && UI.warmScene) UI.warmScene(G.night); // a first win: start painting the map's scene now
@@ -1232,7 +1234,7 @@
   function showRewind() {
     var G = App.G, w = LC.rewindTarget(G), at = performance.now();
     LCA.play('lose');
-    overlay('<div class="modal rw"><div class="rw-top">' + ic('who-pip-worried', 'face') + '<div><h2 class="bad">The fog reached the village</h2><p class="sub">Wave ' + G.wave + ' got the better of you. Once a ' + (G.un ? 'run' : 'night') + ', you can turn back the tide and try again from wave ' + w + '.</p></div></div>' +
+    overlay('<div class="modal rw"><div class="rw-top">' + ic('who-pip-worried', 'face') + '<div><h2 class="bad">The fog reached the village</h2><p class="sub">Wave ' + G.wave + ' got the better of you. Once a ' + (G.un ? 'run' : 'night') + ', you can turn back the tide and try again from wave ' + w + ' with ' + LC.rewindShells(G) + ' extra shells.</p></div></div>' +
       '<div class="rw-row"><button class="btn dim" id="o-end">Give up</button><button class="btn" id="o-rw">' + ic('ui-rewind') + 'Rewind to wave ' + w + '</button></div></div>');
     // the card can land under a finger that is still tapping the board: it takes no taps for the first moment
     function early() { return performance.now() - at < ARM_DEAF; }
@@ -1240,7 +1242,7 @@
       if (early()) return;
       if (LC.rewind(G)) { document.body.classList.remove('dusk'); afterSweep = null; App.ui.spots = null; UI.closeOverlay(); App.ui.selected = null; App.ui.placing = null; LCR.clearFx();
         UI.messagesReset(); // what was still waiting to be said belongs to the lost wave
-        UI.toast('The tide turned back. Wave ' + (G.wave + 1) + ' is waiting whenever you\'re ready.', 'tide rw', 3400); tideWarning(G); UI.fillAfter(); }
+        UI.toast('The tide turned back and you got ' + LC.rewindShells(G) + ' extra shells. Wave ' + (G.wave + 1) + ' waits for you.', 'tide rw', 3400); tideWarning(G); UI.fillAfter(); }
     });
     on('#o-end', function () { if (!early()) showResults(); });
   }
@@ -1283,7 +1285,12 @@
         if (n === 12) { if (r.stars > (d.stars || 0)) d.stars = r.stars; d.normalWins = (d.normalWins || 0) + 1; }
         var rw = LC.NIGHTS[n].reward;
         if (G.firstWin && (rw.kind === 'pearls' || rw.kind === 'village')) { d.pearls += rw.n; G.bonusPearls = rw.n; }
-        if (G.firstWin && rw.kind === 'node') { d.tree = d.tree || {}; d.treeFree = d.treeFree || {}; if (!d.tree[rw.id]) { d.tree[rw.id] = 1; d.treeFree[rw.id] = 1; } }
+        if (G.firstWin && rw.kind === 'node') {
+          d.tree = d.tree || {}; d.treeFree = d.treeFree || {};
+          // already bought: the pearls paid for it come back, and it stays through a reset like any gift
+          if (d.tree[rw.id] && !d.treeFree[rw.id]) { G.gaveBack = LC.KEEPER_TREE.filter(function (k) { return k.id === rw.id; })[0].cost; d.pearls += G.gaveBack; }
+          d.tree[rw.id] = 1; d.treeFree[rw.id] = 1;
+        }
       }
     }
     LCS.save();
@@ -1295,7 +1302,8 @@
     var n = G.night || 12;
     if (!r.won) return Camp.won(n) ? '' : 'Win Night ' + n + ' to ' + (n === 12 ? 'unlock Storm Tide.' : n < Camp.last() ? 'unlock Night ' + (n + 1) + '.' : 'finish the coast.');
     var parts = [];
-    if (n >= Camp.last()) parts.push(UI.nextGoal()); // earlier nights already tease the next one below
+    var next = n >= Camp.last() ? UI.nextGoal() : ''; // earlier nights already tease the next one below
+    if (next && next.indexOf('For 3 stars') !== 0) parts.push(next); // the last win doesn't end on an old night's chore
     return parts.join('<br>');
   }
   UI.resultGoal = resultGoal;
@@ -1321,7 +1329,10 @@
     if (!G.endless) html += '<div class="stars">' + UI.starsHtml(r.stars) + '</div>';
     html += '<div class="stats' + (G.newBest ? ' nb' : '') + '">' + (G.endless ? '<span>Waves survived</span><b>' + r.waves + '</b><span>Best run</span><b>' + (d.endlessBest || 0) + (G.newBest ? ' <em>new best!</em>' : '') + '</b>' : '<span>Waves cleared</span><b>' + r.waves + ' / ' + G.total + '</b><span>Lives left</span><b>' + r.lives + '</b>');
     if (!G.endless) html += G.storm ? '<span>Best Storm stars</span><b>' + (d.stormStars || 0) + ' / 3</b>' : '<span>Best stars</span><b>' + Camp.won(G.night || 12) + ' / 3</b>';
-    html += '<span class="pe">Pearls earned</span><b style="color:#bfeaff">+' + r.pearls + '</b></div>';
+    var nxt = (G.night && !G.storm && r.won && G.night < Camp.last()) ? G.night + 1 : 0;
+    var paid = G.halfPay ? (G.storm ? 'Pearls (Storm Tide pays half)' : 'Pearls (replays pay half)') : 'Pearls earned';
+    // a night with a later one shows the bonus on its reward card; the last has only this one
+    html += '<span class="pe">' + paid + '</span><b style="color:#bfeaff">+' + r.pearls + '</b>' + (G.bonusPearls && !nxt ? '<span>Bonus pearls</span><b style="color:#bfeaff">+' + G.bonusPearls + '</b>' : '') + '</div>';
     if (r.won && r.challenge) html += '<div class="dly star-list">' + [[true, 'Win the night.'], [r.lost <= 5, 'Lose no more than 5 lives (you lost ' + r.lost + ').'], [r.challengeMet, LC.challengeText(G.night) + '.']].map(function (s) { return '<span class="' + (s[0] ? 'ok' : '') + '">' + (s[0] ? '\u2605 ' : '\u2606 ') + s[1] + '</span>'; }).join('') + '</div>';
     else if (r.won) html += '<div class="dly">One star for winning, one for keeping 15 lives or more, and one if you never rewind</div>';
     if (!r.won) {
@@ -1335,8 +1346,7 @@
     var goal = resultGoal(G, r);
     if (goal) html += '<div class="goal">' + goal + '</div>';
     if (r.won) html += UI.homeTipHtml();
-    var nxt = (G.night && !G.storm && r.won && G.night < Camp.last()) ? G.night + 1 : 0;
-    if (nxt) {
+    if (nxt && G.firstWin) { // a replay has nothing new to promise
       var ne = LC.NIGHTS[nxt].newEnemy;
       html += '<div class="dly tmrw">' + (ne ? ic('enemy-' + ne, 'new-fog') : '') + '<span>' + Story.tomorrow(nxt) + '</span></div>';
     }
@@ -1700,8 +1710,10 @@ html += '<div class="brs" id="lo">';
     });
     html += '</div><button class="btn dim" id="br-x">Not now</button></div>';
     overlay(html);
+    var upAt = performance.now();
     Array.prototype.forEach.call($('overlay').querySelectorAll('button[data-i]'), function (b) {
-      b.addEventListener('click', function (ev) { ev.stopPropagation(); if (LC.upgrade(G, t, +b.getAttribute('data-i'))) { cache.tkey = null; } UI.closeOverlay(); LCA.play('upgrade'); });
+      b.addEventListener('click', function (ev) { ev.stopPropagation(); if (performance.now() - upAt < 400) return; // the second half of a double tap on Upgrade
+        if (LC.upgrade(G, t, +b.getAttribute('data-i'))) { cache.tkey = null; } UI.closeOverlay(); LCA.play('upgrade'); });
     });
     on('#br-x', function () { UI.closeOverlay(); });
   };
@@ -1751,6 +1763,10 @@ html += '<div class="brs" id="lo">';
       LCS.data.seen[3] = true; LCS.save();
       UI.showBubble(TUT[3][0], 'beam');
     }
+    if (!App.ui.hauling) { // the move's line goes with the move, made or given up
+      msgQ = msgQ.filter(function (m) { return !/\bmv\b/.test(m.cls || ''); });
+      if (pillEl && /\bmv\b/.test(pillEl.className)) clearPill();
+    }
     if (msgQ.length) pump();
   };
 
@@ -1778,6 +1794,7 @@ html += '<div class="brs" id="lo">';
       if (ui.burstArmed) nag(G, 'aim', 'Now tap the fog you want to hit.', null, 1400, $('beamwrap'));
     });
     $('b-next').addEventListener('click', function () { LCA.unlock(); UI.callWave(); });
+    $('paused').addEventListener('click', function () { LCA.unlock(); LCA.play('tap'); resume(); }); // one tap back after a tab switch
     $('b-up').addEventListener('click', function () {
       var G = App.G, t = App.ui.selected;
       if (t && t.level === 1 && LC.TOWER_DEFS[t.type].alt) { UI.showBranch(t); return; } // the last upgrade is a choice of two
@@ -1794,7 +1811,7 @@ html += '<div class="brs" id="lo">';
     $('b-haul').addEventListener('click', function () {
       var t = App.ui.selected; if (!t || !LC.haulReady(App.G)) return;
       App.ui.hauling = t; App.ui.placing = t.type; App.ui.selected = null; App.ui.hover = null;
-      UI.toast('Tap a free spot to move this tower. Moving is free.', 'tide', 2400);
+      UI.toast('Tap a free spot to move this tower. Moving is free.', 'tide mv', 2400);
     });
     $('b-sell').addEventListener('click', function () {
       var G = App.G, t = App.ui.selected;

@@ -549,3 +549,11 @@ Rules changed only where a promise was broken: Bell metal takes 15 s off the cur
 
 ## A night survives a reload (2026-12-27)
 Story nights, Storm Tide and Endless are kept in their own optional key (`lantern-coast-night-v1`, `src/keep.js`); the save and save codes are unchanged, and loading a code drops the kept night. What is kept is the game as it last stood with the board clear: every change in a build phase, or the moment Start was tapped. A reload mid-wave goes back to that wave's start (after calling waves early, to the first of them), so lives lost and Bursts spent in the unfinished wave come back; that is the one thing a reload can undo. Waiting after a reload recharges Burst and the bell no longer than the countdown would have, and there is no countdown, so no early-call shells. A night that was lost with the rewind still on offer comes back on that card. Winning, giving up, restarting or starting another night clears it. Uncharted Coast keeps its own run as before.
+
+## Role-review fixes: nights, cards and banners
+- Night 11's free Light clapper, already bought: the pearls come back and the upgrade counts as a gift from then on (a reset doesn't refund it again).
+- A rewind also takes back the lost attempt's leaks, so the defeat card counts one attempt.
+- A tip and a message stack and never lie on each other; held cards hide while a message is up. layout-check has three banner screens.
+- On a tide sweep the cobbled road on dry ground fades as one piece; only water and sand are cut at the waterline.
+- PAUSED after a tab switch takes a tap anywhere on the board.
+- The map after a first win can be skipped from 350 ms (the hand-over from the reward card keeps 700 ms).

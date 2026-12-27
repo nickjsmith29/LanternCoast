@@ -499,7 +499,7 @@ export function makeTests(env) {
     for (const k of [0, 1]) { const t = (m) => { const G = mk({ meta: m }); LC.castSpot(G, 8, 4); let s = 0; while (G.ab.charges < G.ab.max && s < 60) { LC.step(G, 0.1); s += 0.1; } return s; }; const a = t({ k_recharge: k }), b = t({ k_recharge: k, lampA: 1 }); if (Math.abs(a - b - 1) > 0.15) R('mismatch', 'Lamplighters perk A', 'Burst recharges 1 second faster', f1(a) + ' -> ' + f1(b)); }
   };
   T.lampB = (R) => {
-    for (const [l, b] of variants('lamppost')) { const a = lampBoostMeasured(l, b), c = lampBoostMeasured(l, b, { lampB: 1 }); if (Math.abs(c / a - 1.1) > 0.06) R('mismatch', 'Lamplighters perk B', 'Lamp Posts give a 10% bigger boost', 'level ' + (l + 1) + ': ' + pc(a) + ' -> ' + pc(c)); }
+    for (const [l, b] of variants('lamppost')) { const a = lampBoostMeasured(l, b), c = lampBoostMeasured(l, b, { lampB: 1 }); if (Math.abs(c / a - 1.1) > 0.06) R('mismatch', 'Lamplighters perk B', 'Lamp Posts speed towers up a little more', 'level ' + (l + 1) + ': ' + pc(a) + ' -> ' + pc(c)); if (l === 0 && (Math.round(a * 100) !== 20 || Math.round(c * 100) !== 22)) R('mismatch', 'Lamplighters perk B', '22%, not 20%', pc(c) + ', not ' + pc(a)); }
   };
   T.seawallLives = (R) => {
     for (const o of [{ night: 5 }, { night: 5, storm: true }, { endless: true }, { night: 20 }]) { const a = mk(o), b = mk(Object.assign({ meta: { seawall: 1 } }, o)); if (b.lives - a.lives !== 5) R('mismatch', 'Sea Wall perk A', 'start with 5 extra lives', (b.lives - a.lives) + ' extra'); }
@@ -908,6 +908,49 @@ export function makeTests(env) {
     if (left <= 0 || !range(LCE.freeNights + 1, LC.NIGHTS.length - 1).some((n) => NIGHT(n).reward.kind === 'tower' || NIGHT(n).newTower)) R('mismatch', 'unlock card', 'more nights with new towers', 'none');
   };
   T.gateCode = (R) => { const code = LCE.make('salt', () => 0.3); if (code.replace(/^LANT|-/g, '').length !== 12 || !LCE.check('LANT-123', 'salt').why === 'short') R('mismatch', 'unlock card', 'twelve letters and numbers after LANT', code); };
+  // the rewind gift, measured by playing into a defeat and rewinding, against the number the card and message quote
+  T.rewindGift = (R) => {
+    for (const o of [{}, { meta: { seawallB: 1 } }, { storm: true }]) {
+      const G = mk(Object.assign({ night: 8 }, o)); LC.startWave(G); const had = G.snaps[1].shells; G.phase = 'defeat'; LC.rewind(G);
+      if (G.shells - had !== LC.rewindShells(G)) R('mismatch', 'rewind card', 'with ' + LC.rewindShells(G) + ' extra shells', 'got ' + (G.shells - had));
+    }
+    if ((srcText.ui.match(/LC\.rewindShells\(G\)/g) || []).length < 2) R('mismatch', 'rewind card and message', 'the number of extra shells', 'they do not both read LC.rewindShells');
+  };
+  // the defeat card adds up G.leakBy: a rewind must take the lost attempt's leaks out again
+  T.rewindLeaks = (R) => {
+    const G = mk({ night: 8 }); LC.startWave(G); run(G, 200, () => { if (G.phase === 'prep') LC.startWave(G); });
+    if (G.phase !== 'defeat') { R('mismatch', 'defeat card', 'cost you the most', 'the test could not lose'); return; }
+    const w = LC.rewindTarget(G), before = JSON.stringify(G.snaps[w].leakBy); LC.rewind(G);
+    if (JSON.stringify(G.leakBy) !== before) R('mismatch', 'defeat card', 'cost you the most, N lives', 'leaks from the rewound attempt are still counted: ' + JSON.stringify(G.leakBy) + ', at that wave it was ' + before);
+  };
+  // Night 11's free upgrade when it was already bought, and the reset button
+  T.gaveBack = (R) => {
+    const G = { night: 11 }, k = LC.KEEPER_TREE.find((n) => n.id === NIGHT(11).reward.id);
+    const d = ui.pay(G, { won: true, stars: 1, pearls: 10 }, { pearls: 0, campaign: { won: {} }, tree: { [k.id]: 1 } });
+    if (d.pearls !== 10 + k.cost || G.gaveBack !== k.cost) R('mismatch', 'Night 11 reward card', 'your ' + k.cost + ' pearls are back', 'pearls after the win: ' + d.pearls + ' (10 earned)');
+    ui.respec(d);
+    if (!d.tree[k.id] || d.pearls !== 10 + k.cost) R('mismatch', 'Night 11 reward card', "it's still yours for good", 'after a reset: owned ' + !!d.tree[k.id] + ', pearls ' + d.pearls);
+  };
+  T.respecButton = (R) => {
+    for (const d of [{ pearls: 0, tree: {} }, { pearls: 0, tree: { k_bell: 1 }, treeFree: { k_bell: 1 } }, { pearls: 0, tree: { k_cone: 1 } }]) {
+      const offers = ui.refundable(d), got = ui.respec(JSON.parse(JSON.stringify(d))).pearls;
+      if (offers !== got) R('mismatch', 'lighthouse panel', offers ? 'Reset and get your pearls back' : 'Nothing to get back yet', 'the button says ' + offers + ', a reset gives ' + got);
+    }
+    if (!/back \? '' : ' disabled'/.test(srcText.village)) R('mismatch', 'lighthouse panel', 'Nothing to get back yet', 'the button is not greyed when a reset gives nothing');
+  };
+  T.wonLines = (R) => {
+    for (const n of range(1, 28)) {
+      const rw = NIGHT(n).reward, name = { tower: (LC.TOWER_DEFS[rw.id] || {}).name, lens: 'Storm Bell', lamp: 'Moonlight Lamp' }[rw.kind], line = ui.wonLine(rw, name);
+      const ok = { tower: 'You won the ' + name, pearls: 'You won ' + rw.n + ' pearls', village: 'You opened the Village', storm: 'You opened Storm Tide', node: 'You won a Keeper upgrade', lens: 'You won the Storm Bell', lamp: 'You won the Moonlight Lamp' }[rw.kind] + ' here.';
+      if (line !== ok) R('misleading', 'Night ' + n + ' card', line, 'the reward is ' + rw.kind);
+    }
+  };
+  T.halfPay = (R) => {
+    const G = { night: 3 }, d = { pearls: 0, campaign: { won: { 3: 1 } }, tree: {} };
+    ui.payWon(G, { won: true, stars: 1, pearls: 11 }, d);
+    if (d.pearls !== 6 || !G.halfPay) R('mismatch', 'victory card on a replay', 'replays pay half', 'paid ' + d.pearls + ' of 11');
+  };
+
   T.lensDead = (R) => { const G = mk(); if (LC.buyLens(G) || !/setCls\(\$\('lensbtn'\), 'hide', true/.test(srcText.ui)) R('mismatch', 'lighthouse lens panel', 'registered as unreachable', 'it can now be reached: write its tests'); };
 
   // "Welcome back. Wave N is waiting whenever you're ready": N is the wave that comes next, as left, and it waits for the player
@@ -1127,7 +1170,7 @@ export const REGISTER = {
     "Burst recharges 1 second faster": "lampA"
   },
   "sim:UPGRADES.lamp.b": {
-    "Lamp Posts give a 10% bigger boost": "lampB"
+    "Lamp Posts speed towers up a little more: 22%, not 20%": "lampB"
   },
   "sim:UPGRADES.seawall.a": {
     "Start with 5 extra lives": "seawallLives"
@@ -1169,7 +1212,7 @@ export const REGISTER = {
     "You get 90 shells to spend however you like": "cardSalvage"
   },
   "sim:FLOTSAM.driftwood.desc": {
-    "Your next tower costs nothing, whichever one you build. It is worth most on your dearest tower.": "cardDriftwood"
+    "Your next tower costs nothing, whichever one you build. It is worth most on your priciest tower.": "cardDriftwood"
   },
   "sim:FLOTSAM.whetstone.desc": {
     "Your next upgrade is free, whatever it is": "cardWhetstone"
@@ -1566,7 +1609,16 @@ export const REGISTER = {
     "Call wave ": "flavour: button label, heading or unit word, states no rule",
     "tap when ready · +": "buttons",
     "tap when ready": "buttons",
-    " shells, now": "buttons",
+    " bonus shells": "buttons",
+    "tide mv": "flavour: code string (CSS class or media query), never shown",
+    "For 3 stars": "flavour: code string used to leave that line out, never shown",
+    " extra shells.": "rewindGift",
+    "The tide turned back and you got ": "rewindGift lastFogRewind",
+    " extra shells. Wave ": "rewindGift",
+    " waits for you.": "lastFogRewind",
+    "Pearls (Storm Tide pays half)": "halfPay",
+    "Pearls (replays pay half)": "halfPay",
+    "Bonus pearls": "flavour: button label, heading or unit word, states no rule",
     "Tide turning": "flavour: button label, heading or unit word, states no rule",
     "finish this wave": "flavour: button label, heading or unit word, states no rule",
     "fog rolling in": "flavour: button label, heading or unit word, states no rule",
@@ -1647,9 +1699,9 @@ export const REGISTER = {
     ", you can turn back the tide and try again from wave ": "lastFogRewind",
     "Give up": "lastFogRewind",
     "Rewind to wave ": "lastFogRewind",
-    "The tide turned back. Wave ": "lastFogRewind",
-    " is waiting whenever you're ready.": "lastFogRewind keptNight",
+    " is waiting whenever you're ready.": "keptNight",
     "Welcome back. Wave ": "keptNight",
+
     "tide rw": "flavour: code string (CSS class or media query), never shown",
     "The Long Night, but tougher. ": "flavour: button label, heading or unit word, states no rule",
     "/3 stars": "flavour: button label, heading or unit word, states no rule",
@@ -1681,7 +1733,7 @@ export const REGISTER = {
     "Pearls earned": "flavour: button label, heading or unit word, states no rule",
     "Win the night.": "flavour: button label, heading or unit word, states no rule",
     "Lose no more than 5 lives (you lost ": "starsNight",
-    " cost you the most, ": "flavour: button label, heading or unit word, states no rule",
+    " cost you the most, ": "rewindLeaks",
     "See the coast": "flavour: button label, heading or unit word, states no rule",
     "Every boat is home": "flavour: button label, heading or unit word, states no rule",
     "Play again": "flavour: button label, heading or unit word, states no rule",
@@ -1775,6 +1827,13 @@ export const REGISTER = {
     "Your Storm Bell is ready again in ": "bellWait"
   },
   "screens": {
+    " pearls here.": "wonLines",
+    "You opened the Village here.": "wonLines",
+    "You opened Storm Tide here.": "wonLines",
+    "You won a Keeper upgrade here.": "wonLines",
+    "You won the ": "wonLines",
+    "You'd already bought this one, so your ": "gaveBack",
+    " pearls are back. It's still yours for good.": "gaveBack",
     "New tower": "flavour: button label, heading or unit word, states no rule",
     "Storm Bell": "flavour: button label, heading or unit word, states no rule",
     "Ring it to stun all the fog, reveal what's hiding and relight any towers that went dark. It takes a while to recharge.": "stormBell",
@@ -1864,7 +1923,7 @@ export const REGISTER = {
   },
   "village": {
     "Rebuild it and pick one: your Bell Buoys cost 20% less, or your Storm Bell recharges 8 seconds faster.": "chapelCost chapelBell",
-    "Rebuild it and pick one: your Burst recharges 1 second faster, or your Lamp Posts give a 10% bigger boost.": "lampA lampB",
+    "Rebuild it and pick one: your Burst recharges 1 second faster, or your Lamp Posts speed towers up a little more: 22%, not 20%.": "lampA lampB",
     "All five buildings are rebuilt": "flavour: button label, heading or unit word, states no rule",
     " of 5 buildings ": "flavour: button label, heading or unit word, states no rule",
     "(prefers-reduced-motion: reduce)": "flavour: code string (CSS class or media query), never shown",
@@ -1881,7 +1940,8 @@ export const REGISTER = {
     "Clear waves to earn them.": "flavour: button label, heading or unit word, states no rule",
     "Rebuild for": "flavour: button label, heading or unit word, states no rule",
     "These make your Lantern Burst and Storm Bell stronger.": "kLens kBell",
-    "Reset and get your pearls back": "respec",
+    "Reset and get your pearls back": "respec respecButton",
+    "Nothing to get back yet": "respecButton",
     "Every lamp in the village is lit! Nan won't believe her eyes.": "flavour: story colour, no rule or number a player would plan around",
     "Every lamp in the village is lit! Nan says it has never looked better.": "flavour: story colour, no rule or number a player would plan around",
     " for the ": "flavour: button label, heading or unit word, states no rule",

@@ -430,7 +430,7 @@
     root.requestAnimationFrame(function () { root.requestAnimationFrame(function () { painted = performance.now(); }); });
     shield.addEventListener('click', function (ev) {
       ev.stopPropagation(); ev.preventDefault();
-      if (sc.done || ev.timeStamp < painted + TAP_AFTER) return;
+      if (sc.done || ev.timeStamp < painted + (ctx.go ? TAP_AFTER : TAP_SKIP)) return;
       if (ctx.go) { handOver(sc, true); return; }
       if (ctx.q.level >= 3) finish(sc); else sc.skipping = true; // the finished map as soon as it is painted
     });
@@ -459,7 +459,7 @@
     sc.run = function () { root.cancelAnimationFrame(sc.raf); sc.playing = true; prev = null; sc.raf = root.requestAnimationFrame(frame); };
     sc.run();
   }
-  var TAP_AFTER = 700;
+  var TAP_AFTER = 700, TAP_SKIP = 350; // on the map a tap only skips to the Play button, so only a double tap's second half is ignored
   // from the unlock card: the name comes in as Pip arrives, then the veil closes and the battle starts beneath it
   var HAND = { name: 2450, veil: 5400, end: 5650, read: 4200 }; // the plate stays long enough to read the night's line; a tap moves on
 
