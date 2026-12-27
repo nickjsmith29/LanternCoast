@@ -37,6 +37,7 @@ const KNOWN = [
 const S = {
   'hud-thick': { sec: 'hud', add: /Thick fog/, rep: [['G.thickUntil = G.wave + 2;', 'G.thickUntil = G.wave + 3;']] },
   'hud-bounty': { sec: 'hud', add: /Bountiful Sea/, rep: [['rewardMul: rules.bounty ? 1.3 : 1,', 'rewardMul: 1,']] },
+  'light-offcentre': { sec: 'lights', add: /off-centre/, rep: [['q.x = q.c * T + T / 2;', 'q.x = q.c * T + T * (i === 3 ? 0.8 : 0.5);']] },
   'light-missing': { sec: 'lights', add: /no light/, rep: [['if (!ok) continue;\n      var kind = spotKind', 'if (!ok || r === 4) continue;\n      var kind = spotKind']] },
   'light-extra': { sec: 'lights', add: /light on a spot where a tap opens no ring/, rep: [['if (!ok) continue;\n      var kind = spotKind', 'if (!ok && r !== 0) continue;\n      var kind = spotKind']] },
   'light-offcell': { sec: 'lights', add: /drawn outside its cell/, rep: [['q.x = q.c * T + T / 2;', 'q.x = q.c * T + T * 1.6;']] },
@@ -331,6 +332,10 @@ async function lights() {
     stat[how] = stat[how] || { lit: 0, opens: 0 }; stat[how].lit += lit.length; stat[how].opens += opens.length;
     if (dark.length) detail.push(how + ' | ' + where + ' | unlit ' + dark.length + ' of ' + opens.length + ' | ' + dark.map((q) => '(' + q.c + ',' + q.r + ' ' + q.g + ')').join(' '));
     if (dark.length) await fail(how + ': ' + (lit.length ? 'some' : 'ALL') + ' buildable spots have no light (a tap opens the ring there)', where + ': ' + dark.length + ' of ' + opens.length + ' unlit [' + byGround(dark) + '] ' + names(dark.slice(0, 6)) + (dark.length > 6 ? '...' : ''), page);
+    // every light sits in the middle of its spot (something of it is drawn within an eighth of a square of the centre)
+    const off = lit.filter((q) => !at[q.r * 16 + q.c].some((m) => Math.hypot(m.x - q.c - 0.5, m.y - q.r - 0.5) < 0.125));
+    checks += lit.length;
+    if (off.length) await fail(how + ': a light is drawn off-centre in its spot', where + ' ' + names(off.slice(0, 6)) + (off.length > 6 ? '...' : ''), page);
     for (const m of marks) {
       const c = Math.floor(m.x), r = Math.floor(m.y), q = cells.find((z) => z.c === c && z.r === r);
       if (!m.seen) await fail(how + ': a light is drawn but changes no pixels (cannot be seen)', where + ' (' + c + ',' + r + ')', page);

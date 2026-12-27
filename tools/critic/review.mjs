@@ -22,7 +22,7 @@ const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', maxB
 
 // ---------- every tool: [arguments, needs a browser] ----------
 const TOOLS = {
-  text: () => ['text-check.mjs'], claims: () => ['claims-check.mjs'], 'claims-uncharted': () => ['claims-uncharted.mjs', '--port', String(PORT + 1)], gift: () => ['gift-check.mjs'],
+  text: () => ['text-check.mjs'], claims: () => ['claims-check.mjs'], 'claims-uncharted': () => ['claims-uncharted.mjs', '--port', String(PORT + 1)], gift: () => ['gift-check.mjs'], balance: () => ['balance-check.mjs'],
   perk: (u) => ['perk-check.mjs', u], 'first-time': (u, o) => ['first-time.mjs', u, o], 'free-play': (u, o) => ['free-play.mjs', u, o], shown: (u, o) => ['shown-check.mjs', u, o],
   state: (u, o, only) => ['state-check.mjs', u, ...(only ? ['--only', only] : [])], layout: (u, o) => ['layout-check.mjs', u, o],
   tour: (u, o) => ['tour.mjs', '--url', u, '--out', o, '--w', '640', '--h', '360']
@@ -30,7 +30,7 @@ const TOOLS = {
 // which tools a changed file calls for; a file not listed here calls for all of them
 const STATE_ALL = 'tips,rewards,reload,oldsave,settings,sound,double,buttons,pause,tab,rotate,keyboard,motion,offline,capstone,balance';
 const MAP = [
-  [/^src\/sim\.js$/, ['claims', 'gift', 'perk', 'first-time', 'free-play', 'shown'], 'tips,rewards,double,pause,capstone,balance'],
+  [/^src\/sim\.js$/, ['claims', 'gift', 'balance', 'perk', 'first-time', 'free-play', 'shown'], 'tips,rewards,double,pause,capstone,balance'],
   [/^src\/ui\.js$/, ['text', 'claims', 'first-time', 'free-play', 'shown', 'layout', 'perk'], STATE_ALL.replace(',balance,', ',')],
   [/^src\/(screens|village|gate)\.js$/, ['text', 'claims', 'perk', 'layout', 'shown', 'free-play'], 'rewards,reload,double,buttons,pause,motion'],
   [/^src\/(story|edition)\.js$/, ['text', 'claims', 'layout'], ''],
@@ -39,7 +39,7 @@ const MAP = [
   [/^src\/(style\.css)$|^index\.html$/, ['layout', 'first-time'], 'buttons,keyboard,motion,rotate'],
   [/^src\/audio\.js$/, [], 'sound,settings,tab'],
   [/^src\/(main|store|analytics)\.js$/, [], 'reload,oldsave,settings,pause,tab,rotate,offline'],
-  [/^src\/uncharted.*\.js$/, ['text', 'claims-uncharted', 'free-play', 'shown'], 'buttons'],
+  [/^src\/uncharted.*\.js$/, ['text', 'claims-uncharted', 'balance', 'free-play', 'shown'], 'buttons'],
   [/^(tools\/critic\/|docs\/)|\.md$/, [], '']
 ];
 
@@ -138,7 +138,7 @@ const failing = names.filter((n) => results[n].lines.length && !results[n].broke
 if (BASE && failing.length && !argv.includes('--no-base')) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lc-base-'));
   execFileSync('sh', ['-c', 'git archive ' + JSON.stringify(BASE) + ' | tar -x -C ' + JSON.stringify(dir)], { cwd: root });
-  fs.rmSync(dir + '/tools/critic', { recursive: true, force: true }); fs.cpSync(root + '/tools/critic', dir + '/tools/critic', { recursive: true }); // today's checks, yesterday's game
+  for (const d of ['tools/critic', 'tools/playtest']) { fs.rmSync(dir + '/' + d, { recursive: true, force: true }); fs.cpSync(root + '/' + d, dir + '/' + d, { recursive: true }); } // today's checks, yesterday's game
   await build(dir);
   srv = await server(OUT + '/build-base', PORT);
   for (const n of failing) { const b = await run(dir, url, n, 'base'); if (b.broke) { console.log('(' + n + ' does not run on ' + BASE + ': all its findings are counted as new)'); continue; } const old = new Set(b.lines.map(norm)); results[n].fresh = results[n].lines.filter((l) => !old.has(norm(l))); }

@@ -32,7 +32,7 @@ f('promise-number', 'a text promises the wrong number', 'src/sim.js', '(meta.net
 f('perk-nothing', 'a perk that does nothing', 'src/sim.js', '(meta.seawall ? 5 : 0)', '(meta.seawall ? 0 : 0)', ['perk'], /Sea Wall|lives/i);
 f('price-shown', 'price shown differs from price charged (battle)', 'src/ui.js', "b.querySelector('.rp b').textContent = cost || 'Free';", "b.querySelector('.rp b').textContent = cost ? cost - 5 : 'Free';", ['shown:ring'], /price/i);
 f('price-charged', 'price charged differs from price shown (Village)', 'src/village.js', 'd.pearls -= u.cost; d.upgrades[id] = 1;', 'd.pearls -= u.cost + 20; d.upgrades[id] = 1;', ['state:reload'], /Rebuild for|pearls were taken/i);
-f('light-missing', 'a build light is missing', 'src/render.js', 'var ok = LC.cellAllows(G, type, c, r);\n      if (!ok) continue;', 'var ok = LC.cellAllows(G, type, c, r) && r !== 4;\n      if (!ok) continue;', ['shown:lights'], /light/i);
+f('light-missing', 'a build light is missing', 'src/render.js', 'if (!ok) continue;\n      var kind = spotKind', 'if (!ok || r === 4) continue;\n      var kind = spotKind', ['shown:lights'], /light/i);
 f('circle-large', 'a range circle too large', 'src/render.js', 'function rangeCircle(x, y, r, col) {', 'function rangeCircle(x, y, r, col) {\n    r = r * 1.2;', ['shown:range'], /circle/i);
 f('tip-wrong-moment', 'a tip at the wrong moment', 'src/ui.js', 'if (G.shells < need) { UI.showBubble(', 'if (G.shells < 0) { UI.showBubble(', ['first'], /upgrade/i);
 f('tip-stale-number', 'a number in a tip is wrong', 'src/ui.js', "UI.showBubble(more > 0 ? 'Nice! Your ' + G.shells + ' shells left", "UI.showBubble(more > 0 ? 'Nice! Your ' + (G.shells + 50) + ' shells left", ['state:tips', 'first'], /shells left|out of date|wrong/i);
@@ -58,12 +58,18 @@ css('cut-off', 'text cut off with the longest name', '.ntag', '.modal.res .ntag 
 css('low-contrast', 'low contrast text', '.modal.mn .sub', '.modal.mn .sub { color: #26365e !important; }', ['layout:pause menu'], /hard to read/i);
 css('small-tap', 'a tap target under 40 px', '.rbtn', '#b-fast { width: 26px !important; height: 26px !important; min-width: 0 !important; min-height: 0 !important; }\n#b-fast::before, #b-fast::after { display: none !important; }', ['layout:battle'], /small tap/i);
 css('popup-overlap', 'two popups on top of each other', 'body:has(#tops .pill.warn) #bubble', 'body:has(#tops .pill.warn) #bubble { visibility: visible !important; }\n#tops .pill.warn { position: fixed !important; top: 24px !important; left: 260px !important; }', ['layout:battle with a tip and a message'], /lies on|printed over/i);
-f('panel-on-tip', 'a tip left under the tower panel', 'src/ui.js', "if (document.body.classList.contains('bub')) UI.hideBubble(); // the tower panel", "if (document.body.classList.contains('bub-none')) UI.hideBubble(); // the tower panel", ['first'], /tip are never|panel and a tip/i);
+f('panel-on-tip', 'a tip left under the tower panel', 'src/style.css', 'body.tpo #bubble{visibility:hidden}', 'body.tpo #bubble{visibility:visible}', ['layout:tower panel over a tip'], /tower panel over a tip.*(lies on|printed over|on top)/i);
 f('stale-hud', 'a number that stays stale after a change', 'src/ui.js', "setText($('v-shells'), sh, 'shells');", "if (cache.shells === undefined) setText($('v-shells'), sh, 'shells');", ['shown:hud'], /shell/i);
 f('night-unwinnable', 'a night that cannot be won', 'src/sim.js', 'return (G.thickUntil >= G.wave && G.thickUntil ? 1.3 : 1)', 'return (G.night === 9 ? 80 : 1) * (G.thickUntil >= G.wave && G.thickUntil ? 1.3 : 1)', ['state:balance'], /Night 9\]/);
 f('night-trivial', 'a night that wins itself', 'src/sim.js', 'return (G.thickUntil >= G.wave && G.thickUntil ? 1.3 : 1)', 'return (G.night === 4 ? 0.02 : 1) * (G.thickUntil >= G.wave && G.thickUntil ? 1.3 : 1)', ['state:balance'], /Night 4\]/);
-f('night-harder', 'a night much harder than it should be', 'src/sim.js', 'return (G.thickUntil >= G.wave && G.thickUntil ? 1.3 : 1)', 'return (G.night === 6 ? 1.6 : 1) * (G.thickUntil >= G.wave && G.thickUntil ? 1.3 : 1)', ['state:balance'], /Night 6\]/);
-F[F.length - 1].gap = 'balance only catches impossible or trivial nights; how hard a night FEELS needs a person or a much better computer player';
+f('night-harder', 'a night much harder than it should be', 'src/sim.js', 'return (G.thickUntil >= G.wave && G.thickUntil ? 1.3 : 1)', 'return (G.night === 6 ? 1.6 : 1) * (G.thickUntil >= G.wave && G.thickUntil ? 1.3 : 1)', ['balance'], /Night 6\]/);
+f('night-bit-harder', 'a night quietly made a little harder', 'src/sim.js', 'return (G.thickUntil >= G.wave && G.thickUntil ? 1.3 : 1)', 'return (G.night === 17 ? 1.1 : 1) * (G.thickUntil >= G.wave && G.thickUntil ? 1.3 : 1)', ['balance'], /Night 17\]/);
+f('night-easier', 'a night quietly made easier', 'src/sim.js', 'return (G.thickUntil >= G.wave && G.thickUntil ? 1.3 : 1)', 'return (G.night === 10 ? 0.9 : 1) * (G.thickUntil >= G.wave && G.thickUntil ? 1.3 : 1)', ['balance'], /Night 10\]/);
+f('forecast-no-bank', 'the last-wave forecast leaves out the fog bank', 'src/ui.js', "var groups = waveList(G, nx), html = '';", "var groups = nx === G.total ? G.waves[nx] : waveList(G, nx), html = '';", ['shown:hud'], /wave preview/i);
+f('gift-with-perk', 'a gift that makes things worse once a perk is owned', 'src/sim.js', "case 'bellmetal': G.ab.bellCd = Math.min(G.ab.bellCd, Math.max(10, G.ab.bellCd - 15));", "case 'bellmetal': G.ab.bellCd = 35;", [], /Bell metal/i);
+f('tip-cant-afford', 'a tip shown to someone who cannot afford it', 'src/ui.js', 'if (need === null || G.shells < need || G.st.upgrades) return;', 'if (need === null || G.st.upgrades) return;', ['first', 'free:spender-clean'], /upgrade/i);
+f('light-one-missing', 'one build light missing', 'src/render.js', "drawLights(list, now);\n    if (type === 'kelp' && !hint) {", "list.splice(3, 1); drawLights(list, now);\n    if (type === 'kelp' && !hint) {", ['shown:lights'], /no light/i);
+f('light-off-centre', 'one build light off-centre', 'src/render.js', 'q.x = q.c * T + T / 2;', 'q.x = q.c * T + T * (i === 3 ? 0.8 : 0.5);', ['shown:lights'], /off-centre/i);
 f('capstone-worse', 'a final upgrade that is strictly worse', 'src/sim.js', 'alt: { dmg: 26, rate: 2.6,', 'alt: { dmg: 26, rate: 1.6,', ['state:capstone'], /Rapid Reel/);
 f('dead-end', 'a dead end', 'src/screens.js', "UI.on('#lg-back', function () {", "UI.on('#lg-back-gone', function () {", ['state:buttons@log'], /lg-back|does nothing|dead end/i);
 f('gift-worthless', 'a gift plainly worth less than the other offer', 'src/sim.js', "case 'driftwood': G.freeTower = 'any'; break;", "case 'driftwood': G.freeTower = 'harpoon'; break;", [], /driftwood|free/i);
@@ -88,7 +94,7 @@ else if (has('quick')) { const day = Number(opt('day', Math.floor(Date.now() / 8
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'lc-drill-'));
 function copy(dir) {
   fs.mkdirSync(dir + '/tools', { recursive: true });
-  for (const d of ['src', 'tools/critic']) fs.cpSync(path.join(root, d), path.join(dir, d), { recursive: true });
+  for (const d of ['src', 'tools/critic', 'tools/playtest']) fs.cpSync(path.join(root, d), path.join(dir, d), { recursive: true });
   for (const p of ['index.html', 'tools/build.mjs', 'tools/sw.template.js']) fs.copyFileSync(path.join(root, p), path.join(dir, p));
   for (const d of ['assets', 'pwa']) fs.symlinkSync(path.join(root, d), path.join(dir, d));
 }
@@ -107,6 +113,7 @@ function command(tool, url, out) {
   const [name, arg = ''] = tool.split(':'), at = (t) => 'tools/critic/' + t;
   if (name === 'claims') return [at('claims-check.mjs')];
   if (name === 'gift') return [at('gift-check.mjs')];
+  if (name === 'balance') return [at('balance-check.mjs')];
   if (name === 'text') return [at('text-check.mjs')];
   if (name === 'perk') return [at('perk-check.mjs'), url + 'lantern-coast.html'];
   if (name === 'first') return [at('first-time.mjs'), url + 'lantern-coast.html', out, '--sizes', '640x360'];
