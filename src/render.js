@@ -1465,7 +1465,7 @@
     for (i = 0; i < 3; i++) lightArt.land.core.push(core(tones[i]));
   }
   // where the pointer or finger is on the board (tiles), so the lights near it wake up
-  var touch = null;
+  var touch = null, lastTouch = 0;
   function trackPointer(ev) {
     var cv = document.getElementById('cv'); if (!cv || !L) return;
     var q = cv.getBoundingClientRect();
@@ -1474,6 +1474,7 @@
   if (root.addEventListener) {
     root.addEventListener('pointermove', trackPointer, { passive: true });
     root.addEventListener('pointerdown', trackPointer, { passive: true });
+    ['pointerdown', 'keydown'].forEach(function (k) { root.addEventListener(k, function () { lastTouch = performance.now() / 1000; }, true); });
     root.addEventListener('pointerup', function (ev) { if (ev.pointerType !== 'mouse') touch = null; }, { passive: true });
     root.addEventListener('pointercancel', function () { touch = null; }, { passive: true });
     root.addEventListener('pointerout', function (ev) { if (!ev.relatedTarget) touch = null; }, { passive: true });
@@ -1481,6 +1482,7 @@
   // list: {c, r, kind: 'land' | 'water' | 'path', k: 0..1 how loud, asked: the player is placing a tower}. Only small ready-made pictures are drawn, so it costs next to nothing and looks
   // the same on both drawing paths.
   function drawLights(list, now) {
+    var A = lightA;
     if (!lightArt) buildLightArt();
     var T = L.T, t = reduced() ? 0 : now, z = (root.App && root.App.uiZ) || 1, i, q, ice = LC.curMap().indexOf('ice') >= 0;
     for (i = 0; i < list.length; i++) {
@@ -1499,20 +1501,20 @@
       q.big = 0.8 + 0.4 * a;
     }
     // a soft dark seat first, so a light reads on pale sand and ice as well as on dark ground
-    for (i = 0; i < list.length; i++) { q = list[i]; var sw = Math.max(T * (0.42 + 0.22 * q.lv), 17) * q.big; ctx.globalAlpha = ((ice || LC.terrain(q.c, q.r) === 'S' ? 0.72 : 0.45) + 0.25 * q.lv) * q.dim; ctx.drawImage(lightArt.shade, q.x - sw / 2, q.y - sw * 0.4, sw, sw * 0.8); }
+    for (i = 0; i < list.length; i++) { q = list[i]; var sw = Math.max(T * (0.42 + 0.22 * q.lv), 17) * q.big; ctx.globalAlpha = A * ((ice || LC.terrain(q.c, q.r) === 'S' ? 0.72 : 0.45) + 0.25 * q.lv) * q.dim; ctx.drawImage(lightArt.shade, q.x - sw / 2, q.y - sw * 0.4, sw, sw * 0.8); }
     ctx.globalCompositeOperation = ice ? 'source-over' : 'lighter'; // on the pale ice added light only turns white, so it is laid on as amber instead
     for (i = 0; i < list.length; i++) {
       q = list[i];
       if (q.lv < 0.12) continue;
       var set = lightArt[q.kind].pool, pw = T * (0.55 + 0.95 * q.lv) * q.big;
-      ctx.globalAlpha = Math.min(1, q.kind === 'land' ? 0.18 + 0.46 * q.lv * q.lv : (0.06 + 0.58 * q.lv * q.lv) * 0.6);
+      ctx.globalAlpha = A * Math.min(1, q.kind === 'land' ? 0.18 + 0.46 * q.lv * q.lv : (0.06 + 0.58 * q.lv * q.lv) * 0.6);
       ctx.drawImage(set[q.v % set.length], q.x - pw / 2, q.y - pw * 0.36, pw, pw * 0.72); // flattened, so it lies on the ground
     }
     ctx.globalCompositeOperation = 'source-over';
     for (i = 0; i < list.length; i++) {
       q = list[i];
       var cores = lightArt[q.kind].core, cw = Math.max(10, T * 0.27) * (0.62 + 0.38 * q.dim) * (0.82 + 0.8 * q.lv) * (0.88 + 0.24 * hs(q.v)) * (q.kind === 'path' && !q.asked ? 0.85 : 1) * (q.kind === 'land' ? 0.98 + 0.42 * hs(q.v + 11) : 1) * (z > 1 ? 1.1 : 1);
-      ctx.globalAlpha = Math.min(1, ((q.kind === 'land' || q.asked ? 0.76 : 0.5 + 0.3 * hs(q.v + 3)) + 0.4 * q.lv) * (0.25 + 0.75 * q.dim));
+      ctx.globalAlpha = A * Math.min(1, ((q.kind === 'land' || q.asked ? 0.76 : 0.5 + 0.3 * hs(q.v + 3)) + 0.4 * q.lv) * (0.25 + 0.75 * q.dim));
       ctx.drawImage(cores[q.v % cores.length], q.x - cw / 2, q.y - cw / 2, cw, cw);
     }
     ctx.globalAlpha = 1;
@@ -1523,9 +1525,9 @@
     return LC.cellAllows(G, type, c, r);
   }
   function spotKind(G, c, r) { if (LC.isRouteCell(c, r)) return 'path'; return LC.terrain(c, r) === 'W' ? 'water' : 'land'; }
-  function drawPlacing(G, ui, now) {
-    var T = L.T, type = ui.placing, hint = ui.subtle, h = ui.hover, list = [], r, c, i;
-    var at = ui.answer;
+  // the spots that carry a light: every one where a tap opens the build ring (hint), or where the tower in hand can go
+  function spotList(G, ui, type, hint, at) {
+    var list = [], r, c, i;
     function canPayFor(on) { return G.towerSet.some(function (q) { var d = LC.TOWER_DEFS[q]; return (on === 'path' ? d.place === 'path' : d.water) && G.shells >= LC.towerCost(G, q); }); }
     var loud = at && { land: true, water: canPayFor('water'), path: canPayFor('path') };
     for (r = 0; r < ROWS; r++) for (c = 0; c < COLS; c++) {
@@ -1545,14 +1547,17 @@
       }
       list.push(q);
     }
-    if (!marksOn()) drawLights(list, now);
-    if (type === 'kelp' && !hint) { // kelp: red dot where sand floods at high tide
+    return list;
+  }
+  function drawPlacing(G, ui) {
+    var T = L.T, type = ui.placing, h = ui.hover, list = spot.list, r, c, i;
+    if (type === 'kelp' && list) { // kelp: red dot where sand floods at high tide
       for (i = 0; i < list.length; i++) {
         c = list[i].c; r = list[i].r;
         if (LC.terrain(c, r) === 'S' && !(LC.ROUTE.low.cells[r * COLS + c] && LC.ROUTE.high.cells[r * COLS + c])) { ctx.fillStyle = 'rgba(255,90,90,0.9)'; ctx.beginPath(); ctx.arc(c * T + T * 0.8, r * T + T * 0.2, T * 0.07, 0, 6.283); ctx.fill(); }
       }
     }
-    if (h && h.c >= 0 && h.c < COLS && h.r >= 0 && h.r < ROWS && !hint) {
+    if (h && h.c >= 0 && h.c < COLS && h.r >= 0 && h.r < ROWS) {
       var x = h.c * T + 3, y = h.r * T + 3, w = T - 6, rad = T * 0.26, good = legalSpot(G, ui, type, h.c, h.r);
       if (good) {
         ctx.globalAlpha = 0.7; spr('tower-' + type, h.c * T, h.r * T, T, T); ctx.globalAlpha = 1;
@@ -1566,15 +1571,10 @@
     }
   }
 
-  function marksOn() { return !!(root.LCMarks && LCMarks.mode()); }
-  function drawMarks(G, ui, now) { LCMarks.draw(ctx, G, ui, now, { L: L, spr: Art.spr, houses: houseSpots(), house: houseSprite, reduced: reduced(), sweeping: !!sweep }); }
-  // the build ring is open: dim the board (no grid) and mark the chosen tile; the tower under the finger of a ring button shows its range
+  // the build ring is open: mark the chosen tile (the lights lie under it, the board is not dimmed); the tower under the finger of a ring button shows its range
   function drawRing(G, ui, now) {
     var T = L.T, rg = ui.ring;
-    fillScreen('rgba(5,10,30,0.28)');
     var x = rg.c * T + 1, y = rg.r * T + 1, w = T - 2, rad = T * 0.13, pulse = 0.5 + 0.5 * Math.sin(now * 4);
-    if (marksOn()) { drawMarks(G, ui, now); LCMarks.chosen(ctx, rg.c, rg.r, now, { L: L }); }
-    else {
     ctx.save();
     ctx.shadowColor = 'rgba(255,181,71,0.6)'; ctx.shadowBlur = 14;
     ctx.beginPath(); ctx.moveTo(x + rad, y); ctx.arcTo(x + w, y, x + w, y + w, rad); ctx.arcTo(x + w, y + w, x, y + w, rad);
@@ -1582,7 +1582,6 @@
     ctx.fillStyle = 'rgba(255,217,138,' + (0.2 + 0.06 * pulse).toFixed(3) + ')'; ctx.fill();
     ctx.shadowBlur = 0; ctx.lineWidth = 2; ctx.strokeStyle = '#FFE7A3'; ctx.setLineDash([T * 0.16, T * 0.1]); ctx.stroke(); ctx.setLineDash([]);
     ctx.restore();
-    }
     if (rg.pv) {
       var def = LC.TOWER_DEFS[rg.pv];
       if (def && LC.cellAllows(G, rg.pv, rg.c, rg.r)) {
@@ -1658,22 +1657,51 @@
     var as = Math.max(1, 11 / (T * 0.34)); ctx.beginPath(); ctx.moveTo(x, ay + T * 0.2 * as); ctx.lineTo(x - T * 0.17 * as, ay - T * 0.08 * as); ctx.lineTo(x + T * 0.17 * as, ay - T * 0.08 * as); ctx.closePath(); ctx.stroke(); ctx.fill();
   }
 
-  // Night 1 after the first flood: build lights at good places beside the new way
-  function drawSpots(G, ui, now) {
-    if (sweep || ui.ring || ui.placing) return;
-    var T = L.T, i, q, t = reduced() ? 0 : now;
-    ctx.globalCompositeOperation = 'lighter';
-    for (i = 0; i < ui.spots.length; i++) {
-      q = ui.spots[i]; if (G.grid[q.r][q.c]) continue;
-      var x = q.c * T + T / 2, y = q.r * T + T / 2, ph = 0.5 + 0.5 * Math.sin(t * 3 + i * 2), r = T * (0.75 + 0.15 * ph);
-      ctx.globalAlpha = 1; ctx.drawImage(warmS, x - r, y - r, r * 2, r * 2); ctx.drawImage(warmS, x - r * 0.6, y - r * 0.6, r * 1.2, r * 1.2);
-      ctx.fillStyle = '#FFF4C8'; ctx.beginPath(); ctx.arc(x, y, T * (0.09 + 0.025 * ph), 0, 6.283); ctx.fill();
-      var k = (t * 0.7 + i * 0.33) % 1;
-      ctx.strokeStyle = 'rgba(255,231,163,' + (0.9 * (1 - k)).toFixed(2) + ')'; ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.arc(x, y, T * (0.18 + 0.42 * k), 0, 6.283); ctx.stroke();
-    }
-    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  // ---------- when the lights are up ----------
+  // Nothing lies on the board at rest. The lights fade in when they can help: after a tap that can't build, with the build ring, while
+  // a tower is being moved, after Night 1's first flood, and on Nights 1-3 once as a prep starts and again if the player waits.
+  var BREATH = 2.6, IDLE = 8, pulse = { id: '', at: 0, G: null };
+  var lit = { a: 0, key: '', list: [] }, was = { a: 0, list: [] }, spot = { list: null }, litAt = 0, litFor = null, lightA = 1;
+  function canPayAny(G) { return G.towerSet.some(function (q) { return G.shells >= LC.towerCost(G, q); }); }
+  R.forgetBreath = function () { pulse = { id: '', at: 0, G: null }; }; // the checks ask for the breath again
+  function nudge(G, ui, t) {
+    if (G.un || !(G.night >= 1 && G.night <= 3) || G.phase !== 'prep' || ui.overlayOpen || ui.paused || ui.selected || ui.ring || ui.placing || sweep || !canPayAny(G)) return 0;
+    var id = G.night + '|' + G.wave;
+    if (pulse.id !== id || pulse.G !== G) pulse = { id: id, G: G, at: t + 0.4 };
+    if (R.holdBreath) return 1; // checks only
+    var u = t - pulse.at, soft = function (x) { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+    if (u >= 0 && u < BREATH) return reduced() ? 1 : soft(u / 0.7) * (1 - soft((u - BREATH + 0.8) / 0.8));
+    return t - Math.max(lastTouch, pulse.at + BREATH) > IDLE ? 1 : 0;
   }
+  function drawBuildLights(G, ui, now) {
+    var t = performance.now() / 1000, dt = Math.max(0, Math.min(0.05, t - litAt)), snap = reduced() || R.snapLights; litAt = t;
+    if (litFor !== G) { litFor = G; lit.a = was.a = 0; }
+    var want = 0, key = '', list = null, playing = G.phase === 'prep' || G.phase === 'wave';
+    if (R.noLights) { spot.list = null; return; } // test hook: the board with no lights at all, to measure them against
+    var whole = G.phase === 'prep' && G.night >= 1 && G.night <= 4 && !ui.selected && !ui.overlayOpen; // early nights: the answer to a tap is every light at full
+    if (ui.placing) { key = 'move'; want = 1; list = spotList(G, ui, ui.placing, false, null); }
+    else {
+      var at = !ui.ring && ui.padFlash > now && !whole ? ui.padAt : null;
+      if (ui.ring || ui.padFlash > now || (ui.spots && playing && !ui.overlayOpen && canPayAny(G))) want = 1;
+      else want = nudge(G, ui, t);
+      if (want > 0) { key = at ? 'answer' : 'all'; list = spotList(G, ui, 'harpoon', true, at); }
+    }
+    spot.list = ui.placing ? list : null;
+    if (list) {
+      if (key !== lit.key && lit.a > 0.01) { was = { a: lit.a, list: lit.list }; lit.a = 0; } // one set of lights gives way to another
+      lit.key = key; lit.list = list;
+    }
+    lit.a = snap ? want : want > lit.a ? Math.min(want, lit.a + dt / 0.2) : Math.max(want, lit.a - dt / 0.4);
+    was.a = snap ? 0 : Math.max(0, was.a - dt / (want > 0 ? 0.2 : 0.4));
+    var tip = ui.suggest && ui.hint === 'build' ? ui.suggest : null; // the first spot has its own bright light
+    [was, lit].forEach(function (s) {
+      if (s.a <= 0.005) return;
+      lightA = s.a * s.a * (3 - 2 * s.a);
+      drawLights(s.list.filter(function (q) { return !G.grid[q.r][q.c] && !(tip && tip.c === q.c && tip.r === q.r); }), now);
+    });
+    lightA = 1;
+  }
+  R.lightLevel = function () { return lit.a; };
 
   var underAt = 0, underV = 0, underFor = null;
   var PF = null; // profiling hook: R.prof = {} collects ms per stage
@@ -1705,17 +1733,12 @@
     drawNight(G, now); if (PF) PF('drawNight');
     drawGlowAdds(G, now); if (PF) PF('drawGlowAdds');
     drawSeaBeam(); drawFar(now);
-    if (ui.spots && !marksOn()) drawSpots(G, ui, now);
     drawFireflies(G, ui, now); if (PF) PF('drawFireflies');
-    if (marksOn() && !ui.ring) drawMarks(G, ui, now);
-    if (ui.placing) drawPlacing(G, ui, now);
+    drawBuildLights(G, ui, now);
+    if (ui.placing) drawPlacing(G, ui);
     else if (ui.ring) drawRing(G, ui, now);
-    else if (!marksOn()) { // Night 1 to 4 (and the first hint) light the whole board; a wrong tap answers round where it landed
-      var whole = ui.hint === 'build' || (G.phase === 'prep' && G.night >= 1 && G.night <= 4 && !ui.selected && !ui.overlayOpen);
-      if (whole || ui.padFlash > now) drawPlacing(G, { placing: 'harpoon', hover: null, subtle: true, answer: whole ? null : ui.padAt }, now);
-    }
     if (ui.suggest && ui.hint === 'build' && !ui.ring && !ui.placing && !G.grid[ui.suggest.r][ui.suggest.c]) {
-      if (marksOn()) drawLights([{ c: ui.suggest.c, r: ui.suggest.r, kind: 'land', k: 1, asked: true }], now); // the tip names "the bright light": this one stays
+      drawLights([{ c: ui.suggest.c, r: ui.suggest.r, kind: 'land', k: 1, asked: true }], now); // the tip names "the bright light"
       drawSuggest(ui.suggest, now);
     }
     drawBeam(G, now); if (PF) PF('drawBeam');

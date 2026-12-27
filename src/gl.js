@@ -123,7 +123,7 @@
   Core.prototype.upload = function (src, force, solo) {
     var gl = this.gl, e = this.texOf.get(src), w = src.width, h = src.height;
     if (e && !force && e.w === w && e.h === h) return e;
-    var small = !solo && !src.lcSolo && w <= ATLAS_MAX && h <= ATLAS_MAX && w > 0 && h > 0;
+    var small = !solo && w <= ATLAS_MAX && h <= ATLAS_MAX && w > 0 && h > 0;
     if (e && small !== !!e.atlas) e = null;
     if (e && small) e = null; // a small picture that changed size gets a new place
     if (!e) { e = small ? { t: null, w: w, h: h, atlas: true } : this.mkTex(w, h); this.texOf.set(src, e); if (root.WeakRef && !small) this.live.push({ ref: new WeakRef(src), e: e }); if (!small) this.nTex++; }
@@ -434,8 +434,6 @@
       gl.bindVertexArray(core.vao); gl.useProgram(core.main.p); core.cur.tex = null; core.cur.blend = -1; core.target = undefined; core.cur.tgt = undefined;
     }
   };
-  // a picture that was painted again in place: send it up again (only one that asked for its own texture, so nothing is left behind)
-  GL.touch = function (src) { if (core && src.lcSolo && core.texOf.get(src)) core.upload(src, true, true); };
   GL.sweep = function () { if (core) { core.sweep(); core.reset(); } };
   root.LCGL = GL;
 })(window);

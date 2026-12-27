@@ -809,7 +809,7 @@
         f.fill(landPath); f.stroke(landPath);
         return wc;
       }
-      var layer = { base: base, ovA: foamCanvas(false), ovB: foamCanvas(true), fh: FH, kind: kind, land: landPath, road: allPoly, grass: grassPath, deck: deck };
+      var layer = { base: base, ovA: foamCanvas(false), ovB: foamCanvas(true), fh: FH, kind: kind, land: landPath, deck: deck };
       layer.ovA.getContext('2d').drawImage(waveCanvas(0), 0, 0); layer.ovB.getContext('2d').drawImage(waveCanvas(1), 0, 0);
       result = layer;
       return layer.ovB;
@@ -1244,9 +1244,6 @@
 
   // ---------- public API ----------
   T_.invalidate = function () { cache = null; };
-  T_.marksArt = function (G) { var l = cache && (G.tide === 'high' && cache.high || cache.low); var v = cache && cache.view, mid = root.LC && root.LC.MAPS[root.LC.curMap()], look = mid && mid.look;
-    return l ? { key: cache.key + (l === cache.high ? 'H' : 'L'), deck: l.deck, land: l.land, road: l.road, grass: l.grass, T: v.T, padl: v.X, padt: v.Y, ice: look === 'ice' } : { key: '' };
-  };
   // the same in board tiles, for the current tide
   T_.wet = function (x, y) {
     var v = cache && cache.view; if (!v) return false;
