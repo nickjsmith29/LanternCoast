@@ -506,6 +506,9 @@ await sleep(200);
 check(await page.evaluate(() => !App.G.offer && App.G.st.flot === 1 && !document.querySelector('#overlay .brb')), 'keeping one card closes the offer and applies it');
 
 // ---- progress: Keeper tree, village perks and Endless
+// prices are the game's own, so a retune doesn't stale these checks: the amounts below are worked out from them
+const price = await page.evaluate(() => Object.assign({}, ...Object.entries(LC.UPGRADES).map(([k, v]) => ({ [k]: v.cost })), ...LC.KEEPER_TREE.map((n) => ({ [n.id]: n.cost }))));
+check(Object.values(price).every((v) => v > 0) && price.netloft + 5 < Math.min(...['chapel', 'lamp', 'seawall', 'shipwright'].map((k) => price[k])), 'every Village price is set, and the Net Loft is the cheapest building');
 const kt = await page.evaluate(() => {
   const d = LCS.data; d.pearls = 400; d.upgrades = { seawall: 1 }; d.perks = { seawall: 'b' }; d.tree = {};
   LCUI.showVillage(); document.querySelector('button[data-k="k_flash3"]').click(); document.querySelector('button[data-k="k_burn"]').click();
@@ -514,16 +517,16 @@ const kt = await page.evaluate(() => {
   document.getElementById('o-respec').click();
   return Object.assign(r, { afterRespec: d.pearls, tree: Object.keys(d.tree).length });
 });
-check(kt.charges === 3 && kt.burn === 3.5 && kt.lives === 20 && kt.pearls === 290 && kt.afterRespec === 400 && kt.tree === 0, 'Keeper tree nodes apply, the Sea Wall B perk replaces its +5 lives, and respec refunds in full');
+check(kt.charges === 3 && kt.burn === 3.5 && kt.lives === 20 && kt.pearls === 400 - price.k_flash3 - price.k_burn && kt.afterRespec === 400 && kt.tree === 0, 'Keeper tree nodes apply, the Sea Wall B perk replaces its +5 lives, and respec refunds in full');
 // ---- the Village: buy, can't afford, perk switch, upgrades, reset, one purchase per double tap, saved at once
 {
-  await page.evaluate(() => { const d = LCS.data; d.pearls = 20; d.upgrades = {}; d.perks = {}; d.tree = {}; d.treeFree = {}; LCS.save(); LCUI.showVillage(null); });
+  await page.evaluate((n) => { const d = LCS.data; d.pearls = n; d.upgrades = {}; d.perks = {}; d.tree = {}; d.treeFree = {}; LCS.save(); LCUI.showVillage(null); }, price.netloft + 5);
   await sleep(500);
   const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('lantern-coast-v1')));
   check(await page.evaluate(() => document.querySelectorAll('.vs[data-spot]').length === 6 && document.querySelector('.vs.sel').dataset.spot === 'netloft' && !!document.querySelector('#vg-card [data-b="netloft"]') && !document.querySelector('.vg-tt em')), 'the Village opens on the first building you can pay for, with no run note');
   check(await page.evaluate(() => [document.getElementById('overlay'), document.getElementById('vg-card'), document.documentElement].every((e) => e.scrollHeight <= e.clientHeight + 1 && e.scrollWidth <= e.clientWidth + 1) && getComputedStyle(document.querySelector('.vg')).overflow !== 'auto'), 'the Village does not scroll');
   await click('.vs[data-spot="shipwright"]'); await sleep(150);
-  check(await page.evaluate(() => /You need 10 more pearls/.test(document.getElementById('vg-card').textContent) && !document.querySelector('#vg-card [data-b]')), 'a building you cannot afford says how many pearls you still need');
+  check(await page.evaluate((n) => document.getElementById('vg-card').textContent.includes('You need ' + n + ' more pearls') && !document.querySelector('#vg-card [data-b]'), price.shipwright - price.netloft - 5), 'a building you cannot afford says how many pearls you still need');
   await click('.vs[data-spot="netloft"]'); await sleep(450);
   const bb = await page.locator('#vg-card [data-b="netloft"]').boundingBox();
   await page.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2); await page.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2);
@@ -533,16 +536,17 @@ check(kt.charges === 3 && kt.burn === 3.5 && kt.lives === 20 && kt.pearls === 29
   check(await page.evaluate(() => !LCUI.village.building && document.querySelectorAll('#vg-card .vc-perk').length === 2 && /1 of 5 buildings is rebuilt/.test(document.getElementById('vg-count').textContent)), 'a tap skips the rebuild and the card offers the two perks');
   await click('#vg-card [data-p="netloft:b"]'); await sleep(100);
   check((await saved()).perks.netloft === 'b' && await page.evaluate(() => document.querySelector('.vc-perk.on').dataset.p === 'netloft:b'), 'the other perk can be picked');
-  await page.evaluate(() => { LCS.data.pearls = 70; });
+  const purse = price.k_cone + price.k_lens - 20; // enough for Wide lens, then 20 short of Hot lens
+  await page.evaluate((n) => { LCS.data.pearls = n; }, purse);
   await click('.vs[data-spot="light"]'); await sleep(350);
   check(await page.evaluate(() => [...document.querySelectorAll('.kn')].length === 8 && [...document.querySelectorAll('.kn, .vg-panel')].every((e) => e.scrollHeight <= e.clientHeight + 1) && document.querySelector('.vg-panel').getBoundingClientRect().bottom <= innerHeight), 'the lighthouse panel holds eight upgrades without scrolling');
   await click('.kn[data-k="k_cone"]'); await sleep(100);
   await click('.kn[data-k="k_lens"]'); await sleep(100);
   const s2 = await saved();
-  check(s2.tree.k_cone === 1 && !s2.tree.k_lens && s2.pearls === 30 && await page.evaluate(() => /You need 20 more pearls/.test(document.getElementById('vp-msg').textContent)), 'an upgrade is bought and saved, and one too dear says how many pearls are missing');
+  check(s2.tree.k_cone === 1 && !s2.tree.k_lens && s2.pearls === purse - price.k_cone && await page.evaluate(() => /You need 20 more pearls/.test(document.getElementById('vp-msg').textContent)), 'an upgrade is bought and saved, and one too dear says how many pearls are missing');
   await click('#o-respec'); await sleep(100);
   const s3 = await saved();
-  check(s3.pearls === 70 && !Object.keys(s3.tree).length, 'reset gives the pearls back');
+  check(s3.pearls === purse && !Object.keys(s3.tree).length, 'reset gives the pearls back');
   await click('#o-back'); await sleep(100);
   check(await page.evaluate(() => !document.querySelector('.vg')), 'back leaves the Village');
 }
