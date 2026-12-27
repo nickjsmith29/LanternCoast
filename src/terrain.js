@@ -1244,6 +1244,7 @@
 
   // ---------- public API ----------
   T_.invalidate = function () { cache = null; };
+  T_.marksArt = function (G) { var l = cache && (G.tide === 'high' && cache.high || cache.low); return { deck: l && l.deck }; };
   // the same in board tiles, for the current tide
   T_.wet = function (x, y) {
     var v = cache && cache.view; if (!v) return false;

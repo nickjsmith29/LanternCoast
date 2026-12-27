@@ -1545,7 +1545,7 @@
       }
       list.push(q);
     }
-    drawLights(list, now);
+    if (!marksOn()) drawLights(list, now);
     if (type === 'kelp' && !hint) { // kelp: red dot where sand floods at high tide
       for (i = 0; i < list.length; i++) {
         c = list[i].c; r = list[i].r;
@@ -1566,11 +1566,15 @@
     }
   }
 
+  function marksOn() { return !!(root.LCMarks && LCMarks.mode()); }
+  function drawMarks(G, ui, now) { LCMarks.draw(ctx, G, ui, now, { L: L, spr: Art.spr, houses: houseSpots(), house: houseSprite, reduced: reduced() }); }
   // the build ring is open: dim the board (no grid) and mark the chosen tile; the tower under the finger of a ring button shows its range
   function drawRing(G, ui, now) {
     var T = L.T, rg = ui.ring;
     fillScreen('rgba(5,10,30,0.28)');
     var x = rg.c * T + 1, y = rg.r * T + 1, w = T - 2, rad = T * 0.13, pulse = 0.5 + 0.5 * Math.sin(now * 4);
+    if (marksOn()) { drawMarks(G, ui, now); LCMarks.chosen(ctx, rg.c, rg.r, now, { L: L }); }
+    else {
     ctx.save();
     ctx.shadowColor = 'rgba(255,181,71,0.6)'; ctx.shadowBlur = 14;
     ctx.beginPath(); ctx.moveTo(x + rad, y); ctx.arcTo(x + w, y, x + w, y + w, rad); ctx.arcTo(x + w, y + w, x, y + w, rad);
@@ -1578,6 +1582,7 @@
     ctx.fillStyle = 'rgba(255,217,138,' + (0.2 + 0.06 * pulse).toFixed(3) + ')'; ctx.fill();
     ctx.shadowBlur = 0; ctx.lineWidth = 2; ctx.strokeStyle = '#FFE7A3'; ctx.setLineDash([T * 0.16, T * 0.1]); ctx.stroke(); ctx.setLineDash([]);
     ctx.restore();
+    }
     if (rg.pv) {
       var def = LC.TOWER_DEFS[rg.pv];
       if (def && LC.cellAllows(G, rg.pv, rg.c, rg.r)) {
@@ -1702,13 +1707,17 @@
     drawSeaBeam(); drawFar(now);
     if (ui.spots) drawSpots(G, ui, now);
     drawFireflies(G, ui, now); if (PF) PF('drawFireflies');
+    if (marksOn() && !ui.ring) drawMarks(G, ui, now);
     if (ui.placing) drawPlacing(G, ui, now);
     else if (ui.ring) drawRing(G, ui, now);
-    else { // Night 1 to 4 (and the first hint) light the whole board; a wrong tap answers round where it landed
+    else if (!marksOn()) { // Night 1 to 4 (and the first hint) light the whole board; a wrong tap answers round where it landed
       var whole = ui.hint === 'build' || (G.phase === 'prep' && G.night >= 1 && G.night <= 4 && !ui.selected && !ui.overlayOpen);
       if (whole || ui.padFlash > now) drawPlacing(G, { placing: 'harpoon', hover: null, subtle: true, answer: whole ? null : ui.padAt }, now);
     }
-    if (ui.suggest && ui.hint === 'build' && !ui.ring && !ui.placing && !G.grid[ui.suggest.r][ui.suggest.c]) drawSuggest(ui.suggest, now);
+    if (ui.suggest && ui.hint === 'build' && !ui.ring && !ui.placing && !G.grid[ui.suggest.r][ui.suggest.c]) {
+      if (marksOn()) drawLights([{ c: ui.suggest.c, r: ui.suggest.r, kind: 'land', k: 1, asked: true }], now); // the tip names "the bright light": this one stays
+      drawSuggest(ui.suggest, now);
+    }
     drawBeam(G, now); if (PF) PF('drawBeam');
     drawHaze(G, now);
     carryOn(G, ui.paused || ui.overlayOpen ? 0 : dt * (ui.speed || 1));

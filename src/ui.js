@@ -1595,10 +1595,10 @@
     App.ui.padAt = { x: p.tx, y: p.ty }; // the lights answer where the finger was
     var now = Date.now(); if (now - lastNope < 3000) return; lastNope = now;
     var why = LC.canPlace(G, 'harpoon', p.c, p.r).reason, msg, pay = canPay(G), cost = ' A tower costs ' + cheapestTower(G) + ' shells.';
-    if (why === 'route') msg = 'That\'s the fog\'s road.' + (pay ? ' Tap one of the glowing lights to build.' : cost);
+    if (why === 'route') msg = 'That\'s the fog\'s road.' + (pay ? (root.__marks ? ' Tap the lit ground to build.' : ' Tap one of the glowing lights to build.') : cost);
     else {
       msg = why === 'decor' ? 'That spot is taken by a lamp post.' : why === 'flooded' ? 'The sea covers that spot right now.' : why === 'terrain' ? 'Towers can\'t stand there.' : 'You can\'t build there.';
-      msg += pay ? ' Tap one of the glowing lights.' : cost;
+      msg += pay ? (root.__marks ? ' Tap the lit ground.' : ' Tap one of the glowing lights.') : cost;
     }
     UI.toast(msg, 'warn', 1600); // a short pill: it shows even while a tip is up
   }
