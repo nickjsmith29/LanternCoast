@@ -8,6 +8,7 @@
 
 import fs from 'fs';
 import path from 'path';
+import vm from 'vm';
 import { fileURLToPath } from 'url';
 const SRC = process.env.LC_SRC ? path.resolve(process.env.LC_SRC) : path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'src');
 
@@ -74,6 +75,17 @@ export function makeTests(env) {
     return m.rate;
   }
   // play a whole night, killing every fog the moment it shows: rewards, clear bonuses and tide turns are the sim's own
+  // the night keep.js puts away and lays over a new one is the night that was left: same wave next, nothing counting down
+  function keptGame(G) {
+    const box = { LCS: { nightRead: () => null, nightWrite() {}, nightDrop() {} } };
+    vm.runInNewContext(fs.readFileSync(path.join(SRC, 'keep.js'), 'utf8'), { window: box });
+    G._keep = { mode: 'night', night: G.night };
+    const k = JSON.parse(JSON.stringify(box.LCKeep.pack(G)));
+    box.LCKeep.fits(LC, k);
+    const H = LC.newGame({ seed: 1, night: G.night, noEvents: true });
+    box.LCKeep.apply(H, k);
+    return H;
+  }
   function playNight(G, onPrep) {
     let guard = 0;
     while (G.phase === 'prep' && guard++ < 40 && G.wave < Math.min(G.total, 30)) {
@@ -898,6 +910,19 @@ export function makeTests(env) {
   T.gateCode = (R) => { const code = LCE.make('salt', () => 0.3); if (code.replace(/^LANT|-/g, '').length !== 12 || !LCE.check('LANT-123', 'salt').why === 'short') R('mismatch', 'unlock card', 'twelve letters and numbers after LANT', code); };
   T.lensDead = (R) => { const G = mk(); if (LC.buyLens(G) || !/setCls\(\$\('lensbtn'\), 'hide', true/.test(srcText.ui)) R('mismatch', 'lighthouse lens panel', 'registered as unreachable', 'it can now be reached: write its tests'); };
 
+  // "Welcome back. Wave N is waiting whenever you're ready": N is the wave that comes next, as left, and it waits for the player
+  T.keptNight = (report) => {
+    for (const n of [1, 7, 20]) {
+      const G = mk({ night: n });
+      put(G, 'harpoon');
+      for (let w = 0; w < 3; w++) { G.offer = null; LC.startWave(G); G.queue = []; G.enemies.length = 0; run(G, 1); }
+      const H = keptGame(G), next = H.wave + 1;
+      run(H, 60);
+      if (H.wave + 1 !== next || H.phase !== 'prep') report('mismatch', 'night ' + n, 'Wave ' + next + ' is waiting whenever you\'re ready.', 'it starts by itself (wave ' + H.wave + ', ' + H.phase + ')');
+      if (next !== G.wave + 1 || H.shells !== G.shells || H.lives !== G.lives || H.towers.length !== G.towers.length) report('mismatch', 'night ' + n, 'Welcome back', 'not the night that was left: wave ' + next + ' for ' + (G.wave + 1) + ', ' + H.shells + ' shells for ' + G.shells);
+      if (!LC.startWave(H) || H.wave !== next) report('mismatch', 'night ' + n, 'Wave ' + next + ' is waiting', 'tapping Start does not start it');
+    }
+  };
   return T;
 }
 
@@ -1623,7 +1648,8 @@ export const REGISTER = {
     "Give up": "lastFogRewind",
     "Rewind to wave ": "lastFogRewind",
     "The tide turned back. Wave ": "lastFogRewind",
-    " is waiting whenever you're ready.": "lastFogRewind",
+    " is waiting whenever you're ready.": "lastFogRewind keptNight",
+    "Welcome back. Wave ": "keptNight",
     "tide rw": "flavour: code string (CSS class or media query), never shown",
     "The Long Night, but tougher. ": "flavour: button label, heading or unit word, states no rule",
     "/3 stars": "flavour: button label, heading or unit word, states no rule",

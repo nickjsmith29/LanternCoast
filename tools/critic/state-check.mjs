@@ -1,7 +1,7 @@
 // What happens to the game's STATE when the player does ordinary things: saves, reloads, rewards, settings, pausing,
 // tab switching, rotation, double taps, dead buttons, keyboard, reduced motion, offline start, old saves, night balance.
 //   LC_OUT=/tmp/b node tools/build.mjs ; serve /tmp/b over http ; node tools/critic/state-check.mjs URL [--only a,b]
-//   sections: tips, rewards, reload, oldsave, settings, sound, double, buttons, pause, tab, rotate, keyboard, motion, offline, capstone, balance
+//   sections: tips, rewards, reload, kept, oldsave, settings, sound, double, buttons, pause, tab, rotate, keyboard, motion, offline, capstone, balance
 // Every expected value is measured: what the screen said, what the state was before, or what the sim does when run.
 // Lines: FAIL (the game did something else than shown), MISLEADING (a normal player would be misled or stuck),
 // NOTE (something the check could not read). Exit 1 on any FAIL or MISLEADING.
@@ -494,6 +494,124 @@ T.tips = async () => {
   if (have && +have[1] !== s.shells) fail('Night 1 tip', 'says "' + have[0] + '", the player has ' + s.shells);
   if (more) { const n = more[1] === 'one' ? 1 : +more[1]; if (n !== Math.floor(s.shells / s.cost)) fail('Night 1 tip', 'says "' + more[0] + '", ' + s.shells + ' shells buy ' + Math.floor(s.shells / s.cost)); }
   await close(page);
+};
+
+// a story night, Storm Tide or Endless is still there after the page reloads, and reloading never buys anything
+T.kept = async () => {
+  const KEY = 'lantern-coast-night-v1';
+  const state = (p) => ev(p, () => { const G = App.G; return { night: G.night, storm: G.storm, endless: G.endless, phase: G.phase, wave: G.wave, shells: G.shells, lives: G.lives, tide: G.tide, turns: G.tideTurns, moves: G.haul,
+    towers: G.towers.map((t) => [t.type, t.c, t.r, t.level, t.branch || 0, LC.sellValue(t)].join(':')).sort(), rewound: G.rewound, cards: G.offer ? G.offer.cards.map((c) => c.id).join() : '', offers: G.offers, held: (G.held || []).map((h) => h.id).join(),
+    declined: Object.keys(G.fDeclined || {}).join(), seen: Object.keys(G.fSeen).join(), free: G.freeTower, whet: G.whet, boost: JSON.stringify(G.boost), shifts: JSON.stringify(G.shifts), stars: JSON.stringify(G.st), leaks: JSON.stringify(G.leakBy), loadout: G.towerSet.join(), attempt: G.attempt, bursts: G.ab.charges + '/' + G.ab.max, belled: G.ab.bell > 0, lens: G.lens }; });
+  const kept = (p) => ev(p, (k) => localStorage.getItem(k), KEY);
+  const reload = async (p) => { await sleep(250); await p.reload(); await ready(p); };
+  const same = async (p, where, before, skip = []) => {
+    const after = await state(p);
+    for (const k in before) if (!skip.includes(k) && JSON.stringify(before[k]) !== JSON.stringify(after[k])) fail(where, 'after a reload "' + k + '" is ' + JSON.stringify(after[k]) + ', it was ' + JSON.stringify(before[k]));
+    if (await ev(p, () => !!document.querySelector('#overlay .ns'))) fail(where, 'after a reload the game opens the map, not the night');
+    if (await ev(p, () => App.G.countdownOn)) fail(where, 'after a reload the next wave counts down by itself');
+  };
+  const gone = async (p, where) => { await reload(p); if (await kept(p)) fail(where, 'a reload still holds that night'); if (!(await ev(p, () => !!document.querySelector('#overlay .ns')))) fail(where, 'after a reload the game does not open the map'); };
+  const built = (p) => ev(p, () => { const G = App.G; G.shells += 600; let k = 0; const kinds = ['harpoon', 'net', 'mortar', 'harpoon'];
+    for (let r = 2; r < LC.ROWS && k < 4; r++) for (let c = 4; c < LC.COLS && k < 4; c++) if (LC.place(G, kinds[k], c, r)) k++;
+    LC.upgrade(G, G.towers[0], 0); LC.upgrade(G, G.towers[0], 1); LC.sell(G, G.towers[3]); });
+  const clearWave = async (p) => { await ev(p, () => { App.ui.paused = false; App.ui.selected = null; LC.startWave(App.G); App.G.queue = []; App.G.enemies.length = 0; }); await p.waitForFunction(() => App.G.phase === 'prep', null, { timeout: 8000 }); await sleep(200); };
+
+  let p = await open(campaign(11));
+  await start(p, 7); await built(p); await sleep(300);
+  let a = await state(p); await reload(p); await same(p, 'reload in the first build phase', a);
+  if (!/Welcome back\. Wave 1 is waiting/.test(await ev(p, () => document.getElementById('tops').textContent))) fail('reload in the first build phase', 'no "Welcome back" line');
+
+  // mid-wave: back to the start of that wave, with what was lost and spent in it undone and nothing gained
+  await ev(p, () => LC.startWave(App.G)); a = await state(p);
+  await ev(p, () => { LC.castSpot(App.G, 8, 4); App.G.lives -= 3; App.G.shells += 40; }); await sleep(600);
+  await reload(p); const b = await state(p);
+  if (b.wave !== 0 || b.phase !== 'prep') fail('reload in mid-wave', 'comes back at wave ' + b.wave + ', ' + b.phase);
+  for (const k of ['shells', 'lives', 'towers', 'bursts', 'stars']) if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) fail('reload in mid-wave', '"' + k + '" is ' + JSON.stringify(b[k]) + ', at the start of the wave it was ' + JSON.stringify(a[k]));
+
+  // the gifts that washed up: the same three, and a turned-down one stays turned down
+  await clearWave(p); await clearWave(p); a = await state(p);
+  if (!a.cards) note('reload with a gift card open', 'no cards washed up');
+  await reload(p); await same(p, 'reload with a gift card open', a);
+  await p.waitForFunction(() => document.querySelector('#overlay .br'), null, { timeout: 8000 }).catch(() => fail('reload with a gift card open', 'the cards never come up again'));
+  await sleep(500); await click(p, '#overlay button[data-i="0"]'); await sleep(500); a = await state(p);
+  await reload(p); await same(p, 'reload after picking a gift', a);
+
+  // a used move stays used
+  await ev(p, () => { const G = App.G, t = G.towers[0]; for (let r = 0; r < LC.ROWS; r++) for (let c = 0; c < LC.COLS; c++) if (LC.haul(G, t, c, r)) return; }); await sleep(300);
+  a = await state(p); await reload(p); await same(p, 'reload after moving a tower', a);
+
+  // the fog gets through: the offer to rewind waits, and the rewind stays used
+  const lose = async () => { await ev(p, () => { LC.startWave(App.G); App.G.lives = 1; App.ui.speed = 4; }); await p.waitForFunction(() => App.G.enemies.length, null, { timeout: 8000 }); await ev(p, () => App.G.enemies.forEach((e) => { e.s = e.R.len - 0.01; })); await p.waitForFunction(() => App.G.phase === 'defeat', null, { timeout: 8000 }); };
+  await ev(p, () => { App.G.offer = null; }); await lose(); await reload(p);
+  await p.waitForFunction(() => document.querySelector('#overlay .rw'), null, { timeout: 8000 }).catch(() => fail('reload on the rewind card', 'the card does not come back (' + 'the loss was undone or thrown away)'));
+  await sleep(700); await click(p, '#o-rw'); await sleep(600); a = await state(p);
+  if (!a.rewound) fail('after a rewind', 'the night is not marked as rewound');
+  await reload(p); await same(p, 'reload after a rewind', a);
+  await lose(); await p.waitForFunction(() => document.querySelector('#overlay .res'), null, { timeout: 12000 });
+  const paid = (await data(p)).pearls; await gone(p, 'reload after losing');
+  if ((await data(p)).pearls !== paid) fail('reload after losing', 'pearls changed again');
+
+  // winning: cleared, paid once; and closed before the card appears, still paid, once
+  await start(p, 5); await built(p); await win(p); let before = (await data(p)).pearls; await gone(p, 'reload after winning');
+  if ((await data(p)).pearls !== before) fail('reload after winning', 'the win was paid again: ' + before + ' pearls, then ' + (await data(p)).pearls);
+  await start(p, 6); await built(p); before = (await data(p)).pearls;
+  await ev(p, () => { const G = App.G; G.wave = G.total - 1; LC.startWave(G); G.queue = []; G.enemies.length = 0; }); await p.waitForFunction(() => App.G.phase === 'victory'); await sleep(100);
+  await p.reload(); await ready(p); await p.waitForFunction(() => document.querySelector('#overlay .res'), null, { timeout: 12000 }).catch(() => fail('closed as the last fog popped', 'no victory card after the reload'));
+  const got = (await data(p)).pearls; if (got <= before || !(await data(p)).campaign.won[6]) fail('closed as the last fog popped', 'the win is lost after a reload');
+  await gone(p, 'second reload after that win'); if ((await data(p)).pearls !== got) fail('second reload after that win', 'paid twice');
+
+  // left or restarted: gone
+  await start(p, 7); await built(p); await sleep(300); await click(p, '#b-pause'); await sleep(500); await click(p, '#o-rst'); await sleep(600); await click(p, '#o-rst'); await sleep(900);
+  await gone(p, 'reload after Restart');
+  await start(p, 7); await built(p); await sleep(300); await start(p, 8); await reload(p);
+  if ((await state(p)).night === 7 && (await state(p)).towers.length) fail('another night started over a kept one', 'a reload brings the old one back');
+
+  // Storm Tide and Endless
+  for (const [mode, n] of [['storm', 7], ['endless', 0]]) {
+    await start(p, n, mode); await built(p); await clearWave(p); await clearWave(p); await clearWave(p); await ev(p, () => { App.G.offer = null; }); await sleep(300);
+    a = await state(p); await reload(p); await same(p, 'reload in ' + mode, a, ['cards']);
+  }
+
+  // Uncharted Coast keeps its own run, untouched
+  await start(p, 0, 'uncharted'); await built(p); await sleep(400);
+  const run = JSON.stringify((await data(p)).uncharted.run);
+  if (await kept(p)) fail('Uncharted Coast started', 'the story night before it is still held');
+  await reload(p); await ev(p, () => LCUI.closeOverlay());
+  await start(p, 7); await built(p); await sleep(300); await reload(p);
+  if (JSON.stringify((await data(p)).uncharted.run) !== run) fail('Uncharted Coast with a story night', 'its own kept run changed or is gone');
+
+  // the save and the save code are as they were; importing a code drops the night
+  const code = await ev(p, () => LCS.exportCode());
+  if (Buffer.from(code.split('.')[1], 'base64').toString().includes('towerSet')) fail('save code', 'holds the night in progress');
+  await ev(p, (c) => LCS.importCode(c), code); if (await kept(p)) fail('save code loaded', 'the night in progress from before is still held');
+  if (p.errs.length) fail('kept night', 'page error: ' + p.errs[0]);
+  await close(p);
+
+  // broken, foreign or old kept data: the map, quietly
+  p = await open(campaign(11));
+  await start(p, 7); await built(p); await sleep(300);
+  const good = JSON.parse(await kept(p));
+  const bad = { garbage: 'not json{', empty: '{}', newer: JSON.stringify(Object.assign({}, good, { v: 9 })), 'off the board': JSON.stringify(Object.assign({}, good, { towers: [Object.assign({}, good.towers[0], { c: 99 })] })),
+    'no such night': JSON.stringify(Object.assign({}, good, { night: 99 })), 'broken numbers': JSON.stringify(Object.assign({}, good, { g: Object.assign({}, good.g, { shells: null }) })), 'no abilities': JSON.stringify(Object.assign({}, good, { g: Object.assign({}, good.g, { ab: 5 }) })) };
+  await start(p, 1); // leave it, so nothing writes over what is planted
+  for (const [name, raw] of Object.entries(bad)) {
+    await ev(p, ([k, v]) => localStorage.setItem(k, v), [KEY, raw]); p.errs.length = 0;
+    await p.reload(); await ready(p);
+    if (p.errs.length) fail('kept data: ' + name, 'page error: ' + p.errs[0]);
+    if (await kept(p)) fail('kept data: ' + name, 'is not cleared away');
+    if (!(await ev(p, () => !!document.querySelector('#overlay .ns')))) fail('kept data: ' + name, 'the map does not open');
+  }
+  await close(p);
+
+  // Night 1's tutorial survives, and an old save with nothing kept opens as before
+  p = await open(null); await p.waitForFunction(() => App.ui.suggest, null, { timeout: 12000 });
+  await ev(p, () => LC.place(App.G, 'harpoon', App.ui.suggest.c, App.ui.suggest.r)); await sleep(400); await reload(p);
+  if (!(await ev(p, () => App.G.tutorial && App.G.night === 1 && App.G.towers.length === 1))) fail('reload on the first night', 'the tutorial night is not back');
+  await p.waitForFunction(() => /Tap Start/.test(document.getElementById('bubble-t').textContent) && document.getElementById('bubble').classList.contains('show'), null, { timeout: 8000 }).catch(() => fail('reload on the first night', 'the tip to tap Start does not come back'));
+  await close(p);
+  p = await open({ pearls: 55, upgrades: { seawall: 1 }, tutorialDone: true, seen: {}, campaign: { won: { 1: 3 }, v: 1 } });
+  if (!(await ev(p, () => !!document.querySelector('#overlay .ns'))) || (await kept(p))) fail('old save', 'does not open on the map as before');
+  await close(p);
 };
 
 const names = Object.keys(T).filter((n) => !ONLY || ONLY.includes(n));

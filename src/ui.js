@@ -1,7 +1,7 @@
 /* Lantern Coast - HUD, panels, overlays, input, tutorial. */
 (function (root) {
   'use strict';
-  var LC = root.LC, LCS = root.LCS, LCA = root.LCA, LCR = root.LCR, LCArt = root.LCArt, Story = root.LCStory;
+  var Keep = root.LCKeep, LC = root.LC, LCS = root.LCS, LCA = root.LCA, LCR = root.LCR, LCArt = root.LCArt, Story = root.LCStory;
   function $(id) { return document.getElementById(id); }
   var App = root.App = {
     G: null, mode: 'night', night: 1,
@@ -373,6 +373,7 @@
   UI.updateHud = function (G) {
     checkTips(G);
     UI.checkUpgradeTip(G);
+    Keep.tick(G);
     var ui = App.ui;
     var lives = G.lives;
     if (cache.lives !== undefined && lives < cache.lives) { var cl = $('c-lives'); cl.classList.remove('bump'); void cl.offsetWidth; cl.classList.add('bump'); }
@@ -1266,6 +1267,7 @@
   function pay(G, r) {
     var d = LCS.data, c = d.campaign;
     G.paid = true;
+    Keep.drop(); // before anything is paid: a finished night can never be played, and paid, again
     track('night_end', { mode: runMode(G), night: G.night || 12, won: r.won, stars: r.stars, waves: r.waves, lives: r.lives, secs: Math.round(G.t), rewound: !!r.rewound, towers: towerCounts(G) });
     // pearls are paid in full the first time a night is won; replaying a night or Storm Tide pays half, so the Village is earned by moving on
     if (!G.endless && (G.storm || (c.won[G.night || 12] || 0) > 0)) { r.pearls = Math.ceil(r.pearls / 2); G.halfPay = true; }
@@ -1473,7 +1475,7 @@
     if (mode === 'storm') night = night >= 1 && night <= Camp.last() ? night : 12;
     // the free version stops after its last free night
     if (root.LCE && LCE.demo && ((mode === 'night' && LCE.gated(night)) || ((mode === 'storm' || mode === 'endless') && !LCE.owned()))) { UI.showGate(mode === 'night' ? night : 0); return; }
-    if (!opts.quiet && !opts.loadout && !opts.resume && mode !== 'endless') {
+    if (!opts.quiet && !opts.loadout && !opts.resume && !opts.kept && mode !== 'endless') {
       var pool = null, lock = null, nd = LC.NIGHTS[night];
       if (unc) pool = UI.unchartedTowers();
       else if (picksTonight(night)) { pool = nd.towers.slice(); lock = night < 12 ? nd.newTower : null; }
@@ -1481,6 +1483,7 @@
     }
     clearTimeout(endTimer);
     trackQuit(App.G, 'left');
+    if (!opts.quiet && !opts.kept) Keep.drop(); // the night before is left or restarted
     // the campaign has moved on past a win whose map scene was never shown: it won't be
     if (mode === 'night' && !opts.quiet && d.pendingScene && night > d.pendingScene) { delete d.pendingScene; LCS.save(); }
     var endless = mode === 'endless';
@@ -1493,6 +1496,9 @@
     var resume = unc && opts.resume;
     if (resume) App.coast = resume.seed;
     var G = resume ? LC.UN.unpack(resume, { keeper: !!d.keeper && Camp.won(5) >= 1 }) : unc ? LC.UN.newRun({ seed: App.coast, towers: towers || UI.unchartedTowers(), keeper: !!d.keeper && Camp.won(5) >= 1 }) : LC.newGame({ seed: seed, noBargains: endless && Camp.won(6) < 1, meta: UI.meta(d), tutorial: tutorial, storm: storm, night: night, towers: towers || undefined, endless: endless, keeper: !!d.keeper && Camp.won(5) >= 1 });
+    var kept = opts.kept;
+    if (kept) { Keep.apply(G, kept); tutorial = G.tutorial; }
+    if (!opts.quiet && !unc) Keep.start(G, mode, night, !!(opts.loadout || kept));
     cine = null; firstTide = false; document.body.classList.remove('dawn', 'dusk', 'cine'); ui.slowUntil = 0; ui.slow = null; ui.spots = null; afterSweep = null;
     G.lit = d.upgrades;
     App.G = G;
@@ -1507,6 +1513,7 @@
     UI.unchartedClear();
     if (opts.quiet) return;
     if (unc) { UI.unchartedStart(G, resume); return; }
+    if (kept) { welcomeBack(G, d); return; }
     if (endless) UI.toast('The waves never stop. How long can you last?\n' + Story.MODES.endless, 'tide two', 4800);
     track('night_start', { mode: mode, night: night, tutorial: !!tutorial });
     if (storm) {
@@ -1516,6 +1523,19 @@
     else startHints(G, opts.sailed, opts.told);
     if (tutorial) tutorialFor(1);
   };
+  // the night as it was before the page reloaded: one line, and nothing moves until the player says so
+  function welcomeBack(G, d) {
+    G.ab.keeper = !!d.keeper && Camp.won(5) >= 1;
+    UI.applyPerksLive();
+    if (G.phase !== 'prep') { UI.onEvent({ k: G.phase }); return; } // the last wave was over: its card
+    UI.toast('Welcome back. Wave ' + (G.wave + 1) + ' is waiting whenever you\'re ready.', 'tide hold', 3200);
+    offerAt = performance.now() + 2400; // the line first, then any cards that washed up
+    if (!G.tutorial || G.night !== 1) return;
+    if (!G.st.casts && !d.seen.cast) { delete d.seen.beam1; delete d.seen[3]; } // the Burst tips belong to waves still to come
+    if (G.tide === 'high' && G.wave === 3) App.ui.spots = tideSpots(G);
+    if (!G.st.upgrades) delete d.seen[2];
+    if (!G.wave && G.towers.length) UI.showBubble(READY, 'play'); else tutorialFor(G.wave + 1);
+  }
   // after a fresh page load: the very first launch goes straight into Night 1, everyone else lands on the night select
   UI.boot = function () {
     var first = !Camp.started(), pe = root.LCAn ? root.LCAn.platform() : '';
@@ -1525,6 +1545,10 @@
       track('app_open', { first: first, platform: pe, standalone: root.LCAn ? root.LCAn.standalone() : false, persisted: !!persisted, night: Camp.next(), runs: LCS.data.runs || 0 });
     }
     LCS.requestPersist().then(appOpen); setTimeout(appOpen, 700);
+    var kept = Keep.read(); // a night was under way: straight back into it
+    if (kept && !(root.LCE && LCE.demo && (kept.mode === 'night' ? LCE.gated(kept.night) : !LCE.owned()))) {
+      try { UI.startRun(kept.mode, kept.night, { kept: kept }); return; } catch (e) { root.console.warn(e); Keep.drop(); }
+    }
     if (!Camp.started()) { if (/[?&]coast=/.test(root.location.search || '')) { UI.startRun('night', 1, { quiet: true }); if (UI.unchartedBoot()) return; } UI.startRun('night', 1); return; }
     var n = Camp.next();
     if (root.LCE && LCE.gated(n)) n = LCE.freeNights; // the free version's board behind the map is its last free night

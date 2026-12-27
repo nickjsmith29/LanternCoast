@@ -41,6 +41,7 @@ f('double-buy', 'a double tap buys twice', 'src/ui.js', "if (t && t.level === 1 
 f('win-pearls', 'a win pays the wrong pearls', 'src/ui.js', 'd.pearls += r.pearls; d.runs', 'd.pearls += r.pearls - 3; d.runs', ['state:rewards'], /pearls/i);
 f('not-saved', 'progress not saved', 'src/ui.js', "    LCS.save();\n  }\n\n  function resultGoal", "  }\n\n  function resultGoal", ['state:reload'], /not saved|reload/i);
 f('lost-on-reload', 'progress lost after a reload', 'src/store.js', 'for (var k in o) data[k] = o[k]; had', "for (var k in o) if (k !== 'upgrades') data[k] = o[k]; had", ['state:reload+oldsave'], /reload|kept/i);
+f('reload-refills', 'a reload gives the used tower move back', 'src/keep.js', 'G.countdownOn = false; G.countdown = 0; G.beam.want', 'G.countdownOn = false; G.haul = 1; G.countdown = 0; G.beam.want', ['state:kept'], /moving a tower.*moves|"moves"/i);
 f('old-save', 'an old save from an earlier version', 'src/store.js', 'if (!had && ((data.normalWins || 0) > 0', 'if (had && ((data.normalWins || 0) > 0', ['state:oldsave'], /old|kept/i);
 f('setting-forgotten', 'a setting that does not stick', 'src/ui.js', 'LCA.setMusic(!LCS.data.musicOff);', 'LCA.setMusic(true);', ['state:settings'], /Music/i);
 f('mute-forgotten', 'a sound plays when muted', 'src/ui.js', 'LCA.setMuted(!!LCS.data.muted);', 'LCA.setMuted(false);', ['state:sound+settings'], /Sound off|Sound/i);

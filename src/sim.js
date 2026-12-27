@@ -942,6 +942,7 @@
     } else if (G.countdownOn && G.countdown > 0) { G.shells += Math.min(EARLY.maxPrep, Math.floor(G.countdown * EARLY.perSec)); G.st.early++; G.ab.rech = Math.max(0, G.ab.rech - EARLY.cdCut); G.ab.bell = Math.max(0, G.ab.bell - EARLY.cdCut); }
     G.countdownOn = false; G.countdown = 0; G.turnHold = false;
     G.snaps[w] = snapshot(G, w);
+    G.idle = undefined; if (!live && G.onStart) G.onStart(G); // the board is clear: keep.js puts the night away
     G.wave = w; G.phase = 'wave'; G.waveT = 0;
     // build spawn queue
     var q = [], tm = 0, bank = G.night > 0 && w === G.total && w > 1;
@@ -1132,9 +1133,10 @@
     return true;
   }
   function abilityUpdate(G, dt) {
-    var a = G.ab, b = G.beam, i, e;
-    if (a.charges < a.max) { a.rech -= dt; if (a.rech <= 0) { a.charges++; ev(G, { k: 'charge' }); a.rech = a.charges < a.max ? burstRecharge(G) : 0; } }
-    if (a.bell > 0) { a.bell = Math.max(0, a.bell - dt); if (a.bell === 0 && a.bellOK) ev(G, { k: 'bellready' }); }
+    var a = G.ab, b = G.beam, i, e, rt = dt;
+    if (G.idle !== undefined && G.phase === 'prep') { rt = Math.min(dt, G.idle); G.idle -= rt; } // after a reload, waiting recharges no longer than it would have
+    if (a.charges < a.max) { a.rech -= rt; if (a.rech <= 0) { a.charges++; ev(G, { k: 'charge' }); a.rech = a.charges < a.max ? burstRecharge(G) : 0; } }
+    if (a.bell > 0) { a.bell = Math.max(0, a.bell - rt); if (a.bell === 0 && a.bellOK) ev(G, { k: 'bellready' }); }
     var live = G.phase !== 'victory' && G.phase !== 'defeat';
     // Clockwork Keeper (optional): with both charges full, one weak Flash at the lead fog
     if (a.keeper && live && a.charges >= a.max && G.t >= a.end) {

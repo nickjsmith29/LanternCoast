@@ -28,7 +28,7 @@ const TOOLS = {
   tour: (u, o) => ['tour.mjs', '--url', u, '--out', o, '--w', '640', '--h', '360']
 };
 // which tools a changed file calls for; a file not listed here calls for all of them
-const STATE_ALL = 'tips,rewards,reload,oldsave,settings,sound,double,buttons,pause,tab,rotate,keyboard,motion,offline,capstone,balance';
+const STATE_ALL = 'tips,rewards,reload,kept,oldsave,settings,sound,double,buttons,pause,tab,rotate,keyboard,motion,offline,capstone,balance';
 const MAP = [
   [/^src\/sim\.js$/, ['claims', 'gift', 'balance', 'perk', 'first-time', 'free-play', 'shown'], 'tips,rewards,double,pause,capstone,balance'],
   [/^src\/ui\.js$/, ['text', 'claims', 'first-time', 'free-play', 'shown', 'layout', 'perk'], STATE_ALL.replace(',balance,', ',')],
@@ -38,7 +38,7 @@ const MAP = [
   [/^src\/mapscene\.js$/, ['layout'], 'motion,buttons'],
   [/^src\/(style\.css)$|^index\.html$/, ['layout', 'first-time'], 'buttons,keyboard,motion,rotate'],
   [/^src\/audio\.js$/, [], 'sound,settings,tab'],
-  [/^src\/(main|store|analytics)\.js$/, [], 'reload,oldsave,settings,pause,tab,rotate,offline'],
+  [/^src\/(main|store|analytics|keep)\.js$/, [], 'reload,kept,oldsave,settings,pause,tab,rotate,offline'],
   [/^src\/uncharted.*\.js$/, ['text', 'claims-uncharted', 'balance', 'free-play', 'shown'], 'buttons'],
   [/^(tools\/critic\/|docs\/)|\.md$/, [], '']
 ];
