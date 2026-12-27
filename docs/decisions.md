@@ -543,3 +543,6 @@ Rules changed only where a promise was broken: Bell metal takes 15 s off the cur
 - After a wrong tap the build lights answer the tap: strong beside it, faint embers far off (every legal spot still has one), and water and road spots stay quiet unless a water tower or Kelp Snare can be paid for. Nights 1-4 prep lights are unchanged.
 - Night balance is pinned by `tools/critic/balance-check.mjs` against `balance-baseline.json`. After an intended balance change, record it with `--update --reason "..."`.
 - `gift-check.mjs` picks every washed-ashore card and measures what it gives, with each perk and lighthouse upgrade.
+
+## Build lights have a floor (2026-12-27)
+"There's two build spots here but one light." Every land spot drew a light, but the quietest ones could barely be seen, above all after a wrong tap, while the message said to tap a glowing light. Now a land light is never fainter than a small warm lantern, the lights near a wrong tap are as strong as the best ones by the road, and water and road specks stay quiet for players without a tower for them. Size, colour and twinkle still differ from spot to spot. `shown-check --only lights` measures every land light against the board without lights and fails under a minimum brightness difference.

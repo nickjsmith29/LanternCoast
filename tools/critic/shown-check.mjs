@@ -5,7 +5,8 @@
 //   --prove                                    run every sabotage and confirm each one adds a FAIL
 // Sections:
 //   lights  every cell that carries a light (read from the canvas draw calls, checked against pixels) against every cell where a
-//           real tap opens the build ring; the same for the marks shown while each tower type is being moved
+//           real tap opens the build ring; the same for the marks shown while each tower type is being moved. Every light on a land spot
+//           must also change the brightness of its spot by a measured minimum, so a light that is drawn but barely there fails
 //   ring    towers offered, price shown against shells taken, greyed look against what a tap does, the message on a greyed one
 //   range   drawn range circles against the distance at which the tower really acts in the sim
 //   panel   tower panel numbers and "next level" line against the sim; Upgrade and Sell against real clicks
@@ -42,6 +43,7 @@ const S = {
   'light-extra': { sec: 'lights', add: /light on a spot where a tap opens no ring/, rep: [['if (!ok) continue;\n      var kind = spotKind', 'if (!ok && r !== 0) continue;\n      var kind = spotKind']] },
   'light-offcell': { sec: 'lights', add: /drawn outside its cell/, rep: [['q.x = q.c * T + T / 2;', 'q.x = q.c * T + T * 1.6;']] },
   'light-invisible': { sec: 'lights', add: /changes no pixels/, rep: [['function drawLights(list, now) {', 'function drawLights(list, now) {\n    ctx.save(); try { ctx.beginPath(); ctx.rect(0, 0, 1, 1); ctx.clip(); drawLights2(list, now); } finally { ctx.restore(); }\n  }\n  function drawLights2(list, now) {']] },
+  'light-faint': { sec: 'lights', add: /too faint/, rep: [['q.lv = low + (1 - low) * q.lv;', 'q.lv = 0; q.dim = 0.3;']] },
   'ring-price': { sec: 'ring', add: /price shown/, rep: [["b.querySelector('.rp b').textContent = cost || 'Free';", "b.querySelector('.rp b').textContent = cost ? cost + 5 : 'Free';"]] },
   'ring-grey': { sec: 'ring', add: /greyed|not greyed/, rep: [["b.classList.toggle('no', !res.ok);", "b.classList.toggle('no', false);"]] },
   'ring-offer': { sec: 'ring', add: /offers .* but/, rep: [['return ringTypes(G).filter(function (t) { return LC.cellAllows(G, t, c, r); });', "return ringTypes(G).filter(function (t) { return t === 'harpoon' || LC.cellAllows(G, t, c, r); });"]] },
@@ -157,6 +159,25 @@ function helpers() {
       m.seen = best > 24;
     });
     return marks;
+  };
+  // how strongly each spot's light stands out: the mean change in brightness, against the same frame without lights, over a small disc on the
+  // spot's centre. Taken at a few moments of the twinkle, keeping the faintest, with no finger or mouse near the board to wake lights up.
+  SC.glow = (on, spots) => {
+    window.dispatchEvent(new Event('pointercancel'));
+    const best = spots.map(() => 999);
+    for (const t of [100, 101.3, 102.9, 104.2, 105.8]) {
+      SC.now = t; const a = SC.paint({ overlayOpen: true, hint: null, padFlash: 0, suggest: null, spots: null, ring: null, placing: null, selected: null, hover: null, aim: null }, true).img; const b = SC.paint(on, true).img, L = LCR.L, k = L.dpr;
+      const lum = (d, i) => 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+      spots.forEach((q, n) => {
+        const px = ((q.c + 0.5) * L.T + L.ox) * k, py = ((q.r + 0.5) * L.T - L.cy + L.oy) * k, R = 0.25 * L.T * k; let sum = 0, count = 0;
+        for (let y = Math.floor(py - R); y <= py + R; y++) for (let x = Math.floor(px - R); x <= px + R; x++) {
+          if (x < 0 || y < 0 || x >= a.width || y >= a.height || Math.hypot(x + 0.5 - px, y + 0.5 - py) > R) continue;
+          const i = (y * a.width + x) * 4; sum += Math.abs(lum(b.data, i) - lum(a.data, i)); count++;
+        }
+        best[n] = Math.min(best[n], count ? sum / count : 0);
+      });
+    }
+    return best;
   };
   SC.circles = (on) => SC.extra(on, false).extra.filter((p) => p.op === 'stroke' && p.dash && Math.abs(p.w - p.h) < 0.05 && p.w > 1.2).map((p) => ({ x: p.x, y: p.y, r: p.w / 2 }));
   // every filled circle that only `on` paints (a tower's circles are filled; the Lamp Post's inner light is one of them)
@@ -306,7 +327,10 @@ async function lights() {
   const tapMaps = new Map(), detail = [];
   console.log('info lights: a "light" is anything drawn over a cell when the lights are on that is not drawn when they are off; "tappable" is where a real click opens the build ring.');
   console.log('info lights: (c,r) is column,row from the top left, both from 0. Ground in [..] is what the unlit cells are. Full cell lists: OUTDIR/lights-detail.txt');
-  const stat = {};
+  const stat = {}, faintest = {};
+  // mean change in brightness (0..255) over a disc a quarter of a square round the spot. The lights owners called too faint measured 6.4 before the
+  // first flood and 1.7 after a wrong tap, so both fail; the faintest land light now measures about 8.8.
+  const MIN_GLOW = 7.5;
   // which cells open the ring on a real tap, for this map, tide and set of towers
   async function ringCells(page) {
     // towers that stand on the same kind of spot open the same cells, so the taps are made once per map, tide and mix of kinds
@@ -351,6 +375,13 @@ async function lights() {
       if (q.under && q.allowed) await fail('a buildable spot is covered by the HUD (#' + q.under + '), so it cannot be tapped', where + ' (' + q.c + ',' + q.r + ') ' + q.g, page);
       else if (!q.under && q.allowed !== q.opens) await fail('a real tap and the build rules disagree: ' + (q.opens ? 'the ring opens where nothing can be built' : 'a tower could go here but the tap opens no ring'), where + ' (' + q.c + ',' + q.r + ') ' + q.g, page);
     }
+    // every land spot's light is bright enough to be seen on a phone, not merely drawn
+    const land = lit.filter((q) => q.g !== 'water' && q.g !== 'path');
+    const glow = await page.evaluate(([on, spots]) => SC.glow(on, spots), [on, land.map((q) => ({ c: q.c, r: q.r }))]);
+    checks += land.length;
+    glow.forEach((v, i) => { const s = (faintest[how] = faintest[how] || { v: 999 }); if (v < s.v) Object.assign(s, { v, at: where + ' (' + land[i].c + ',' + land[i].r + ') ' + land[i].g }); });
+    const faint = land.filter((q, i) => glow[i] < MIN_GLOW);
+    if (faint.length) await fail(how + ': a light on a land spot is too faint to see (brightness difference under ' + MIN_GLOW + ')', where + ': ' + faint.length + ' of ' + land.length + ' [' + byGround(faint) + '] ' + names(faint.slice(0, 6)) + (faint.length > 6 ? '...' : ''), page);
     // a real tap on the light itself (not the cell centre) must open the ring for that cell
     const sample = marks.filter((m) => { const q = cells.find((z) => z.c === Math.floor(m.x) && z.r === Math.floor(m.y)); return q && q.opens && Math.hypot(m.x - q.c - 0.5, m.y - q.r - 0.5) > 0.2; }).slice(0, 3);
     for (const m of sample) {
@@ -399,6 +430,7 @@ async function lights() {
   }
   fs.writeFileSync(OUT + '/lights-detail.txt', detail.join('\n') + '\n');
   for (const [how, s] of Object.entries(stat)) console.log('info lights: ' + how + ': ' + s.lit + ' of ' + s.opens + ' tappable spots carry a light (summed over states)');
+  for (const [how, s] of Object.entries(faintest)) console.log('info lights: ' + how + ': faintest land light has a brightness difference of ' + s.v.toFixed(1) + ' (at least ' + MIN_GLOW + ' wanted) at ' + s.at);
 
   // ---- marks while a tower is being moved (the only time a tower type is "being placed") ----
   const moveStat = {};

@@ -1426,7 +1426,7 @@
   function newTower(type, c, r) { return { type: type, level: 0, branch: 0, c: c, r: r, x: c + 0.5, y: r + 0.5 }; }
 
   // ---- build lights. Every spot you can build on has one, centred on the spot. What varies is how loud it is: a spot with a lot of road in
-  // reach is a lit lantern, one with little is a quiet ember, and size, warmth and twinkle differ from spot to spot so they never read as a grid.
+  // reach is a big lit lantern, one with little is a small one (on land never fainter than you can see on a phone; water and road specks stay quiet), and size, warmth and twinkle differ from spot to spot so they never read as a grid.
   var nearMemo = { id: '', m: null };
   function padStrength(c, r) { // 0..1: how much of either tide's road a tower here would reach, against the best spots on this map
     var id = LC.curMap();
@@ -1488,12 +1488,14 @@
       var n = q.c * 31 + q.r * 57, a = hs(n + 1), b = hs(n + 2), d = hs(n + 3), tw = Math.sin(t * (0.55 + 1.5 * hs(n + 4)) + hs(n + 5) * 6.283) * Math.sin(t * (0.3 + 0.5 * a) + d * 6.283);
       var near = touch ? Math.max(0, Math.min(1, 1 - (Math.hypot(q.c + 0.5 - touch.x, q.r + 0.5 - touch.y) - 0.6) / 1.9)) : 0;
       var k = Math.max(0, Math.min(1, q.k * (0.75 + 0.5 * b) + (b - 0.5) * 0.2)), f = q.f === undefined ? 1 : q.f;
-      if (q.f !== undefined) { k = f * (0.45 + 0.55 * k); tw *= f; } // the answer to a tap: loud beside it, embers far off
-      // how much of the light is there at all: far from the tap, and out on water nobody can pay to use, it is barely a speck
-      q.dim = (0.3 + 0.7 * f) * (q.quiet ? 0.55 : 1);
+      var land = q.kind === 'land';
+      if (q.f !== undefined) { k = land ? f * (0.8 + 0.2 * k) : f * (0.45 + 0.55 * k); tw *= f; } // the answer to a tap: loud beside it, falling away with distance
+      // how much of the light is there at all: a land spot is always a lantern you can see; water and road far from the tap, or that nobody can pay to use, are barely a speck
+      q.dim = land ? 1 : (0.3 + 0.7 * f) * (q.quiet ? 0.55 : 1);
       q.x = q.c * T + T / 2; q.y = q.r * T + T / 2; q.v = Math.floor(d * 997);
       q.lv = Math.max(0, Math.min(1, (k + 0.75 * near + tw * (0.2 - 0.1 * k)) * (q.quiet ? 0.45 : 1)));
       q.dim = Math.max(q.dim, near * (q.quiet ? 0.6 : 1));
+      if (land) { var low = 0.44 + 0.18 * hs(n + 6); q.lv = low + (1 - low) * q.lv; } // the quietest a land light ever gets, a little different on each
       q.big = 0.8 + 0.4 * a;
     }
     // a soft dark seat first, so a light reads on pale sand and ice as well as on dark ground
@@ -1503,13 +1505,13 @@
       q = list[i];
       if (q.lv < 0.12) continue;
       var set = lightArt[q.kind].pool, pw = T * (0.55 + 0.95 * q.lv) * q.big;
-      ctx.globalAlpha = Math.min(1, (0.06 + 0.58 * q.lv * q.lv) * (q.kind === 'land' ? 1 : 0.6));
+      ctx.globalAlpha = Math.min(1, q.kind === 'land' ? 0.18 + 0.46 * q.lv * q.lv : (0.06 + 0.58 * q.lv * q.lv) * 0.6);
       ctx.drawImage(set[q.v % set.length], q.x - pw / 2, q.y - pw * 0.36, pw, pw * 0.72); // flattened, so it lies on the ground
     }
     ctx.globalCompositeOperation = 'source-over';
     for (i = 0; i < list.length; i++) {
       q = list[i];
-      var cores = lightArt[q.kind].core, cw = Math.max(10, T * 0.27) * (0.62 + 0.38 * q.dim) * (0.82 + 0.8 * q.lv) * (0.88 + 0.24 * hs(q.v)) * (q.kind === 'path' && !q.asked ? 0.85 : 1) * (z > 1 ? 1.1 : 1);
+      var cores = lightArt[q.kind].core, cw = Math.max(10, T * 0.27) * (0.62 + 0.38 * q.dim) * (0.82 + 0.8 * q.lv) * (0.88 + 0.24 * hs(q.v)) * (q.kind === 'path' && !q.asked ? 0.85 : 1) * (q.kind === 'land' ? 0.98 + 0.42 * hs(q.v + 11) : 1) * (z > 1 ? 1.1 : 1);
       ctx.globalAlpha = Math.min(1, ((q.kind === 'land' || q.asked ? 0.76 : 0.5 + 0.3 * hs(q.v + 3)) + 0.4 * q.lv) * (0.25 + 0.75 * q.dim));
       ctx.drawImage(cores[q.v % cores.length], q.x - cw / 2, q.y - cw / 2, cw, cw);
     }
