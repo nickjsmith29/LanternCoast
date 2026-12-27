@@ -556,7 +556,7 @@ export function makeTests(env) {
   T.kCone = (R) => { if (!(burstOn({}, 1.75).dmg === 0 && burstOn({ k_cone: 1 }, 1.75).dmg > 0)) R('mismatch', 'Keeper: Wide lens', 'covers a wider area', 'no wider at 1.75 tiles'); };
   T.kBurn = (R) => { const G = mk({ meta: { k_burn: 1 } }); const e = foe(G, 'snuffer', 8, 4); LC.castSpot(G, 8, 4); run(G, 0.4); let s = 0; while (LC.isTargetable(G, e) && s < 20) { LC.step(G, 0.1); s += 0.1; } if (Math.abs(s - 6) > 0.4) R('mismatch', 'Keeper: Long glow', 'hidden fog stays lit for 6 seconds', f1(s) + ' s'); };
   T.kLens = (R) => { const a = burstOn({}).dmg, b = burstOn({ k_lens: 1 }).dmg; if (Math.abs(b / a - 1.3) > 0.01) R('mismatch', 'Keeper: Hot lens', 'hits 30% harder', f1(b / a)); };
-  T.kBell = (R) => { for (const ch of [0, 1]) { const b = bellCooldown({ k_bell: 1, chapelB: ch }); if (b > 35) R('mismatch', 'Keeper: Light clapper', 'recharges in 35 seconds', b + ' s'); } };
+  T.kBell = (R) => { for (const ch of [0, 1]) { const a = bellCooldown({ chapelB: ch }), b = bellCooldown({ k_bell: 1, chapelB: ch }); if (a - b !== 15) R('mismatch', 'Keeper: Light clapper' + (ch ? ' with Chapel perk B' : ''), 'recharges 15 seconds faster', a + ' s -> ' + b + ' s'); } };
   T.kStun = (R) => { const G = mk({ meta: { k_stun: 1 }, night: 13 }); const e = foe(G, 'drifter', 8, 4); LC.castBell(G); let s = 0; while (e.stun > 0 && s < 10) { LC.step(G, 0.05); s += 0.05; } if (Math.abs(s - 3.5) > 0.2) R('mismatch', 'Keeper: Heavy bell', 'stuns for 3.5 seconds', f1(s)); };
   T.kKeeper = (R) => {
     const d = (m) => { const G = mk({ meta: m, keeper: true }); const e = foe(G, 'drifter', 8, 4); run(G, 0.6); return e.maxhp - e.hp; };
@@ -1200,7 +1200,7 @@ export const REGISTER = {
     "Your Burst hits 30% harder": "kLens"
   },
   "sim:KEEPER_TREE.5.desc": {
-    "The Storm Bell recharges in 35 seconds": "kBell"
+    "The Storm Bell recharges 15 seconds faster": "kBell"
   },
   "sim:KEEPER_TREE.6.desc": {
     "The Storm Bell stuns for 3.5 seconds": "kStun"
@@ -1847,7 +1847,7 @@ export const REGISTER = {
     "New look": "flavour: button label, heading or unit word, states no rule",
     "Moonlight lamp": "flavour: button label, heading or unit word, states no rule",
     "Here's a free upgrade. ": "respec",
-    "Your Storm Bell now recharges in 35 seconds, for good.": "kBell",
+    "Your Storm Bell now recharges 15 seconds faster, for good.": "kBell",
     ", and it's yours for good.": "respec",
     "Keeper upgrade": "flavour: button label, heading or unit word, states no rule",
     "Storm Tide": "flavour: button label, heading or unit word, states no rule",

@@ -557,3 +557,8 @@ Story nights, Storm Tide and Endless are kept in their own optional key (`lanter
 - On a tide sweep the cobbled road on dry ground fades as one piece; only water and sand are cut at the waterline.
 - PAUSED after a tab switch takes a tap anywhere on the board.
 - The map after a first win can be skipped from 350 ms (the hand-over from the reward card keeps 700 ms).
+
+## Small truth fixes (chips, Light clapper, Move tip)
+- A wave preview shows one chip per kind of fog, with the total, in order of first appearance.
+- Light clapper is worded as what it takes off (15 seconds), so it stays true with the Chapel perk.
+- The Move tip goes once Move is tapped, and does not show with a move in hand or over a card.

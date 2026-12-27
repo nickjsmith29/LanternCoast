@@ -806,6 +806,7 @@ async function hud() {
       if (w.hud.shown) {
         const said = {}, got = {}; w.hud.chips.forEach(([t, n]) => { said[t] = (said[t] || 0) + n; }); w.came.forEach((t) => { got[t] = (got[t] || 0) + 1; });
         const keys = [...new Set([...Object.keys(said), ...Object.keys(got)])];
+        if (w.hud.chips.length !== Object.keys(said).length) await fail('wave preview shows the same fog on two chips', at + ': ' + w.hud.chips.map((q) => q[0]).join(' '), page);
         const diff = keys.filter((k) => said[k] !== got[k]);
         if (diff.length) {
           const last = w.n === out.total;

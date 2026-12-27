@@ -31,8 +31,9 @@ function lift(file, start) {
   return lines.slice(i, j + 1).join('\n');
 }
 const grab = (file, re) => { const m = re.exec(srcText[file]); if (!m) throw new Error('claims-check: ' + re + ' no longer matches ' + file + '.js, update the tool'); return m[1]; };
-const box = { LC, track() {}, runMode: () => 'night', towerCounts: () => ({}), rewardInfo: null, App: {}, LCS: { data: {}, save() {} }, LCA: { play() {} }, Camp: { won: () => 1 }, UI: {}, cur: {}, refresh() {} };
+const box = { LC, track() {}, runMode: () => 'night', towerCounts: () => ({}), rewardInfo: null, App: {}, LCS: { data: {}, save() {}, nightDrop() {} }, LCA: { play() {} }, Camp: { won: () => 1 }, UI: {}, cur: {}, refresh() {} };
 vm.createContext(box);
+vm.runInContext(fs.readFileSync(path.join(SRC, 'keep.js'), 'utf8'), box); box.Keep = box.LCKeep; // pay() drops the kept night: the real Keep
 vm.runInContext([
   ...['function num(', 'function tiles(', 'function secs(', 'function pct(', 'function wetRate(', 'function lampBoost(', 'function netSlow(', 'function tstats(', 'function panelLine(', 'function onBeach(', 'function tideBanner(', 'function nextDesc(', 'function listOr(', 'function fogAdvice(', 'function reasonMsg(', 'UI.applyPerksLive = ', 'UI.meta = ', 'var LOADOUT', 'var FOG_COUNTER', 'function picksTonight('].map((s) => lift('ui', s)),
   lift('screens', 'var NUM = '), lift('screens', 'function tideLine('), lift('village', 'function respec('), lift('village', 'function refundable('), lift('ui', 'function pay('), lift('screens', 'function wonLine(')

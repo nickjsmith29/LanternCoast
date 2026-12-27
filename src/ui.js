@@ -579,7 +579,10 @@
     if (cache.pvk === key) return; cache.pvk = key;
     box.style.display = over ? 'none' : 'flex';
     if (over) return;
-    var groups = waveList(G, nx), html = '';
+    var groups = [], at = {}, html = '';
+    waveList(G, nx).forEach(function (g) { // one chip for each kind of fog, in the order they first come
+      if (at[g[0]]) at[g[0]][1] += g[1]; else groups.push(at[g[0]] = [g[0], g[1]]);
+    });
     groups.forEach(function (g) {
       var t = g[0], fresh = !LCS.data.seen['pv-' + t];
       for (var w = 1; w < nx; w++) waveList(G, w).forEach(function (q) { if (q[0] === t) fresh = false; });
@@ -748,7 +751,7 @@
     if (key === 'upgrade') { var n = cheapestUpgrade(G); return n !== null && G.shells >= n && !G.st.upgrades; }
     if (key === 'upwait') return cheapestUpgrade(G) !== null && !G.st.upgrades;
     if (key === 'tidespot') return canPay(G);
-    if (key === 'movetip') return G.phase === 'prep' && G.haul > 0 && G.towers.length > 0 && !LCS.data.seen.moved;
+    if (key === 'movetip') return G.phase === 'prep' && G.haul > 0 && G.towers.length > 0 && !LCS.data.seen.moved && !App.ui.hauling && !App.ui.overlayOpen;
     return true;
   }
   function checkTips(G) {
@@ -1811,6 +1814,7 @@ html += '<div class="brs" id="lo">';
     $('b-haul').addEventListener('click', function () {
       var t = App.ui.selected; if (!t || !LC.haulReady(App.G)) return;
       App.ui.hauling = t; App.ui.placing = t.type; App.ui.selected = null; App.ui.hover = null;
+      LCS.data.seen.haultip = true; LCS.save(); if (tut.key === 'movetip') UI.hideBubble(); // they've found Move: that tip has nothing left to say
       UI.toast('Tap a free spot to move this tower. Moving is free.', 'tide mv', 2400);
     });
     $('b-sell').addEventListener('click', function () {

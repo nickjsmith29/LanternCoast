@@ -504,7 +504,7 @@
     { id: 'k_cone', name: 'Wide lens', cost: 40, desc: 'Your Burst covers a wider area' },
     { id: 'k_burn', name: 'Long glow', cost: 50, desc: 'Hidden fog stays lit for 6 seconds' },
     { id: 'k_lens', name: 'Hot lens', cost: 50, desc: 'Your Burst hits 30% harder' },
-    { id: 'k_bell', name: 'Light clapper', cost: 60, desc: 'The Storm Bell recharges in 35 seconds' },
+    { id: 'k_bell', name: 'Light clapper', cost: 60, desc: 'The Storm Bell recharges 15 seconds faster' },
     { id: 'k_stun', name: 'Heavy bell', cost: 40, desc: 'The Storm Bell stuns for 3.5 seconds' },
     { id: 'k_keeper', name: 'Steady hand', cost: 40, desc: 'When Auto-Burst is on, it hits at 60% power instead of 40%' }
   ];

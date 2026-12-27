@@ -179,6 +179,7 @@ function watcher() {
         if (!G.towers.length) flag('asks to move with no tower on the board', l.where, t, 'no towers');
         if (/Tap a tower, then Move/.test(t) && !(G.haul > 0 && G.phase === 'prep')) late('asks for something that cannot be done', 'moving is not possible now (phase ' + G.phase + ', moves ' + G.haul + ')');
         if (isNew && __mem.moved) flag('tells a player what they already did', l.where, t, 'already moved a tower', 'misleading');
+        if (/Tap a tower, then Move/.test(t) && App.ui.hauling) flag('tells a player what they already did', l.where, t, 'Move is already tapped and a tower is in hand', 'misleading');
       }
       if ((m = /You get (\d+|a) moves? each time/.exec(t))) __mem.moveClaim = { n: m[1] === 'a' ? 1 : +m[1], text: t, night: s.night, turns: G.tideTurns, perk: !!G.meta.netloftB };
       if ((m = /You need (\d+) more shells? for the (.+?)\./.exec(t))) {
