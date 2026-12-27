@@ -563,9 +563,10 @@ Story nights, Storm Tide and Endless are kept in their own optional key (`lanter
 - Light clapper is worded as what it takes off (15 seconds), so it stays true with the Chapel perk.
 - The Move tip goes once Move is tapped, and does not show with a move in hand or over a card.
 
-## Where you can build is light on the ground (2026-12-27, waiting for the owner's pick)
-A light on every buildable spot read as a grid of dots. Now the board is clean at rest (look A, the default), and lantern light lies on the legal ground when it is wanted: after a wrong tap, with the build ring, while moving a tower, after Night 1's first flood, and on Nights 1-3 once as a prep starts and again after 8 quiet seconds when there are shells for a tower. Its edge is soft, follows the painted road, shore and obstacles, and never covers the middle of a spot that isn't legal. Water gets glints of light; docks and rocks are lit themselves. Night 1 keeps its one bright light.
-- The road is only a Kelp Snare's ground, so it is lit only while a Snare is being moved. A tap on the road still opens the ring with the Snare, and no line says that only lit ground works.
-- The pictures are painted small (24 samples a tile), in idle time, into canvases used again and again (their own WebGL textures, filled in place).
-- `window.__marks` still picks 'B' (a few lantern stakes too), 'C' (the light stays on through Nights 1-4 prep) or 'off' (the old lights) until the owner decides.
-- This replaces "Build lights have a floor" above for the default look. `shown-check --only lights` now reads the light at every cell centre.
+## Lights only when they can help (2026-12-27)
+The owner was not sure about the rows of lights ("is there a better visual way to handle this"), saw three ground looks, and chose: "Can we do A but have the old lights as what appears to helps?" (2026-12-27).
+- At rest the board has no lights. The lights from the live game, one on every legal spot and looking as they did, fade in (0.2 s) and out (0.4 s) after a wrong tap, with the build ring (under it, with no dimming), while a tower is moved, after Night 1's first flood, and on Nights 1-3 once as a prep starts and again after 8 quiet seconds when there are shells for a tower. Night 1 keeps its one bright light.
+- This is the one time rows of lights are on screen, and it is by his choice: brief, and asked for by what the player is doing. The quality bar against a tiled look still holds for the board at rest, and `tools/critic/pattern-check.mjs` judges that.
+- After Night 1's first flood the lights stay up while there are shells to spend, through the first waves, until wave 4.
+- The ground-light drawing (`src/marks.js`) and its `window.__marks` switch are removed.
+- `shown-check --only lights` asserts every legal spot has a light and no other spot does whenever lights are up, and that there are none at rest.
