@@ -298,6 +298,19 @@ T.buttons = async () => {
   const wanted = argv.indexOf('--screens') > 0 ? argv[argv.indexOf('--screens') + 1].split(',') : null;
   const queue = screens.filter((x) => !wanted || wanted.includes(x[0]));
   await Promise.all([0, 1, 2].map(async () => { while (queue.length) await one(queue.shift()); }));
+  // tower pick: a seventh tower, and the new one that is locked in, each say why nothing changed, and nothing changes
+  if (!wanted || wanted.includes('tower pick')) {
+    const page = await open(campaign(8));
+    await ev(page, () => LCUI.startRun('night', 9)); await sleep(800);
+    const look = () => ev(page, () => ({ said: document.querySelector('.lo .sub').textContent, picked: [...document.querySelectorAll('.brb')].filter((b) => b.style.opacity === '1').map((b) => b.dataset.t).join() }));
+    const lock = await ev(page, () => LC.NIGHTS[9].newTower || LC.NIGHTS[8].reward.id);
+    for (const [what, pick, words] of [['a seventh tower', () => ev(page, () => [...document.querySelectorAll('.brb')].find((b) => b.style.opacity !== '1').dataset.t), /Six is the most .*Take one out first/], ['the new tower', () => lock, /is new tonight, so it stays/]]) {
+      const before = await look(), t = await pick(); await click(page, '.brb[data-t="' + t + '"]'); await sleep(300); const after = await look();
+      if (before.picked !== after.picked) fail('tower pick, ' + what, 'tapping it changed the six');
+      if (!words.test(after.said)) mislead('tower pick, ' + what, 'tapping it does nothing and nothing says why');
+    }
+    await close(page);
+  }
 };
 
 const clock = (page) => ev(page, () => [+App.G.t.toFixed(2), +App.G.countdown.toFixed(2), App.G.wave]);
@@ -363,8 +376,9 @@ T.keyboard = async () => {
   await page.keyboard.press('Escape'); await sleep(500);
   if (await ev(page, () => !!document.querySelector('#overlay.show .mn'))) fail('Escape on the pause menu', 'does not close it');
   await page.keyboard.press('Escape'); await sleep(500);
-  let first = 0, inCard = false;
-  for (let i = 1; i <= 25; i++) { await page.keyboard.press('Tab'); if (await ev(page, () => !!document.activeElement.closest('#overlay'))) { first = i; inCard = true; break; } }
+  // focus moved into the card when it opened counts as reached; otherwise count the presses of Tab it takes
+  let first = 0, inCard = await ev(page, () => !!document.activeElement.closest('#overlay'));
+  for (let i = 1; i <= 25 && !inCard; i++) { await page.keyboard.press('Tab'); if (await ev(page, () => !!document.activeElement.closest('#overlay'))) { first = i; inCard = true; break; } }
   if (!inCard) fail('pause menu by keyboard', 'Tab never reaches a button on the card');
   else {
     if (first > 1) mislead('pause menu by keyboard', 'it takes ' + first + ' presses of Tab to reach the card: focus is not moved into it');

@@ -1686,6 +1686,9 @@ export const REGISTER = {
     "You can pick again ": "pickSix",
     "before every run.": "pickSix",
     "before every night.": "pickSix",
+    // what the two notes say is tried with real taps in state-check.mjs (buttons: tower pick)
+    " is new tonight, so it stays in.": "pickSix",
+    "Six is the most you can take. Take one out first.": "pickSix",
     "The tide turns ": "tideLines",
     "The tide doesn't turn tonight.": "tideLines",
     "Good against ": "counters",

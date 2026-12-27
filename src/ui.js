@@ -1428,6 +1428,7 @@
       '<div class="mn-main"><button class="btn" id="o-res">Resume</button><button class="btn alt" id="o-rst">Restart</button><button class="btn alt" id="o-nights">All nights</button></div>' +
       '<div class="mn-more">' + disc('o-vil', ic('decor-house'), 'Village') + disc('o-log', ic('ui-book'), 'Keeper\'s Log') + disc('o-set', GEAR, 'Settings') + '</div></div>');
     menuAt = performance.now(); bindOutside();
+    $('o-res').focus({ preventScroll: true }); // the keyboard starts on the card
     on('#o-res', resume);
     on('#o-rst', function () {
       if (confirmTap($('o-rst'), 'Tap again to restart')) UI.startRun(App.mode, App.night); // calm again first: Back from the tower pick returns here
@@ -1643,6 +1644,8 @@ html += '<div class="brs" id="lo">';
     pool.forEach(function (t) { var D = LC.TOWER_DEFS[t]; html += '<button class="brb" data-t="' + t + '">' + ic('tower-' + t, 'ti') + '<b>' + D.name + '</b><span>' + (D.bd || D.desc || '') + '</span>' + (fresh[t] ? '<small class="cnt">Good against ' + LC.ENEMY_DEFS[fresh[t]].name + '</small>' : '') + '</button>'; });
     html += '</div><button class="btn" id="lo-go">Start</button></div>';
     overlay(html);
+    var note = $('overlay').querySelector('.lo .sub'), usual = note.textContent;
+    function tell(text) { note.textContent = text || usual; note.classList.toggle('nope', !!text); }
     function paint() {
       Array.prototype.forEach.call($('overlay').querySelectorAll('button[data-t]'), function (b) {
         var t = b.getAttribute('data-t'), on_ = pick.indexOf(t) >= 0;
@@ -1653,9 +1656,11 @@ html += '<div class="brs" id="lo">';
     Array.prototype.forEach.call($('overlay').querySelectorAll('button[data-t]'), function (b) {
       b.addEventListener('click', function (ev) {
         ev.stopPropagation();
-        var t = b.getAttribute('data-t'); if (t === lock) return;
-        var i = pick.indexOf(t); if (i >= 0) pick.splice(i, 1); else if (pick.length < LOADOUT) pick.push(t);
-        paint();
+        var t = b.getAttribute('data-t'), i = pick.indexOf(t);
+        if (t === lock) { tell('The ' + LC.TOWER_DEFS[t].name + ' is new tonight, so it stays in.'); return; }
+        if (i < 0 && pick.length >= LOADOUT) { LCA.play('tap'); tell('Six is the most you can take. Take one out first.'); return; }
+        if (i >= 0) pick.splice(i, 1); else pick.push(t);
+        tell(); paint();
       });
     });
     on('#lo-back', function (ev) { back(); hushSpot(ev, 700, besidePause); });

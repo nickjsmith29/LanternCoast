@@ -1325,3 +1325,11 @@ body.cine #hud,body.cine #bottom,body.cine #tops,body.cine #pv,body.cine #pvg,bo
 
 /* the fog chips wrap before they reach the tip bubble in the middle of the top row */
 #pv{max-width:min(56%,max(120px,calc(50vw - 140px)))}
+/* short screens (640x360): smaller pictures in the Keeper's Log so its last row stays on the page */
+@media (max-height:385px){.log{--sk:37px}.log-page.left{padding-top:4px}}
+/* touch areas of at least 40px, without changing how the button looks */
+.lg-finds{position:relative}.lg-finds::after{content:"";position:absolute;inset:-5px -2px}
+#tp .xb,#lp .xb{position:relative}#tp .xb::after,#lp .xb::after{content:"";position:absolute;inset:-8px}
+#tp .xb,#lp .xb{margin-left:2px}
+/* tower pick: why a tap changed nothing */
+.lo .sub.nope{color:#ffc2b4;font-weight:800}
