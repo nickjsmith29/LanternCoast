@@ -59,6 +59,8 @@ Nick, from his iPhone: the game "still lags at the end when there's 1 sprite lef
 8. Judge looks at every size: 640x360, 667x375, 852x393 with `--notch 59`, 960x540, 1280x800, 1920x1080.
 9. Start with whatever merged since the last run (`git log`), including other threads' work.
 10. Any button that drops a run or a save asks twice, whichever screen it is on.
+11. Before a change ships: `node tools/critic/review.mjs --preship <base>` and `docs/review-playbook.md`. Every day: `--daily`.
+12. Before each run, answer "what could be wrong that no check here would see?" and turn one answer into a new check or a new planted fault.
 
 ## Round 3 wording: "The fog swims" (Nick, 2026-12-26)
 The new tide tips and Uncharted card used "swim"/"walk" for how fog moves. The first-nights rework and today's tips shipped without the read-aloud pass that the 2026-12-22 wording rule requires. Fix: every line added in a change is listed (`git diff BASE HEAD -- src | grep '^+'`) and read aloud against game-wording.md before review; `tools/critic/text-check.mjs` stays as the mechanical backstop. Reworded: tide banners, the first-flood tip, the Deep water card, the Rare find note.
@@ -84,3 +86,25 @@ The new tide tips and Uncharted card used "swim"/"walk" for how fog moves. The f
 | Nick's point | Why our reviews missed it | Change made |
 |---|---|---|
 | "Two build spots here but one light." | To get rid of the dot-grid look we thinned the lights and nudged them off-centre, so some buildable spots had none and lights drifted away from their spot. Reviews judged "does it look like a grid" and never "does every buildable spot have a light, in place". | Every buildable spot now gets its own centred light (nearer the road brighter, farther softer). Review step: compare the lights with `LC.cellAllows` on every night and map, at 640x360 and 852x393, and check each light sits on its spot centre. A look-only fix must never remove information the player needs. |
+
+## Round 6 (2026-12-26): "Why is our reviewer missing simple things like this?"
+Nick: "I don't want to rely on myself to catch these" and "Figure out ways to be more proactive with the review too - rather than only reacting to misses".
+
+**The cause behind most of today's misses.** Build lights against build spots, the upgrade tip against the shells in hand, "move two towers" that moved one, a free Harpoon against 90 shells, tide words against the water: each time the screen said one thing and the rules did another. The review judged how screens look and followed the path the tips assume. Nothing compared what is shown with what is true.
+
+| Cause | What changed |
+|---|---|
+| Nothing compared words with rules. | `claims-check.mjs` and `claims-uncharted.mjs`: every player-facing line is registered with a test that measures it in the sim. A new or reworded line fails until it has one. |
+| Nothing compared drawings with rules. | `shown-check.mjs`: lights, prices, circles, panel numbers, forecasts and night cards against what a real tap does, on every night. |
+| We only played the way the tips assume. | `free-play.mjs`: six temperaments who ignore the tips, with a watcher that checks every line at the moment it shows. |
+| Saves, reloads, tab switches, tap sizes and overlaps were looked at by hand or not at all. | `state-check.mjs`, `layout-check.mjs`, `balance-check.mjs`. |
+| We never tested the review itself. | `fault-drill.mjs` plants known faults and reports which ones slip through. A missed fault means fixing the review first. |
+| One reviewer, one way of looking. | Five roles in `docs/review-playbook.md`. Each daily run and each large change uses at least two that the last one didn't. |
+
+**What it found that earlier reviews passed**, for example: the last wave's forecast left out half as many fog again; Bell metal could make the Storm Bell slower; Storm Tide explained its stars by the wrong rule; Uncharted lost a find when a wave was called early; water towers showed no legal spots when moved; a Night 11 reward gave nothing to someone who had bought it; a reload lost a whole night.
+
+**Rules from it**
+- Drawings and texts read the same function the rules use (`LC.burstRadius`, `LC.lampReach`, `LC.waveList`, `LC.rewindShells`, `LC.canMove`), never a copy of the number.
+- Generalise each miss before fixing it: one wrong light means checking everything that is drawn.
+- Reviewers get a build with a few faults hidden in it now and then. If they miss one, change their brief.
+- When a check fails, look at its screenshot before believing it or dismissing it: 60 "covered button" findings were the opening scene still on screen.

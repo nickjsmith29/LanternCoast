@@ -173,12 +173,12 @@ const browser = await playwright.chromium.launch();
 async function oneSize(size) {
   const [W, H] = size.split('x').map(Number), notch = W === 852 ? 59 : 0, phone = W < 1000;
   const ctx = await browser.newContext({ viewport: { width: W, height: H }, hasTouch: phone, isMobile: phone, serviceWorkers: 'block', reducedMotion: 'reduce' });
-  await ctx.addInitScript(([save, notch]) => { if (notch) window.__lcInsets = { t: 0, r: notch, b: 21, l: notch }; localStorage.setItem('lantern-coast-v1', JSON.stringify(save)); }, [save, notch]);
+  await ctx.addInitScript(([save, notch]) => { if (notch) window.__lcInsets = { t: 0, r: notch, b: 21, l: notch }; localStorage.setItem('lantern-coast-v1', JSON.stringify(save)); localStorage.removeItem('lantern-coast-night-v1'); }, [save, notch]); // each screen starts clean: no night kept from the screen before
   const page = await ctx.newPage(); page.setDefaultTimeout(5000);
   const list = S.filter(([n]) => !SCREENS.length || SCREENS.includes(n));
   for (const [screen, go] of list) {
     try {
-      await page.goto(URL_); await page.waitForFunction(() => window.App && window.App.G, null, { timeout: 30000 }); await sleep(350);
+      await page.goto(URL_); await page.waitForFunction(() => window.App && window.App.G, null, { timeout: 30000 }); await page.waitForFunction(() => { const b = document.getElementById('boot'); return !b || getComputedStyle(b).display === 'none'; }, null, { timeout: 15000 }); await sleep(150); // the opening scene has gone
       await go(page); await sleep(650);
       await page.evaluate(() => { App.G.countdown = 999; App.G.countdownOn = false; if (LCUI.settle) LCUI.settle(); });
       const m = await page.evaluate(measure, notch);
