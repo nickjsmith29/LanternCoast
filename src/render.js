@@ -1567,7 +1567,7 @@
   }
 
   function marksOn() { return !!(root.LCMarks && LCMarks.mode()); }
-  function drawMarks(G, ui, now) { LCMarks.draw(ctx, G, ui, now, { L: L, spr: Art.spr, houses: houseSpots(), house: houseSprite, reduced: reduced() }); }
+  function drawMarks(G, ui, now) { LCMarks.draw(ctx, G, ui, now, { L: L, spr: Art.spr, houses: houseSpots(), house: houseSprite, reduced: reduced(), sweeping: !!sweep }); }
   // the build ring is open: dim the board (no grid) and mark the chosen tile; the tower under the finger of a ring button shows its range
   function drawRing(G, ui, now) {
     var T = L.T, rg = ui.ring;
@@ -1705,7 +1705,7 @@
     drawNight(G, now); if (PF) PF('drawNight');
     drawGlowAdds(G, now); if (PF) PF('drawGlowAdds');
     drawSeaBeam(); drawFar(now);
-    if (ui.spots) drawSpots(G, ui, now);
+    if (ui.spots && !marksOn()) drawSpots(G, ui, now);
     drawFireflies(G, ui, now); if (PF) PF('drawFireflies');
     if (marksOn() && !ui.ring) drawMarks(G, ui, now);
     if (ui.placing) drawPlacing(G, ui, now);

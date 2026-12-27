@@ -857,6 +857,8 @@
     if (mills) return 'High tide! ' + (mills === 1 ? 'Your Tide Mill is flooded and earns less' : 'Your Tide Mills are flooded and earn less') + ' until the water goes out.';
     return 'High tide! The fog is coming in by sea.';
   }
+  // "where can I build" is light lying on the ground (marks.js), unless the old separate lights are asked for
+  function lit() { return !!(root.LCMarks && root.LCMarks.mode()); }
   function onTide(to) {
     var G = App.G, seen = LCS.data.seen, first = !seen.tideSwept, night1 = G.night === 1;
     seen.tideSwept = true; LCS.save();
@@ -876,7 +878,7 @@
       afterSweep = function () {
         if (seen.tideSpots) return;
         seen.tideSpots = true; LCS.save();
-        UI.showBubble('The tide washed in shells! The fog comes a new way now' + (canPay(G) ? ', so build by the lights.' : '. A tower costs ' + cheapestTower(G) + ' shells.'), canPay(G) ? 'tidespot' : 'tide');
+        UI.showBubble('The tide washed in shells! The fog comes a new way now' + (canPay(G) ? (lit() ? ', so build somewhere lit.' : ', so build by the lights.') : '. A tower costs ' + cheapestTower(G) + ' shells.'), canPay(G) ? 'tidespot' : 'tide');
       };
     } else if (G.night) {
       afterSweep = function () {
@@ -1595,10 +1597,10 @@
     App.ui.padAt = { x: p.tx, y: p.ty }; // the lights answer where the finger was
     var now = Date.now(); if (now - lastNope < 3000) return; lastNope = now;
     var why = LC.canPlace(G, 'harpoon', p.c, p.r).reason, msg, pay = canPay(G), cost = ' A tower costs ' + cheapestTower(G) + ' shells.';
-    if (why === 'route') msg = 'That\'s the fog\'s road.' + (pay ? (root.__marks ? ' Tap the lit ground to build.' : ' Tap one of the glowing lights to build.') : cost);
+    if (why === 'route') msg = 'That\'s the fog\'s road.' + (pay ? (lit() ? ' Tap somewhere lit to build.' : ' Tap one of the glowing lights to build.') : cost);
     else {
       msg = why === 'decor' ? 'That spot is taken by a lamp post.' : why === 'flooded' ? 'The sea covers that spot right now.' : why === 'terrain' ? 'Towers can\'t stand there.' : 'You can\'t build there.';
-      msg += pay ? (root.__marks ? ' Tap the lit ground.' : ' Tap one of the glowing lights.') : cost;
+      msg += pay ? (lit() ? ' Try somewhere lit.' : ' Tap one of the glowing lights.') : cost;
     }
     UI.toast(msg, 'warn', 1600); // a short pill: it shows even while a tip is up
   }
