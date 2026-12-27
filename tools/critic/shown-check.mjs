@@ -7,6 +7,8 @@
 //   lights  every cell that carries a light (read from the canvas draw calls, checked against pixels) against every cell where a
 //           real tap opens the build ring; the same for the marks shown while each tower type is being moved. Every light on a land spot
 //           must also change the brightness of its spot by a measured minimum, so a light that is drawn but barely there fails.
+//           When they come and go is checked too: Start with no tower, the first run's opening, a tap with too few shells, a tower
+//           panel after the flood, and, on an untouched page with real fades, the light level over time
 //           Lights are up only when they can help, so each of those times is checked (after a wrong tap, under the open build ring,
 //           in the breath as a prep starts on Nights 1-3, after Night 1's first flood, while a tower is moved), and at rest there
 //           must be none
@@ -48,8 +50,19 @@ const S = {
   'light-invisible': { sec: 'lights', add: /changes no pixels/, rep: [['function drawLights(list, now) {', 'function drawLights(list, now) {\n    ctx.save(); try { ctx.beginPath(); ctx.rect(0, 0, 1, 1); ctx.clip(); drawLights2(list, now); } finally { ctx.restore(); }\n  }\n  function drawLights2(list, now) {']] },
   'light-faint': { sec: 'lights', add: /too faint/, rep: [['q.lv = low + (1 - low) * q.lv;', 'q.lv = 0; q.dim = 0.3;']] },
   'light-rest': { sec: 'lights', add: /lights on the board at rest/, rep: [['else want = nudge(G, ui, t);', 'else want = G.night <= 4 ? 1 : nudge(G, ui, t);']] },
-  'light-nobreath': { sec: 'lights', add: /no breath/, rep: [['return reduced() ? 1 : soft(', 'return 0 * soft(']] },
-  'light-noring': { sec: 'lights', add: /under the open build ring.*no light/, rep: [['if (ui.ring || ui.padFlash > now', 'if (ui.padFlash > now']] },
+  'light-nobreath': { sec: 'lights', add: /no breath/, rep: [['var len = G.wave === 0 && !(G.tutorial && G.night === 1) ? BREATH : 0;', 'var len = 0;']] },
+  'light-noring': { sec: 'lights', add: /under the open build ring.*no light/, rep: [['if ((ui.ring && !firstRun(G)) || nope)', 'if (nope)']] },
+  'light-nostart': { sec: 'lights', add: /Start with no tower/, rep: [['askLights(2.2);', '']] },
+  'light-losetip': { sec: 'lights', add: /takes the first tip away/, rep: [["if (bubbleOn() && tut.key !== 'build') {", 'if (bubbleOn()) {']] },
+  'light-opening': { sec: 'lights', add: /first run/, rep: [['|| firstRun(G) || G.phase', '|| G.phase']] },
+  'light-broke': { sec: 'lights', add: /too few shells/, rep: [['nope = ui.padFlash > now && money', 'nope = ui.padFlash > now']] },
+  'light-panel': { sec: 'lights', add: /under an open tower panel/, rep: [['!ui.selected ? ui.ask : null', 'true ? ui.ask : null']] },
+  'light-won': { sec: 'lights', add: /night already won/, rep: [['wonNight(G) || firstRun(G)', 'firstRun(G)']] },
+  'light-everywave': { sec: 'lights', add: /before a later wave/, rep: [['var len = G.wave === 0 && !(G.tutorial && G.night === 1) ? BREATH : 0;', 'var len = BREATH;']] },
+  'light-stays': { sec: 'lights', add: /idle/, rep: [['return pulse.idle === null ? 0 : swell(t - pulse.idle, IDLE_SHOW);', 'return pulse.idle === null ? 0 : 1;']] },
+  'light-snaps': { sec: 'lights', add: /without fading/, rep: [['lit.a = snap ? want :', 'lit.a = true ? want :']] },
+  'light-nonice': { sec: 'lights', add: /build one more/, rep: [["else if (key === 'play' && text !== READY) askLights(3, true);", '']] },
+  'light-tideforever': { sec: 'lights', add: /after the flood's message has gone/, rep: [['a.until = performance.now() / 1000 + 3;', 'a.until = 1e12;']] },
   'ring-price': { sec: 'ring', add: /price shown/, rep: [["b.querySelector('.rp b').textContent = cost || 'Free';", "b.querySelector('.rp b').textContent = cost ? cost + 5 : 'Free';"]] },
   'ring-grey': { sec: 'ring', add: /greyed|not greyed/, rep: [["b.classList.toggle('no', !res.ok);", "b.classList.toggle('no', false);"]] },
   'ring-offer': { sec: 'ring', add: /offers .* but/, rep: [['return ringTypes(G).filter(function (t) { return LC.cellAllows(G, t, c, r); });', "return ringTypes(G).filter(function (t) { return t === 'harpoon' || LC.cellAllows(G, t, c, r); });"]] },
@@ -145,7 +158,7 @@ function helpers() {
     return { prims, img: pixels ? ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height) : null };
   };
   const sig = (p) => [p.op, p.x.toFixed(2), p.y.toFixed(2), p.w.toFixed(2), p.h.toFixed(2), p.dash ? 1 : 0].join();
-  const OFF = { overlayOpen: true, hint: null, padFlash: 0, suggest: null, spots: null, ring: null, placing: null, selected: null, hover: null, aim: null };
+  const OFF = { overlayOpen: true, hint: null, padFlash: 0, suggest: null, ring: null, placing: null, selected: null, hover: null, aim: null };
   // what `on` paints that the bare board does not
   SC.extra = (on, pixels) => {
     SC.now = performance.now() / 1000;
@@ -195,7 +208,7 @@ function helpers() {
   SC.cell = (c, r) => { const q = document.getElementById('cv').getBoundingClientRect(); return [q.left + (c + 0.5) * LCR.L.T, q.top + (r + 0.5) * LCR.L.T - (LCR.L.cy || 0)]; };
   SC.at = (x, y) => { const q = document.getElementById('cv').getBoundingClientRect(); return [q.left + x * LCR.L.T, q.top + y * LCR.L.T - (LCR.L.cy || 0)]; };
   SC.under = (x, y) => { const e = document.elementFromPoint(x, y); return e && e.id === 'cv' ? null : e ? (e.id || (e.closest('[id]') || e).id || e.tagName) : 'off screen'; };
-  SC.quiet = () => { LCUI.messagesReset(); LCUI.hideBubble(); LCUI.closeRing(); document.querySelectorAll('.pill').forEach((n) => n.remove()); const u = App.ui; u.selected = u.placing = u.hauling = null; u.hover = null; u.aim = null; u.padFlash = 0; u.hint = null; u.suggest = null; u.spots = null; u.burstArmed = false; u.lensOpen = false; u.paused = false; SC.unhold(); };
+  SC.quiet = () => { LCUI.messagesReset(); LCUI.hideBubble(); LCUI.closeRing(); document.querySelectorAll('.pill').forEach((n) => n.remove()); const u = App.ui; u.selected = u.placing = u.hauling = null; u.hover = null; u.aim = null; u.padFlash = 0; u.hint = null; u.suggest = null; u.ask = null; u.burstArmed = false; u.lensOpen = false; u.paused = false; SC.unhold(); };
   // the first wave of the night that is fought at this tide, or null
   SC.waveAt = (tide) => { const G = App.G; for (let w = 1; w <= Math.min(G.total, 40); w++) if (LC.tideFor(G, w) === tide) return w; return null; };
   SC.tide = (tide) => { const G = App.G, w = SC.waveAt(tide); if (!w) return false; G.wave = w - 1; G.tide = tide; G.tideAnim = tide === 'high' ? 1 : 0; G.phase = 'prep'; G.countdownOn = false; G.offer = null; G.enemies.length = 0; G.queue.length = 0; G.tideTurns = tide === 'high' || w > 1 ? 1 : 0; return true; };
@@ -307,7 +320,7 @@ const save = (extra) => {
   return Object.assign({ pearls: 0, upgrades: {}, perks: {}, tree: {}, tutorialDone: true, muted: true, musicOff: true, analyticsOff: true, seen, runs: 30, normalWins: 1, campaign: { won, log: { enemies: { wisp: true, puff: true, crawler: true, snuffer: true, drifter: true, shellback: true, fogwhale: true, oldfog: true }, towers: {} }, v: 1 }, v: 2 }, extra || {});
 };
 const errors = [];
-async function open(W, H, data) {
+async function open(W, H, data, raw) {
   const ctx = await browser.newContext({ viewport: { width: W, height: H }, serviceWorkers: 'block' });
   await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
   if (SABOTAGE) {
@@ -321,7 +334,7 @@ async function open(W, H, data) {
   await ctx.addInitScript((d) => { localStorage.setItem('lantern-coast-v1', JSON.stringify(d)); }, data || save());
   const page = await ctx.newPage(); page.on('pageerror', (e) => errors.push(e.message + ' @ ' + String(e.stack).split('\n').slice(1, 3).join(' ').trim()));
   await page.goto(URL_); await page.waitForFunction(() => window.App && window.App.G && !document.getElementById('boot'), null, { timeout: 30000 });
-  await page.evaluate(helpers);
+  if (!raw) await page.evaluate(helpers); // raw: the game as it runs, its own loop, clock and fades
   return page;
 }
 const frame = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
@@ -401,12 +414,13 @@ async function lights() {
   }
   // every state in which lights are shown, and the board at rest, where there are none
   async function states(page, where, n) {
+    if (n >= 1 && n <= 3) await page.evaluate((n) => { delete LCS.data.campaign.won[n]; }, n); // the breath is for nights not yet won
     for (const tide of ['low', 'high']) {
       if (!(await page.evaluate((t) => SC.tide(t), tide))) continue;
       const w = where + ' ' + tide + ' tide';
       await page.evaluate(() => { SC.clearBoard(); LCR.forgetBreath(); }); await frame(page);
       // at rest: nothing
-      const rest = await page.evaluate(() => { LCR.forgetBreath(); return SC.marks({ overlayOpen: false, hint: null, padFlash: 0, suggest: null, spots: null, ring: null, placing: null, selected: null }).length; });
+      const rest = await page.evaluate(() => { LCR.forgetBreath(); return SC.marks({ overlayOpen: false, hint: null, padFlash: 0, suggest: null, ring: null, placing: null, selected: null }).length; });
       checks++;
       if (rest) await fail('lights on the board at rest', w + ': ' + rest, page);
       if (n >= 1 && n <= 3) {
@@ -425,40 +439,174 @@ async function lights() {
   // the breath really comes by itself, on Nights 1-3 and no others
   async function breath(page) {
     for (const n of [1, 2, 3, 4, 9]) {
-      await page.evaluate((n) => { SC.start(n); SC.tide('low'); LCR.forgetBreath(); SC.paint({ overlayOpen: false, hint: null }); }, n);
+      await page.evaluate((n) => { delete LCS.data.campaign.won[n]; SC.start(n); SC.tide('low'); LCR.forgetBreath(); SC.paint({ overlayOpen: false, hint: null }); }, n);
       await page.waitForTimeout(900);
-      const got = await page.evaluate(() => SC.marks({ overlayOpen: false, hint: null, padFlash: 0, suggest: null, spots: null }).length);
+      const got = await page.evaluate(() => SC.marks({ overlayOpen: false, hint: null, padFlash: 0, suggest: null }).length);
       checks++;
       if (n <= 3 && !got) await fail('no breath of light as a prep starts', 'Night ' + n, page);
       if (n > 3 && got) await fail('lights on the board at rest', 'Night ' + n + ' as its prep starts: ' + got, page);
     }
   }
+  const NEW = () => ({ seen: {}, muted: true, analyticsOff: true }); // a clean save
+  const marksNow = (page, patch) => page.evaluate((p) => SC.marks(Object.assign({ overlayOpen: false }, p)), patch || {});
+  const inCell = (m, q) => Math.floor(m.x) === q.c && Math.floor(m.y) === q.r;
+  async function freshNight1() {
+    const p = await open(852, 393, NEW());
+    await p.evaluate(() => { LCUI.startRun('night', 1); SC.tide('low'); }); await frame(p);
+    return p;
+  }
+  const tipUp = async (p) => { await p.waitForFunction(() => App.ui.suggest, null, { timeout: 15000 }).catch(() => {}); return p.evaluate(() => App.ui.suggest); };
+  // Start with no tower: the message says to tap an open spot, so every one is lit
+  async function startEmpty(p, where) {
+    await p.evaluate(() => { LCR.forgetBreath(); });
+    await p.click('#b-next');
+    const left = await p.evaluate(() => { const a = App.ui.ask; if (!a) return 0; const l = a.until - performance.now() / 1000; a.until = 1e12; return l; });
+    const said = await p.evaluate(() => [...document.querySelectorAll('.pill')].map((e) => e.textContent).join(' '));
+    checks += 2;
+    if (!/Build a tower first/.test(said)) await fail('Start with no tower does not say to build one', where + ' "' + said + '"', p);
+    if (!(left > 1.5 && left <= 2.3)) await fail('Start with no tower does not bring the lights up for as long as its message', where + ': ' + left.toFixed(1) + ' s', p);
+    await checkLights(p, where, 'lights after Start with no tower', { overlayOpen: false });
+    await p.evaluate(() => { App.ui.ask = null; });
+  }
+  async function occasions(page) {
+    for (const n of [6, 0]) {
+      await page.evaluate((n) => { if (n) SC.start(n); else SC.coast(33); }, n); await frame(page);
+      await ringCells(page);
+      await startEmpty(page, n ? 'Night ' + n : 'Uncharted');
+    }
+    // the first run: nothing but the tip's one light, through the opening and a long wait
+    {
+      const p = await freshNight1(), bad = [];
+      const early = await marksNow(p); // under the opening line
+      const first = await tipUp(p);
+      checks++;
+      if (!first) await fail('Night 1 first run suggests no first spot', 'Night 1', p);
+      else {
+        const away = (m) => Math.hypot(m.x - first.c - 0.5, m.y - first.r - 0.5) > 1; // further off than the tip's own arrow and ring
+        const others = async (patch) => (await marksNow(p, patch)).filter(away).length;
+        if (early.filter(away).length) bad.push('under the opening line');
+        await p.waitForTimeout(900); if (await others()) bad.push('as the tip comes up');
+        await p.waitForTimeout(11000); await others(); await p.waitForTimeout(1200); if (await others()) bad.push('after a long wait'); // the first look would start an idle return, the second sees it
+        if (await others({ ring: { c: first.c, r: first.r, pv: null } })) bad.push('under the ring');
+        checks += 4;
+        if (bad.length) await fail('lights beyond the one bright spot on the first run before any tower', bad.join(', '), p);
+        const marks = await marksNow(p), cells = await ringCells(p);
+        if (!cells.some((z) => inCell({ x: z.c, y: z.r }, first) && z.opens)) await fail('the first-run light is on a spot where a tap opens no ring', 'Night 1 (' + first.c + ',' + first.r + ')', p);
+        await p.evaluate(() => { LCUI.startRun('night', 1); SC.tide('low'); }); await tipUp(p); await frame(p);
+        const again = await marksNow(p);
+        if (!again.some((m) => m.seen && Math.hypot(m.x - first.c - 0.5, m.y - first.r - 0.5) < 0.125)) await fail('the first-run light is drawn off-centre or cannot be seen', 'Night 1 (' + first.c + ',' + first.r + ')', p);
+        await checkLights(p, 'Night 1 first run', 'lights after a wrong tap', { padFlash: 1e12, padAt: { x: -9, y: -9 }, overlayOpen: false, hint: null, suggest: null });
+        // Start keeps the tip, its spot and its arrow
+        await p.evaluate(() => { LCUI.startRun('night', 1); SC.tide('low'); }); await tipUp(p); await frame(p);
+        await startEmpty(p, 'Night 1 first run');
+        const kept = await p.evaluate(() => ({ spot: !!App.ui.suggest && App.ui.hint === 'build', tip: document.getElementById('bubble').classList.contains('show') }));
+        checks++;
+        if (!kept.spot || !kept.tip) await fail('Start with no tower takes the first tip away', 'bright spot ' + kept.spot + ', tip ' + kept.tip, p);
+      }
+      await p.context().close();
+    }
+    // too few shells for any tower: the tap is answered with the price and no light offers a spot
+    {
+      await page.evaluate(() => { SC.start(6); }); await frame(page);
+      const q = (await ringCells(page)).find((z) => !z.opens && !z.under);
+      await page.evaluate(() => { App.G.shells = 0; });
+      await tap(page, q.c, q.r);
+      const said = await page.evaluate(() => [...document.querySelectorAll('.pill')].map((e) => e.textContent).join(' '));
+      const n = (await marksNow(page)).length;
+      checks += 2;
+      if (!/costs \d+ shells/.test(said)) await fail('a tap with too few shells does not say what a tower costs', '"' + said + '"', page);
+      if (n) await fail('lights offer spots after a tap with too few shells for any tower', 'Night 6: ' + n, page);
+    }
+    // Night 1's flood: lights with the message about them, and none under an open tower panel
+    {
+      const p = await freshNight1(); await tipUp(p);
+      await p.evaluate(() => { SC.quiet(); SC.tide('high'); }); await ringCells(p);
+      await p.evaluate(() => { App.G.shells = 999; LCUI.onEvent({ k: 'tide', tide: 'high' }); LCR.clearFx(); });
+      const told = await p.waitForFunction(() => /build by the lights/.test(document.getElementById('bubble-t').textContent) && App.ui.ask, null, { timeout: 15000 }).then(() => true, () => false);
+      checks++;
+      if (!told) await fail('after the first flood nothing marks where to build', 'Night 1 high tide', p);
+      else {
+        await checkLights(p, 'Night 1 high tide', 'after the first flood ("build by the lights")', { overlayOpen: false, hint: null });
+        const n = await p.evaluate(() => {
+          const G = App.G; let t = null;
+          for (let r = 1; r < LC.ROWS && !t; r++) for (let c = 1; c < LC.COLS && !t; c++) if (LC.canPlace(G, 'harpoon', c, r).ok) t = LC.place(G, 'harpoon', c, r);
+          App.ui.selected = t; const n = SC.marks({ overlayOpen: false, hint: null }).filter((m) => Math.floor(m.x) !== t.c || Math.floor(m.y) !== t.r).length; App.ui.selected = null; return n;
+        });
+        checks++;
+        if (n > 3) await fail('lights stay under an open tower panel', 'Night 1 after the flood: ' + n, p);
+      }
+      await p.context().close();
+    }
+  }
+  // the game as it runs: its own loop and clock, real fades. The level of the lights is read over time.
+  async function timing() {
+    const level = (p, seconds) => p.evaluate((secs) => new Promise((done) => {
+      const out = [], t0 = performance.now();
+      const step = () => { const t = (performance.now() - t0) / 1000; out.push([t, LCR.lightLevel()]); if (t < secs) requestAnimationFrame(step); else done(out); };
+      requestAnimationFrame(step);
+    }), seconds);
+    // how often the lights came up, the longest they stayed up, and whether they were seen part way (a fade)
+    const read = (samples) => { let ups = 0, up = null, longest = 0, part = 0; samples.forEach(([t, a]) => { if (a > 0.5 && up === null) { up = t; ups++; } if (a <= 0.5 && up !== null) { longest = Math.max(longest, t - up); up = null; } if (a > 0.05 && a < 0.95) part++; }); if (up !== null) longest = Math.max(longest, samples[samples.length - 1][0] - up); return { ups, longest, part, end: samples[samples.length - 1][1], max: Math.max(...samples.map((q) => q[1])) }; };
+    const say = (r) => 'came up ' + r.ups + ' time(s), longest ' + r.longest.toFixed(1) + ' s, ' + r.end.toFixed(2) + ' at the end';
+    const night = (p, n) => p.evaluate((n) => { LCUI.startRun('night', n, { quiet: true }); const b = document.getElementById('lo-go'); if (b) b.click(); LCUI.messagesReset(); LCUI.hideBubble(); }, n);
+    const open2 = save(); delete open2.campaign.won[2];
+    {
+      const p = await open(852, 393, open2, true);
+      await night(p, 2);
+      const breathed = read(await level(p, 5));
+      checks += 2;
+      if (breathed.ups !== 1 || breathed.end > 0.05 || breathed.longest > 3) await fail('no breath of light, or one that stays, as a night starts', 'Night 2: ' + say(breathed), p);
+      const idle = read(await level(p, 19));
+      if (idle.ups !== 1 || idle.end > 0.05 || idle.longest > 3.4) await fail('the idle return does not come once, for about 3 s, and go', 'Night 2: ' + say(idle), p);
+      await p.evaluate(() => { App.G.wave = 1; });
+      const later = read(await level(p, 4));
+      checks++;
+      if (later.max > 0.05) await fail('the lights breathe again before a later wave', 'Night 2 wave 2: ' + say(later), p);
+      await p.context().close();
+    }
+    {
+      const p = await open(852, 393, save(), true);
+      await night(p, 2);
+      const won = read(await level(p, 13));
+      checks++;
+      if (won.max > 0.05) await fail('lights come up unasked on a night already won', 'Night 2: ' + say(won), p);
+      // a wrong tap is all or nothing as a trigger, so anything part way up or down is the fade
+      const house = await p.evaluate(() => { const [c, r] = LC.HOUSES.find((h) => h[1] > 1 && h[1] < 7 && h[0] > 3 && h[0] < 12) || LC.HOUSES[0]; const q = document.getElementById('cv').getBoundingClientRect(); return [q.left + (c + 0.5) * LCR.L.T, q.top + (r + 0.5) * LCR.L.T - (LCR.L.cy || 0)]; });
+      const rising = level(p, 4); await p.mouse.click(house[0], house[1]);
+      const tapped = await rising, up = tapped.findIndex((q) => q[1] >= 0.99), down = tapped.slice(Math.max(0, up));
+      checks++;
+      if (up < 0 || !tapped.slice(0, up).some((q) => q[1] > 0.02 && q[1] < 0.98) || !down.some((q) => q[1] > 0.02 && q[1] < 0.98) || tapped[tapped.length - 1][1] > 0.02) await fail('after a wrong tap the lights come or go without fading, or stay', 'Night 2: ' + say(read(tapped)), p);
+      await p.context().close();
+    }
+    {
+      const p = await open(852, 393, NEW(), true);
+      await p.evaluate(() => { LCUI.startRun('night', 1); });
+      const first = await tipUp(p);
+      if (first) {
+        const at = await p.evaluate(([c, r]) => { const q = document.getElementById('cv').getBoundingClientRect(); return [q.left + (c + 0.5) * LCR.L.T, q.top + (r + 0.5) * LCR.L.T - (LCR.L.cy || 0)]; }, [first.c, first.r]);
+        await p.mouse.click(at[0], at[1]); await p.waitForTimeout(500);
+        await p.click('#ring [data-type="harpoon"], #ring button');
+        const nice = read(await level(p, 4.5)), said = await p.evaluate(() => document.getElementById('bubble-t').textContent);
+        checks++;
+        if (!/then tap Start/.test(said) || nice.ups !== 1 || nice.end > 0.05) await fail('no breath of light with "build one more"', '"' + said + '": ' + say(nice), p);
+        await p.evaluate(() => { LCUI.messagesReset(); LCUI.hideBubble(); App.G.tide = 'high'; App.G.shells = 999; LCUI.onEvent({ k: 'tide', tide: 'high' }); });
+        const told = await p.waitForFunction(() => /build by the lights/.test(document.getElementById('bubble-t').textContent), null, { timeout: 30000 }).then(() => true, () => false);
+        if (told) {
+          await p.waitForTimeout(600); await p.evaluate(() => LCUI.hideBubble());
+          const soon = read(await level(p, 2)), gone = read(await level(p, 3));
+          checks++;
+          if (soon.end < 0.5 || gone.end > 0.05) await fail('the lights do not stay a few seconds after the flood\'s message has gone, then leave', 'at 2 s ' + soon.end.toFixed(2) + ', at 5 s ' + gone.end.toFixed(2), p);
+        } else await fail('the flood\'s message never shows', 'Night 1', p);
+      }
+      await p.context().close();
+    }
+  }
   const page = await open(852, 393);
+  await occasions(page);
+  await timing();
   await breath(page);
   for (const n of NIGHTS) { await page.evaluate((n) => SC.start(n), n); await frame(page); await states(page, 'Night ' + n, n); }
   for (const seed of SEEDS) { await page.evaluate((s) => SC.coast(s), seed); await frame(page); const code = await page.evaluate(() => App.G.un.code + ' ' + App.G.un.look); await states(page, 'Uncharted ' + code, 0); }
-  // Night 1 on a clean save: the hint lights with the arrow, and the lights after the first flood
-  {
-    const fresh = await open(852, 393, { seen: {}, muted: true, analyticsOff: true });
-    await fresh.evaluate(() => { LCUI.startRun('night', 1); SC.tide('low'); }); await frame(fresh);
-        await fresh.waitForFunction(() => App.ui.suggest, null, { timeout: 15000 }).catch(() => {}); // the tip comes once the opening is over
-    const first = await fresh.evaluate(() => App.ui.suggest);
-    checks++;
-    if (!first) await fail('Night 1 first run suggests no first spot', 'Night 1', fresh);
-    else {
-      await fresh.evaluate(() => { LCUI.messagesReset(); LCUI.hideBubble(); });
-      const marks = await fresh.evaluate((s) => SC.marks({ hint: 'build', suggest: s, overlayOpen: true }), first), cells = await ringCells(fresh);
-      if (!cells.some((z) => z.c === first.c && z.r === first.r && z.opens)) await fail('the first-run light is on a spot where a tap opens no ring', 'Night 1 (' + first.c + ',' + first.r + ')', fresh);
-      if (!marks.some((m) => m.seen && Math.hypot(m.x - first.c - 0.5, m.y - first.r - 0.5) < 0.125)) await fail('the first-run light is drawn off-centre or cannot be seen', 'Night 1 (' + first.c + ',' + first.r + ')', fresh);
-    }
-    await fresh.evaluate(() => { SC.quiet(); SC.tide('high'); LCUI.onEvent({ k: 'tide', tide: 'high' }); LCR.clearFx(); SC.quiet0 = App.ui.spots; });
-    await fresh.evaluate(() => { LCUI.messagesReset(); LCUI.hideBubble(); }); await frame(fresh);
-    const spots = await fresh.evaluate(() => SC.quiet0);
-    checks++;
-    if (!spots) await fail('after the first flood nothing marks where to build', 'Night 1 high tide', fresh);
-    else await checkLights(fresh, 'Night 1 high tide', 'after the first flood ("build by the lights")', { spots, overlayOpen: false, hint: null });
-    await fresh.context().close();
-  }
   // other window sizes: fewer nights
   for (const [W, H] of [[640, 360], [667, 375], [1280, 800]]) {
     const p = await open(W, H);
