@@ -538,3 +538,8 @@ Rules changed only where a promise was broken: Bell metal takes 15 s off the cur
 - Auto-Burst and Move two towers count at once; a move already used stays used when the perk is switched.
 - Waves without an end show a 12-dot window around the wave at hand.
 - Storm Tide stars are explained by its own rule: winning, 15 lives or more, never rewound.
+
+## Truth-check fixes and review tools (2026-12-27)
+- After a wrong tap the build lights answer the tap: strong beside it, faint embers far off (every legal spot still has one), and water and road spots stay quiet unless a water tower or Kelp Snare can be paid for. Nights 1-4 prep lights are unchanged.
+- Night balance is pinned by `tools/critic/balance-check.mjs` against `balance-baseline.json`. After an intended balance change, record it with `--update --reason "..."`.
+- `gift-check.mjs` picks every washed-ashore card and measures what it gives, with each perk and lighthouse upgrade.
