@@ -41,7 +41,7 @@ const longest = (p) => p.evaluate(() => { let b = 1; for (let n = 1; n < LC.NIGH
 const S = [
   ['battle', async (p) => { await start(p, 9); await put(p, 'harpoon', 0); await p.evaluate(() => { App.ui.selected = null; App.G.shells = 9999; }); }],
   ['battle with a tip', async (p) => { await start(p, 4); await p.evaluate(() => LCUI.showBubble('Tap a tower, then Move, to shift it for free. You get 2 moves each time the tide turns.', 'tide')); }],
-  ['battle with a tip and a message', async (p) => { await start(p, 4); await p.evaluate(() => { LCUI.showBubble('Towers on wet sand fire slower until the water goes out. Grass stays dry.', 'tide'); LCUI.toast('You can\'t build there. Try somewhere lit.', 'warn', 1600); }); await sleep(200); }],
+  ['battle with a tip and a message', async (p) => { await start(p, 4); await p.evaluate(() => { LCUI.showBubble('Towers on wet sand fire slower until the water goes out. Grass stays dry.', 'tide'); LCUI.toast('You can\'t build there. Tap one of the glowing lights.', 'warn', 1600); }); await sleep(200); }],
   // a tower low on the board puts its panel at the top, where the tip is
   ['tower panel over a tip', async (p) => { await start(p, 4); await p.evaluate(() => { LCUI.showBubble('Towers on wet sand fire slower until the water goes out. Grass stays dry.', 'tide'); App.G.shells = 400; for (let r = LC.ROWS - 1; r > 0; r--) for (let c = 4; c < LC.COLS - 3; c++) if (LC.cellAllows(App.G, 'harpoon', c, r)) { App.ui.selected = LC.place(App.G, 'harpoon', c, r); return; } }); await sleep(400); }],
   // banners up together: what a tap says while a tip is showing, and a long line with the held cards, fog chips and a big word

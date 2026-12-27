@@ -1,10 +1,13 @@
-// Do the marks the game lays on the board make rows and columns? A player reads repeated dots on the tile pitch as a grid, whatever
-// each dot looks like. This takes the same frame with the marks on and off, finds every small bright spot that only the marks made,
-// and counts the ones that stand exactly one tile from the next in a row or a column of three or more.
-//   LC_OUT=/tmp/b node tools/build.mjs ; serve /tmp/b over http ; node tools/critic/pattern-check.mjs URL OUTDIR [--look off|A|B|C]
-// States: the board at rest (with the breath of light on Nights 1-3) and the board after a wrong tap. Works on older builds too:
-// it only asks the game to draw, so it can be run against the build before a change to see that it fails there.
-// Exit 1 if any state has more than MAX_ALIGNED marks in rows or columns.
+// Do the marks the game lays on the board at rest make rows and columns? A player reads repeated dots on the tile pitch as a grid,
+// whatever each dot looks like. This takes the same frame with the marks on and off, finds every small bright spot that only the marks
+// made, and counts the ones that stand exactly one tile from the next in a row or a column of three or more.
+//
+// Only the board at rest is judged. The owner chose the lights as help that appears for a moment: "Can we do A but have the old lights
+// as what appears to helps?" (2026-12-27). So lights brought up by a wrong tap, the build ring, a move or the breath as a prep starts
+// are his choice and are not measured here (shown-check measures that they are true).
+//   LC_OUT=/tmp/b node tools/build.mjs ; serve /tmp/b over http ; node tools/critic/pattern-check.mjs URL OUTDIR
+// It only asks the game to draw, so it can be run against the build before a change to see that it fails there (bee3852 does).
+// Exit 1 if any night has more than MAX_ALIGNED marks in rows or columns at rest.
 import { createRequire } from 'module';
 import fs from 'fs';
 const require = createRequire(import.meta.url);
@@ -12,9 +15,8 @@ let playwright;
 try { playwright = require('playwright'); } catch (e) { playwright = createRequire('/opt/node-tools/node_modules/')('playwright'); }
 
 const argv = process.argv.slice(2);
-const li = argv.indexOf('--look'), LOOK = li >= 0 ? argv.splice(li, 2)[1] : null;
 const [URL_, OUT] = argv;
-if (!URL_ || !OUT) { console.log('usage: node tools/critic/pattern-check.mjs URL OUTDIR [--look off|A|B|C]'); process.exit(2); }
+if (!URL_ || !OUT) { console.log('usage: node tools/critic/pattern-check.mjs URL OUTDIR'); process.exit(2); }
 fs.mkdirSync(OUT, { recursive: true });
 const MAX_ALIGNED = 5; // two chance rows of three is one too many
 const NIGHTS = [1, 2, 3, 4, 9, 14, 22], SEEDS = [11, 33];
@@ -72,11 +74,10 @@ const browser = await playwright.chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 852, height: 393 }, deviceScaleFactor: 2, serviceWorkers: 'block', reducedMotion: 'reduce' });
 await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
 const won = {}; for (let i = 1; i <= 28; i++) won[i] = 3;
-await ctx.addInitScript(([won, look]) => {
-  if (look) window.__marks = look;
+await ctx.addInitScript((won) => {
   const seen = { firstTower: true, tideSwept: true, tideSpots: true, haultip: true, tidehint: true, bellHint: true, beam1: true, 1: true, 2: true, 3: true };
   localStorage.setItem('lantern-coast-v1', JSON.stringify({ pearls: 0, upgrades: {}, perks: {}, tree: {}, tutorialDone: true, muted: true, musicOff: true, analyticsOff: true, seen, runs: 30, normalWins: 1, campaign: { won, log: { enemies: {}, towers: {} }, v: 1 }, v: 2 }));
-}, [won, LOOK]);
+}, won);
 const page = await ctx.newPage(); const errors = []; page.on('pageerror', (e) => errors.push(e.message));
 await page.goto(URL_); await page.waitForFunction(() => window.App && window.App.G && !document.getElementById('boot'), null, { timeout: 30000 });
 await page.evaluate(helpers);
@@ -85,19 +86,15 @@ let bad = 0, worst = 0, shots = 0;
 for (const night of [...NIGHTS, ...SEEDS.map((s) => ({ seed: s }))]) {
   const name = typeof night === 'number' ? 'Night ' + night : 'Uncharted ' + night.seed;
   await page.evaluate((n) => (typeof n === 'number' ? SC.start(n) : SC.coast(n.seed)), night); await frame();
-  const states = [['at rest', { overlayOpen: false, hint: null, padFlash: 0, ring: null, placing: null, selected: null, suggest: null }],
-    ['after a wrong tap', { overlayOpen: false, hint: null, padFlash: 1e12, padAt: { x: 8, y: 4.5 }, ring: null, placing: null, selected: null, suggest: null }]];
-  for (const [state, ui] of states) {
-    // ask once, so that a light that breathes in by itself has started, then look
-    await page.evaluate((ui) => { if (window.LCMarks && LCMarks.forget) LCMarks.forget(); SC.frame(ui); }, ui); await page.waitForTimeout(600);
-    const r = await page.evaluate((ui) => SC.measure(ui), ui);
-    worst = Math.max(worst, r.aligned);
-    const ok = r.aligned <= MAX_ALIGNED; if (!ok) bad++;
-    console.log((ok ? 'ok    ' : 'FAIL  ') + name + ', ' + state + ': ' + r.marks + ' separate bright marks, ' + r.aligned + ' of them in rows or columns a tile apart');
-    if (!ok && shots < 6) { await page.evaluate((ui) => SC.frame(ui), ui); await page.screenshot({ path: OUT + '/pattern-' + (++shots) + '.png' }); }
-  }
+  // the board as it lies in the build phase with nothing asked of it: no tap, no ring, no tower in hand, the breath not yet drawn
+  const ui = { overlayOpen: false, hint: null, padFlash: 0, ring: null, placing: null, selected: null, suggest: null };
+  const r = await page.evaluate((ui) => { if (window.LCR.forgetBreath) LCR.forgetBreath(); LCR.snapLights = true; return SC.measure(ui); }, ui);
+  worst = Math.max(worst, r.aligned);
+  const ok = r.aligned <= MAX_ALIGNED; if (!ok) bad++;
+  console.log((ok ? 'ok    ' : 'FAIL  ') + name + ' at rest: ' + r.marks + ' separate bright marks, ' + r.aligned + ' of them in rows or columns a tile apart');
+  if (!ok && shots < 6) { await page.evaluate((ui) => SC.frame(ui), ui); await page.screenshot({ path: OUT + '/pattern-' + (++shots) + '.png' }); }
 }
 if (errors.length) { bad++; console.log('FAIL  page errors: ' + errors.slice(0, 3).join(' | ')); }
-console.log(bad ? bad + ' states make a pattern (worst: ' + worst + ' marks in line)' : 'pattern check: no rows or columns of marks (worst: ' + worst + ' in line, up to ' + MAX_ALIGNED + ' allowed)');
+console.log(bad ? bad + ' nights make a pattern (worst: ' + worst + ' marks in line)' : 'pattern check: no rows or columns of marks at rest (worst: ' + worst + ' in line, up to ' + MAX_ALIGNED + ' allowed)');
 await browser.close();
 process.exit(bad ? 1 : 0);

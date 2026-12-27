@@ -35,7 +35,7 @@ const MAP = [
   [/^src\/ui\.js$/, ['text', 'claims', 'first-time', 'free-play', 'shown', 'layout', 'perk'], STATE_ALL.replace(',balance,', ',')],
   [/^src\/(screens|village|gate)\.js$/, ['text', 'claims', 'perk', 'layout', 'shown', 'free-play'], 'rewards,reload,double,buttons,pause,motion'],
   [/^src\/(story|edition)\.js$/, ['text', 'claims', 'layout'], ''],
-  [/^src\/(render|gl|terrain|marks)\.js$/, ['shown', 'pattern', 'first-time'], 'motion,rotate'],
+  [/^src\/(render|gl|terrain)\.js$/, ['shown', 'pattern', 'first-time'], 'motion,rotate'],
   [/^src\/mapscene\.js$/, ['layout'], 'motion,buttons'],
   [/^src\/(style\.css)$|^index\.html$/, ['layout', 'first-time'], 'buttons,keyboard,motion,rotate'],
   [/^src\/audio\.js$/, [], 'sound,settings,tab'],
