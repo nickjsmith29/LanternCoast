@@ -440,6 +440,7 @@
       if (lv.full > 0 && shown && shown.pic) blit(ctx, shown.pic, f * breathe, env, now);
     },
     level: function () { return lv.full; },
+    forget: function () { pulse = { id: '', at: 0 }; }, // the checks ask for the breath again
     chosen: chosen, spots: goodSpots, legal: legal,
     check: function () { // every cell centre lit exactly when it is legal (read from what was painted)
       var S = slots.f || slots.q; if (!S || !S.pic) return 'nothing painted';

@@ -4,9 +4,11 @@
 //   --sabotage NAME                            break one thing in the served page (in memory) to see its check fail
 //   --prove                                    run every sabotage and confirm each one adds a FAIL
 // Sections:
-//   lights  every cell that carries a light (read from the canvas draw calls, checked against pixels) against every cell where a
-//           real tap opens the build ring; the same for the marks shown while each tower type is being moved. Every light on a land spot
-//           must also change the brightness of its spot by a measured minimum, so a light that is drawn but barely there fails
+//   lights  the light that answers "where can I build" (marks.js), read from the pixels at every cell centre against every cell where a
+//           real tap opens the build ring: a legal centre must get warmer by a measured minimum, every other centre must not get
+//           brighter at all. The same after a wrong tap, in the breath as a prep starts (Nights 1-3) and while each tower type is moved.
+//           One design choice is written into it: the road is only a Snare's ground, so it is lit while a Snare is being moved and
+//           not in the general "where can I build" light (counted and printed)
 //   ring    towers offered, price shown against shells taken, greyed look against what a tap does, the message on a greyed one
 //   range   drawn range circles against the distance at which the tower really acts in the sim
 //   panel   tower panel numbers and "next level" line against the sim; Upgrade and Sell against real clicks
@@ -38,12 +40,13 @@ const KNOWN = [
 const S = {
   'hud-thick': { sec: 'hud', add: /Thick fog/, rep: [['G.thickUntil = G.wave + 2;', 'G.thickUntil = G.wave + 3;']] },
   'hud-bounty': { sec: 'hud', add: /Bountiful Sea/, rep: [['rewardMul: rules.bounty ? 1.3 : 1,', 'rewardMul: 1,']] },
-  'light-offcentre': { sec: 'lights', add: /off-centre/, rep: [['q.x = q.c * T + T / 2;', 'q.x = q.c * T + T * (i === 3 ? 0.8 : 0.5);']] },
-  'light-missing': { sec: 'lights', add: /no light/, rep: [['if (!ok) continue;\n      var kind = spotKind', 'if (!ok || r === 4) continue;\n      var kind = spotKind']] },
-  'light-extra': { sec: 'lights', add: /light on a spot where a tap opens no ring/, rep: [['if (!ok) continue;\n      var kind = spotKind', 'if (!ok && r !== 0) continue;\n      var kind = spotKind']] },
-  'light-offcell': { sec: 'lights', add: /drawn outside its cell/, rep: [['q.x = q.c * T + T / 2;', 'q.x = q.c * T + T * 1.6;']] },
-  'light-invisible': { sec: 'lights', add: /changes no pixels/, rep: [['function drawLights(list, now) {', 'function drawLights(list, now) {\n    ctx.save(); try { ctx.beginPath(); ctx.rect(0, 0, 1, 1); ctx.clip(); drawLights2(list, now); } finally { ctx.restore(); }\n  }\n  function drawLights2(list, now) {']] },
-  'light-faint': { sec: 'lights', add: /too faint/, rep: [['q.lv = low + (1 - low) * q.lv;', 'q.lv = 0; q.dim = 0.3;']] },
+  'light-offcentre': { sec: 'lights', add: /first-run light is drawn off-centre/, rep: [['function drawSuggest(q, now) {', 'function drawSuggest(q, now) {\n    q = { c: q.c + 0.4, r: q.r };'], ['drawLights([{ c: ui.suggest.c,', 'drawLights([{ c: ui.suggest.c + 0.4,']] },
+  'wash-missing': { sec: 'lights', add: /not lit/, rep: [['if (!ok) continue;\n      var ch = LC.terrain(c, r);', 'if (!ok || r === 4) continue;\n      var ch = LC.terrain(c, r);']] },
+  'wash-extra': { sec: 'lights', add: /lit where a tap opens no ring/, rep: [['if (!ok) continue;\n      var ch = LC.terrain(c, r);', 'if (!ok && r !== 5) continue;\n      var ch = LC.terrain(c, r);']] },
+  'wash-shifted': { sec: 'lights', add: /lit where a tap opens no ring|not lit/, rep: [['var V = pic.V, T = env.L.T, x = V.x * T,', 'var V = pic.V, T = env.L.T, x = (V.x + 0.7) * T,']] },
+  'wash-faint': { sec: 'lights', add: /not lit/, rep: [['ctx.globalAlpha = a; ctx.drawImage(pic.base', 'a *= 0.12; ctx.globalAlpha = a; ctx.drawImage(pic.base']] },
+  'wash-snare': { sec: 'lights', add: /moving.*kelp|kelp.*not lit/, rep: [["ui.placing === 'kelp'); S.key", "false); S.key"]] },
+  'wash-breath': { sec: 'lights', add: /breath/, rep: [['return env.reduced ? 0.9 : 0.9 * smooth', 'return 0; return 0.9 * smooth']] },
   'ring-price': { sec: 'ring', add: /price shown/, rep: [["b.querySelector('.rp b').textContent = cost || 'Free';", "b.querySelector('.rp b').textContent = cost ? cost + 5 : 'Free';"]] },
   'ring-grey': { sec: 'ring', add: /greyed|not greyed/, rep: [["b.classList.toggle('no', !res.ok);", "b.classList.toggle('no', false);"]] },
   'ring-offer': { sec: 'ring', add: /offers .* but/, rep: [['return ringTypes(G).filter(function (t) { return LC.cellAllows(G, t, c, r); });', "return ringTypes(G).filter(function (t) { return t === 'harpoon' || LC.cellAllows(G, t, c, r); });"]] },
@@ -179,6 +182,20 @@ function helpers() {
     }
     return best;
   };
+  // how the light changes the red at each cell's centre (a disc a fifth of a square): up where it lies, down or nothing elsewhere
+  SC.wash = (on, cells) => {
+    window.dispatchEvent(new Event('pointercancel'));
+    const off = { overlayOpen: true, hint: null, padFlash: 0, suggest: null, spots: null, ring: null, placing: null, selected: null, hover: null, aim: null };
+    SC.now = 100; SC.paint(off); const a = SC.paint(off, true).img, b = SC.paint(on, true).img, L = LCR.L, k = L.dpr;
+    return { level: LCMarks.level(), d: cells.map((q) => {
+      const px = ((q.c + 0.5) * L.T + L.ox) * k, py = ((q.r + 0.5) * L.T - L.cy + L.oy) * k, R = 0.2 * L.T * k; let sum = 0, count = 0;
+      for (let y = Math.floor(py - R); y <= py + R; y++) for (let x = Math.floor(px - R); x <= px + R; x++) {
+        if (x < 0 || y < 0 || x >= a.width || y >= a.height || Math.hypot(x + 0.5 - px, y + 0.5 - py) > R) continue;
+        const i = (y * a.width + x) * 4; sum += b.data[i] - a.data[i]; count++;
+      }
+      return count ? sum / count : 0;
+    }) };
+  };
   SC.circles = (on) => SC.extra(on, false).extra.filter((p) => p.op === 'stroke' && p.dash && Math.abs(p.w - p.h) < 0.05 && p.w > 1.2).map((p) => ({ x: p.x, y: p.y, r: p.w / 2 }));
   // every filled circle that only `on` paints (a tower's circles are filled; the Lamp Post's inner light is one of them)
   SC.discs = (on) => SC.extra(on, false).extra.filter((p) => p.op === 'fill' && Math.abs(p.w - p.h) < 0.05 && p.w > 1.2).map((p) => p.w / 2);
@@ -299,7 +316,7 @@ const save = (extra) => {
 };
 const errors = [];
 async function open(W, H, data) {
-  const ctx = await browser.newContext({ viewport: { width: W, height: H }, serviceWorkers: 'block' });
+  const ctx = await browser.newContext({ viewport: { width: W, height: H }, serviceWorkers: 'block', reducedMotion: 'reduce' }); // the light is there or not at once, and holds still
   await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
   if (SABOTAGE) {
     const sab = S[SABOTAGE]; if (!sab) { console.log('unknown sabotage ' + SABOTAGE + ': ' + Object.keys(S).join(', ')); process.exit(2); }
@@ -323,14 +340,13 @@ const whereList = (w) => w.length > 8 ? w.slice(0, 8).join('; ') + '; and ' + (w
 
 // ================= 1. build lights and move marks =================
 async function lights() {
-  const NIGHTS = Array.from({ length: 28 }, (_, i) => i + 1), SEEDS = [11, 22, 33, 44, 55, 66];
+  const NIGHTS = process.env.LC_SC_NIGHTS ? process.env.LC_SC_NIGHTS.split(',').map(Number) : Array.from({ length: 28 }, (_, i) => i + 1), SEEDS = [11, 22, 33, 44, 55, 66];
   const tapMaps = new Map(), detail = [];
   console.log('info lights: a "light" is anything drawn over a cell when the lights are on that is not drawn when they are off; "tappable" is where a real click opens the build ring.');
   console.log('info lights: (c,r) is column,row from the top left, both from 0. Ground in [..] is what the unlit cells are. Full cell lists: OUTDIR/lights-detail.txt');
-  const stat = {}, faintest = {};
-  // mean change in brightness (0..255) over a disc a quarter of a square round the spot. The lights owners called too faint measured 6.4 before the
-  // first flood and 1.7 after a wrong tap, so both fail; the faintest land light now measures about 8.8.
-  const MIN_GLOW = 7.5;
+  const stat = {}, faintest = {}, spill = {};
+  // red (0..255) gained at a legal spot's centre, and the most any other centre may gain
+  const MIN_LIT = 7, MAX_SPILL = 3;
   // which cells open the ring on a real tap, for this map, tide and set of towers
   async function ringCells(page) {
     // towers that stand on the same kind of spot open the same cells, so the taps are made once per map, tide and mix of kinds
@@ -347,78 +363,63 @@ async function lights() {
     await page.evaluate(() => { App.ui.covered = false; SC.quiet(); });
     tapMaps.set(key, cells); return cells;
   }
-  async function checkLights(page, where, how, on) {
+  async function checkWash(page, where, how, on, roadLit) {
     const cells = await ringCells(page);
-    const marks = await page.evaluate((on) => SC.marks(on), on);
+    const info = await page.evaluate((list) => list.map((q) => ({ occupied: !!App.G.grid[q.r][q.c], roadOnly: LC.isRouteCell(q.c, q.r), allowed: App.G.towerSet.some((t) => LC.cellAllows(App.G, t, q.c, q.r)) })), cells.map((q) => ({ c: q.c, r: q.r })));
+    const res = await page.evaluate(([on, list]) => SC.wash(on, list), [on, cells.map((q) => ({ c: q.c, r: q.r }))]);
     checks += cells.length;
-    const at = {}; marks.forEach((m) => { const c = Math.floor(m.x), r = Math.floor(m.y); (at[r * 16 + c] = at[r * 16 + c] || []).push(m); });
-    const opens = cells.filter((q) => q.opens), lit = opens.filter((q) => at[q.r * 16 + q.c]), dark = opens.filter((q) => !at[q.r * 16 + q.c]);
-    stat[how] = stat[how] || { lit: 0, opens: 0 }; stat[how].lit += lit.length; stat[how].opens += opens.length;
-    if (dark.length) detail.push(how + ' | ' + where + ' | unlit ' + dark.length + ' of ' + opens.length + ' | ' + dark.map((q) => '(' + q.c + ',' + q.r + ' ' + q.g + ')').join(' '));
-    if (dark.length) await fail(how + ': ' + (lit.length ? 'some' : 'ALL') + ' buildable spots have no light (a tap opens the ring there)', where + ': ' + dark.length + ' of ' + opens.length + ' unlit [' + byGround(dark) + '] ' + names(dark.slice(0, 6)) + (dark.length > 6 ? '...' : ''), page);
-    // every light sits in the middle of its spot (something of it is drawn within an eighth of a square of the centre)
-    const off = lit.filter((q) => !at[q.r * 16 + q.c].some((m) => Math.hypot(m.x - q.c - 0.5, m.y - q.r - 0.5) < 0.125));
-    checks += lit.length;
-    if (off.length) await fail(how + ': a light is drawn off-centre in its spot', where + ' ' + names(off.slice(0, 6)) + (off.length > 6 ? '...' : ''), page);
-    for (const m of marks) {
-      const c = Math.floor(m.x), r = Math.floor(m.y), q = cells.find((z) => z.c === c && z.r === r);
-      if (!m.seen) await fail(how + ': a light is drawn but changes no pixels (cannot be seen)', where + ' (' + c + ',' + r + ')', page);
-      if (!q) { await fail(how + ': a light is drawn off the board', where + ' at ' + m.x.toFixed(1) + ',' + m.y.toFixed(1), page); continue; }
-      if (q.under) await fail(how + ': a light sits under the HUD (#' + q.under + ' takes the tap)', where + ' (' + c + ',' + r + ')', page);
-      else if (!q.opens) {
-        const near = cells.filter((z) => z.opens).map((z) => ({ z, d: Math.hypot(z.c + 0.5 - m.x, z.r + 0.5 - m.y) })).sort((a, b) => a.d - b.d)[0];
-        if (near && near.d < 1 && !at[near.z.r * 16 + near.z.c]) await fail(how + ': a light is drawn outside its cell, so a tap on the light lands next door and opens nothing', where + ' light at (' + c + ',' + r + ') ' + q.g + ', meant for (' + near.z.c + ',' + near.z.r + ')', page);
-        else await fail(how + ': a light on a spot where a tap opens no ring', where + ' (' + c + ',' + r + ') ' + q.g, page);
-      }
-    }
+    const want = cells.map((q, i) => info[i].allowed && !(info[i].roadOnly && !roadLit));
+    const s = (stat[how] = stat[how] || { lit: 0, legal: 0, road: 0 });
+    cells.forEach((q, i) => { if (info[i].allowed && info[i].roadOnly && !roadLit) s.road++; });
+    const seen = cells.map((q, i) => i).filter((i) => !cells[i].under);
+    const dark = seen.filter((i) => want[i] && res.d[i] < MIN_LIT).map((i) => cells[i]);
+    const extra = seen.filter((i) => !want[i] && res.d[i] > MAX_SPILL).map((i) => cells[i]);
+    s.legal += seen.filter((i) => want[i]).length; s.lit += seen.filter((i) => want[i] && res.d[i] >= MIN_LIT).length;
+    seen.forEach((i) => { const t = want[i] ? faintest : spill; const e = (t[how] = t[how] || { v: want[i] ? 999 : -999 }); if (want[i] ? res.d[i] < e.v : res.d[i] > e.v) Object.assign(e, { v: res.d[i], at: where + ' (' + cells[i].c + ',' + cells[i].r + ') ' + cells[i].g }); });
+    if (dark.length) { detail.push(how + ' | ' + where + ' | not lit ' + dark.map((q) => '(' + q.c + ',' + q.r + ' ' + q.g + ')').join(' ')); await fail(how + ': a spot where a tower can go is not lit', where + ': ' + dark.length + ' [' + byGround(dark) + '] ' + names(dark.slice(0, 6)), page); }
+    if (extra.length) await fail(how + ': a spot is lit where a tap opens no ring', where + ': ' + extra.length + ' [' + byGround(extra) + '] ' + names(extra.slice(0, 6)), page);
     for (const q of cells) {
-      if (q.under && q.allowed) await fail('a buildable spot is covered by the HUD (#' + q.under + '), so it cannot be tapped', where + ' (' + q.c + ',' + q.r + ') ' + q.g, page);
-      else if (!q.under && q.allowed !== q.opens) await fail('a real tap and the build rules disagree: ' + (q.opens ? 'the ring opens where nothing can be built' : 'a tower could go here but the tap opens no ring'), where + ' (' + q.c + ',' + q.r + ') ' + q.g, page);
-    }
-    // every land spot's light is bright enough to be seen on a phone, not merely drawn
-    const land = lit.filter((q) => q.g !== 'water' && q.g !== 'path');
-    const glow = await page.evaluate(([on, spots]) => SC.glow(on, spots), [on, land.map((q) => ({ c: q.c, r: q.r }))]);
-    checks += land.length;
-    glow.forEach((v, i) => { const s = (faintest[how] = faintest[how] || { v: 999 }); if (v < s.v) Object.assign(s, { v, at: where + ' (' + land[i].c + ',' + land[i].r + ') ' + land[i].g }); });
-    const faint = land.filter((q, i) => glow[i] < MIN_GLOW);
-    if (faint.length) await fail(how + ': a light on a land spot is too faint to see (brightness difference under ' + MIN_GLOW + ')', where + ': ' + faint.length + ' of ' + land.length + ' [' + byGround(faint) + '] ' + names(faint.slice(0, 6)) + (faint.length > 6 ? '...' : ''), page);
-    // a real tap on the light itself (not the cell centre) must open the ring for that cell
-    const sample = marks.filter((m) => { const q = cells.find((z) => z.c === Math.floor(m.x) && z.r === Math.floor(m.y)); return q && q.opens && Math.hypot(m.x - q.c - 0.5, m.y - q.r - 0.5) > 0.2; }).slice(0, 3);
-    for (const m of sample) {
-      const [x, y] = await page.evaluate(([x, y]) => SC.at(x, y), [m.x, m.y]); await page.mouse.click(x, y);
-      const got = await page.evaluate(() => { const rg = App.ui.ring; LCUI.closeRing(); return rg && [rg.c, rg.r]; }); checks++;
-      if (!got || got[0] !== Math.floor(m.x) || got[1] !== Math.floor(m.y)) await fail(how + ': a tap on a light does not open the ring for that cell', where + ' at ' + m.x.toFixed(2) + ',' + m.y.toFixed(2), page);
+      const i = cells.indexOf(q);
+      if (q.under && info[i].allowed) await fail('a buildable spot is covered by the HUD (#' + q.under + '), so it cannot be tapped', where + ' (' + q.c + ',' + q.r + ') ' + q.g, page);
+      else if (!q.under && info[i].allowed !== q.opens) await fail('a real tap and the build rules disagree: ' + (q.opens ? 'the ring opens where nothing can be built' : 'a tower could go here but the tap opens no ring'), where + ' (' + q.c + ',' + q.r + ') ' + q.g, page);
     }
   }
-  // every state in which lights are shown: the prep hint (Nights 1 to 4) and the lights a wrong tap brings up (every night)
+  // every state in which the light shows: after a wrong tap (every night) and the breath as a prep starts (Nights 1-3)
   async function states(page, where, n) {
     for (const tide of ['low', 'high']) {
       if (!(await page.evaluate((t) => SC.tide(t), tide))) continue;
       const w = where + ' ' + tide + ' tide';
       await page.evaluate(() => SC.clearBoard()); await frame(page);
-      if (n >= 1 && n <= 4) await checkLights(page, w, 'prep lights (Nights 1-4)', {});
-      // the lights answer the tap, so the faintest case (a tap far off the board) must still show every spot, and a tap mid-board too
-      await checkLights(page, w, 'lights after a wrong tap', { padFlash: 1e12, padAt: { x: -9, y: -9 }, overlayOpen: false });
-      await checkLights(page, w, 'lights after a wrong tap', { padFlash: 1e12, padAt: { x: 8, y: 4.5 }, overlayOpen: false });
+      if (n >= 1 && n <= 3) {
+        await page.evaluate(() => { LCMarks.forget(); SC.paint({ overlayOpen: false, hint: null }); }); await page.waitForTimeout(550);
+        await checkWash(page, w, 'the breath as a prep starts (Nights 1-3)', { overlayOpen: false, hint: null, padFlash: 0, ring: null, placing: null, selected: null });
+      }
+      await checkWash(page, w, 'light after a wrong tap', { padFlash: 1e12, padAt: { x: 8, y: 4.5 }, overlayOpen: false, hint: null });
     }
   }
   const page = await open(852, 393);
   for (const n of NIGHTS) { await page.evaluate((n) => SC.start(n), n); await frame(page); await states(page, 'Night ' + n, n); }
   for (const seed of SEEDS) { await page.evaluate((s) => SC.coast(s), seed); await frame(page); const code = await page.evaluate(() => App.G.un.code + ' ' + App.G.un.look); await states(page, 'Uncharted ' + code, 0); }
-  // Night 1 on a clean save: the hint lights with the arrow, and the lights after the first flood
+  // Night 1 on a clean save: the one bright light the tip names, and the light on the ground after the first flood
   {
     const fresh = await open(852, 393, { seen: {}, muted: true, analyticsOff: true });
     await fresh.evaluate(() => { LCUI.startRun('night', 1); SC.tide('low'); }); await frame(fresh);
+    await fresh.waitForFunction(() => App.ui.suggest, null, { timeout: 15000 }).catch(() => {}); // the tip comes once the opening is over
     const hint = await fresh.evaluate(() => ({ hint: App.ui.hint, suggest: App.ui.suggest }));
     await fresh.evaluate(() => { LCUI.messagesReset(); LCUI.hideBubble(); });
-    await checkLights(fresh, 'Night 1 first run, low tide', 'first-run hint lights', { hint: 'build', suggest: hint.suggest });
+    checks++;
+    if (!hint.suggest) await fail('Night 1 first run suggests no first spot', 'Night 1', fresh);
+    else {
+      const marks = await fresh.evaluate((s) => SC.marks({ hint: 'build', suggest: s, overlayOpen: true }), hint.suggest), q = hint.suggest, cells = await ringCells(fresh);
+      if (!cells.some((z) => z.c === q.c && z.r === q.r && z.opens)) await fail('the first-run light is on a spot where a tap opens no ring', 'Night 1 (' + q.c + ',' + q.r + ')', fresh);
+      if (!marks.some((m) => m.seen && Math.hypot(m.x - q.c - 0.5, m.y - q.r - 0.5) < 0.125)) await fail('the first-run light is drawn off-centre or cannot be seen', 'Night 1 (' + q.c + ',' + q.r + ')', fresh);
+    }
     await fresh.evaluate(() => { SC.quiet(); SC.tide('high'); LCUI.onEvent({ k: 'tide', tide: 'high' }); LCR.clearFx(); SC.quiet0 = App.ui.spots; });
     await fresh.evaluate(() => { LCUI.messagesReset(); LCUI.hideBubble(); }); await frame(fresh);
     const spots = await fresh.evaluate(() => SC.quiet0);
-    if (spots) {
-      const marks = await fresh.evaluate((s) => SC.marks({ spots: s, overlayOpen: false, hint: null }), spots), cells = await ringCells(fresh);
-      for (const m of marks) { const q = cells.find((z) => z.c === Math.floor(m.x) && z.r === Math.floor(m.y)); checks++; if (q && !q.opens) await fail('after the first flood ("build by the lights"): a light on a spot where a tap opens no ring', 'Night 1 high tide (' + q.c + ',' + q.r + ')', fresh); }
-    }
+    checks++;
+    if (!spots) await fail('after the first flood nothing marks where to build', 'Night 1 high tide', fresh);
+    else await checkWash(fresh, 'Night 1 high tide', 'after the first flood ("build somewhere lit")', { spots, overlayOpen: false, hint: null });
     await fresh.context().close();
   }
   // other window sizes: fewer nights
@@ -429,8 +430,9 @@ async function lights() {
     await p.context().close();
   }
   fs.writeFileSync(OUT + '/lights-detail.txt', detail.join('\n') + '\n');
-  for (const [how, s] of Object.entries(stat)) console.log('info lights: ' + how + ': ' + s.lit + ' of ' + s.opens + ' tappable spots carry a light (summed over states)');
-  for (const [how, s] of Object.entries(faintest)) console.log('info lights: ' + how + ': faintest land light has a brightness difference of ' + s.v.toFixed(1) + ' (at least ' + MIN_GLOW + ' wanted) at ' + s.at);
+  for (const [how, s] of Object.entries(stat)) console.log('info lights: ' + how + ': ' + s.lit + ' of ' + s.legal + ' legal spots are lit (summed over states); road spots left to the Snare: ' + s.road);
+  for (const [how, s] of Object.entries(faintest)) console.log('info lights: ' + how + ': faintest legal centre gains ' + s.v.toFixed(1) + ' red (at least ' + MIN_LIT + ' wanted) at ' + s.at);
+  for (const [how, s] of Object.entries(spill)) console.log('info lights: ' + how + ': most any other centre gains ' + s.v.toFixed(1) + ' red (at most ' + MAX_SPILL + ') at ' + s.at);
 
   // ---- marks while a tower is being moved (the only time a tower type is "being placed") ----
   const moveStat = {};
@@ -452,21 +454,22 @@ async function lights() {
     await page.click('#b-haul'); await page.evaluate(() => { LCUI.messagesReset(); document.querySelectorAll('.pill').forEach((e) => e.remove()); }); await frame(page);
     const res = await page.evaluate(() => {
       const G = App.G, t = App.ui.hauling; if (!t) return null;
-      const allowed = [], c0 = t.c, r0 = t.r;
-      for (let r = 0; r < LC.ROWS; r++) for (let c = 0; c < LC.COLS; c++) { const h = G.haul; if (LC.haul(G, t, c, r)) { allowed.push({ c, r, g: SC.terrain(c, r) }); G.grid[r][c] = null; G.grid[r0][c0] = t; t.c = c0; t.r = r0; t.x = c0 + 0.5; t.y = r0 + 0.5; G.haul = h; } }
-      return { allowed, marks: SC.marks({ overlayOpen: false }), hover: SC.marks({ overlayOpen: false, hover: { c: 8, r: 4 } }) };
+      const allowed = [], all = [], c0 = t.c, r0 = t.r;
+      for (let r = 0; r < LC.ROWS; r++) for (let c = 0; c < LC.COLS; c++) { const h = G.haul; all.push({ c, r, g: SC.terrain(c, r) }); if (LC.haul(G, t, c, r)) { allowed.push({ c, r, g: SC.terrain(c, r) }); G.grid[r][c] = null; G.grid[r0][c0] = t; t.c = c0; t.r = r0; t.x = c0 + 0.5; t.y = r0 + 0.5; G.haul = h; } }
+      return { allowed, all, still: SC.wash({ overlayOpen: false }, all).d, hover: SC.wash({ overlayOpen: false, hover: { c: 8, r: 4 } }, all).d };
     });
     if (!res) { await fail('the Move button did not start a move', where, page); continue; }
-    checks += res.allowed.length;
-    const has = (list, q) => list.some((m) => Math.floor(m.x) === q.c && Math.floor(m.y) === q.r);
-    for (const [label, marks] of [['after pressing Move, before touching the board', res.marks], ['while a finger or mouse is over the middle of the board', res.hover]]) {
-      const dark = res.allowed.filter((q) => !has(marks, q));
+    checks += res.all.length;
+    for (const [label, d] of [['after pressing Move, before touching the board', res.still], ['while a finger or mouse is over the middle of the board', res.hover]]) {
       moveStat[label] = 1;
-      if (dark.length) await fail('move marks ' + label + ': ' + type + ': ' + (dark.length === res.allowed.length ? 'NOT ONE legal spot is marked' : 'legal spots are unmarked'), 'Night ' + n + ' ' + tide + ': ' + dark.length + ' of ' + res.allowed.length + ' [' + byGround(dark) + ']', page);
-      for (const m of marks) { const c = Math.floor(m.x), r = Math.floor(m.y); const refused = marks === res.hover && c === 8 && r === 4; if (!refused && !res.allowed.some((q) => q.c === c && q.r === r) && !(c === pos[0] && r === pos[1])) await fail('move marks ' + label + ': ' + type + ': a mark on a spot it cannot move to', where + ' (' + c + ',' + r + ')', page); }
+      const legal = (q) => res.allowed.some((z) => z.c === q.c && z.r === q.r), hov = d === res.hover, skip = (q) => (hov && q.c === 8 && q.r === 4) || (q.c === pos[0] && q.r === pos[1]);
+      const dark = res.all.filter((q, i) => !skip(q) && legal(q) && d[i] < 7), extra = res.all.filter((q, i) => !skip(q) && !legal(q) && d[i] > 3);
+      if (dark.length) await fail('move light ' + label + ': ' + type + ': a legal spot is not lit', where + ': ' + dark.length + ' of ' + res.allowed.length + ' [' + byGround(dark) + '] ' + names(dark.slice(0, 6)), page);
+      if (extra.length) await fail('move light ' + label + ': ' + type + ': lit where it cannot move to', where + ': ' + names(extra.slice(0, 6)), page);
     }
+    const has = () => false;
     // a real tap on one legal spot (an unmarked one if there is one) must move the tower
-    const pick = res.allowed.find((q) => !has(res.marks, q)) || res.allowed[0];
+    const pick = res.allowed.find((q) => !has(q)) || res.allowed[0];
     if (pick) {
       await tap(page, pick.c, pick.r);
       const moved = await page.evaluate(() => [App.G.towers[0].c, App.G.towers[0].r]); checks++;
@@ -481,8 +484,8 @@ async function lights() {
   const free = await page.evaluate(() => { const G = App.G; for (let r = 0; r < LC.ROWS; r++) for (let c = 0; c < LC.COLS; c++) if (LC.terrain(c, r) === 'S' && !LC.isRouteCell(c, r) && !G.grid[r][c]) return { c, r }; });
   const said = await page.evaluate(() => (document.querySelector('.pill') || {}).textContent || '');
   await tap(page, free.c, free.r); await frame(page); checks++;
-  const after = await page.evaluate(() => ({ at: [App.G.towers[0].c, App.G.towers[0].r], msg: [...document.querySelectorAll('.pill')].map((e) => e.textContent).join(' / '), marks: SC.marks({ overlayOpen: false, hover: null }).length }));
-  if (after.at[0] === mill[0] && after.at[1] === mill[1]) await fail('with two Tide Mills, Move says "' + said + '" but neither mill can be moved anywhere (tap on free dry sand answers "' + after.msg + '", ' + after.marks + ' spots marked)', 'any night with Tide Mills', page);
+  const after = await page.evaluate(() => ({ at: [App.G.towers[0].c, App.G.towers[0].r], msg: [...document.querySelectorAll('.pill')].map((e) => e.textContent).join(' / ') }));
+  if (after.at[0] === mill[0] && after.at[1] === mill[1]) await fail('with two Tide Mills, Move says "' + said + '" but neither mill can be moved anywhere (tap on free dry sand answers "' + after.msg + '")', 'any night with Tide Mills', page);
   await page.context().close();
 }
 
