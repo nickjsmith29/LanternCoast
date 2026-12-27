@@ -546,3 +546,11 @@ Rules changed only where a promise was broken: Bell metal takes 15 s off the cur
 
 ## Build lights have a floor (2026-12-27)
 "There's two build spots here but one light." Every land spot drew a light, but the quietest ones could barely be seen, above all after a wrong tap, while the message said to tap a glowing light. Now a land light is never fainter than a small warm lantern, the lights near a wrong tap are as strong as the best ones by the road, and water and road specks stay quiet for players without a tower for them. Size, colour and twinkle still differ from spot to spot. `shown-check --only lights` measures every land light against the board without lights and fails under a minimum brightness difference.
+
+## Role-review fixes: nights, cards and banners
+- Night 11's free Light clapper, already bought: the pearls come back and the upgrade counts as a gift from then on (a reset doesn't refund it again).
+- A rewind also takes back the lost attempt's leaks, so the defeat card counts one attempt.
+- A tip and a message stack and never lie on each other; held cards hide while a message is up. layout-check has three banner screens.
+- On a tide sweep the cobbled road on dry ground fades as one piece; only water and sand are cut at the waterline.
+- PAUSED after a tab switch takes a tap anywhere on the board.
+- The map after a first win can be skipped from 350 ms (the hand-over from the reward card keeps 700 ms).

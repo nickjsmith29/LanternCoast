@@ -663,7 +663,7 @@
   // ---------- main draw ----------
   var tileShade = [];
   function drawTerrain(G, now) {
-    LCTerrain.draw(ctx, G, now, { L: L, spr: Art.spr, LC: LC, COLS: COLS, ROWS: ROWS, sweep: sweep ? { to: sweep.to, front: frontAt } : null });
+    LCTerrain.draw(ctx, G, now, { L: L, spr: Art.spr, LC: LC, COLS: COLS, ROWS: ROWS, sweep: sweep ? { to: sweep.to, front: frontAt, p: sweep.p } : null });
   }
 
   function routeAlpha(G, which) {

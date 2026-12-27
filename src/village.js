@@ -9,7 +9,7 @@
   var PITCH = {
     chapel: 'Rebuild it and pick one: your Bell Buoys cost 20% less, or your Storm Bell recharges 8 seconds faster.',
     netloft: 'Rebuild it and pick one: you start with 30 extra shells on most nights, or you can move two towers each tide.',
-    lamp: 'Rebuild it and pick one: your Burst recharges 1 second faster, or your Lamp Posts give a 10% bigger boost.',
+    lamp: 'Rebuild it and pick one: your Burst recharges 1 second faster, or your Lamp Posts speed towers up a little more: 22%, not 20%.',
     seawall: 'Rebuild it and pick one: you start each night with 5 extra lives, or rewinding outside Storm Tide gives you 100 shells, not 50.',
     shipwright: 'Rebuild it and pick one: your towers on docks and rocks shoot 15% farther, or you sell towers for 80% of their cost.'
   };
@@ -238,10 +238,12 @@
       '<div class="vc-need"><b>You need ' + need + ' more ' + (need === 1 ? 'pearl' : 'pearls') + '</b><span>Clear waves to earn them.</span></div>' :
       '<button class="vc-gold" data-b="' + id + '"><span>Rebuild for</span><span class="vc-cost">' + ic('ui-pearl', 'pearl') + pearls(u.cost) + '</span></button>') + '</div>';
   }
+  // the pearls a reset would hand back: nothing for gifts, or when you own none
+  function refundable(d) { return LC.KEEPER_TREE.reduce(function (s, n) { return s + (d.tree[n.id] && !(d.treeFree || {})[n.id] ? n.cost : 0); }, 0); }
   function panelHtml() {
-    var d = LCS.data;
+    var d = LCS.data, back = refundable(d);
     return '<div class="vp-h"><span class="vp-lamp">' + ic('tower-lighthouse') + '<i></i></span><div class="vp-t"><b>Your lighthouse</b><small id="vp-msg">' + (cur.msg || 'These make your Lantern Burst and Storm Bell stronger.') + '</small></div>' +
-      '<button class="vp-reset" id="o-respec">Reset and get your pearls back</button><button class="vp-x" id="vg-close" aria-label="Close">&times;</button></div><div class="vp-grid">' +
+      '<button class="vp-reset" id="o-respec"' + (back ? '' : ' disabled') + '>' + (back ? 'Reset and get your pearls back' : 'Nothing to get back yet') + '</button><button class="vp-x" id="vg-close" aria-label="Close">&times;</button></div><div class="vp-grid">' +
       LC.KEEPER_TREE.map(function (n) {
         var own = !!d.tree[n.id], poor = !own && d.pearls < n.cost;
         return '<button class="kn' + (own ? ' own' : '') + (poor ? ' poor' : '') + '" data-k="' + n.id + '">' + ic('lens-' + n.id.replace(/^k_/, ''), 'kni') + '<b>' + n.name + '</b><span>' + n.desc + '</span><i>' + (own ? 'Owned' : ic('ui-pearl', 'pearl') + n.cost) + '</i></button>';

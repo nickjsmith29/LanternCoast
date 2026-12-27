@@ -71,7 +71,7 @@ const freeCell = (page, type) => ev(page, (type) => { for (let r = 2; r < LC.ROW
 const place = (page, n = 1) => ev(page, (n) => { const G = App.G, keep = G.shells; G.shells = 9999; let k = 0; for (let r = 2; r < LC.ROWS && k < n; r++) for (let c = 4; c < LC.COLS && k < n; c++) if (LC.place(G, 'harpoon', c, r)) k++; G.shells = keep; return k; }, n);
 // finish the night through the sim's own end-of-wave code
 const win = async (page, lost = 0) => { await ev(page, (lost) => { const G = App.G; App.ui.paused = false; G.offer = null; G.wave = G.total; G.phase = 'wave'; G.queue = []; G.spawnQ = []; G.enemies.length = 0; G.lives -= lost; G.lost = lost; }, lost); await page.waitForFunction(() => document.querySelector('#overlay .res, #overlay .beat, #overlay .cine-pass'), null, { timeout: 12000 }); await sleep(500); };
-const resText = (page) => ev(page, () => { const m = document.querySelector('#overlay .res'); if (!m) return null; const s = [...m.querySelectorAll('.stats > *')]; const i = s.findIndex((e) => /Pearls earned/.test(e.textContent)); return { shown: i >= 0 ? parseInt(s[i + 1].textContent.replace(/[^\d]/g, ''), 10) : null }; });
+const resText = (page) => ev(page, () => { const m = document.querySelector('#overlay .res'); if (!m) return null; const s = [...m.querySelectorAll('.stats > *')]; const i = s.findIndex((e) => /^Pearls (earned|\()/.test(e.textContent)); return { shown: i >= 0 ? parseInt(s[i + 1].textContent.replace(/[^\d]/g, ''), 10) : null }; });
 const data = (page) => ev(page, () => JSON.parse(localStorage.getItem('lantern-coast-v1') || '{}'));
 
 const T = {};
@@ -346,6 +346,7 @@ T.tab = async () => {
   const st = await ev(page, () => ({ card: !!document.querySelector('#overlay.show .modal'), said: /paused|resume/i.test(document.getElementById('app').innerText + document.getElementById('overlay').innerText) }));
   const a = await clock(page); await sleep(900); const moving = (await clock(page))[0] !== a[0];
   if (!moving && !st.card && !st.said) mislead('back to the tab mid-wave', 'the battle is frozen and nothing on screen says paused or offers Resume (ui.paused stays true; only the pause button, then Resume, gets out)');
+  if (!moving && !st.card) { await page.mouse.click(400, 200); await sleep(500); if (await ev(page, () => App.ui.paused)) mislead('back to the tab mid-wave', 'a tap on the board does not get the battle going again'); else await ev(page, () => window.__hide(true)); }
   if (!moving) { await click(page, '#b-pause'); await sleep(500); if (await click(page, '#o-res')) await sleep(400); await running(page, 'after coming back to the tab and resuming'); }
   await close(page);
 };

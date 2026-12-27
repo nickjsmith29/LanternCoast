@@ -493,7 +493,7 @@
   var UPGRADES = {
     chapel: { name: 'Chapel', cost: 170, a: 'Bell Buoys cost 20% less', b: 'Storm Bell recharges 8 seconds faster' },
     netloft: { name: 'Net Loft', cost: 60, a: 'Start with 30 extra shells on most nights', b: 'Move two towers each tide' },
-    lamp: { name: 'Lamplighters', cost: 90, a: 'Burst recharges 1 second faster', b: 'Lamp Posts give a 10% bigger boost' },
+    lamp: { name: 'Lamplighters', cost: 90, a: 'Burst recharges 1 second faster', b: 'Lamp Posts speed towers up a little more: 22%, not 20%' },
     seawall: { name: 'Sea Wall', cost: 130, a: 'Start with 5 extra lives', b: 'Rewinding outside Storm Tide gives 100 shells, not 50' },
     shipwright: { name: 'Shipwright', cost: 230, a: 'Towers on docks and rocks shoot 15% farther', b: 'Sell towers for 80% of their cost' }
   };
@@ -793,7 +793,7 @@
   // ---- Flotsam: at every tide turn from Night 3 the sea washes up three cards and the player keeps one ----
   var FLOTSAM = {
     salvage: { name: 'Salvage', kind: 'gift', desc: 'You get 90 shells to spend however you like' },
-    driftwood: { name: 'Free tower', kind: 'gift', desc: 'Your next tower costs nothing, whichever one you build. It is worth most on your dearest tower.' },
+    driftwood: { name: 'Free tower', kind: 'gift', desc: 'Your next tower costs nothing, whichever one you build. It is worth most on your priciest tower.' },
     whetstone: { name: 'Whetstone', kind: 'gift', desc: 'Your next upgrade is free, whatever it is' },
     lampoil: { name: 'Lamp oil', kind: 'gift', desc: 'One extra Burst charge tonight' },
     slack: { name: 'Slack water', kind: 'gift', desc: 'The tide turns 2 waves later' },
@@ -896,7 +896,7 @@
   // ---- waves ----
   function snapshot(G, w) {
     return {
-      wave: w, shells: G.shells, lives: G.lives, tide: G.tide, wavesCleared: G.wavesCleared, lens: G.lens,
+      wave: w, shells: G.shells, lives: G.lives, tide: G.tide, wavesCleared: G.wavesCleared, lens: G.lens, leakBy: JSON.parse(JSON.stringify(G.leakBy)),
       towers: G.towers.map(function (t) { return { type: t.type, c: t.c, r: t.r, level: t.level, branch: t.branch || 0, spent: t.spent, sellPct: t.sellPct }; }),
       un: G.un ? LC.UN.runState(G) : undefined
     };
@@ -1521,6 +1521,8 @@
   // Second Tide: restore the snapshot from the start of wave max(1, N-1)
   function canRewind(G) { return G.phase === 'defeat' && !G.rewound && G.wave >= 1; }
   function rewindTarget(G) { return Math.max(1, G.wave - 1); }
+  // Second Tide adds 50 shells (100 on Storm Tide or with the Sea Wall B perk) so the retry can change something
+  function rewindShells(G) { return G.meta.seawallB || G.storm ? 100 : 50; }
   function rewind(G) {
     if (!canRewind(G)) return false;
     var w = rewindTarget(G), s = G.snaps[w];
@@ -1529,8 +1531,8 @@
     for (var r = 0; r < ROWS; r++) G.grid[r].fill(null);
     G.towers = []; G.enemies = []; G.projs = []; G.queue = []; G.spot = null;
     restoreTowers(G, s.towers);
-    // Second Tide adds 50 shells (100 with the Sea Wall B perk) so the retry can change something
-    G.shells = s.shells + (G.meta.seawallB || G.storm ? 100 : 50); G.lens = s.lens || 0;
+    G.leakBy = JSON.parse(JSON.stringify(s.leakBy || {})); // the lost attempt's leaks go with it
+    G.shells = s.shells + rewindShells(G); G.lens = s.lens || 0;
     G.lives = Math.max(s.lives, 8); G.wave = w - 1; G.wavesCleared = s.wavesCleared;
     G.tide = s.tide; G.tideAnim = s.tide === 'high' ? 1 : 0;
     G.phase = 'prep'; G.countdownOn = false; G.countdown = 0;
@@ -1567,7 +1569,7 @@
     newGame: newGame, step: step, place: place, upgrade: upgrade, sell: sell, startWave: startWave, pickFlotsam: pickFlotsam, goalAlive: goalAlive, heldCards: heldCards, goalAlive: goalAlive, makeOffer: makeOffer, FLOTSAM: FLOTSAM, FLOTSAM_ORDER: FLOTSAM_ORDER, haul: haul, haulReady: haulReady, canMove: canMove, castFlash: castFlash, castSpot: castSpot, SPOT: SPOT, castBell: castBell, bellReady: bellReady, canCallEarly: canCallEarly, FLASH: FLASH, BELL: BELL, EARLY: EARLY,
     setBeam: setBeam, canPlace: canPlace, cellAllows: cellAllows, towerCost: towerCost, upgradeCost: upgradeCost,
     sellValue: sellValue, towerRange: towerRange, tideFor: tideFor, tideTurnsIn: tideTurnsIn, lvl: lvl,
-    canRewind: canRewind, rewindTarget: rewindTarget, rewind: rewind, result: result, challengeText: challengeText, challengeMet: challengeMet,
+    canRewind: canRewind, rewindTarget: rewindTarget, rewindShells: rewindShells, rewind: rewind, result: result, challengeText: challengeText, challengeMet: challengeMet,
     burstRadius: burstRadius, burstRecharge: burstRecharge, lampReach: lampReach, waveList: waveList,
     ENDLESS: ENDLESS, ruleName: ruleName, isTargetable: isTargetable, isWaterlogged: isWaterlogged,
     LENS: LENS, lensCost: lensCost, buyLens: buyLens, beamStats: beamStats,

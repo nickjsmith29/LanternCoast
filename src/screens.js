@@ -28,6 +28,14 @@
     return { art: null, name: '?', line: '', tag: '', short: '?' };
   }
   UI.rewardInfo = rewardInfo;
+  // what a won night's card says you got there
+  function wonLine(rw) {
+    if (rw.kind === 'pearls') return 'You won ' + rw.n + ' pearls here.';
+    if (rw.kind === 'village') return 'You opened the Village here.';
+    if (rw.kind === 'storm') return 'You opened Storm Tide here.';
+    if (rw.kind === 'node') return 'You won a Keeper upgrade here.';
+    return 'You won the ' + rewardInfo(rw).name + ' here.';
+  }
   function artHtml(info, cls) {
     return info.art ? ic(info.art, cls) : ic('ui-pearl', 'pearl big ' + (cls || ''));
   }
@@ -985,7 +993,7 @@
       '<span class="nsb">' + (n === next && !won ? Story.before(n) : sentence(N.sub)) + '</span>' +
       '<span class="chl">' + STAR1 + (won >= 3 ? 'You\'ve earned all three stars here.' : sentence(LC.challengeText(n))) + '</span>' +
       '<span class="ft"><span class="td">' + tideLine(N) + '</span>' +
-      '<span class="rw' + (won ? ' got' : '') + '">' + (won ? artHtml(rw) + '<em>You won ' + rw.short.replace(/^\+/, '') + ' here.</em>' : silhouette(rw) + '<em>' + (root.LCE && LCE.gated(n) ? 'This night is part of the full game. Tap Unlock to see how to get it.' : tease(n)) + '</em>') + '</span></span></div>';
+      '<span class="rw' + (won ? ' got' : '') + '">' + (won ? artHtml(rw) + '<em>' + wonLine(N.reward) + '</em>' : silhouette(rw) + '<em>' + (root.LCE && LCE.gated(n) ? 'This night is part of the full game. Tap Unlock to see how to get it.' : tease(n)) + '</em>') + '</span></span></div>';
     if (!open) return h + '<div class="cd-go lock">' + LOCK + '<span>Win Night ' + (n - 1) + ' first</span></div>';
     var storm = Camp.storm() && (won >= 3 || (n === 12 && won > 0)) && !(held && held.storm);
     return h + '<div class="cd-go' + (held ? ' held' : '') + '"><button id="ns-play">' + (held ? 'Resume' : root.LCE && LCE.gated(n) ? 'Unlock' : 'Play') + '</button>' + (held ? '<button class="stm" id="ns-over">Start over</button>' : '') +
@@ -1179,6 +1187,7 @@
   UI.showReveal = function (G, r) {
     var n = G.night, N = LC.NIGHTS[n], rw = N.reward, info = rewardInfo(rw), d = LCS.data;
     var spark = '', vg = Story.VILLAGERS[n];
+    if (G.gaveBack) info.line = 'You\'d already bought this one, so your ' + G.gaveBack + ' pearls are back. It\'s still yours for good.';
     for (var i = 0; i < 10; i++) spark += '<i style="--a:' + (i * 36) + 'deg;--d:' + (0.35 + (i % 4) * 0.12).toFixed(2) + 's;--r:' + (84 + (i % 3) * 14) + 'px"></i>';
     var quote = vg ? '<div class="rv-quote">' + (vg.art ? ic(vg.art, 'face') : '') + '<div><p>\u201C' + vg.quote + '\u201D</p><b>' + vg.name + '</b></div></div>' : '';
     var html = '<div class="reveal"><div class="rv-head"><div class="rv-won"><span>Night ' + n + ' cleared</span><div class="stars sm">' + UI.starsHtml(r.stars) + '</div></div>' +

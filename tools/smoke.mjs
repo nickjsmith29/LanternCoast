@@ -485,6 +485,7 @@ await sleep(150);
 await page.evaluate(() => document.getElementById('b-up').click());
 await sleep(150);
 check(await page.evaluate(() => document.querySelectorAll('#overlay .brb').length) === 2, 'level-2 Upgrade opens a two-way capstone chooser');
+await sleep(300); // the cards take no tap for the first 400 ms
 await page.evaluate(() => document.querySelector('#overlay .brb[data-i="1"]').click());
 await sleep(100);
 const brn = await page.evaluate(() => { const t = App.G.towers[0]; return { level: t.level, branch: t.branch, name: LC.lvl(t).name, st: App.G.st.branches.harpoon1 }; });
