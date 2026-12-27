@@ -1751,6 +1751,8 @@ export const REGISTER = {
     "Back up your progress": "unchecked: needs a browser (share, install and save screens)",
     "The full game is unlocked. Thank you for playing.": "unchecked: needs a browser (share, install and save screens)",
     "Unlock the full game": "unchecked: needs a browser (share, install and save screens)",
+    "Full screen": "unchecked: needs a browser (share, install and save screens)",
+    "Play without the browser bars": "unchecked: needs a browser (share, install and save screens)",
     "The waves never stop. How long can you last?\n": "flavour: button label, heading or unit word, states no rule",
     "tide two": "flavour: code string (CSS class or media query), never shown",
     "Storm Tide rules": "flavour: button label, heading or unit word, states no rule",
@@ -1827,6 +1829,7 @@ export const REGISTER = {
     "Your Storm Bell is ready again in ": "bellWait"
   },
   "screens": {
+    "Full screen": "unchecked: needs a browser (share, install and save screens)",
     " pearls here.": "wonLines",
     "You opened the Village here.": "wonLines",
     "You opened Storm Tide here.": "wonLines",
@@ -1956,6 +1959,10 @@ export const REGISTER = {
     "Changes start next night, except Move two towers.": "applyLive"
   },
   "gate": {
+    "Play with nothing around it": "flavour: a title or name, states no rule",
+    "iPhone browsers can't hide their bars, but a game saved to your Home Screen can. Open ": "unchecked: describes how iOS Safari behaves; checked by hand on a phone",
+    " in Safari, tap Share, then Add to Home Screen.": "unchecked: describes how iOS Safari behaves; checked by hand on a phone",
+    "Your progress there starts fresh. To bring it over, back it up here in Settings first, then paste the code there.": "unchecked: describes the save code screens, needs a browser",
     " is part of the full game": "gateCounts",
     "You have cleared the free nights. ": "gateCounts",
     " more nights wait down the coast, with new towers to find and the rest of the lost fleet to bring home.": "gateCounts",
