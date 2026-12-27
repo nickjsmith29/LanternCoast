@@ -72,7 +72,7 @@ export function playOne(pid, strategy, i, seed, keep) {
 // the six a player with everything unlocked would most likely bring
 const LOADOUT = ['harpoon', 'net', 'mortar', 'lamppost', 'bell', 'foghorn'];
 
-if (!isMainThread) {
+if (!isMainThread && workerData && workerData.dt) { // only this file's own workers: balance-check imports playOne into its own
   if (workerData.hp) Object.assign(UN.HP, workerData.hp);
   cfg.dt = workerData.dt;
   parentPort.on('message', (job) => { if (!job) process.exit(0); parentPort.postMessage(playOne(...job)); });
