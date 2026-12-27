@@ -220,12 +220,12 @@
     cells.forEach(function (q) { if (LC.terrain(q[0], q[1]) !== 'R') return; s.save(); s.translate(q[0], q[1]); s.scale(1 / 64, 1 / 64); s.fillStyle = '#000'; s.fill(rk); s.restore(); });
     s.restore();
     var im = s.getImageData(0, 0, w, h), px = im.data, i; // planks and stone only: the soft shadow under them is dropped
-    for (i = 0; i < px.length; i += 4) { px[i] = 255; px[i + 1] = 198; px[i + 2] = 104; px[i + 3] = px[i + 3] > 215 ? 255 : 0; }
+    for (i = 0; i < px.length; i += 4) { px[i] = 255; px[i + 1] = 180; px[i + 2] = 76; px[i + 3] = px[i + 3] > 215 ? 255 : 0; }
     s.setTransform(1, 0, 0, 1, 0, 0); s.putImageData(im, 0, 0);
     var g = base.getContext('2d'), gg = glow.getContext('2d');
-    g.save(); g.globalCompositeOperation = 'destination-out'; g.drawImage(silC, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 0.2 * st.fill; g.drawImage(silC, 0, 0); g.restore();
+    g.save(); g.globalCompositeOperation = 'destination-out'; g.drawImage(silC, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 0.25 * st.fill; g.drawImage(silC, 0, 0); g.restore();
     gg.save(); gg.globalCompositeOperation = 'destination-out'; gg.drawImage(silC, 0, 0); gg.globalCompositeOperation = 'source-over'; // in place of the ground's light, not on top of it
-    gg.globalAlpha = 0.09 * st.fill; gg.drawImage(silC, 0, 0);
+    gg.globalAlpha = 0.035 * st.fill; gg.drawImage(silC, 0, 0);
     // the spill: the silhouette's blurred shadow, thrown back into place from off the picture
     gg.globalAlpha = 0.45 * st.fill; gg.shadowColor = 'rgba(255,180,80,1)'; gg.shadowBlur = P * 0.34; gg.shadowOffsetX = w * 2;
     gg.globalCompositeOperation = 'destination-over'; gg.drawImage(silC, -w * 2, 0);
@@ -338,8 +338,12 @@
   function ahead(G, ui, env, t) {
     if (soon.asked || t - soon.at < 0.3 || !(G.phase === 'prep' || G.phase === 'wave') || ui.overlayOpen || env.sweeping) return;
     soon.at = t; soon.asked = true;
-    var run = function () { soon.asked = false; if (forG === G && root.App && root.App.G === G) get(G, { placing: null }, env, false); };
-    if (root.requestIdleCallback) root.requestIdleCallback(run, { timeout: 600 }); else setTimeout(run, 60);
+    // in a wave only a truly spare moment will do, so a battle frame is never dropped for it (a wrong tap then paints on the spot)
+    var calm = G.phase === 'prep', run = function (d) {
+      soon.asked = false;
+      if (forG === G && root.App && root.App.G === G && (calm || (d && d.timeRemaining() > 30))) get(G, { placing: null }, env, false);
+    };
+    if (root.requestIdleCallback) root.requestIdleCallback(run, calm ? { timeout: 600 } : undefined); else if (calm) setTimeout(run, 60); else soon.asked = false;
   }
 
   // ---------- B: a few lantern stakes at the most useful bends ----------
