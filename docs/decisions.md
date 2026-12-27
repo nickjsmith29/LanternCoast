@@ -562,3 +562,10 @@ Story nights, Storm Tide and Endless are kept in their own optional key (`lanter
 - A wave preview shows one chip per kind of fog, with the total, in order of first appearance.
 - Light clapper is worded as what it takes off (15 seconds), so it stays true with the Chapel perk.
 - The Move tip goes once Move is tapped, and does not show with a move in hand or over a card.
+
+## Where you can build is light on the ground (2026-12-27, waiting for the owner's pick)
+A light on every buildable spot read as a grid of dots. Now the board is clean at rest (look A, the default), and lantern light lies on the legal ground when it is wanted: after a wrong tap, with the build ring, while moving a tower, after Night 1's first flood, and on Nights 1-3 once as a prep starts and again after 8 quiet seconds when there are shells for a tower. Its edge is soft, follows the painted road, shore and obstacles, and never covers the middle of a spot that isn't legal. Water gets glints of light; docks and rocks are lit themselves. Night 1 keeps its one bright light.
+- The road is only a Kelp Snare's ground, so it is lit only while a Snare is being moved. A tap on the road still opens the ring with the Snare, and no line says that only lit ground works.
+- The pictures are painted small (24 samples a tile), in idle time, into canvases used again and again (their own WebGL textures, filled in place).
+- `window.__marks` still picks 'B' (a few lantern stakes too), 'C' (the light stays on through Nights 1-4 prep) or 'off' (the old lights) until the owner decides.
+- This replaces "Build lights have a floor" above for the default look. `shown-check --only lights` now reads the light at every cell centre.

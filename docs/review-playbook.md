@@ -21,6 +21,15 @@ Read this with docs/review-lessons.md. The tools compare what the game says with
 7. **With every perk**, and with none.
 8. **Next to what it competes with:** is one choice plainly worth less?
 
+## Pictures, judged cold
+
+For any change to what is drawn on the board:
+
+1. **The bar, not the last version.** Show the new picture to someone who has not seen the old one and is not told what it improves on. Ask: what would you change before this could sit beside Kingdom Rush? "Better than before" is not an answer.
+2. **Marks on the board.** Run `node tools/critic/pattern-check.mjs URL OUT`: rows or columns of repeated marks on the tile pitch fail, whatever each mark looks like. Run it on the build before the change too.
+3. **No known violation ships.** If the notes would say "rows still faintly show", or anything else the quality bar forbids, the change is not finished: fix it or try a different design.
+4. **More than one idea.** When the owner dislikes how something looks, make at least two different designs, not one idea tuned further, and take in the whole complaint: how it looks as well as whether it is accurate.
+
 ## Five reviewers
 
 Each gets one prompt. All of them look at pictures and play **before reading any code**. Give each a build URL and the tour
@@ -66,5 +75,5 @@ has been seen to fail.
 
 ## What no tool here sees
 
-Whether it looks good or feels fun; anything painted on the canvas except lights and range circles; how loud or pleasant a
+Whether it looks good or feels fun; anything painted on the canvas except the build light, rows of marks and range circles; how loud or pleasant a
 sound is; real phones (frame rate, Safari, touch feel); how hard a night feels; screens of the paid unlock gate.

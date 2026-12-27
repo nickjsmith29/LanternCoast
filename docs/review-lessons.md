@@ -108,3 +108,10 @@ Nick: "I don't want to rely on myself to catch these" and "Figure out ways to be
 - Generalise each miss before fixing it: one wrong light means checking everything that is drawn.
 - Reviewers get a build with a few faults hidden in it now and then. If they miss one, change their brief.
 - When a check fails, look at its screenshot before believing it or dismissing it: 60 "covered button" findings were the opening scene still on screen.
+
+## Round 7 (2026-12-27): "I'm not sure I'm a fan of the lights now"
+The owner asked whether there was a better visual way to show where you can build. A light on every buildable spot made rows of dots over the whole board.
+
+| What was missed | Why our reviews missed it | What changes now |
+|---|---|---|
+| Rows of dots on the tile grid, which the quality bar ("no tiled look, no clutter") already forbids. | Our own before and after pictures showed them, and our notes even listed "rows still faintly show" as an open item. We compared with the previous version instead of with the bar. We treated the complaint about accuracy ("two spots, one light") as the whole brief. We refined one idea instead of trying others. Then we shipped with a known bar violation written down as open. | A known violation of the quality bar blocks shipping, or gets a different design. The reviewer judges the picture cold, without being told what it improved on. `tools/critic/pattern-check.mjs` fails on rows and columns of marks (today's lights: up to 62 marks in line; the light on the ground: at most 3). Playbook: "Pictures, judged cold". |
