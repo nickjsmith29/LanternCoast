@@ -40,6 +40,11 @@
   function save() {
     try { if (root.localStorage) root.localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { /* ignore */ }
   }
+  // a story night in progress (keep.js): its own optional key, never part of the save or the save code
+  var NIGHT = 'lantern-coast-night-v1', noNight = false;
+  function nightRead() { try { return root.localStorage.getItem(NIGHT); } catch (e) { return null; } }
+  function nightWrite(s) { try { if (!noNight) root.localStorage.setItem(NIGHT, s); } catch (e) { /* ignore */ } }
+  function nightDrop() { try { root.localStorage.removeItem(NIGHT); } catch (e) { /* ignore */ } }
   load();
   // Save format migration. Old saves are never reset: a v1 save just gains the new fields.
   if (!data.installId) data.installId = newId();
@@ -85,6 +90,7 @@
       if (!c.won) c.won = {}; if (!c.log) c.log = { enemies: {}, towers: {} };
       if (!c.log.enemies) c.log.enemies = {}; if (!c.log.towers) c.log.towers = {};
       save();
+      nightDrop(); noNight = true; // the night in progress belongs to the old save; the page reloads now
       return { ok: true };
     } catch (e) { return { ok: false, error: 'We couldn\'t read that code. Try copying it again.' }; }
   }
@@ -97,5 +103,5 @@
     } catch (e) { /* ignore */ }
     return Promise.resolve(false);
   }
-  root.LCS = { data: data, save: save, exportCode: exportCode, importCode: importCode, requestPersist: requestPersist };
+  root.LCS = { data: data, save: save, exportCode: exportCode, importCode: importCode, requestPersist: requestPersist, nightRead: nightRead, nightWrite: nightWrite, nightDrop: nightDrop };
 })(typeof window !== 'undefined' ? window : globalThis);

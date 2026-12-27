@@ -44,7 +44,8 @@ for (const [W, H] of SIZES) {
   const tip = await page.evaluate(() => document.getElementById('bubble-t').textContent);
   check(/shells/.test(tip) && /Start/.test(tip), tag + ': after the first tower the tip says what to do next ("' + tip + '")');
   await page.mouse.click(...tile(g.s.c, g.s.r)); await page.waitForTimeout(500);
-  check(!(await page.evaluate(() => document.body.classList.contains('bub'))), tag + ': the tower panel and a tip are never on screen together');
+  // "on screen" is what can be seen: a tip that waits, hidden, for the panel to close is not on screen
+  check(!(await page.evaluate(() => { const b = document.getElementById('bubble'), tp = document.getElementById('tp'); const seen = (e) => { const s = getComputedStyle(e); return s.display !== 'none' && s.visibility !== 'hidden' && +s.opacity > 0.15 && e.getBoundingClientRect().width > 0; }; return document.body.classList.contains('bub') && seen(b) && seen(tp); })), tag + ': the tower panel and a tip are never on screen together');
   // nights 2-4: prep screens, idle wait
   for (const n of [2, 3, 4]) {
     await ctx.addInitScript(() => {});

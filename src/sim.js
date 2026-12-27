@@ -169,7 +169,7 @@
         { dmg: 4, rate: 0.8, range: 2.2, splash: 1.0, slow: 0.55, slowT: 2.0, cost: 60 },
         { dmg: 10, rate: 0.8, range: 2.6, splash: 1.0, slow: 0.70, slowT: 2.0, cost: 100, name: 'Weighted Net', bd: 'A heavy net that drags fog almost to a stop' }
       ],
-      alt: { dmg: 22, rate: 0.8, range: 2.6, splash: 1.0, slow: 0.45, slowT: 2.0, cost: 100, name: 'Barbed Net', bd: 'It hurts much more, but slows a bit less' }
+      alt: { dmg: 22, rate: 0.8, range: 2.6, splash: 1.0, slow: 0.45, slowT: 2.0, cost: 100, name: 'Barbed Net', bd: 'It hurts much more, but slows less than your net does now' }
     },
     mortar: {
       name: 'Mortar', cost: 100, water: false,
@@ -187,25 +187,25 @@
       name: 'Bell Buoy', cost: 85, water: true,
       desc: 'Hits all the fog nearby and finds Snuffers.',
       blurb: 'It floats on the water, hits all the fog around it and reveals hidden Snuffers',
-      tip: 'Place it in shallow water beside the sea lane. It catches Snuffers while your Burst recharges.',
+      tip: 'Put it by the sea lane. Passing Snuffers can put it out, so a Lamp Post helps.',
       levels: [
         { dmg: 30, pulse: 1.1, range: 1.8 },
         { dmg: 46, pulse: 1.1, range: 2.0, cost: 80 },
         { dmg: 68, pulse: 1.1, range: 2.0, cost: 130, stun: 0.6, name: 'Thunder Bell', bd: 'It rings hard enough to stun fog for a moment' }
       ],
-      alt: { dmg: 38, pulse: 0.7, range: 2.2, cost: 130, name: 'Tolling Bell', bd: 'It rings more often and keeps Snuffers lit up' }
+      alt: { dmg: 38, pulse: 0.7, range: 2.2, cost: 130, name: 'Tolling Bell', bd: 'It rings more often and reaches farther' }
     },
     lamppost: {
       name: 'Lamp Post', cost: 70, place: 'land', support: true,
       desc: 'Helps nearby towers fire faster and spot fog.',
-      blurb: 'Towers near it fire 20% faster, and Snuffers can\'t hide from them or put them out. It doesn\'t attack',
+      blurb: 'Towers near it fire 20% faster and can\'t be put out. It shows Snuffers close by. It doesn\'t attack',
       tip: 'Build your best towers around it. Each upgrade makes them fire even faster.',
       levels: [
         { range: 1.5, buff: 0.20 },
         { range: 1.5, buff: 0.28, cost: 60 },
         { range: 1.5, buff: 0.46, cost: 100, name: 'Beacon', bd: 'Nearby towers fire faster still' }
       ],
-      alt: { range: 1.5, buff: 0.30, lit: 0.2, cost: 100, name: 'Searchlight', bd: 'Fog in its light takes 20% more damage' }
+      alt: { range: 1.5, buff: 0.30, lit: 0.2, cost: 100, name: 'Searchlight', bd: 'Your towers hit fog in its light 20% harder' }
     },
     foghorn: {
       name: 'Foghorn', cost: 120, place: 'land',
@@ -235,7 +235,7 @@
       name: 'Kelp Snare', cost: 40, place: 'path',
       desc: 'Sits on the path and holds fog still.',
       blurb: 'It goes right on the fog\'s path. When something steps in, it grabs the whole bunch and holds them still',
-      tip: 'Put it where lots of your towers can reach. Snared fog takes 25% more damage. Giants only slow down.',
+      tip: 'Put it where lots of your towers can reach. They hit snared fog 25% harder. Giants only slow down.',
       levels: [
         { range: 0.5, snare: 3.5, recharge: 2.5, area: 1.3 },
         { range: 0.5, snare: 4.0, recharge: 2.5, area: 1.3, cost: 45 },
@@ -246,7 +246,7 @@
     crabpot: {
       name: 'Crab Pot', cost: 90, place: 'water', water: true,
       desc: 'Grabs fog from the sea lane and crushes it.',
-      blurb: 'It grabs fog from the sea lane, one at a time, and crushes it. It only works at high tide',
+      blurb: 'It grabs fog wading in the water, one at a time, and crushes it. It\'s busiest at high tide',
       tip: 'Build it beside the sea lane before the tide comes in. It does double damage to Shellback shells.',
       levels: [
         { dmg: 180, period: 1.9, range: 1.6 },
@@ -267,18 +267,18 @@
     puff: { name: 'Puff', hp: 110, speed: 0.75, reward: 9, lives: 2, armor: 0, r: 0.36, size: 48, fluffy: true,
       desc: 'It\'s slow, tough and fluffy, and it costs you 2 lives if it gets through.', tip: 'Harpoons sink into the fluff unless a Net has it. Mortars and your Burst work too.' },
     crawler: { name: 'Crawler', hp: 60, speed: 1.1, reward: 7, lives: 1, armor: 6, r: 0.32, size: 48,
-      desc: 'It wears armor, so small hits barely scratch it.', tip: 'A Mortar blast splits the armor. Nets, your Burst and the Harpoon\'s level 3 Lance get through it too.' },
+      desc: 'It wears armor, so small hits barely scratch it.', tip: 'A Mortar blast splits the armor. Your Burst and the Harpoon\'s level 3 Lance get through it too.' },
     snuffer: { name: 'Snuffer', hp: 45, speed: 1.3, reward: 8, lives: 1, armor: 0, r: 0.3, size: 48, hidden: true,
       desc: 'It hides in the dark, where towers can\'t see it, and snuffs out their lamps so they stop firing.', tip: 'Light it up with a Burst, a Bell Buoy or a Lamp Post.' },
     drifter: { name: 'Drifter', hp: 80, speed: 1.0, reward: 6, lives: 1, armor: 0, r: 0.34, size: 48, splits: 2,
       desc: 'Pop one, and two Wisps come out.', tip: 'Have Nets or Bell Buoys ready to catch the Wisps.' },
     shellback: { name: 'Shellback', hp: 80, speed: 0.85, reward: 10, lives: 2, armor: 0, r: 0.36, size: 48, shell: 60,
-      desc: 'Its shell takes the first 60 damage, and you can\'t slow it until the shell breaks.', tip: 'Mortars and Crab Pots do double damage to the shell. A Kelp Snare can still hold it.' },
+      desc: 'Its shell soaks up damage first, and you can\'t slow it until the shell breaks.', tip: 'Mortars and Crab Pots do double damage to the shell. A Kelp Snare can still hold it.' },
     fogwhale: { name: 'Fog Whale', hp: 1500, speed: 0.45, reward: 80, lives: 10, armor: 2, r: 0.8, size: 128, boss: true,
       desc: 'It\'s a giant, and it costs you 10 lives if it reaches the village.', tip: 'Hit it with every Burst you have. Nets, Foghorns and Kelp Snares slow it down.' }
     ,
     oldfog: { name: 'The Old Fog', hp: 4100, speed: 0.4, reward: 150, lives: 20, armor: 3, r: 0.95, size: 150, boss: true,
-      desc: 'The fog that started it all. It changes as it weakens, and the tide turns mid-fight.', tip: 'Clear its fog banks with a Burst. The tide turns when it\'s down to half health, so be ready to move a tower.' }
+      desc: 'The fog that started it all. It changes as it weakens, and the tide turns mid-fight.', tip: 'Burst its fog banks. Towers can\'t move by then, so build on grass as well as beach.' }
   };
   var ENEMY_ORDER = ['wisp', 'puff', 'crawler', 'snuffer', 'drifter', 'shellback', 'fogwhale'];
 
@@ -315,7 +315,7 @@
         [['wisp', 12, 1.0]],
         [['wisp', 15, 0.9]]] },
     { n: 2, name: 'Puffs Drift In', sub: 'Puffs are slow, fluffy and hard to pop', towers: ['harpoon', 'net'], lens: false, tides: 'LLLHLL', shells: 150, hpGrow: 0.10, bonus: 1.0, cmul: 1.2,
-      counter: 'Harpoons barely scratch Puffs. Slow a Puff with a Net first, then your Harpoons can hit it.',
+      counter: 'Puffs shrug off part of a Harpoon hit. Net one first and your Harpoons hit it with full force.',
       newTower: 'net', newEnemy: 'puff',
       reward: { kind: 'tower', id: 'mortar' },
       waves: [null,
@@ -437,7 +437,7 @@
         [['shellback', 6, 1.2], ['puff', 8, 1.3], ['wisp', 14, 0.5]],
         [['crawler', 12, 0.8], ['snuffer', 8, 0.9], ['drifter', 8, 1.0], ['shellback', 4, 1.3]],
         [['fogwhale', 1, 1], ['shellback', 4, 1.4], ['drifter', 8, 1.0], ['snuffer', 6, 1.0], ['puff', 6, 1.4]]] },
-    { n: 12, name: 'The Long Night', sub: 'You get fifteen waves and everything you\'ve built', towers: ALL_TOWERS.slice(), lens: true, tides: null, shells: 130, hpGrow: 0.21, bonus: 1.0,
+    { n: 12, name: 'The Long Night', sub: 'You get fifteen waves, so bring your six best towers', towers: ALL_TOWERS.slice(), lens: true, tides: null, shells: 130, hpGrow: 0.21, bonus: 1.0,
       newTower: null, newEnemy: null, total: 15, classic: true, gapMul: 0.7,
       reward: { kind: 'storm' } }
   ];
@@ -486,16 +486,16 @@
   var RULES = [
     { id: 'swift', name: 'Swift Fog', desc: 'The fog moves 20% faster' },
     { id: 'lean', name: 'Lean Harvest', desc: 'You start with 25% fewer shells' },
-    { id: 'bounty', name: 'Bountiful Sea', desc: 'You earn 30% more, but towers cost 20% more' }
+    { id: 'bounty', name: 'Bountiful Sea', desc: 'Popping fog pays more, but towers cost 20% more' }
   ];
 
   // Village: rebuild a building with pearls, then set one of its two perks (changeable between nights)
   var UPGRADES = {
     chapel: { name: 'Chapel', cost: 170, a: 'Bell Buoys cost 20% less', b: 'Storm Bell recharges 8 seconds faster' },
-    netloft: { name: 'Net Loft', cost: 60, a: 'Start with 30 extra shells', b: 'Move two towers each tide' },
-    lamp: { name: 'Lamplighters', cost: 90, a: 'Burst recharges 1 second faster', b: 'Lamp Posts give a 10% bigger boost' },
-    seawall: { name: 'Sea Wall', cost: 130, a: 'Start with 5 extra lives', b: 'Rewinding a wave gives 100 shells, not 50' },
-    shipwright: { name: 'Shipwright', cost: 230, a: 'Towers on docks and rocks reach 15% farther', b: 'Sell towers for 80% of their cost' }
+    netloft: { name: 'Net Loft', cost: 60, a: 'Start with 30 extra shells on most nights', b: 'Move two towers each tide' },
+    lamp: { name: 'Lamplighters', cost: 90, a: 'Burst recharges 1 second faster', b: 'Lamp Posts speed towers up a little more: 22%, not 20%' },
+    seawall: { name: 'Sea Wall', cost: 130, a: 'Start with 5 extra lives', b: 'Rewinding outside Storm Tide gives 100 shells, not 50' },
+    shipwright: { name: 'Shipwright', cost: 230, a: 'Towers on docks and rocks shoot 15% farther', b: 'Sell towers for 80% of their cost' }
   };
   // Keeper tree: permanent lighthouse upgrades bought with pearls, free respec
   var KEEPER_TREE = [
@@ -504,7 +504,7 @@
     { id: 'k_cone', name: 'Wide lens', cost: 40, desc: 'Your Burst covers a wider area' },
     { id: 'k_burn', name: 'Long glow', cost: 50, desc: 'Hidden fog stays lit for 6 seconds' },
     { id: 'k_lens', name: 'Hot lens', cost: 50, desc: 'Your Burst hits 30% harder' },
-    { id: 'k_bell', name: 'Light clapper', cost: 60, desc: 'The Storm Bell recharges in 35 seconds' },
+    { id: 'k_bell', name: 'Light clapper', cost: 60, desc: 'The Storm Bell recharges 15 seconds faster' },
     { id: 'k_stun', name: 'Heavy bell', cost: 40, desc: 'The Storm Bell stuns for 3.5 seconds' },
     { id: 'k_keeper', name: 'Steady hand', cost: 40, desc: 'When Auto-Burst is on, it hits at 60% power instead of 40%' }
   ];
@@ -571,18 +571,18 @@
     [13, 'kelp', 'Low Tide Landing', 'Welcome to Kelp Cove, with a new lighthouse to guard', 'LLLLLLL', ['wisp', 'puff', 'crawler'], false, 0.95, 0.10, 0.02, 160, 30],
     [14, 'kelp', 'Two Doors', 'The fog switches sides every two waves', 'LLHHLLHH', ['wisp', 'crawler', 'puff', 'drifter'], false, 0.8, 0.10, 0.025, 160, 30],
     [15, 'kelp', 'Deep Shallows', 'High tide stays in, so use the water', 'LLHHHHHH', ['puff', 'drifter', 'wisp', 'shellback'], false, 0.8, 0.10, 0.025, 165, 30],
-    [16, 'kelp', 'Lights Out', 'There are Snuffers everywhere', 'LHLHLHLH', ['snuffer', 'wisp', 'crawler', 'drifter'], false, 1.0, 0.10, 0.025, 165, 30],
+    [16, 'kelp', 'Lights Out', 'Snuffers slip into half of tonight\'s waves', 'LHLHLHLH', ['snuffer', 'wisp', 'crawler', 'drifter'], false, 1.0, 0.10, 0.025, 165, 30],
     [17, 'kelp', 'Shell Garden', 'Shellbacks are hiding in the kelp', 'LLHHLLHH', ['shellback', 'puff', 'snuffer', 'crawler'], false, 0.95, 0.10, 0.03, 170, 30],
-    [18, 'kelp', 'Drift and Pop', 'Everything splits tonight', 'LLLHHHLLHH', ['drifter', 'wisp', 'shellback', 'puff'], false, 0.75, 0.10, 0.03, 170, 30],
-    [19, 'kelp', 'Fog Bank', 'There\'s a little of everything, and plenty of it', 'LHHLLHHLLH', ['crawler', 'snuffer', 'shellback', 'drifter', 'puff'], false, 0.7, 0.10, 0.03, 175, 30],
+    [18, 'kelp', 'Drift and Pop', 'Drifters keep coming, and they split when popped', 'LLLHHHLLHH', ['drifter', 'wisp', 'shellback', 'puff'], false, 0.75, 0.10, 0.03, 170, 30],
+    [19, 'kelp', 'Fog Bank', 'Five kinds of fog come tonight, and plenty of each', 'LHHLLHHLLH', ['crawler', 'snuffer', 'shellback', 'drifter', 'puff'], false, 0.7, 0.10, 0.03, 175, 30],
     [20, 'kelp', 'The Cove Whale', 'The giant is coming up the cove', 'LLHHLLHHLL', ['shellback', 'drifter', 'snuffer', 'puff'], true, 0.65, 0.10, 0.03, 180, 40],
     [21, 'ice', 'First Frost', 'At Ice Pier you can build on the ice until it thaws', 'LLLLLLL', ['wisp', 'puff', 'crawler'], false, 0.8, 0.10, 0.02, 160, 30],
     [22, 'ice', 'The Thaw', 'High tide melts the pier', 'LLLHHHLL', ['wisp', 'crawler', 'puff', 'drifter'], false, 0.8, 0.10, 0.025, 160, 30],
     [23, 'ice', 'Cracking Pier', 'Waves of shells are crossing the thin ice', 'LHLHLHLH', ['shellback', 'wisp', 'puff', 'crawler'], false, 0.8, 0.10, 0.025, 165, 30],
-    [24, 'ice', 'White Out', 'Snuffers are out in the blizzard', 'LLHHLLHH', ['snuffer', 'drifter', 'wisp', 'crawler'], false, 0.65, 0.10, 0.025, 165, 30],
+    [24, 'ice', 'White Out', 'Some waves bring Snuffers through the snow', 'LLHHLLHH', ['snuffer', 'drifter', 'wisp', 'crawler'], false, 0.65, 0.10, 0.025, 165, 30],
     [25, 'ice', 'Floes', 'The fog slides in by the bunch', 'LLHHHLLHH', ['puff', 'drifter', 'shellback', 'wisp'], false, 0.75, 0.10, 0.03, 170, 30],
     [26, 'ice', 'Deep Freeze', 'Long low tides end in sudden floods', 'LLLLHHHHH', ['crawler', 'shellback', 'snuffer', 'puff'], false, 0.95, 0.10, 0.03, 170, 30],
-    [27, 'ice', 'Midnight Pier', 'Every kind of fog is out on the ice', 'LHHLLHHLLH', ['drifter', 'snuffer', 'shellback', 'crawler', 'wisp'], false, 0.55, 0.10, 0.03, 175, 30],
+    [27, 'ice', 'Midnight Pier', 'Five kinds of fog are out on the ice', 'LHHLLHHLLH', ['drifter', 'snuffer', 'shellback', 'crawler', 'wisp'], false, 0.55, 0.10, 0.03, 175, 30],
     [28, 'ice', 'The Frozen Whale', 'The last giant of the coast is here', 'LLHHLLHHLLHH', ['shellback', 'snuffer', 'drifter', 'crawler', 'puff'], true, 0.65, 0.10, 0.03, 180, 60]
   ];
   NEW_NIGHTS.forEach(function (d) {
@@ -763,13 +763,20 @@
   }
   // Haul: once per tide turn (and once at the start), move one tower to any legal cell for free, in the build phase
   function haulReady(G) { return G.haul > 0 && G.phase === 'prep'; }
+  // may tower t be moved to this cell? (the screen that lights up the spots should ask this, not cellAllows)
+  function canMove(G, t, c, r) {
+    var sh = G.shells, at = G.towers.indexOf(t);
+    if (at < 0 || (c === t.c && r === t.r)) return false;
+    G.shells = 1e9; G.towers.splice(at, 1);
+    var ok = canPlace(G, t.type, c, r).ok;
+    G.towers.splice(at, 0, t); G.shells = sh;
+    return ok;
+  }
   function haul(G, t, c, r) {
     if (!haulReady(G) || G.towers.indexOf(t) < 0 || (c === t.c && r === t.r)) return false;
-    var oc = t.c, orr = t.r, sh = G.shells;
-    G.grid[orr][oc] = null; G.shells = 1e9;
-    var res = canPlace(G, t.type, c, r);
-    G.shells = sh;
-    if (!res.ok) { G.grid[orr][oc] = t; return false; }
+    var oc = t.c, orr = t.r;
+    if (!canMove(G, t, c, r)) return false;
+    G.grid[orr][oc] = null;
     G.grid[r][c] = t; t.c = c; t.r = r; t.x = c + 0.5; t.y = r + 0.5; t.flash = 1; t.doused = 0; G.haul--;
     ev(G, { k: 'haul', t: t });
     return true;
@@ -786,16 +793,16 @@
   // ---- Flotsam: at every tide turn from Night 3 the sea washes up three cards and the player keeps one ----
   var FLOTSAM = {
     salvage: { name: 'Salvage', kind: 'gift', desc: 'You get 90 shells to spend however you like' },
-    driftwood: { name: 'Free tower', kind: 'gift', desc: 'Your next tower costs nothing, whichever one you build. It is worth most on your dearest tower.' },
+    driftwood: { name: 'Free tower', kind: 'gift', desc: 'Your next tower costs nothing, whichever one you build. It is worth most on your priciest tower.' },
     whetstone: { name: 'Whetstone', kind: 'gift', desc: 'Your next upgrade is free, whatever it is' },
     lampoil: { name: 'Lamp oil', kind: 'gift', desc: 'One extra Burst charge tonight' },
     slack: { name: 'Slack water', kind: 'gift', desc: 'The tide turns 2 waves later' },
     tar: { name: 'Tarred nets', kind: 'boost', desc: 'Nets slow fog 15% more tonight' },
     fuse: { name: 'Long fuses', kind: 'boost', desc: 'Mortar blasts are wider tonight' },
-    lamps: { name: 'Bright lamps', kind: 'boost', desc: 'Lamp Posts reach farther tonight' },
+    lamps: { name: 'Bright lamps', kind: 'boost', desc: 'Lamp Posts speed up towers from farther off tonight' },
     bellmetal: { name: 'Bell metal', kind: 'boost', desc: 'Storm Bell recharges 15 seconds faster tonight' },
-    thick: { name: 'Thick fog', kind: 'bargain', desc: '100 shells now, but 30% more fog for 2 waves' },
-    swift: { name: 'Swift fog', kind: 'bargain', desc: 'Fog moves 15% faster tonight, but pays 25% more' },
+    thick: { name: 'Thick fog', kind: 'bargain', desc: '100 shells now, but the fog is 30% tougher for 2 waves' },
+    swift: { name: 'Swift fog', kind: 'bargain', desc: 'Fog moves 15% faster tonight, but popping it pays more' },
     wrecker: { name: 'Wrecker\'s lantern', kind: 'bargain', desc: 'Get 150 shells, but lose 3 lives' }
   };
   var EASY_GIFTS = ['salvage', 'driftwood', 'whetstone', 'lampoil'];
@@ -818,11 +825,21 @@
     if (id === 'tar') return hasTower(G, 'net');
     if (id === 'fuse') return hasTower(G, 'mortar');
     if (id === 'lamps') return hasTower(G, 'lamppost');
-    if (id === 'slack') return tideTurnsIn(G) !== null;
+    if (id === 'slack') return slackHelps(G);
     if (id === 'wrecker') return G.lives > 8;
     if (id === 'bellmetal') return G.ab.bellOK;
     if (id === 'lampoil') return G.ab.max < 3;
     return true;
+  }
+  // Slack water is only worth offering if the tide still turns after it has been put off (Endless keeps its own cycle)
+  function slackHelps(G) {
+    var t = tideTurnsIn(G);
+    if (G.endless || t === null) return false;
+    var keep = G.shifts;
+    G.shifts = (keep || []).concat({ from: G.wave + t, by: 2 });
+    var later = tideTurnsIn(G);
+    G.shifts = keep;
+    return later !== null;
   }
   function makeOffer(G) {
     var key = 'n' + G.night + 'a' + G.attempt;
@@ -856,7 +873,7 @@
       case 'tar': G.boost.tar = 0.15; break;
       case 'fuse': G.boost.fuse = 0.4; break;
       case 'lamps': G.boost.lamp = 1; break;
-      case 'bellmetal': G.ab.bellCd = BELL.cooldown - 15; G.ab.bell = Math.min(G.ab.bell, G.ab.bellCd); break;
+      case 'bellmetal': G.ab.bellCd = Math.min(G.ab.bellCd, Math.max(10, G.ab.bellCd - 15)); G.ab.bell = Math.min(G.ab.bell, G.ab.bellCd); break;
       case 'thick': G.shells += 100; G.thickUntil = G.wave + 2; G.st.bargains = (G.st.bargains || 0) + 1; break;
       case 'swift': G.speedMul *= 1.15; G.rewardMul *= 1.25; G.st.bargains = (G.st.bargains || 0) + 1; break;
       case 'wrecker': G.lives = Math.max(1, G.lives - 3); G.shells += 150; G.st.bargains = (G.st.bargains || 0) + 1; break;
@@ -879,7 +896,7 @@
   // ---- waves ----
   function snapshot(G, w) {
     return {
-      wave: w, shells: G.shells, lives: G.lives, tide: G.tide, wavesCleared: G.wavesCleared, lens: G.lens,
+      wave: w, shells: G.shells, lives: G.lives, tide: G.tide, wavesCleared: G.wavesCleared, lens: G.lens, leakBy: JSON.parse(JSON.stringify(G.leakBy)),
       towers: G.towers.map(function (t) { return { type: t.type, c: t.c, r: t.r, level: t.level, branch: t.branch || 0, spent: t.spent, sellPct: t.sellPct }; }),
       un: G.un ? LC.UN.runState(G) : undefined
     };
@@ -889,6 +906,28 @@
   function canCallEarly(G) {
     return G.phase === 'wave' && !G.queue.length && !G.spawnQ.length && G.wave < G.total && tideFor(G, G.wave + 1) === G.tide;
   }
+  // ---- what the rules really use, for the screens and drawings to read instead of copying ----
+  function burstRadius(G) { return G.un ? LC.UN.burstR(G) : G.fl.r; }
+  function burstRecharge(G) { return G.un ? LC.UN.recharge(G) : G.fl.recharge; }
+  // a Lamp Post (or one about to be built, when t is left out): boost = how much faster its towers fire,
+  // reach = how far that goes (tiles, centre to centre), light = how far it shows hidden fog
+  function lampReach(G, t) {
+    t = t || { type: 'lamppost', level: 0 };
+    var L = lvl(t), placed = G.towers.indexOf(t) >= 0;
+    return {
+      boost: L.buff * (G.meta.lampB ? 1.1 : 1) + (G.un && placed ? LC.UN.lampBoost(G, t) : 0),
+      reach: G.boost.lamp ? 3 : 2,
+      light: L.range + (G.un && G.un.cards.warm ? 1 : 0)
+    };
+  }
+  // exactly what wave w sends: [type, count, gap seconds] per group, with the last wave's fog bank counted
+  function waveList(G, w) {
+    if (!G.waves[w] && G.un && w >= 1) LC.UN.extend(G, w);
+    var groups = G.waves[w] || (G.endless && w >= 1 ? endlessWave(G, w) : []), bank = G.night > 0 && w === G.total && w > 1;
+    return groups.map(function (g) {
+      return [g[0], bank && !ENEMY_DEFS[g[0]].boss ? Math.ceil(g[1] * FOGBANK) : g[1], g[2] * (G.night === 12 && !G.storm ? 0.4 : 1)];
+    });
+  }
   function startWave(G) {
     var live = G.phase === 'wave';
     if (G.offer) return false;
@@ -897,17 +936,20 @@
     if (w > G.total) return false;
     if (live) {
       payClear(G, G.wave, true);
+      if (G.un) LC.UN.called(G, G.wave);
       G.shells += Math.min(EARLY.waveMax, EARLY.waveBase + liveCount(G)); G.st.early++;
       G.ab.rech = Math.max(0, G.ab.rech - EARLY.cdCut); G.ab.bell = Math.max(0, G.ab.bell - EARLY.cdCut);
     } else if (G.countdownOn && G.countdown > 0) { G.shells += Math.min(EARLY.maxPrep, Math.floor(G.countdown * EARLY.perSec)); G.st.early++; G.ab.rech = Math.max(0, G.ab.rech - EARLY.cdCut); G.ab.bell = Math.max(0, G.ab.bell - EARLY.cdCut); }
     G.countdownOn = false; G.countdown = 0; G.turnHold = false;
     G.snaps[w] = snapshot(G, w);
+    G.idle = undefined; if (!live && G.onStart) G.onStart(G); // the board is clear: keep.js puts the night away
     G.wave = w; G.phase = 'wave'; G.waveT = 0;
     // build spawn queue
-    var q = [], tm = 0, groups = G.waves[w] || (G.endless ? (G.waves[w] = endlessWave(G, w)) : G.un ? ((LC.UN.extend(G, w), G.waves[w])) : null), bank = G.night > 0 && w === G.total && w > 1;
-    groups.forEach(function (g) {
-      var cnt = bank && !ENEMY_DEFS[g[0]].boss ? Math.ceil(g[1] * FOGBANK) : g[1];
-      for (var i = 0; i < cnt; i++) { q.push({ t: tm, type: g[0] }); if (i < cnt - 1) tm += g[2] * (G.night === 12 && !G.storm ? 0.4 : 1); }
+    var q = [], tm = 0, bank = G.night > 0 && w === G.total && w > 1;
+    if (G.endless && !G.waves[w]) G.waves[w] = endlessWave(G, w);
+    waveList(G, w).forEach(function (g) {
+      var cnt = g[1];
+      for (var i = 0; i < cnt; i++) { q.push({ t: tm, type: g[0] }); if (i < cnt - 1) tm += g[2]; }
       tm += (g[0] === 'fogwhale' ? 3 : 1.5);
     });
     G.queue = q; G.waveN = q.length + liveCount(G); G.waveK0 = G.kills;
@@ -1039,13 +1081,13 @@
   function castSpot(G, x, y, power) {
     var a = G.ab;
     if (G.phase === 'victory' || G.phase === 'defeat' || a.charges < 1 || G.spot) return false;
-    a.charges--; if (a.charges === a.max - 1) a.rech = G.un ? LC.UN.recharge(G) : G.fl.recharge;
+    a.charges--; if (a.charges === a.max - 1) a.rech = burstRecharge(G);
     a.end = G.t + SPOT.delay + 0.15; a.power = power || 1;
     G.spot = { x: x, y: y, at: G.t + SPOT.delay, power: a.power };
     G.beam.angle = Math.atan2(y - LAMP_POS.y, x - LAMP_POS.x); G.beam.len = Math.sqrt((x - LAMP_POS.x) * (x - LAMP_POS.x) + (y - LAMP_POS.y) * (y - LAMP_POS.y));
     if (!(power && power < 1)) G.st.casts++;
     G.st.beam = true;
-    ev(G, { k: 'flash', a: G.beam.angle, x: x, y: y, r: G.fl.r });
+    ev(G, { k: 'flash', a: G.beam.angle, x: x, y: y, r: burstRadius(G) });
     return true;
   }
   function castFlash(G, angle, power) {
@@ -1059,13 +1101,14 @@
   }
   function spotLand(G) { var p = G.spot; G.spot = null; landSpot(G, p); }
   function landSpot(G, p) {
-    var i, e, k, q, o, hit = [], pw = p.power || 1, R = G.un ? LC.UN.burstR(G) : G.fl.r;
+    var i, e, k, q, o, hit = [], pw = p.power || 1, R = burstRadius(G);
     for (i = 0; i < G.enemies.length; i++) { e = G.enemies[i]; if (e.dead) continue; var dx0 = e.x - p.x, dy0 = e.y - p.y, rr0 = R + e.d.r; if (dx0 * dx0 + dy0 * dy0 <= rr0 * rr0) hit.push(e); }
     var chain = Math.min(SPOT.maxm, SPOT.c0 + SPOT.c1 * hit.length);
     for (i = 0; i < hit.length; i++) {
       e = hit[i]; if (e.dead) continue;
       e.revealUntil = Math.max(e.revealUntil, G.t + G.fl.lit);
       e.litUntil = Math.max(e.litUntil || 0, G.t + G.fl.lit); e.litMul = Math.max(e.litMul || 0, SPOT.mul);
+      if (G.un && G.un.cards.fusep) e.primed = true; // before the hit, so fog popped by the Burst goes off too
       rawDamage(G, e, G.fl.dmg * pw * (e.d.boss ? Math.max(1, chain) : chain));
     }
     for (k = G.banks.length - 1; k >= 0; k--) { q = G.banks[k]; if (Math.pow(q.x - p.x, 2) + Math.pow(q.y - p.y, 2) <= Math.pow(R + q.r, 2)) G.banks.splice(k, 1); }
@@ -1090,9 +1133,10 @@
     return true;
   }
   function abilityUpdate(G, dt) {
-    var a = G.ab, b = G.beam, i, e;
-    if (a.charges < a.max) { a.rech -= dt; if (a.rech <= 0) { a.charges++; ev(G, { k: 'charge' }); a.rech = a.charges < a.max ? (G.un ? LC.UN.recharge(G) : G.fl.recharge) : 0; } }
-    if (a.bell > 0) { a.bell = Math.max(0, a.bell - dt); if (a.bell === 0 && a.bellOK) ev(G, { k: 'bellready' }); }
+    var a = G.ab, b = G.beam, i, e, rt = dt;
+    if (G.idle !== undefined && G.phase === 'prep') { rt = Math.min(dt, G.idle); G.idle -= rt; } // after a reload, waiting recharges no longer than it would have
+    if (a.charges < a.max) { a.rech -= rt; if (a.rech <= 0) { a.charges++; ev(G, { k: 'charge' }); a.rech = a.charges < a.max ? burstRecharge(G) : 0; } }
+    if (a.bell > 0) { a.bell = Math.max(0, a.bell - rt); if (a.bell === 0 && a.bellOK) ev(G, { k: 'bellready' }); }
     var live = G.phase !== 'victory' && G.phase !== 'defeat';
     // Clockwork Keeper (optional): with both charges full, one weak Flash at the lead fog
     if (a.keeper && live && a.charges >= a.max && G.t >= a.end) {
@@ -1129,10 +1173,10 @@
       t = G.towers[i];
       if (t.type !== 'lamppost') continue;
       L = lvl(t);
-      var lb = L.buff * (G.meta.lampB ? 1.1 : 1) + (G.un ? LC.UN.lampBoost(G, t) : 0);
+      var lr = lampReach(G, t), lb = lr.boost;
       for (j = 0; j < G.towers.length; j++) {
         u = G.towers[j];
-        if (u !== t && u.type !== 'lamppost' && (u.c - t.c) * (u.c - t.c) + (u.r - t.r) * (u.r - t.r) <= (G.boost.lamp ? 9 : 4) && lb > u.buff) u.buff = lb;
+        if (u !== t && u.type !== 'lamppost' && (u.c - t.c) * (u.c - t.c) + (u.r - t.r) * (u.r - t.r) <= lr.reach * lr.reach && lb > u.buff) u.buff = lb;
       }
       for (j = 0; j < G.enemies.length; j++) {
         e = G.enemies[j];
@@ -1345,7 +1389,7 @@
     }
     if (f < 0.2) e.speedMul = 1.3;
     if (e.type === 'oldfog' && f <= 0.5 && !e.turned) { // the tide turns mid-fight
-      e.turned = true; G.tideTurns++; G.tide = G.tide === 'high' ? 'low' : 'high'; G.haul = 1; if (G.un) LC.UN.turned(G); ev(G, { k: 'tide', tide: G.tide });
+      e.turned = true; G.tideTurns++; G.tide = G.tide === 'high' ? 'low' : 'high'; G.haul = G.meta.netloftB ? 2 : 1; if (G.un) LC.UN.turned(G); ev(G, { k: 'tide', tide: G.tide });
     }
   }
   function inBank(G, e) {
@@ -1479,6 +1523,8 @@
   // Second Tide: restore the snapshot from the start of wave max(1, N-1)
   function canRewind(G) { return G.phase === 'defeat' && !G.rewound && G.wave >= 1; }
   function rewindTarget(G) { return Math.max(1, G.wave - 1); }
+  // Second Tide adds 50 shells (100 on Storm Tide or with the Sea Wall B perk) so the retry can change something
+  function rewindShells(G) { return G.meta.seawallB || G.storm ? 100 : 50; }
   function rewind(G) {
     if (!canRewind(G)) return false;
     var w = rewindTarget(G), s = G.snaps[w];
@@ -1487,8 +1533,8 @@
     for (var r = 0; r < ROWS; r++) G.grid[r].fill(null);
     G.towers = []; G.enemies = []; G.projs = []; G.queue = []; G.spot = null;
     restoreTowers(G, s.towers);
-    // Second Tide adds 50 shells (100 with the Sea Wall B perk) so the retry can change something
-    G.shells = s.shells + (G.meta.seawallB || G.storm ? 100 : 50); G.lens = s.lens || 0;
+    G.leakBy = JSON.parse(JSON.stringify(s.leakBy || {})); // the lost attempt's leaks go with it
+    G.shells = s.shells + rewindShells(G); G.lens = s.lens || 0;
     G.lives = Math.max(s.lives, 8); G.wave = w - 1; G.wavesCleared = s.wavesCleared;
     G.tide = s.tide; G.tideAnim = s.tide === 'high' ? 1 : 0;
     G.phase = 'prep'; G.countdownOn = false; G.countdown = 0;
@@ -1522,10 +1568,11 @@
     LAMPS: LAMPS, LAMP_POS: LAMP_POS, ROUTES: ROUTES, ROUTE: ROUTE, TOWER_DEFS: TOWER_DEFS, TOWER_ORDER: TOWER_ORDER,
     ENEMY_DEFS: ENEMY_DEFS, UPGRADES: UPGRADES, KEEPER_TREE: KEEPER_TREE, RULES: RULES, WAVES: WAVES,
     mulberry: mulberry, hashStr: hashStr, pointAt: pointAt, isRouteCell: isRouteCell, terrain: terrain,
-    newGame: newGame, step: step, place: place, upgrade: upgrade, sell: sell, startWave: startWave, pickFlotsam: pickFlotsam, goalAlive: goalAlive, heldCards: heldCards, goalAlive: goalAlive, makeOffer: makeOffer, FLOTSAM: FLOTSAM, FLOTSAM_ORDER: FLOTSAM_ORDER, haul: haul, haulReady: haulReady, castFlash: castFlash, castSpot: castSpot, SPOT: SPOT, castBell: castBell, bellReady: bellReady, canCallEarly: canCallEarly, FLASH: FLASH, BELL: BELL, EARLY: EARLY,
+    newGame: newGame, step: step, place: place, upgrade: upgrade, sell: sell, startWave: startWave, pickFlotsam: pickFlotsam, goalAlive: goalAlive, heldCards: heldCards, goalAlive: goalAlive, makeOffer: makeOffer, FLOTSAM: FLOTSAM, FLOTSAM_ORDER: FLOTSAM_ORDER, haul: haul, haulReady: haulReady, canMove: canMove, castFlash: castFlash, castSpot: castSpot, SPOT: SPOT, castBell: castBell, bellReady: bellReady, canCallEarly: canCallEarly, FLASH: FLASH, BELL: BELL, EARLY: EARLY,
     setBeam: setBeam, canPlace: canPlace, cellAllows: cellAllows, towerCost: towerCost, upgradeCost: upgradeCost,
     sellValue: sellValue, towerRange: towerRange, tideFor: tideFor, tideTurnsIn: tideTurnsIn, lvl: lvl,
-    canRewind: canRewind, rewindTarget: rewindTarget, rewind: rewind, result: result, challengeText: challengeText, challengeMet: challengeMet,
+    canRewind: canRewind, rewindTarget: rewindTarget, rewindShells: rewindShells, rewind: rewind, result: result, challengeText: challengeText, challengeMet: challengeMet,
+    burstRadius: burstRadius, burstRecharge: burstRecharge, lampReach: lampReach, waveList: waveList,
     ENDLESS: ENDLESS, ruleName: ruleName, isTargetable: isTargetable, isWaterlogged: isWaterlogged,
     LENS: LENS, lensCost: lensCost, buyLens: buyLens, beamStats: beamStats,
     UN: null, snapshot: snapshot, restoreTowers: restoreTowers, hit: function (G, e, amt) { damage(G, e, amt, true); }, burn: rawDamage, splash: splash, landSpot: landSpot, // used by src/uncharted.js

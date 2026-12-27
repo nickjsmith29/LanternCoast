@@ -241,7 +241,7 @@
     UI.on('#un-cancel', function (ev) { if (ev && ev.isTrusted && performance.now() - typedAt < ARM) return; cancelledAt = performance.now(); $('un-in').blur(); typing(false); });
     function go(ev) {
       var sd = UN.seedOf($('un-in').value);
-      if (sd === null) { $('un-msg').textContent = 'A coast code has six letters or numbers, like ' + UN.codeOf(123456789) + '.'; return; }
+      if (sd === null) { $('un-msg').textContent = 'A coast code is six letters or numbers, never O, I, 0 or 1, like ' + UN.codeOf(123456789) + '.'; return; }
       if (back && UN.codeOf(sd) === here) { $('un-in').blur(); if (mid) toMid(ev); else toKept(ev); return; } // the waiting coast's own code goes back to it
       if (!leave('un-go')) return;
       $('un-in').blur(); sail(sd, ev);
@@ -369,7 +369,7 @@
     function tip(key, text) { seen[key] = true; LCS.save(); UI.showBubble(text, 'hint'); }
     var next = G.waves[G.wave + 1] || [], coming = function (t) { return next.some(function (g) { return g[0] === t; }); };
     if (!seen['t-lamppost'] && !UI.camp.tower('lamppost') && G.phase === 'prep' && G.wave >= 2 && G.towers.length >= 3) tip('t-lamppost', 'The Lamp Post is yours to use out here. The towers right beside it fire faster.');
-    else if (!seen['t-bell'] && !UI.camp.tower('bell') && G.phase === 'prep' && coming('snuffer')) tip('t-bell', 'Snuffers are coming. A Bell Buoy stuns the fog near it and relights any tower they put out.');
+    else if (!seen['t-bell'] && !UI.camp.tower('bell') && G.phase === 'prep' && coming('snuffer')) tip('t-bell', 'Snuffers are coming. A Bell Buoy shows the ones near it and relights any tower they put out.');
     else if (!seen.bellHint && !UI.camp.won(5) && G.phase === 'wave' && G.enemies.length >= 9) { seen['t-stormbell'] = true; tip('bellHint', 'Your Storm Bell is on the left. It stuns every fog at once, so save it for a crowd.'); }
   }
   // called every frame while a run is up
@@ -437,7 +437,7 @@
       if (!UN.keepGoing(G)) return;
       document.body.classList.remove('dawn'); UI.closeOverlay(); UI.fillAfter();
       UI.messagesReset(); findsFrom = performance.now() + 2500; // read this first: the finds follow 2.5 s after the tap, or as soon as the tide has turned
-      UI.toast('Keep going! Every three waves brings something new, and spare shells can buy more finds.', 'tide two', 4600);
+      UI.toast('Keep going! Spare shells can buy finds, and past wave 15 some finds lose strength.', 'tide two', 4600);
     });
     armed('#un-fin', function () { G.finished = true; UI.unchartedEnd(G); });
   }
@@ -474,7 +474,7 @@
       }).join('') +
       '</div><div class="ul-right"><p class="sub un-read" id="ul-read">' + (met.length ? 'Tap a find to read it.' : 'The finds you come across are drawn in here.') + '</p>' +
       '<p class="sub">Finds met: <b>' + met.length + ' of ' + UN.CARD_ORDER.length + '</b></p>' +
-      '<p class="sub">Coasts charted: <b>' + coasts.length + '</b>' + (wins ? ', and you held ' + wins : '') + '</p>' +
+      '<p class="sub">' + (coasts.length ? 'You\'ve charted <b>' + coasts.length + '</b> ' + (coasts.length === 1 ? 'coast' : 'coasts') + (!wins ? '' : coasts.length === 1 ? ', and you held it' : ' and held <b>' + wins + '</b> of them') : 'You haven\'t charted a coast yet') + '.</p>' +
       '<p class="sub">Won with: <b>' + (UN.FAMILY_ORDER.filter(function (f) { return u.fam[f]; }).map(function (f) { return UN.FAMILIES[f].name; }).join(', ') || 'no family yet') + '</b></p></div></div></div>';
     UI.overlay(html, 'full desk');
     readChips($('ul-read'));

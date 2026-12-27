@@ -521,3 +521,44 @@ The owner does not want to keep putting out new things after release, so the two
 
 ## 2026-12-26 Village prices
 Net Loft 60, Lamplighters 90, Sea Wall 130, Chapel 170, Shipwright 230 (680 in all). Winning free Nights 1-4 pays 74 pearls, so a player affords one building and saves toward the second. Replaying a won night or Storm Tide pays half the pearls. Typical first-win schedule: Nights 3, 10, 14, 18, 22 (later still if pearls also go to the Keeper tree).
+
+## 2026-12-26 Board rules and words made true
+Rules changed only where a promise was broken: Bell metal takes 15 s off the current bell recharge (floor 10 s); Slack water is offered only if the tide still turns afterwards (never in Endless); a moved Tide Mill doesn't count against its own cap (`LC.canMove`); the Old Fog's tide turn respects Move two towers; calling a wave early pays the Uncharted finds at once and offers the owed find at the next pause; Lit fuses covers the Burst's own pops; Good catch gives its full refund and counts the Twin beam; Uncharted cards that can do nothing aren't offered (the Old Fog's mid-fight turn is not counted as a turn left). Mixed crew + Bulk order is no longer called a pair. Screens should read `LC.burstRadius`, `LC.burstRecharge`, `LC.lampReach` and `LC.waveList` instead of copying rules.
+
+## 2026-12-26 Build lights and reach circles
+- Every buildable spot still has a light on its centre. How loud it is follows how much road a tower there would reach; size, warmth and twinkle differ per spot, so the even spacing does not read as a grid. Pools are irregular and soft, with no tile boxes or hard discs. Lights near the finger or pointer brighten.
+- The hint lights (prep on Nights 1-4, and after a wrong tap) mark every spot where a tap opens the build ring, so water spots and Kelp's path spots are included, as quiet specks in their own colours.
+- While placing or moving a tower, the same lights mark where that tower can go. For Kelp, the spots both tides' routes cross are the gold ones (this replaces the gold rings).
+- Circles come from the rules: the tower's own level, capstone and ground; for a Lamp Post the speed-up reach, with its own light as a glow inside; the Mortar's blind spot in the middle; the Burst's real radius.
+
+## 2026-12-26 Screens say what the game does (words and HUD)
+- A tower panel always shows the tower's real description; "waterlogged" is added after it. Crab Pot damage is quoted as dealt to ordinary fog (held fog takes 25% more).
+- A tip that asks for something no longer possible leaves. A tip waits (hidden) while the tower panel is open.
+- A repeated reply ("Now tap the fog", "still recharging") is said twice a night, then the Burst button shakes.
+- Auto-Burst and Move two towers count at once; a move already used stays used when the perk is switched.
+- Waves without an end show a 12-dot window around the wave at hand.
+- Storm Tide stars are explained by its own rule: winning, 15 lives or more, never rewound.
+
+## Truth-check fixes and review tools (2026-12-27)
+- After a wrong tap the build lights answer the tap: strong beside it, faint embers far off (every legal spot still has one), and water and road spots stay quiet unless a water tower or Kelp Snare can be paid for. Nights 1-4 prep lights are unchanged.
+- Night balance is pinned by `tools/critic/balance-check.mjs` against `balance-baseline.json`. After an intended balance change, record it with `--update --reason "..."`.
+- `gift-check.mjs` picks every washed-ashore card and measures what it gives, with each perk and lighthouse upgrade.
+
+## Build lights have a floor (2026-12-27)
+"There's two build spots here but one light." Every land spot drew a light, but the quietest ones could barely be seen, above all after a wrong tap, while the message said to tap a glowing light. Now a land light is never fainter than a small warm lantern, the lights near a wrong tap are as strong as the best ones by the road, and water and road specks stay quiet for players without a tower for them. Size, colour and twinkle still differ from spot to spot. `shown-check --only lights` measures every land light against the board without lights and fails under a minimum brightness difference.
+
+## A night survives a reload (2026-12-27)
+Story nights, Storm Tide and Endless are kept in their own optional key (`lantern-coast-night-v1`, `src/keep.js`); the save and save codes are unchanged, and loading a code drops the kept night. What is kept is the game as it last stood with the board clear: every change in a build phase, or the moment Start was tapped. A reload mid-wave goes back to that wave's start (after calling waves early, to the first of them), so lives lost and Bursts spent in the unfinished wave come back; that is the one thing a reload can undo. Waiting after a reload recharges Burst and the bell no longer than the countdown would have, and there is no countdown, so no early-call shells. A night that was lost with the rewind still on offer comes back on that card. Winning, giving up, restarting or starting another night clears it. Uncharted Coast keeps its own run as before.
+
+## Role-review fixes: nights, cards and banners
+- Night 11's free Light clapper, already bought: the pearls come back and the upgrade counts as a gift from then on (a reset doesn't refund it again).
+- A rewind also takes back the lost attempt's leaks, so the defeat card counts one attempt.
+- A tip and a message stack and never lie on each other; held cards hide while a message is up. layout-check has three banner screens.
+- On a tide sweep the cobbled road on dry ground fades as one piece; only water and sand are cut at the waterline.
+- PAUSED after a tab switch takes a tap anywhere on the board.
+- The map after a first win can be skipped from 350 ms (the hand-over from the reward card keeps 700 ms).
+
+## Small truth fixes (chips, Light clapper, Move tip)
+- A wave preview shows one chip per kind of fog, with the total, in order of first appearance.
+- Light clapper is worded as what it takes off (15 seconds), so it stays true with the Chapel perk.
+- The Move tip goes once Move is tapped, and does not show with a move in hand or over a card.

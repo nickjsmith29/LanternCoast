@@ -1255,10 +1255,16 @@
   function later(C) { setTimeout(function () { if (cache !== C) return; if (root.requestIdleCallback) root.requestIdleCallback(function () { if (cache === C) C.addHigh(); }, { timeout: 2000 }); else C.addHigh(); }, 1500); }
   // the painted area in cells: the board plus `pad` cells on each side; null before the first build
   T_.view = function () { return cache && cache.view; };
+  // the cobbled low-tide road on dry ground, which the high-tide picture leaves out: [c, r] cells of the painted area
+  function cobbles(ext) {
+    var out = [], lo = ext.LC.ROUTE.low.cells, hi = ext.LC.ROUTE.high.cells;
+    for (var k in lo) { var c = k % ext.COLS, r = Math.floor(k / ext.COLS); if (!hi[k] && /[GMH]/.test(ext.LC.MAP[r].charAt(c))) out.push([c, r]); }
+    return out;
+  }
   T_.draw = function (ctx, G, now, env) {
     var L = env.L, anim = G.tideAnim || 0, pad = L.pad;
     var key = env.LC.curMap() + '|' + L.T + '|' + L.dpr + '|' + (env.spr['tile-path'] ? 1 : 0) + (env.spr['tile-rock'] ? 1 : 0) + '|' + pad.l + ',' + pad.r + ',' + pad.t + ',' + pad.b;
-    if (!cache || cache.key !== key) { var ext = extend(env, pad); ext.key = key; cache = build(ext); cache.view = { MAP: ext.LC.MAP, X: ext.X, Y: ext.Y, cols: ext.COLS, T: L.T }; cache.age = 0; }
+    if (!cache || cache.key !== key) { var ext = extend(env, pad); ext.key = key; cache = build(ext); cache.view = { MAP: ext.LC.MAP, X: ext.X, Y: ext.Y, cols: ext.COLS, T: L.T }; cache.age = 0; cache.cobbles = cobbles(ext); }
     var sw0 = env.sweep; // the tide is sweeping across: render.js gives the waterline
     if (!cache.high) { if (anim > 0 || G.tide === 'high' || sw0) cache.addHigh(); else if (++cache.age > 24) cache.stepHigh(1); } // the high-tide painting comes in pieces once the board has been up a while
     if (sw0) anim = 0;
@@ -1283,6 +1289,13 @@
         ctx.drawImage(C.high.base, 0, 0, bw, bh);
         ctx.globalAlpha = aA; ctx.drawImage(C.high.ovA, dx, 0, bw, C.high.fh);
         ctx.globalAlpha = 1; deck(C.high.deck, 1); ctx.globalAlpha = 1;
+        ctx.restore();
+      }
+      // the road on dry ground fades as one piece: cut at the waterline, a stretch of it was left floating
+      if (C.cobbles.length) {
+        ctx.save(); ctx.beginPath(); C.cobbles.forEach(function (q) { ctx.rect((q[0] - 0.12) * T, (q[1] - 0.12) * T, T * 1.24, T * 1.24); }); ctx.clip();
+        ctx.drawImage(C.low.base, 0, 0, bw, bh);
+        ctx.globalAlpha = sw0.to === 'high' ? sw0.p : 1 - sw0.p; ctx.drawImage(C.high.base, 0, 0, bw, bh); ctx.globalAlpha = 1;
         ctx.restore();
       }
     }

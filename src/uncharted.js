@@ -392,19 +392,19 @@
     for (var k in extra) c[k] = extra[k];
     CARDS[id] = c;
   }
-  card('tar', 'nets', 'start', 'Tarred twine', 'flot-tar', 'Slowed or held fog takes 30% more damage from everything.', { need: 'net' });
+  card('tar', 'nets', 'start', 'Tarred twine', 'flot-tar', 'Your towers hit slowed or held fog 30% harder.', { need: 'net' });
   card('cold', 'nets', 'start', 'Cold water', 'fx-harpoon', 'Every Harpoon hit slows the fog by 30% for a second and a half.', { need: 'harpoon' });
   card('spear', 'nets', 'start', 'Spear and net', 'cap-harpoon-1', 'A Harpoon right beside a Net hits slowed fog 70% harder.', { need: 'net' });
   card('haul', 'nets', 'combo', 'Full haul', 'fx-net', 'Each time one net catches 4 or more fog at once, you get 8 shells.', { need: 'net' });
   card('drag', 'nets', 'combo', 'Snag and drag', 'ui-haul', 'When slowed fog pops, all the fog within two tiles is slowed by half for 3 seconds.', { need: 'net' });
-  card('knots', 'nets', 'combo', 'Many knots', 'cap-net-1', 'Slowed fog takes 8% more damage for every Net you have, up to 40%.', { need: 'net' });
+  card('knots', 'nets', 'combo', 'Many knots', 'cap-net-1', 'Your towers hit slowed fog 8% harder for every Net you have, up to 40%.', { need: 'net' });
   card('holdfast', 'nets', 'rare', 'Held fast', 'cap-kelp-0', 'The first time a net catches a fog, it holds that fog still for two and a half seconds. Giants are too big to hold.', { need: 'net' });
   card('allsnag', 'nets', 'rare', 'Everything snags', 'fx-bell-ring', 'Mortar shells, bell rings and your Burst all slow the fog they hit by 40% for 2 seconds.', {});
 
-  card('kegs', 'blast', 'start', 'Powder kegs', 'fx-burst', 'Fog you pop explodes, hurting fog within a tile for a quarter of its own full health. Those blasts don\'t set off more without Chain reaction.', {});
+  card('kegs', 'blast', 'start', 'Powder kegs', 'fx-burst', 'Fog you pop explodes, hurting fog within a tile for a quarter of its health. Giants shrug off most of it, and only Chain reaction spreads it.', {});
   card('crossfire', 'blast', 'start', 'Crossfire', 'tower-mortar', 'A Mortar with a Harpoon right beside it fires 60% faster.', { need: 'mortar' });
   card('tips', 'blast', 'start', 'Powder tips', 'cap-harpoon-0', 'Every fourth shot from each Harpoon explodes, hitting all the fog within a tile.', { need: 'harpoon' });
-  card('chain', 'blast', 'combo', 'Chain reaction', 'flot-fuse', 'Fog popped by an explosion explodes too, at half the strength.', { after: ['kegs', 'fusep'] });
+  card('chain', 'blast', 'combo', 'Chain reaction', 'flot-fuse', 'Fog popped by an explosion explodes too, for an eighth of its own health.', { after: ['kegs', 'fusep'] });
   card('wreck', 'blast', 'combo', 'Salvage the wreck', 'flot-salvage', 'Fog popped by an explosion or a Mortar shell drops double shells.', { need: 'mortar' });
   card('bigger', 'blast', 'combo', 'Bigger bangs', 'cap-mortar-0', 'Explosions and Mortar blasts reach a little farther for every Mortar you have, up to a whole tile.', { need: 'mortar' });
   card('fusep', 'blast', 'rare', 'Lit fuses', 'flot-wrecker', 'Fog your Burst hits is primed. When it pops, it explodes with all of its full health.', {});
@@ -412,15 +412,15 @@
 
   card('sealegs', 'tide', 'start', 'Sea legs', 'ui-tide-high', 'Waterlogged towers on flooded sand fire twice as fast instead of 40% slower.', {});
   card('gift', 'tide', 'start', 'Gifts from the tide', 'flot-driftwood', 'Every time the tide turns, two of your towers that are still at level 1 get a free upgrade.', {});
-  card('deepw', 'tide', 'start', 'Deep water', 'cap-crabpot-0', 'Fog wading through water takes 70% more damage. That matters most at high tide, when the fog comes in across the water.', {});
+  card('deepw', 'tide', 'start', 'Deep water', 'cap-crabpot-0', 'Your towers hit fog wading through water 70% harder. That matters most at high tide, when the fog comes in across the water.', {});
   card('saltpay', 'tide', 'combo', 'Salt pay', 'ui-shell', 'After every high tide wave, each tower standing on flooded sand pays you 35 shells.', {});
   card('undertow', 'tide', 'combo', 'Undertow', 'flot-slack', 'Waterlogged towers hit 60% harder, and their hits slow the fog by half for 2 seconds.', {});
   card('rising', 'tide', 'combo', 'Rising sea', 'ui-wave', 'Each time the tide turns from now on, all your towers hit 14% harder for the rest of the run.', {});
-  card('stilts', 'tide', 'rare', 'Stilts', 'tower-crabpot', 'You can build on flooded sand at high tide, and every tower standing in the water hits twice as hard.', {});
-  card('breakers', 'tide', 'rare', 'Breakers', 'ui-storm', 'At high tide the surf crashes every 4 seconds, taking 25% of the full health of all the fog on water.', {});
+  card('stilts', 'tide', 'rare', 'Stilts', 'tower-crabpot', 'At high tide you can build on flooded sand, except Tide Mills. Towers standing on it hit twice as hard.', {});
+  card('breakers', 'tide', 'rare', 'Breakers', 'ui-storm', 'At high tide the surf crashes every 4 seconds, taking a quarter of the health of all fog on water. Giants lose much less.', {});
 
   card('twin', 'light', 'start', 'Twin beam', 'fx-beam', 'After your Burst lands, it jumps to a second bunch of fog.', {});
-  card('glue', 'light', 'start', 'Sticky light', 'flot-lampoil', 'Lit fog moves half as fast.', {});
+  card('glue', 'light', 'start', 'Sticky light', 'flot-lampoil', 'Lit fog moves half as fast, unless it\'s a Shellback still in its shell.', {});
   card('biglens', 'light', 'start', 'Big lens', 'ui-beam', 'Your Burst covers a much wider pool, and it comes back 3 seconds sooner.', {});
   card('network', 'light', 'combo', 'Lamp network', 'cap-lamppost-0', 'Lamp Posts within 4 tiles of each other share their light. For each partner, towers beside them fire 25% faster.', { need: 'lamppost' });
   card('keen', 'light', 'combo', 'Keen eyes', 'flot-lamps', 'Your towers hit lit fog 35% harder, on top of the usual bonus.', {});
@@ -445,7 +445,7 @@
     ['tar', 'cold', 'Tar and frost'], ['tar', 'allsnag', 'Everything sticks'], ['spear', 'cold', 'Fish in a barrel'], ['spear', 'holdfast', 'Sitting targets'], ['knots', 'cold', 'Tight knots'], ['cold', 'drag', 'One big tangle'], ['haul', 'holdfast', 'Fat nets'],
     ['sealegs', 'stilts', 'Village on stilts'], ['sealegs', 'undertow', 'Rip tide'], ['sealegs', 'saltpay', 'Salt harvest'], ['stilts', 'saltpay', 'Salt farm'], ['gift', 'rising', 'Spring tide'],
     ['sunfire', 'glue', 'Slow roast'], ['sunfire', 'biglens', 'Second sunrise'], ['twin', 'catch', 'Light without end'], ['twin', 'sunfire', 'Twin bonfires'], ['keen', 'sunfire', 'Nowhere to hide'], ['glue', 'tar', 'Stuck fast'],
-    ['lonely', 'elbow', 'The lone keepers'], ['crew', 'bulk', 'Full harbor']
+    ['lonely', 'elbow', 'The lone keepers']
   ];
   // the pair a find makes with one you already hold, as [other find, name of the pair], or null
   function comboWith(cards, id) {
@@ -459,7 +459,17 @@
     if (G.un.cards[id]) return false;
     if (c.need && G.towerSet.indexOf(c.need) < 0) return false;
     if (c.after && !c.after.some(function (a) { return G.un.cards[a]; })) return false;
+    if ((id === 'spear' || id === 'crossfire') && G.towerSet.indexOf('harpoon') < 0) return false;
+    if (HIGH_WATER[id] && !tideAhead(G, false)) return false;
+    if (TIDE_TURNS[id] && !tideAhead(G, true)) return false;
     return true;
+  }
+  var HIGH_WATER = { sealegs: 1, saltpay: 1, undertow: 1, stilts: 1, breakers: 1 }, TIDE_TURNS = { gift: 1, rising: 1 };
+  // is there still a high tide (or, with `turns`, a turn of the tide) to come? Endless waves count once you've chosen Keep going
+  function tideAhead(G, turns) {
+    if (G.un.keep) return true;
+    for (var w = G.wave + (turns ? 2 : 1); w <= G.total; w++) if (turns ? LC.tideFor(G, w) !== LC.tideFor(G, w - 1) : LC.tideFor(G, w) === 'high') return true;
+    return false;
   }
   // Three cards. They lean toward families you already hold, and one is always from a family you don't lean on.
   function deal(G) {
@@ -502,6 +512,7 @@
     if (id === 'refund') { G.shells += 60; note(G, id, 60); G.towers.forEach(function (t) { t.sellPct = 1; }); }
     if (pair) ev(G, { k: 'combo', name: pair[1], a: pair[0], b: id });
     ev(G, { k: 'picked', id: id });
+    offerOwed(G); // two can be waiting after a wave was called early
     return id;
   }
   function redeal(G) {
@@ -523,7 +534,7 @@
   // ---------- what each find has done, for the end screen ----------
   function note(G, id, n) { G.un.stat[id] = (G.un.stat[id] || 0) + (n === undefined ? 1 : n); }
   // counts a fog once for a find, however often the find touches it
-  function mark(G, e, id) { var m = e.aid || (e.aid = {}); if (!m[id]) { m[id] = 1; if (SLOWERS[id] || id === 'warm') note(G, id); } }
+  function mark(G, e, id) { if (SLOWERS[id] && e.shell > 0) return; var m = e.aid || (e.aid = {}); if (!m[id]) { m[id] = 1; if (SLOWERS[id] || id === 'warm') note(G, id); } }
   var SLOWERS = { cold: 1, drag: 1, holdfast: 1, allsnag: 1, glue: 1 };
   var SHELLERS = { haul: 1, wreck: 1, saltpay: 1, lonely: 1, crew: 1, richc: 1, refund: 1 };
   function did(G, id) { var t = didSoFar(G, id); return G.phase === 'victory' || G.phase === 'defeat' ? t.replace(/ yet$/, '') : t; }
@@ -732,12 +743,18 @@
     var i, e, u = G.un;
     for (i = 0; i < hit.length; i++) {
       e = hit[i];
-      if (has(G, 'fusep')) e.primed = true;
       if (has(G, 'allsnag') && !e.dead) { slow(e, 0.4, 2); mark(G, e, 'allsnag'); }
       if (has(G, 'biglens') && !p.jump && (e.x - p.x) * (e.x - p.x) + (e.y - p.y) * (e.y - p.y) > Math.pow(G.fl.r + e.d.r, 2)) note(G, 'biglens');
     }
-    if (p.jump) { note(G, 'twin', hit.length); return; }
-    if (has(G, 'catch') && hit.length >= 4 && G.ab.charges < G.ab.max) { G.ab.rech -= G.fl.recharge * 0.5; note(G, 'catch'); }
+    if (p.jump) {
+      note(G, 'twin', hit.length);
+      var caught = p.first ? p.first.concat(hit.filter(function (q) { return p.first.indexOf(q) < 0; })).length : 0;
+      if (caught >= 4) goodCatch(G);
+      return;
+    }
+    var early = has(G, 'catch') && hit.length >= 4;
+    if (early) goodCatch(G);
+    var first = has(G, 'catch') && !early ? hit : null; // not enough yet: the second pool may make it up
     if (has(G, 'twin')) {
       var best = null, bn = -1;
       for (i = 0; i < G.enemies.length; i++) {
@@ -747,8 +764,20 @@
         if (n > bn) { bn = n; best = e; }
       }
       // the jump waits a moment, so you can see it land
-      u.queue.push(best ? { jump: true, x: best.x, y: best.y, power: p.power, at: G.t + 0.3 } : { jump: true, x: p.x, y: p.y, power: p.power, at: G.t + 0.7 });
+      u.queue.push(best ? { jump: true, x: best.x, y: best.y, power: p.power, at: G.t + 0.3, first: first } : { jump: true, x: p.x, y: p.y, power: p.power, at: G.t + 0.7, first: first });
     }
+  }
+
+  // half the recharge back; what the charge in progress doesn't need goes on to the next one
+  function goodCatch(G) {
+    var a = G.ab;
+    if (a.charges >= a.max) return;
+    var back = G.fl.recharge * 0.5;
+    if (back >= a.rech) {
+      back -= a.rech; a.charges++; ev(G, { k: 'charge' });
+      a.rech = a.charges < a.max ? LC.burstRecharge(G) - back : 0;
+    } else a.rech -= back;
+    note(G, 'catch');
   }
 
   // ---- once per step ----
@@ -758,7 +787,7 @@
       var q = u.queue[i];
       if (q.at > G.t) continue;
       u.queue.splice(i, 1);
-      if (q.jump) LC.landSpot(G, { x: q.x, y: q.y, power: q.power, jump: true });
+      if (q.jump) LC.landSpot(G, { x: q.x, y: q.y, power: q.power, jump: true, first: q.first });
       else explode(G, q.x, q.y, q.r, q.dmg, q.depth, q.by);
     }
     var glue = has(G, 'glue'), fire = has(G, 'sunfire'), warm = has(G, 'warm');
@@ -788,7 +817,7 @@
   }
 
   // ---- after a wave ----
-  function waveEnd(G, w) {
+  function payFinds(G) {
     var u = G.un, v = 0, i;
     var kinds = {};
     for (i = 0; i < G.towers.length; i++) {
@@ -798,8 +827,23 @@
     }
     if (has(G, 'crew')) { var c = 7 * Object.keys(kinds).length; v += c; note(G, 'crew', c); }
     if (v) { G.shells += v; u.paid += v; ev(G, { k: 'finds', v: v }); }
-    u.queue.length = 0; u.surf = 0;
   }
+  function waveEnd(G) {
+    payFinds(G);
+    G.un.queue.length = 0; G.un.surf = 0;
+  }
+  // the next wave was called over wave w: it pays now, and a find it owes waits for the next pause
+  function called(G, w) {
+    payFinds(G);
+    if (G.un.keep) extend(G, w + 3);
+    due(G, w);
+  }
+  function due(G, w) { // finds come after every second wave
+    var u = G.un, tw = u.keep && newTwist(w + 1);
+    if (tw) ev(G, { k: 'twist', name: tw.name, line: tw.line, w: w + 1 });
+    if (w % 2 === 0 && w < G.total && u.dealtAt < w) { u.dealtAt = w; u.owed++; }
+  }
+  function offerOwed(G) { if (G.un.owed > 0 && !G.offer) { G.un.owed--; offer(G); } }
   function turned(G) {
     var u = G.un; u.turns++;
     if (has(G, 'rising')) u.rise++;
@@ -811,10 +855,9 @@
       }
     }
   }
-  function prepped(G, w) { // the next wave is being set up: finds come after every second wave
-    var tw = G.un.keep && newTwist(w + 1);
-    if (tw) ev(G, { k: 'twist', name: tw.name, line: tw.line, w: w + 1 });
-    if (w % 2 === 0 && w < G.total && G.un.dealtAt < w) { G.un.dealtAt = w; offer(G); }
+  function prepped(G, w) { // the next wave is being set up
+    due(G, w);
+    offerOwed(G);
   }
 
   // ---- building ----
@@ -865,7 +908,7 @@
     var def = { n: 0, name: 'Uncharted Coast', sub: '', map: m.id, towers: null, lens: true, tides: m.tides, shells: 170, hpGrow: 0, hpGrow2: 1e-9, bonus: 1, cmul: 1, total: WAVES, newTower: null, newEnemy: null, waves: waves };
     var G = LC.newGame({ seed: m.seed, def: def, towers: opts.towers || towersFor(), noEvents: !!opts.noEvents, keeper: !!opts.keeper });
     var len = (cellsOf(m.routes.low).length + cellsOf(m.routes.high).length) / 2;
-    G.un = { seed: m.seed, code: m.code, look: m.look, lenMul: Math.pow(len / 31, 0.6), cards: {}, list: [], stat: {}, bought: 0, rise: 0, by: null, offers: 0, redeals: 0, lastDeal: null, rerolls: 1, dealtAt: 0, turns: 0, queue: [], depth: 0, src: null, booms: 0, hauls: 0, paid: 0, surf: 0, keep: false, hurtW: 0, hurtN: 0, spared: false };
+    G.un = { seed: m.seed, code: m.code, look: m.look, lenMul: Math.pow(len / 31, 0.6), cards: {}, list: [], stat: {}, bought: 0, rise: 0, by: null, offers: 0, redeals: 0, lastDeal: null, rerolls: 1, dealtAt: 0, owed: 0, turns: 0, queue: [], depth: 0, src: null, booms: 0, hauls: 0, paid: 0, surf: 0, keep: false, hurtW: 0, hurtN: 0, spared: false };
     G.ab.bellOK = true;
     G.speedMul = 1.1 * 1.12;
     return G;
@@ -887,7 +930,7 @@
   // ---------- a run that survives a reload: the state between waves (or at the start of the one being fought) ----------
   function runState(G) {
     var u = G.un;
-    return { cards: u.list.slice(), stat: JSON.parse(JSON.stringify(u.stat)), bought: u.bought, rise: u.rise, turns: u.turns, offers: u.offers, redeals: u.redeals, rerolls: u.rerolls, dealtAt: u.dealtAt, keep: u.keep };
+    return { cards: u.list.slice(), stat: JSON.parse(JSON.stringify(u.stat)), bought: u.bought, rise: u.rise, turns: u.turns, offers: u.offers, redeals: u.redeals, rerolls: u.rerolls, dealtAt: u.dealtAt, owed: u.owed, keep: u.keep };
   }
   function pack(G) {
     var w = G.wave, fighting = G.phase === 'wave', now = fighting ? G.snaps[w] : LC.snapshot(G, w + 1);
@@ -912,14 +955,17 @@
     var u = G.un;
     u.list = r.cards.filter(function (id) { return CARDS[id]; }); u.cards = {}; u.list.forEach(function (id) { u.cards[id] = true; });
     u.stat = JSON.parse(JSON.stringify(r.stat || {})); u.bought = r.bought || 0; u.rise = r.rise || 0; u.turns = r.turns || 0;
-    u.offers = r.offers || 0; u.redeals = r.redeals || 0; u.rerolls = r.rerolls; u.dealtAt = r.dealtAt || 0;
+    u.offers = r.offers || 0; u.redeals = r.redeals || 0; u.rerolls = r.rerolls; u.dealtAt = r.dealtAt || 0; u.owed = r.owed || 0;
   }
   // Second Tide rewinds the board; the finds you hold stay, but what they had built up goes back with it
   function rewound(G, snap) {
     var r = snap.un;
     if (r) { G.un.rise = r.rise; G.un.turns = r.turns; G.un.stat = JSON.parse(JSON.stringify(r.stat)); }
     G.un.queue.length = 0; G.un.surf = 0; G.un.hurtW = 0;
-    if (has(G, 'refund')) G.towers.forEach(function (t) { t.sellPct = 1; });
+    if (has(G, 'refund')) {
+      G.towers.forEach(function (t) { t.sellPct = 1; });
+      if (r && r.cards.indexOf('refund') < 0) { G.shells += 60; note(G, 'refund', 60); } // the rewind went back to before you got them
+    }
   }
 
   function shareText(G, url) {
@@ -936,7 +982,7 @@
     runState: runState, pack: pack, unpack: unpack, rewound: rewound, foe: foe, leak: leak, WAVE_MOST: WAVE_MOST, fireRate: fireRate, linked: linked,
     pickCard: pickCard, redeal: redeal, deal: deal, offer: offer, offerable: offerable, shareText: shareText,
     hp: hp, hurt: hurt, struck: struck, killed: killed, fired: fired, netLanded: netLanded, mortarLanded: mortarLanded, harpoonLanded: harpoonLanded,
-    burst: burst, burstR: burstR, recharge: recharge, tick: tick, waveEnd: waveEnd, turned: turned, prepped: prepped, placed: placed, upgraded: upgraded, cost: cost, wetRate: wetRate, lampBoost: lampBoost,
+    called: called, burst: burst, burstR: burstR, recharge: recharge, tick: tick, waveEnd: waveEnd, turned: turned, prepped: prepped, placed: placed, upgraded: upgraded, cost: cost, wetRate: wetRate, lampBoost: lampBoost,
     slowArea: slowArea, has: has
   };
   LC.UN = UN;

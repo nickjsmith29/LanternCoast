@@ -1,0 +1,42 @@
+{
+  "history": [
+    {
+      "date": "2026-12-27",
+      "reason": "First baseline: the game as merged, after the Village retune"
+    }
+  ],
+  "results": {
+    "Night 1": {"games":9,"wins":9,"lives":20,"waves":5,"closest":0.188,"seconds":91.135},
+    "Night 2": {"games":9,"wins":9,"lives":20,"waves":6,"closest":0.289,"seconds":180.037},
+    "Night 3": {"games":9,"wins":9,"lives":19.778,"waves":6,"closest":0.417,"seconds":174.887},
+    "Night 4": {"games":9,"wins":9,"lives":17.778,"waves":7,"closest":0.492,"seconds":242.4},
+    "Night 5": {"games":9,"wins":9,"lives":10.556,"waves":7,"closest":0.76,"seconds":186.502},
+    "Night 6": {"games":9,"wins":8,"lives":12.444,"waves":7.889,"closest":0.586,"seconds":176.231},
+    "Night 7": {"games":9,"wins":9,"lives":10.333,"waves":8,"closest":0.666,"seconds":257.256},
+    "Night 8": {"games":9,"wins":7,"lives":10.444,"waves":7.778,"closest":0.672,"seconds":236.041},
+    "Night 9": {"games":9,"wins":9,"lives":14.556,"waves":9,"closest":0.505,"seconds":161.974},
+    "Night 10": {"games":9,"wins":9,"lives":14,"waves":9,"closest":0.638,"seconds":286.009},
+    "Night 11": {"games":9,"wins":8,"lives":10.778,"waves":9.889,"closest":0.542,"seconds":236.819},
+    "Night 12": {"games":9,"wins":8,"lives":12.667,"waves":14.889,"closest":0.439,"seconds":345.054},
+    "Night 13": {"games":9,"wins":9,"lives":17,"waves":7,"closest":0.499,"seconds":213.004},
+    "Night 14": {"games":9,"wins":9,"lives":16.889,"waves":8,"closest":0.506,"seconds":177.715},
+    "Night 15": {"games":9,"wins":9,"lives":16.444,"waves":8,"closest":0.481,"seconds":188.926},
+    "Night 16": {"games":9,"wins":7,"lives":7.333,"waves":7.333,"closest":0.829,"seconds":243.217},
+    "Night 17": {"games":9,"wins":7,"lives":9.222,"waves":7.667,"closest":0.627,"seconds":236.628},
+    "Night 18": {"games":9,"wins":7,"lives":10.889,"waves":9.222,"closest":0.622,"seconds":277.441},
+    "Night 19": {"games":9,"wins":6,"lives":7.667,"waves":9,"closest":0.745,"seconds":294.393},
+    "Night 20": {"games":9,"wins":8,"lives":12.556,"waves":9.667,"closest":0.626,"seconds":224.996},
+    "Night 21": {"games":9,"wins":9,"lives":16.556,"waves":7,"closest":0.467,"seconds":170.137},
+    "Night 22": {"games":9,"wins":7,"lives":10.111,"waves":7.111,"closest":0.619,"seconds":216.735},
+    "Night 23": {"games":9,"wins":9,"lives":18.333,"waves":8,"closest":0.334,"seconds":153.541},
+    "Night 24": {"games":9,"wins":9,"lives":14.444,"waves":8,"closest":0.559,"seconds":151.394},
+    "Night 25": {"games":9,"wins":9,"lives":18.222,"waves":9,"closest":0.342,"seconds":164.061},
+    "Night 26": {"games":9,"wins":8,"lives":12.222,"waves":8.889,"closest":0.513,"seconds":212.98},
+    "Night 27": {"games":9,"wins":6,"lives":8.889,"waves":9.222,"closest":0.714,"seconds":222.009},
+    "Night 28": {"games":9,"wins":9,"lives":13.778,"waves":12,"closest":0.569,"seconds":245.985},
+    "Coast 1": {"games":3,"wins":1,"lives":6.333,"waves":13.667,"closest":0,"seconds":419.194},
+    "Coast 2": {"games":3,"wins":2,"lives":10.667,"waves":12.667,"closest":0,"seconds":452.167},
+    "Coast 3": {"games":3,"wins":3,"lives":13.667,"waves":15,"closest":0,"seconds":424.561},
+    "Coast 4": {"games":3,"wins":2,"lives":9,"waves":14,"closest":0,"seconds":467.489}
+  }
+}

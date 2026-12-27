@@ -368,6 +368,7 @@ body:has(#tops .pill) #pv *{pointer-events:none} /* out of sight, so out of reac
 .lofog{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:0 0 6px}
 .lofog .pvi em{font-style:normal;font-size:10px;margin-left:2px}
 .lofog small{margin-left:auto;font:800 11px Nunito,sans-serif;color:#c7d3f2}
+@media (max-width:660px){.lofog{gap:2px}.lofog .pvi{padding-left:4px;padding-right:4px}.lofog small{font-size:10px}} /* six kinds of fog and the tide line on one row */
 /* shop: no scrolling. One row of stacked cards (icon over name and price), up to six towers. Fixed 54px so the board can claim the rest. */
 
 #b-haul{background:linear-gradient(#b9e4ff,#5fa9e0);color:#0b2a44;box-shadow:0 3px 0 #0A1226}
@@ -614,6 +615,11 @@ html,body{width:100%}
 #b-haul{color:#9FF0DF}
 #b-sell span:nth-child(2){color:#FF9C80}
 #b-up[disabled],#b-lens[disabled],#b-haul[disabled]{background:var(--enamel);color:#8F9AC0;filter:saturate(.4) brightness(.8);border-color:rgba(196,138,50,.45)}
+#b-up[disabled]{pointer-events:none} /* the tap reaches the panel, which answers it */
+body.tpo #bubble{visibility:hidden} /* the tower panel never covers a tip: the tip waits for it to close */
+.shake{animation:shake .32s}
+@keyframes shake{20%,60%{translate:-4px 0}40%,80%{translate:4px 0}}
+@media (prefers-reduced-motion:reduce){.shake{animation:none;filter:brightness(1.5)}}
 .act:active{transform:translateY(1px)}
 .xb{background:var(--enamel);border:2px solid var(--brass);border-radius:50%;box-shadow:var(--lift);color:var(--cream);align-self:center;height:36px;flex:0 0 36px}
 #panel{display:contents}
@@ -723,7 +729,7 @@ body.bub #pvg,body.tpo #pvg,body.ovl #pvg{visibility:hidden}
 #pvrow{display:flex;align-items:center;gap:5px}
 #pvstar{position:relative;flex:0 0 auto;width:28px;height:28px;border-radius:50%;border:2px solid var(--brass);background:var(--enamel);box-shadow:var(--lift);pointer-events:auto;display:flex;align-items:center;justify-content:center}
 #pvstar[hidden]{display:none}
-#pvstar::before{content:"";position:absolute;inset:-8px -8px -2px} /* stops short of the middle of the tile below */
+#pvstar::before{content:"";position:absolute;inset:-8px} /* 40 px to tap, and still short of the middle of the tile below */
 #pvstar svg{width:17px;height:17px;fill:#FFD25A;filter:drop-shadow(0 0 4px rgba(255,200,90,.7))}
 #pvstar.lost{border-color:rgba(154,162,194,.45)}
 #pvstar.lost svg{fill:none;stroke:#8F9AC0;stroke-width:2;filter:none}
@@ -1319,3 +1325,22 @@ body.cine #hud,body.cine #bottom,body.cine #tops,body.cine #pv,body.cine #pvg,bo
 
 /* the fog chips wrap before they reach the tip bubble in the middle of the top row */
 #pv{max-width:min(56%,max(120px,calc(50vw - 140px)))}
+/* short screens (640x360): smaller pictures in the Keeper's Log so its last row stays on the page */
+@media (max-height:385px){.log{--sk:37px}.log-page.left{padding-top:4px}}
+/* touch areas of at least 40px, without changing how the button looks */
+.lg-finds{position:relative}.lg-finds::after{content:"";position:absolute;inset:-5px -2px}
+#tp .xb,#lp .xb{position:relative}#tp .xb::after,#lp .xb::after{content:"";position:absolute;inset:-8px}
+#tp .xb,#lp .xb{margin-left:2px}
+/* tower pick: why a tap changed nothing */
+.lo .sub.nope{color:#ffc2b4;font-weight:800}
+
+/* banners never lie on one another: a message pushes the tip down, the held cards step aside, and the chips wrap before a tip */
+#tops .pill~#bubble{margin-top:0}
+body:has(#tops .pill) #held{visibility:hidden}
+@media (max-width:700px){body.bub #pv{max-width:164px}#big{font-size:22px;padding-left:100px}} /* the big words sit right of the fog chips */
+/* PAUSED after a tab switch: a tap anywhere on the board carries on */
+#paused.show{pointer-events:auto;flex-direction:column;gap:8px;cursor:pointer}
+#paused small{font:700 15px/1.2 Nunito,sans-serif;letter-spacing:0}
+.vp-reset:disabled{opacity:.6;border-color:var(--line)}
+/* 640x360: a three-line tip in the Keeper's Log stays above the page arrows */
+@media (max-height:385px){.log .lg-sheet{gap:2px}.log .tip{font-size:11.5px;line-height:1.22;padding:5px 9px 4px;margin-top:0}.log .ld-art{width:96px;height:96px}.log .ld-head.enemy .ld-art{width:80px;height:80px}}

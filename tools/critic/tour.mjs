@@ -155,6 +155,8 @@ if (want('menus')) {
   await tap2(all, '.ns-arrow.prev'); await tap2(all, '.ns-arrow.prev'); await sleep(600); await shot(all, 'nights-all-won-harbor'); await all.context().close();
   const q = await open(camp(17, { upgrades: { netloft: 1 } })); await sleep(700); await shot(q, 'nights-midway'); await q.context().close();
   const p2 = await open(camp(27, { pearls: 140, upgrades: { seawall: 1, netloft: 1, lamp: 1 }, endlessBest: 23, stormStars: 2, tree: { k_bell: 1 } })); p = p2; await sleep(700);
+  // enough for the two rebuilds below, at today's prices
+  await p.evaluate(() => { LCS.data.pearls = LC.UPGRADES.chapel.cost + LC.UPGRADES.shipwright.cost + 20; });
   await p.evaluate(() => LCUI.showVillage(() => {})); await p.waitForSelector('.vg[data-painted]'); await sleep(500); await shot(p, 'village');
   // the Village: a rebuilt building, the lighthouse panel, moments of a rebuild, and the whole village done
   const tapv = async (sel) => { await p.evaluate((s) => document.querySelector(s).click(), sel); await sleep(350); };

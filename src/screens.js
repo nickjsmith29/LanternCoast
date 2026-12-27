@@ -14,19 +14,28 @@
       case 'lens':
         return { art: 'ui-stormbell', name: 'Storm Bell', line: 'Ring it to stun all the fog, reveal what\'s hiding and relight any towers that went dark. It takes a while to recharge.', tag: 'New ability', short: 'Storm Bell' };
       case 'village':
-        return { art: 'bld-netloft', name: 'The Village', line: 'The mail boat brought the villagers\' savings, ' + rw.n + ' pearls. That\'s enough to rebuild your first house.', tag: 'Your village', short: 'The Village' };
+        var cheapest = Math.min.apply(null, Object.keys(LC.UPGRADES).map(function (id) { return LC.UPGRADES[id].cost; }));
+        return { art: 'bld-netloft', name: 'The Village', line: 'The mail boat brought the villagers\' savings, ' + rw.n + ' pearls. ' + (LCS.data.pearls >= cheapest ? 'With yours, that\'s enough to rebuild your first house.' : 'That\'s a start on your first house.'), tag: 'Your village', short: 'The Village' };
       case 'pearls':
         return { art: null, name: '+' + rw.n + ' pearls', line: 'Pearls have washed ashore. Spend them in the village on upgrades you keep.', tag: 'Reward', short: '+' + rw.n + ' pearls' };
       case 'lamp':
         return { art: 'ui-moonlamp', name: 'Moonlight Lamp', line: 'Your lighthouse now shines silver-blue. It\'s just for looks, and it\'s yours to keep.', tag: 'New look', short: 'Moonlight lamp' };
       case 'node':
-        return { art: 'lens-' + (rw.id === 'k_bell' ? 'bell' : 'lens'), name: LC.KEEPER_TREE.filter(function (k) { return k.id === rw.id; })[0].name, line: 'Here\'s a free upgrade. ' + (rw.id === 'k_bell' ? 'Your Storm Bell now recharges in 35 seconds, for good.' : LC.KEEPER_TREE.filter(function (k) { return k.id === rw.id; })[0].desc + ', and it\'s yours for good.'), tag: 'Keeper upgrade', short: 'Keeper upgrade' };
+        return { art: 'lens-' + (rw.id === 'k_bell' ? 'bell' : 'lens'), name: LC.KEEPER_TREE.filter(function (k) { return k.id === rw.id; })[0].name, line: 'Here\'s a free upgrade. ' + (rw.id === 'k_bell' ? 'Your Storm Bell now recharges 15 seconds faster, for good.' : LC.KEEPER_TREE.filter(function (k) { return k.id === rw.id; })[0].desc + ', and it\'s yours for good.'), tag: 'Keeper upgrade', short: 'Keeper upgrade' };
       case 'storm':
         return { art: 'ui-storm', name: 'Storm Tide', line: 'The Long Night again, but the fog is faster and gets tougher toward the end. For keepers who want a real fight.', tag: 'New mode', short: 'Storm Tide' };
     }
     return { art: null, name: '?', line: '', tag: '', short: '?' };
   }
   UI.rewardInfo = rewardInfo;
+  // what a won night's card says you got there
+  function wonLine(rw) {
+    if (rw.kind === 'pearls') return 'You won ' + rw.n + ' pearls here.';
+    if (rw.kind === 'village') return 'You opened the Village here.';
+    if (rw.kind === 'storm') return 'You opened Storm Tide here.';
+    if (rw.kind === 'node') return 'You won a Keeper upgrade here.';
+    return 'You won the ' + rewardInfo(rw).name + ' here.';
+  }
   function artHtml(info, cls) {
     return info.art ? ic(info.art, cls) : ic('ui-pearl', 'pearl big ' + (cls || ''));
   }
@@ -984,7 +993,7 @@
       '<span class="nsb">' + (n === next && !won ? Story.before(n) : sentence(N.sub)) + '</span>' +
       '<span class="chl">' + STAR1 + (won >= 3 ? 'You\'ve earned all three stars here.' : sentence(LC.challengeText(n))) + '</span>' +
       '<span class="ft"><span class="td">' + tideLine(N) + '</span>' +
-      '<span class="rw' + (won ? ' got' : '') + '">' + (won ? artHtml(rw) + '<em>You won ' + rw.short.replace(/^\+/, '') + ' here.</em>' : silhouette(rw) + '<em>' + (root.LCE && LCE.gated(n) ? 'This night is part of the full game. Tap Unlock to see how to get it.' : tease(n)) + '</em>') + '</span></span></div>';
+      '<span class="rw' + (won ? ' got' : '') + '">' + (won ? artHtml(rw) + '<em>' + wonLine(N.reward) + '</em>' : silhouette(rw) + '<em>' + (root.LCE && LCE.gated(n) ? 'This night is part of the full game. Tap Unlock to see how to get it.' : tease(n)) + '</em>') + '</span></span></div>';
     if (!open) return h + '<div class="cd-go lock">' + LOCK + '<span>Win Night ' + (n - 1) + ' first</span></div>';
     var storm = Camp.storm() && (won >= 3 || (n === 12 && won > 0)) && !(held && held.storm);
     return h + '<div class="cd-go' + (held ? ' held' : '') + '"><button id="ns-play">' + (held ? 'Resume' : root.LCE && LCE.gated(n) ? 'Unlock' : 'Play') + '</button>' + (held ? '<button class="stm" id="ns-over">Start over</button>' : '') +
@@ -1178,6 +1187,7 @@
   UI.showReveal = function (G, r) {
     var n = G.night, N = LC.NIGHTS[n], rw = N.reward, info = rewardInfo(rw), d = LCS.data;
     var spark = '', vg = Story.VILLAGERS[n];
+    if (G.gaveBack) info.line = 'You\'d already bought this one, so your ' + G.gaveBack + ' pearls are back. It\'s still yours for good.';
     for (var i = 0; i < 10; i++) spark += '<i style="--a:' + (i * 36) + 'deg;--d:' + (0.35 + (i % 4) * 0.12).toFixed(2) + 's;--r:' + (84 + (i % 3) * 14) + 'px"></i>';
     var quote = vg ? '<div class="rv-quote">' + (vg.art ? ic(vg.art, 'face') : '') + '<div><p>\u201C' + vg.quote + '\u201D</p><b>' + vg.name + '</b></div></div>' : '';
     var html = '<div class="reveal"><div class="rv-head"><div class="rv-won"><span>Night ' + n + ' cleared</span><div class="stars sm">' + UI.starsHtml(r.stars) + '</div></div>' +
