@@ -22,7 +22,7 @@ jobs:
         with:
           node-version: 22
       - name: Build
-        run: SITE_URL="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/" LC_OUT=site node tools/build.mjs
+        run: LC_ANALYTICS_URL="https://lantern-plays.nickjsmith29.workers.dev/collect" SITE_URL="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/" LC_OUT=site node tools/build.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
