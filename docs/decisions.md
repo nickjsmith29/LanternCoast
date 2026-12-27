@@ -576,3 +576,4 @@ The owner was not sure about the rows of lights ("is there a better visual way t
 - Rows of lights are on screen only at those times, by the owner's choice. The quality bar against a tiled look still holds for the board at rest, and `tools/critic/pattern-check.mjs` judges that.
 - The live game's separate pulsing rings on three spots after the flood are replaced by these lights.
 - `shown-check --only lights` asserts every legal spot has a light and no other spot does whenever lights are up, and that there are none at rest; it also checks each occasion above, and on an untouched page reads the light level over time.
+- The lights asked for by a message go out as soon as the wave starts, so none lie on the board while the fog comes in. Road lights far from a tap are a little brighter, because one could not be seen in an Uncharted coast.

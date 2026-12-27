@@ -1514,7 +1514,7 @@
     for (i = 0; i < list.length; i++) {
       q = list[i];
       var cores = lightArt[q.kind].core, cw = Math.max(10, T * 0.27) * (0.62 + 0.38 * q.dim) * (0.82 + 0.8 * q.lv) * (0.88 + 0.24 * hs(q.v)) * (q.kind === 'path' && !q.asked ? 0.85 : 1) * (q.kind === 'land' ? 0.98 + 0.42 * hs(q.v + 11) : 1) * (z > 1 ? 1.1 : 1);
-      ctx.globalAlpha = A * Math.min(1, ((q.kind === 'land' || q.asked ? 0.76 : 0.5 + 0.3 * hs(q.v + 3)) + 0.4 * q.lv) * (0.25 + 0.75 * q.dim));
+      ctx.globalAlpha = A * Math.min(1, ((q.kind === 'land' || q.asked ? 0.76 : 0.6 + 0.2 * hs(q.v + 3)) + 0.4 * q.lv) * (0.25 + 0.75 * q.dim));
       ctx.drawImage(cores[q.v % cores.length], q.x - cw / 2, q.y - cw / 2, cw, cw);
     }
     ctx.globalAlpha = 1;
@@ -1686,13 +1686,13 @@
   function drawBuildLights(G, ui, now) {
     var t = performance.now() / 1000, dt = Math.max(0, Math.min(0.05, t - litAt)), snap = reduced() || R.snapLights; litAt = t;
     if (litFor !== G) { litFor = G; lit.a = was.a = 0; }
-    var want = 0, key = '', list = null, playing = G.phase === 'prep' || G.phase === 'wave';
+    var want = 0, key = '', list = null;
     if (R.noLights) { spot.list = null; return; } // test hook: the board with no lights at all, to measure them against
     var whole = G.phase === 'prep' && G.night >= 1 && G.night <= 4 && !ui.selected && !ui.overlayOpen; // early nights: the answer to a tap is every light at full
     if (ui.placing) { key = 'move'; want = 1; list = spotList(G, ui, ui.placing, false, null); }
     else {
       var money = canPayAny(G), nope = ui.padFlash > now && money; // too few shells: the message says what a tower costs, and no light offers a spot
-      var ask = ui.ask && ui.ask.G === G && ui.ask.until > t && money && playing && !ui.overlayOpen && !ui.selected ? ui.ask : null;
+      var ask = ui.ask && ui.ask.G === G && ui.ask.until > t && money && G.phase === 'prep' && !ui.overlayOpen && !ui.selected ? ui.ask : null;
       var at = !ui.ring && nope && !whole ? ui.padAt : null;
       if (ask || nope || ui.ring) calledAt = t; // 8 quiet seconds are counted from when these have gone
       if ((ui.ring && !firstRun(G)) || nope) want = 1;
