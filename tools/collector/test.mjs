@@ -10,10 +10,12 @@ const post = (id, ev, ed = 'demo/itch') => worker.fetch(new Request('https://x/c
 const ns = (n) => ({ e: 'night_start', p: { mode: 'night', night: n } }), ne = (n, won) => ({ e: 'night_end', p: { mode: 'night', night: n, won } });
 await post('aaaaaaaaaaaa', [{ e: 'app_open' }, ns(1), ne(1, true), ns(2), ne(2, false)]);
 await post('bbbbbbbbbbbb', [ns(1), ne(1, true), ns(2), ne(2, true), ns(3), ne(3, true), ns(4), ne(4, true), { e: 'paywall_seen', p: {} }, { e: 'buy_click' }]);
+await post('dddddddddddd', [{ e: 'first_tower' }, ns(1), { e: 'night_end', p: { mode: 'night', night: 1, won: false, secs: 120 } }, { e: 'quit_mid_night', p: { mode: 'night', night: 2 } }, { e: 'uncharted_end', p: { waves: 9 } }]);
 await post('cccccccccccc', [{ e: 'app_open' }]);
 const rep = await (await worker.fetch(new Request('https://x/report?key=s3cret'), env)).json();
-ok(rep.all.players === 3, '3 players');
-ok(rep.all.startedNight1 === 2, '2 started Night 1');
+ok(rep.all.players === 4, '4 players');
+ok(rep.all.nights[1].losses === 1 && rep.all.nights[2].quitsMidNight === 1 && rep.all.builtATower === 1 && rep.all.uncharted.bestWavesAverage === 9 && rep.all.minutesPlayedAverage > 0, 'extra numbers');
+ok(rep.all.startedNight1 === 3, '3 started Night 1');
 ok(rep.all.wonNight[4] === 1 && rep.all.wonNight[1] === 2 && rep.all.wonNight[2] === 1, 'wins per night');
 ok(rep.all.openedGate === 1 && rep.all.tappedBuy === 1 && rep.all.enteredCode === 0, 'gate and buy taps');
 ok((await worker.fetch(new Request('https://x/report?key=wrong'), env)).status === 404, 'report needs the key');

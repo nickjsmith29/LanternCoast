@@ -8,6 +8,7 @@ const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers
 // fold one batch into an install's record (pure, so tools/collector/test.mjs can run it)
 export function fold(rec, batch, now) {
   rec = rec || { first: now, n: {}, won: {}, started: {} };
+  rec.tries = rec.tries || {}; rec.lost = rec.lost || {}; rec.quit = rec.quit || {}; rec.secs = rec.secs || 0; rec.ucWaves = rec.ucWaves || 0;
   rec.last = now;
   rec.ed = String(batch.ed || '').slice(0, 20) || rec.ed || '';
   rec.sessions = rec.sessions || {};
@@ -18,6 +19,12 @@ export function fold(rec, batch, now) {
     rec.n[e] = (rec.n[e] || 0) + 1;
     if (e === 'night_start' && p.mode === 'night') rec.started[p.night] = 1;
     if (e === 'night_end' && p.mode === 'night' && p.won) rec.won[p.night] = 1;
+    if (e === 'night_start' && p.mode === 'night') rec.tries[p.night] = (rec.tries[p.night] || 0) + 1;
+    if (e === 'night_end' && p.mode === 'night' && !p.won) rec.lost[p.night] = (rec.lost[p.night] || 0) + 1;
+    if (e === 'night_end' && typeof p.secs === 'number') rec.secs += Math.min(p.secs, 3600);
+    if (e === 'quit_mid_night' && p.mode === 'night') rec.quit[p.night] = (rec.quit[p.night] || 0) + 1;
+    if (e === 'first_tower') rec.firstTower = 1;
+    if (e === 'uncharted_end') rec.ucWaves = Math.max(rec.ucWaves, p.waves || 0);
     if (e === 'uncharted_start') rec.uncharted = 1;
     if (e === 'paywall_seen') rec.gate = 1;
     if (e === 'buy_click') rec.buy = 1;
@@ -27,7 +34,9 @@ export function fold(rec, batch, now) {
 }
 
 export function funnel(recs) {
-  const f = { players: recs.length, startedNight1: 0, wonNight: { 1: 0, 2: 0, 3: 0, 4: 0 }, openedGate: 0, tappedBuy: 0, enteredCode: 0, playedUncharted: 0, cameBack: 0 };
+  const f = { players: recs.length, startedNight1: 0, wonNight: { 1: 0, 2: 0, 3: 0, 4: 0 }, openedGate: 0, tappedBuy: 0, enteredCode: 0, playedUncharted: 0, cameBack: 0, builtATower: 0, nights: {}, uncharted: { players: 0, bestWavesAverage: 0 }, minutesPlayedAverage: 0 };
+  let secs = 0, ucSum = 0;
+  for (const n of [1, 2, 3, 4]) f.nights[n] = { tries: 0, wins: 0, losses: 0, quitsMidNight: 0, playersWhoLostAtLeastOnce: 0 };
   for (const r of recs) {
     if (r.started && r.started[1]) f.startedNight1++;
     for (const n of [1, 2, 3, 4]) if (r.won && r.won[n]) f.wonNight[n]++;
@@ -36,7 +45,13 @@ export function funnel(recs) {
     if (r.bought) f.enteredCode++;
     if (r.uncharted) f.playedUncharted++;
     if (r.last - r.first > 20 * 3600 * 1000) f.cameBack++; // played again more than a day later
+    if (r.firstTower) f.builtATower++;
+    secs += r.secs || 0;
+    if (r.ucWaves) { f.uncharted.players++; ucSum += r.ucWaves; }
+    for (const n of [1, 2, 3, 4]) { const t = f.nights[n]; t.tries += (r.tries || {})[n] || 0; t.wins += r.won && r.won[n] ? 1 : 0; t.losses += (r.lost || {})[n] || 0; t.quitsMidNight += (r.quit || {})[n] || 0; if ((r.lost || {})[n]) t.playersWhoLostAtLeastOnce++; }
   }
+  f.minutesPlayedAverage = recs.length ? Math.round(secs / recs.length / 6) / 10 : 0;
+  f.uncharted.bestWavesAverage = f.uncharted.players ? Math.round(ucSum / f.uncharted.players * 10) / 10 : 0;
   return f;
 }
 
