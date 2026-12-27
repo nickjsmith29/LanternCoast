@@ -615,7 +615,8 @@
       // the answer to this tap can't wait behind a tip: it takes the tip's place (the tutorial's build spots stay lit)
       var hint = App.ui.hint;
       showPill('Build a tower first. Tap an open spot on the coast.', 'warn', 2200);
-      if (bubbleOn()) { UI.hideBubble(); App.ui.hint = hint; }
+      askLights(2.2);
+      if (bubbleOn() && tut.key !== 'build') { UI.hideBubble(); App.ui.hint = hint; } // the first tip keeps its bright spot and arrow
       return;
     }
     if (LC.startWave(G)) {
@@ -766,7 +767,14 @@
     else if (msgBusy()) { msgQ.push({ bubble: true, text: text, key: key, pri: pri, t: Date.now() }); return; }
     showBubbleNow(text, key);
   };
+  // a message asks the player to build: the lights come up with it (render.js). soft: one slow breath
+  function askLights(secs, soft, tide) { var t = performance.now() / 1000; App.ui.ask = { G: App.G, at: t, until: t + secs, soft: !!soft, tide: !!tide }; }
+  // the lights by the flood's message stay as long as it does, and a few seconds more
+  function endTideAsk() { var a = App.ui.ask; if (a && a.tide && a.until === Infinity) a.until = performance.now() / 1000 + 3; }
   function showBubbleNow(text, key) {
+    endTideAsk();
+    if (key === 'tidespot') askLights(Infinity, false, true);
+    else if (key === 'play' && text !== READY) askLights(3, true); // "build one more"
     var b = $('bubble'); $('bubble-t').textContent = text; b.classList.add('show'); tut.key = key; document.body.classList.add('bub');
     b.classList.toggle('low', key === 'upwait' || key === 'build' || key === 'play' || key === 'upgrade' || key === 'tidespot'); // keep the top rows free while building
     App.ui.hint = key === 'upgrade' ? 'tower' : key === 'beam' ? 'beam' : key === 'build' ? 'build' : null;
@@ -777,6 +785,7 @@
     $('bubble').classList.remove('show'); document.body.classList.remove('bub');
     if (App.G) App.G.countdownHold = false;
     App.ui.hint = null; App.ui.suggest = null;
+    endTideAsk();
     if (tut.key !== 'play' && tut.key !== 'build') tut.key = null;
     pump();
   };
@@ -870,9 +879,7 @@
       var line = tideBanner(G, to);
       UI.toast(line, 'tide bywave', line.length > 50 ? 4200 : 3000);
     }
-    App.ui.spots = null;
     if (to === 'high' && night1) {
-      App.ui.spots = tideSpots(G);
       afterSweep = function () {
         if (seen.tideSpots) return;
         seen.tideSpots = true; LCS.save();
@@ -885,21 +892,6 @@
         } else if (to === 'high' && !seen.tidehint && wetRate(G) < 1) { seen.tidehint = true; LCS.save(); UI.showBubble('Towers on wet sand fire slower until the water goes out. Grass stays dry.', 'tide'); }
       };
     }
-  }
-  // the three best dry places beside the new way, well apart, for a Harpoon
-  function tideSpots(G) {
-    var lo = LC.ROUTE.low, hi = LC.ROUTE.high, split = 0, a = {}, b = {}, s, r, c, all = [], out = [];
-    for (; split < hi.len; split += 0.25) { LC.pointAt(lo, split, a); LC.pointAt(hi, split, b); if (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) > 0.01) break; }
-    var range = LC.TOWER_DEFS.harpoon.levels[0].range;
-    for (r = 0; r < LC.ROWS; r++) for (c = 0; c < LC.COLS; c++) {
-      if (!LC.cellAllows(G, 'harpoon', c, r)) continue;
-      var n = 0;
-      for (s = split; s < hi.len - 1; s += 0.25) { LC.pointAt(hi, s, a); if (Math.pow(a.x - c - 0.5, 2) + Math.pow(a.y - r - 0.5, 2) <= range * range) n++; }
-      if (n) all.push({ c: c, r: r, n: n + (r > 0 ? 0 : -3) });
-    }
-    all.sort(function (x, y) { return y.n - x.n; });
-    all.forEach(function (q) { if (out.length < 3 && out.every(function (o) { return Math.abs(o.c - q.c) + Math.abs(o.r - q.r) >= 3; })) out.push(q); });
-    return out;
   }
 
   // ---------- events ----------
@@ -944,7 +936,6 @@
       case 'wave':
         dropWaiting();
         if (App.ui.hauling) App.ui.hauling = App.ui.placing = null; // a move not made before the wave is over with
-        if (G.wave >= 4) App.ui.spots = null;
         if (e.bank) { UI.big('A fog bank rolls in'); LCA.play('boss'); }
         break;
       case 'offer': offerAt = performance.now() + 450; break; // UI.tick shows the cards once the board is free
@@ -1004,7 +995,7 @@
   function startPass(G) {
     G.passShown = true; G.beatWanted = wantsBeat(G);
     if (!G.paid) pay(G, LC.result(G)); // the win is safe even if the game is closed while you watch
-    UI.messagesReset(); UI.hideBubble(); App.ui.selected = null; App.ui.spots = null;
+    UI.messagesReset(); UI.hideBubble(); App.ui.selected = null;
     LCS.data.seen.oldfogPass = true; LCS.save();
     document.body.classList.add('cine');
     LCR.oldFogStart(G.beatWanted); LCA.play('deep');
@@ -1243,7 +1234,7 @@
     function early() { return performance.now() - at < ARM_DEAF; }
     on('#o-rw', function () {
       if (early()) return;
-      if (LC.rewind(G)) { document.body.classList.remove('dusk'); afterSweep = null; App.ui.spots = null; UI.closeOverlay(); App.ui.selected = null; App.ui.placing = null; LCR.clearFx();
+      if (LC.rewind(G)) { document.body.classList.remove('dusk'); afterSweep = null; UI.closeOverlay(); App.ui.selected = null; App.ui.placing = null; LCR.clearFx();
         UI.messagesReset(); // what was still waiting to be said belongs to the lost wave
         UI.toast('The tide turned back and you got ' + LC.rewindShells(G) + ' extra shells. Wave ' + (G.wave + 1) + ' waits for you.', 'tide rw', 3400); tideWarning(G); UI.fillAfter(); }
     });
@@ -1512,7 +1503,7 @@
     var kept = opts.kept;
     if (kept) { Keep.apply(G, kept); tutorial = G.tutorial; }
     if (!opts.quiet && !unc) Keep.start(G, mode, night, !!(opts.loadout || kept));
-    cine = null; firstTide = false; document.body.classList.remove('dawn', 'dusk', 'cine'); ui.slowUntil = 0; ui.slow = null; ui.spots = null; afterSweep = null;
+    cine = null; firstTide = false; document.body.classList.remove('dawn', 'dusk', 'cine'); ui.slowUntil = 0; ui.slow = null; ui.ask = null; afterSweep = null;
     G.lit = d.upgrades;
     App.G = G;
     ui.hauling = null; ui.placing = null; ui.selected = null; ui.hover = null; ui.hint = null; ui.paused = false; ui.lensOpen = false; down = null;
@@ -1545,7 +1536,6 @@
     offerAt = performance.now() + 2400; // the line first, then any cards that washed up
     if (!G.tutorial || G.night !== 1) return;
     if (!G.st.casts && !d.seen.cast) { delete d.seen.beam1; delete d.seen[3]; } // the Burst tips belong to waves still to come
-    if (G.tide === 'high' && G.wave === 3) App.ui.spots = tideSpots(G);
     if (!G.st.upgrades) delete d.seen[2];
     if (!G.wave && G.towers.length) UI.showBubble(READY, 'play'); else tutorialFor(G.wave + 1);
   }

@@ -1658,20 +1658,30 @@
   }
 
   // ---------- when the lights are up ----------
-  // Nothing lies on the board at rest. The lights fade in when they can help: after a tap that can't build, with the build ring, while
-  // a tower is being moved, after Night 1's first flood, and on Nights 1-3 once as a prep starts and again if the player waits.
-  var BREATH = 2.6, IDLE = 8, pulse = { id: '', at: 0, G: null };
-  var lit = { a: 0, key: '', list: [] }, was = { a: 0, list: [] }, spot = { list: null }, litAt = 0, litFor = null, lightA = 1;
+  // Nothing lies on the board at rest. The lights fade in when they can help: after a tap that can't build (with shells for a tower),
+  // with the build ring, while a tower is being moved, while a message asks for a tower (ui.ask), and on Nights 1-3 not yet won once
+  // as the night's first prep starts and then once a prep if the player waits. Until the first tower of a first run only the tip's one
+  // bright light shows, apart from the answer to a tap or to Start.
+  var BREATH = 2.6, IDLE = 8, IDLE_SHOW = 3, pulse = { id: '', at: 0, G: null };
+  var lit = { a: 0, key: '', list: [] }, was = { a: 0, list: [] }, spot = { list: null }, litAt = 0, litFor = null, lightA = 1, calledAt = 0; // calledAt: last up for a tap, the ring or a message
   function canPayAny(G) { return G.towerSet.some(function (q) { return G.shells >= LC.towerCost(G, q); }); }
   R.forgetBreath = function () { pulse = { id: '', at: 0, G: null }; }; // the checks ask for the breath again
+  function firstRun(G) { return G.tutorial && G.night === 1 && G.wave === 0 && !G.towers.length; }
+  function wonNight(G) { var d = root.LCS && root.LCS.data; return !!(d && d.campaign && d.campaign.won[G.night]); }
+  // one slow rise and fall, `len` seconds long
+  function swell(u, len) {
+    var soft = function (x) { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+    return u >= 0 && u < len ? (reduced() ? 1 : soft(u / 0.7) * (1 - soft((u - len + 0.8) / 0.8))) : 0;
+  }
   function nudge(G, ui, t) {
-    if (G.un || !(G.night >= 1 && G.night <= 3) || G.phase !== 'prep' || ui.overlayOpen || ui.paused || ui.selected || ui.ring || ui.placing || sweep || !canPayAny(G)) return 0;
+    if (G.un || !(G.night >= 1 && G.night <= 3) || wonNight(G) || firstRun(G) || G.phase !== 'prep' || ui.overlayOpen || ui.paused || ui.selected || ui.ring || ui.placing || sweep || !canPayAny(G)) return 0;
     var id = G.night + '|' + G.wave;
-    if (pulse.id !== id || pulse.G !== G) pulse = { id: id, G: G, at: t + 0.4 };
+    if (pulse.id !== id || pulse.G !== G) pulse = { id: id, G: G, at: t + 0.4, idle: null };
     if (R.holdBreath) return 1; // checks only
-    var u = t - pulse.at, soft = function (x) { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
-    if (u >= 0 && u < BREATH) return reduced() ? 1 : soft(u / 0.7) * (1 - soft((u - BREATH + 0.8) / 0.8));
-    return t - Math.max(lastTouch, pulse.at + BREATH) > IDLE ? 1 : 0;
+    var len = G.wave === 0 && !(G.tutorial && G.night === 1) ? BREATH : 0; // the breath is once a night, as its first prep starts (a first run's comes with "build one more")
+    if (t < pulse.at + len) return swell(t - pulse.at, len);
+    if (pulse.idle === null && t - Math.max(lastTouch, calledAt, pulse.at + len) > IDLE) pulse.idle = t; // and it comes back once a prep
+    return pulse.idle === null ? 0 : swell(t - pulse.idle, IDLE_SHOW);
   }
   function drawBuildLights(G, ui, now) {
     var t = performance.now() / 1000, dt = Math.max(0, Math.min(0.05, t - litAt)), snap = reduced() || R.snapLights; litAt = t;
@@ -1681,8 +1691,12 @@
     var whole = G.phase === 'prep' && G.night >= 1 && G.night <= 4 && !ui.selected && !ui.overlayOpen; // early nights: the answer to a tap is every light at full
     if (ui.placing) { key = 'move'; want = 1; list = spotList(G, ui, ui.placing, false, null); }
     else {
-      var at = !ui.ring && ui.padFlash > now && !whole ? ui.padAt : null;
-      if (ui.ring || ui.padFlash > now || (ui.spots && playing && !ui.overlayOpen && canPayAny(G))) want = 1;
+      var money = canPayAny(G), nope = ui.padFlash > now && money; // too few shells: the message says what a tower costs, and no light offers a spot
+      var ask = ui.ask && ui.ask.G === G && ui.ask.until > t && money && playing && !ui.overlayOpen && !ui.selected ? ui.ask : null;
+      var at = !ui.ring && nope && !whole ? ui.padAt : null;
+      if (ask || nope || ui.ring) calledAt = t; // 8 quiet seconds are counted from when these have gone
+      if ((ui.ring && !firstRun(G)) || nope) want = 1;
+      else if (ask) want = ask.soft ? swell(t - ask.at, ask.until - ask.at) : 1;
       else want = nudge(G, ui, t);
       if (want > 0) { key = at ? 'answer' : 'all'; list = spotList(G, ui, 'harpoon', true, at); }
     }
