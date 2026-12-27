@@ -24,6 +24,7 @@ const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', maxB
 const TOOLS = {
   text: () => ['text-check.mjs'], claims: () => ['claims-check.mjs'], 'claims-uncharted': () => ['claims-uncharted.mjs', '--port', String(PORT + 1)], gift: () => ['gift-check.mjs'], balance: () => ['balance-check.mjs'],
   perk: (u) => ['perk-check.mjs', u], 'first-time': (u, o) => ['first-time.mjs', u, o], 'free-play': (u, o) => ['free-play.mjs', u, o], shown: (u, o) => ['shown-check.mjs', u, o],
+  pattern: (u, o) => ['pattern-check.mjs', u, o],
   state: (u, o, only) => ['state-check.mjs', u, ...(only ? ['--only', only] : [])], layout: (u, o) => ['layout-check.mjs', u, o],
   tour: (u, o) => ['tour.mjs', '--url', u, '--out', o, '--w', '640', '--h', '360']
 };
@@ -34,7 +35,7 @@ const MAP = [
   [/^src\/ui\.js$/, ['text', 'claims', 'first-time', 'free-play', 'shown', 'layout', 'perk'], STATE_ALL.replace(',balance,', ',')],
   [/^src\/(screens|village|gate)\.js$/, ['text', 'claims', 'perk', 'layout', 'shown', 'free-play'], 'rewards,reload,double,buttons,pause,motion'],
   [/^src\/(story|edition)\.js$/, ['text', 'claims', 'layout'], ''],
-  [/^src\/(render|gl|terrain)\.js$/, ['shown', 'first-time'], 'motion,rotate'],
+  [/^src\/(render|gl|terrain)\.js$/, ['shown', 'pattern', 'first-time'], 'motion,rotate'],
   [/^src\/mapscene\.js$/, ['layout'], 'motion,buttons'],
   [/^src\/(style\.css)$|^index\.html$/, ['layout', 'first-time'], 'buttons,keyboard,motion,rotate'],
   [/^src\/audio\.js$/, [], 'sound,settings,tab'],

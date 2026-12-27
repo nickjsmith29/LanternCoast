@@ -562,3 +562,18 @@ Story nights, Storm Tide and Endless are kept in their own optional key (`lanter
 - A wave preview shows one chip per kind of fog, with the total, in order of first appearance.
 - Light clapper is worded as what it takes off (15 seconds), so it stays true with the Chapel perk.
 - The Move tip goes once Move is tapped, and does not show with a move in hand or over a card.
+
+## Lights only when they can help (2026-12-27)
+The owner was not sure about the rows of lights ("is there a better visual way to handle this"), saw three ground looks, and chose: "Can we do A but have the old lights as what appears to helps?" (2026-12-27).
+- At rest the board has no lights. The lights from the live game, one on every legal spot and looking as they did, fade in (0.2 s) and out (0.4 s). The ground-light drawing (`src/marks.js`) and its `window.__marks` switch are removed.
+- When they come up:
+  - after a tap that can't build, but only with shells for some tower (without them the message says what a tower costs, and no light offers a spot);
+  - with the build ring (under it, with no dimming) and while a tower is moved;
+  - while a message asks for a tower: "Build a tower first" after Start with no tower (every night and Uncharted), and one slow breath with "Build it/them, then tap Start";
+  - after Night 1's first flood, with "build by the lights", for as long as that message is up and 3 seconds more, never under an open tower panel;
+  - on Nights 1-3 not yet won: one breath as the night's first prep starts, and once in a prep, after 8 quiet seconds, about 3 seconds more. The 8 seconds count from the last touch or from when the lights last went down.
+- Until the first tower of a first run only the tip's one bright light shows: no breath, no idle return, no lights under the ring. A wrong tap and Start still light every spot, and Start no longer takes that tip, its light or its arrow away. That first night has no opening breath; "build one more" is its breath.
+- Rows of lights are on screen only at those times, by the owner's choice. The quality bar against a tiled look still holds for the board at rest, and `tools/critic/pattern-check.mjs` judges that.
+- The live game's separate pulsing rings on three spots after the flood are replaced by these lights.
+- `shown-check --only lights` asserts every legal spot has a light and no other spot does whenever lights are up, and that there are none at rest; it also checks each occasion above, and on an untouched page reads the light level over time.
+- The lights asked for by a message go out as soon as the wave starts, so none lie on the board while the fog comes in. Road lights far from a tap are a little brighter, because one could not be seen in an Uncharted coast.
