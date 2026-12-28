@@ -182,8 +182,10 @@ check(await page.evaluate(() => document.getElementById('ns-name').textContent =
 await page.evaluate(() => { document.querySelector('#overlay .nc[data-n="2"]').click(); }); await sleep(200);
 check(await page.evaluate(() => App.ui.overlayOpen && /^Night 2:/.test(document.querySelector('#ns-card b').textContent)), 'the first tap on another night only selects it');
 await page.evaluate(() => { document.querySelector('#overlay .nc[data-n="6"]').click(); }); await sleep(200);
+await page.evaluate(() => { document.getElementById('ns-play').click(); }); await sleep(600);
+check(await page.evaluate(() => App.ui.overlayOpen && /Tap again and your run on Night \d+ will be lost/.test(document.getElementById('ns-msg').textContent)), 'with a run waiting, the first tap on Play asks');
 await page.evaluate(() => { document.getElementById('ns-play').click(); }); await sleep(400);
-check(await page.evaluate(() => App.G.night === 6 && !App.ui.overlayOpen), 'Play starts the selected night');
+check(await page.evaluate(() => App.G.night === 6 && !App.ui.overlayOpen), 'a second tap starts the selected night');
 
 // Keeper's Log
 await page.evaluate(() => { LCS.data.campaign.log.enemies = { wisp: true, puff: true, crawler: true }; LCUI.showLog(null); }); await sleep(400);
@@ -314,7 +316,7 @@ check(await page.evaluate(() => !App.ui.overlayOpen && !App.ui.paused), 'a tap o
   check(await has('#lo-go') && await has('#lo-back'), 'Restart on a later night opens the tower pick, with a back arrow');
   await click('#lo-back'); await sleep(600);
   check(await page.evaluate(() => App.G === window.__g && App.G.wave === 2 && App.ui.paused && !!document.getElementById('o-res') && document.getElementById('o-rst').textContent === 'Restart'), 'back from the pick is the pause card, the old run intact and paused');
-  await page.evaluate(() => LCUI.showNights()); await click('#ns-play'); await sleep(600);
+  await page.evaluate(() => LCUI.showNights()); await click('#ns-play'); await sleep(600); await click('#ns-play'); await sleep(600); // a run is waiting: Play asks first
   await click('#lo-back'); await sleep(600);
   check(await has('#overlay .ns #ns-play') && !await has('#lo-go') && await page.evaluate(() => App.G === window.__g), 'back from a pick opened on the map is the map');
   await page.evaluate(() => { const G = App.G; G.enemies.length = 0; G.lives = 0; G.phase = 'defeat'; LCUI.showResults(); });
@@ -961,18 +963,18 @@ await click('#rules'); await sleep(100);
   const same = () => page.evaluate(() => App.G === window.__g);
   const back = () => page.evaluate(() => App.G === window.__g && !App.ui.overlayOpen && !App.ui.paused);
   const tap = async (sel) => { await click(sel); await sleep(300); };
-  const said = () => page.evaluate(() => { const m = document.getElementById('ns-msg'); return !!m && m.classList.contains('show') && m.textContent === 'Tap again to leave tonight\'s run'; });
+  const said = () => page.evaluate(() => { const m = document.getElementById('ns-msg'); return !!m && m.classList.contains('show') && /^Tap again and your (run on Night 5|Endless run) will be lost\./.test(m.textContent); });
   await play(); await toMap();
   check(await page.evaluate(() => /^Night 5:/.test(document.querySelector('#ns-card b').textContent)), 'the map opens on the paused night, even with a later night to play');
   check(await page.evaluate(() => document.getElementById('ns-play').textContent === 'Resume' && !!document.getElementById('ns-over')), 'the paused night\'s card offers Resume and Start over');
   await tap('#ns-play'); check(await back(), 'Resume returns to the same run, unpaused');
   await toMap(); await tap('.nc[data-n="5"]'); check(await back(), 'tapping the selected lantern of the paused night resumes it');
-  await toMap(); await tap('#ns-over'); check(await same() && await said(), 'Start over asks once first'); await tap('#ns-over');
+  await toMap(); await tap('#ns-over'); check(await same() && await said(), 'Start over asks once first'); await sleep(300); await tap('#ns-over'); // past the double-tap window
   check(await page.evaluate(() => App.G !== window.__g && App.G.night === 5 && App.G.wave === 0), 'the second tap starts the night over');
   for (const [first, second, what] of [['.nc[data-n="3"]', '#ns-play', 'another night\'s Play'], ['.nc[data-n="3"]', '.nc[data-n="3"]', 'another night\'s lantern'], [null, '#m-endless', 'Endless']]) {
     await play(); if (second === '#m-endless') await page.evaluate(() => { LCS.data.campaign.won[8] = 1; }); // Endless is the other button that starts a run
     await toMap(); if (first) await tap(first); await tap(second);
-    check(await same() && await said(), what + ' asks before leaving a run'); await tap(second);
+    check(await same() && await said(), what + ' asks before leaving a run'); await sleep(300); await tap(second);
     check(await page.evaluate(() => App.G !== window.__g || !!document.getElementById('lo-go')), what + ' starts on the second tap');
     await page.evaluate(() => LCUI.closeOverlay());
   }
@@ -1086,7 +1088,7 @@ check(await page.evaluate(() => { const w = {}; for (let i = 1; i <= 28; i++) w[
   const state = () => p.evaluate(() => ({ sel: (document.querySelector('.nc.sel') || { getAttribute: () => null }).getAttribute('data-n'), map: !!document.querySelector('#overlay .ns'), sheet: !!document.getElementById('sheet') }));
   const gear = await at('#ns-set');
   await tap(gear); await sleep(400);
-  const arrow = await at('#o-sback'), back = [arrow[0] - 3, arrow[1] + 12], before = await state();
+  const arrow = await at('#o-sback'), back = [arrow[0] - 3, arrow[1] + 8], before = await state();
   const under = await p.evaluate(([x, y]) => document.elementsFromPoint(x, y).some((e) => e.matches('.nc[data-n="1"]')), back);
   check(under, 'at 667x375 the lower part of the Settings back arrow is over the Night 1 lantern');
   await tap(back); await sleep(100); await tap(back); await sleep(100); await tap(back); await sleep(250);

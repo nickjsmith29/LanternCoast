@@ -13,6 +13,13 @@
   function open() { return UI.camp.won(4) >= 1; }
   UI.unchartedSaved = function () { return !!save().run; };
   function running(G) { return G && G.un && !G.paid && G.wave > 0 && G.phase !== 'victory' && G.phase !== 'defeat'; }
+  // the run being dropped for another coast: if its fifteen waves were held, pay it as finished
+  UI.unchartedBank = function () {
+    var u = save(), G = App.G && App.G.un && !App.G.paid ? App.G : null;
+    if (!G && u.run) try { G = UN.unpack(u.run, {}); } catch (e) { return; } // an older save that no longer fits
+    if (G && G.wavesCleared >= UN.WAVES) pay(G);
+  };
+  function cap(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
   function plural(n, one) { return n + ' ' + one + (n === 1 ? '' : 's'); }
   var ARM = 550; // ms before a card or a gold button on a popped-up screen takes a tap, so a tap meant for the fog doesn't pick it
   function armed(sel, fn) {
@@ -194,6 +201,7 @@
   UI.showUncharted = function (code) {
     var u = save(), from = code || u.friend, friend = from && UN.seedOf(from) !== null ? UN.codeOf(UN.seedOf(from)) : '';
     var mid = running(App.G) ? App.G : null, kept = !mid && u.run ? u.run : null;
+    var night = UI.heldRun(); if (night && night.un) night = null; // a story night, Storm Tide or Endless run that sailing would end
     var seed = mid ? mid.un.seed : kept ? kept.seed : friend ? UN.seedOf(friend) : null;
     var words = '', wave = 0;
     var best = u.best ? 'Your best so far is ' + plural(u.best, 'wave') + '.' : 'You haven\'t held a wave out here yet.';
@@ -207,6 +215,9 @@
       if (friend) words += '<p class="sub">Your friend\'s coast ' + friend + ' is here too.</p>';
     } else if (friend) words = '<p class="sub">A friend sent you coast ' + friend + '. Hold it for ' + UN.WAVES + ' waves, and see which of you lasts longer.</p>';
     else words = '<p class="sub">Each trip finds a coast that isn\'t on any chart. Hold it for ' + UN.WAVES + ' waves, and pick up finds along the way that build on each other.</p>';
+    if (night) words += '<p class="sub un-lose">' + cap(UI.runName(night)) + ' is paused at wave ' + night.wave + '. Sailing from here would end it.</p>';
+    if (kept && (kept.un.keep || kept.won)) words += '<p class="sub">If you sail somewhere new, that win still counts and you keep its pearls.</p>';
+    if (!(night && (mid || kept))) words += '<p class="sub">Your village and lighthouse upgrades stay at home, so every coast is a fair start.</p>'; // with two runs waiting there's no room, and they've sailed before
     words += '<p class="sub un-best">' + best + '</p>';
     var back = mid || kept, small = back || friend;
     var acts = '<button class="btn alt" id="un-type">I have a code</button>';
@@ -224,14 +235,18 @@
     fillCharts();
     var card = $('overlay').querySelector('.un-in'), rowA = card.querySelector('.un-acts'), rowB = card.querySelector('.un-typing'), typedAt = -ARM, cancelledAt = -ARM;
     function calmAll(but) { Array.prototype.forEach.call(card.querySelectorAll('.btn.armed'), function (b) { if (b !== but) UI.calm(b); }); }
-    // anything that drops the waiting run asks once more; one question at a time
-    function leave(id) { var b = $(id); calmAll(b); return !back || UI.confirmTap(b, 'Tap again to leave your coast'); }
+    // anything that drops a waiting run asks once more, naming what goes; one question at a time
+    function leave(id, sameCoast) {
+      var b = $(id), coast = back && !sameCoast; calmAll(b);
+      if (!coast && !night) return true;
+      return UI.confirmTap(b, coast && night ? 'Tap again to end both runs' : coast ? 'Tap again to leave your coast' : night.endless ? 'Tap again to end Endless' : 'Tap again to end Night ' + night.night);
+    }
     function typing(on) { calmAll(); card.classList.toggle('coding', on); rowA.hidden = on; rowB.hidden = !on; }
     function toKept(ev) { UI.go(ev, function () { resume(kept); hush(ev); }, chart(kept.seed)); }
     function toMid(ev) { App.ui.paused = false; UI.closeOverlay(); hush(ev); }
-    UI.on('#un-back', function (ev) { UI.go(ev, function () { UI.showNights(mid ? UI.showMenu : undefined); }); });
+    UI.on('#un-back', function (ev) { UI.go(ev, function () { UI.showNights(UI.heldRun() ? UI.showMenu : undefined); }); });
     UI.on('#un-res', toMid);
-    armed('#un-kept', toKept);
+    armed('#un-kept', function (ev) { if (leave('un-kept', true)) toKept(ev); });
     // a new coast drops the one that's waiting, so it asks once more
     armed('#un-new', function (ev) { if (leave('un-new')) sail(newSeed(), ev); });
     armed('#un-friend', function (ev) { if (!leave('un-friend')) return; u.friend = ''; LCS.save(); sail(UN.seedOf(friend), ev); });
@@ -243,15 +258,16 @@
     function go(ev) {
       var sd = UN.seedOf($('un-in').value);
       if (sd === null) { $('un-msg').textContent = 'A coast code is six letters or numbers, never O, I, 0 or 1, like ' + UN.codeOf(123456789) + '.'; return; }
-      if (back && UN.codeOf(sd) === here) { $('un-in').blur(); if (mid) toMid(ev); else toKept(ev); return; } // the waiting coast's own code goes back to it
-      if (!leave('un-go')) return;
+      var same = !!back && UN.codeOf(sd) === here; // the waiting coast's own code goes back to it
+      if (same && mid) { $('un-in').blur(); toMid(ev); return; }
+      if (!leave('un-go', same)) return;
+      if (same) { $('un-in').blur(); toKept(ev); return; }
       $('un-in').blur(); sail(sd, ev);
     }
     UI.on('#un-go', go);
     $('un-in').addEventListener('input', function () { calmAll(); }); // a new code is a new question
     $('un-in').addEventListener('keydown', function (ev) {
-      var b = $('un-go'), early = b.classList.contains('armed') && performance.now() - b.armedAt < 450; // a held or doubled Enter never confirms
-      if (ev.key === 'Enter' && !ev.repeat && !early) go(ev);
+      if (ev.key === 'Enter' && !ev.repeat) go(ev); // a doubled Enter only asks again (UI.confirmTap)
       ev.stopPropagation();
     });
   };

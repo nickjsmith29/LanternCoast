@@ -585,3 +585,14 @@ The owner was not sure about the rows of lights ("is there a better visual way t
 - The opening waits and is then seen for its usual 0.9 s, followed by the first line in full.
 - Analytics, painting budgets and coast generation stay on real time.
 - So nothing can stick: the state is read again on resize, orientation change, visibility change, every tap and twice a second.
+
+## Playing through to the end: runs that are waiting, records and late-game lines (2026-12-28)
+
+From two reviewers' play. No balance or rule changes.
+
+- **A waiting run is never ended by one tap or a double tap.** Every "tap again" goes through `UI.confirmTap`, which ignores a second tap within 450 ms. Every start (lantern, Play, Start over, Storm, Endless, each Uncharted route, Restart) asks while `UI.heldRun()` is up, in words naming what is lost. A coast is saved, so leaving it for a story night says it will be waiting. `state-check --only held` crosses every route with every kind of waiting run.
+- **Records are kept as they are earned.** The Endless best is saved as each wave is cleared and shows on its map button. A coast held for 15 waves is paid (pearls and the run) when another is sailed.
+- **Storm Tide is remembered night by night** (`stormWon`, and a new optional `stormBest`). Old saves: Storm wins with no per-night record were the Long Night's; a single best-stars figure is given to a night only when one night has been won, and is otherwise left unsaid.
+- **Burst before a wave** does not arm and spends nothing. An armed Burst is put away when the fog is cleared.
+- **Uncharted takes no village or lighthouse upgrades** (as decided for the first playable, so a shared code plays the same for both). The Uncharted card, the lighthouse panel and the Village during a coast now say so.
+- **Settings in short, wide windows** is three columns, so rows stay 44 px without scrolling.

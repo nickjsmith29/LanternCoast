@@ -6,6 +6,7 @@
   'use strict';
   var d = root.document, el = d.documentElement, cfg = root.LC_CONFIG || {};
   function fsEl() { return d.fullscreenElement || d.webkitFullscreenElement || null; }
+  var tapped = 0;
   var FS = root.LCFS = {
     supported: function () { return !!((el.requestFullscreen || el.webkitRequestFullscreen) && d.fullscreenEnabled !== false && d.webkitFullscreenEnabled !== false); },
     active: function () { return !!fsEl(); },
@@ -20,7 +21,8 @@
       } catch (e) { /* refused */ }
     },
     exit: function () { try { (d.exitFullscreen || d.webkitExitFullscreen).call(d); } catch (e) { /* ignore */ } },
-    toggle: function () { if (FS.active()) FS.exit(); else FS.enter(); },
+    // the second half of a double tap is not a second wish: it would leave what the first tap just entered
+    toggle: function () { var now = Date.now(); if (now - tapped < 600) return; tapped = now; if (FS.active()) FS.exit(); else FS.enter(); },
     // where full screen can't be had: the game is on an iPhone, in a browser
     iphoneBrowser: function () { return !FS.supported() && !FS.chromeless() && root.LCAn && root.LCAn.platform() === 'ios'; }
   };

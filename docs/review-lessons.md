@@ -125,3 +125,10 @@ Also learned: a check that compares "with the marks" against "without them" must
 | What was missed | Why our reviews missed it | What changes now |
 |---|---|---|
 | A phone visitor opens the game upright, reads "The fog will wait while you turn", and turns after a few seconds. The fog had waited, but the opening scene and "The fleet is lost in the fog. Keep the light on." had already played behind that screen. Messages, the build lights' breath and the map scene after a win ran out unseen the same way, and messages also did in a hidden tab. | Every review began with the phone already sideways. `state-check` turned the phone mid-wave and asked only whether the battle stood still. | One hold for everything that shows (`src/hold.js`). `tools/critic/entry-check.mjs` starts upright, turns after 10 s, and also turns mid-wave, mid-message, during the map scene and at a win, and hides the tab. It fails on the build before (afd4f1c). |
+
+## Round 8 (2026-12-28): a run lost by accident
+
+| What was missed | Why our tools missed it | What changes now |
+|---|---|---|
+| A double tap on another night's Play confirmed "Tap again to leave tonight's run". Uncharted, its codes and "Back to your coast" ended a story night with no question at all. | Nothing crossed the ways of starting a run with the kinds of run that could be waiting; each confirm was tested from one place. Double taps were tried only on buttons that buy, and on Restart, which had its own guard that the other confirms did not share. | `state-check --only held` tries every start route against every waiting run with one tap, double taps at 80, 150 and 250 ms, and a calm second tap. One confirm (`UI.confirmTap`) for the whole game. A new way to start a run is added to that list. |
+| Endless bests, a held coast's pearls and Storm medals were wrong after leaving or winning elsewhere. | Records were only read after the run that sets them ended the expected way. | `state-check --only records`. |
