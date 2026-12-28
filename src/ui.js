@@ -1,6 +1,7 @@
 /* Lantern Coast - HUD, panels, overlays, input, tutorial. */
 (function (root) {
   'use strict';
+  var performance = root.LCHold.clock, setTimeout = root.LCHold.after, clearTimeout = root.LCHold.clear; // stands still while the game can't be seen (hold.js)
   var Keep = root.LCKeep, LC = root.LC, LCS = root.LCS, LCA = root.LCA, LCR = root.LCR, LCArt = root.LCArt, Story = root.LCStory;
   function $(id) { return document.getElementById(id); }
   var App = root.App = {
@@ -38,7 +39,7 @@
   function msgBusy() { return !!pillEl || bubbleOn(); }
   function clearPill() { clearTimeout(pillT); if (pillEl && pillEl.parentNode) pillEl.parentNode.removeChild(pillEl); pillEl = pillMust = null; }
   function pump() {
-    var now = Date.now();
+    var now = performance.now();
     msgQ = msgQ.filter(function (m) { return m.keep || now - m.t < 9000; });
     if (msgBusy() || !msgQ.length || (App.ui && App.ui.overlayOpen) || (firstTide && LCR.sweeping())) return;
     msgQ.sort(function (a, b) { return b.pri - a.pri || a.t - b.t; });
@@ -53,7 +54,7 @@
     el.className = 'pill ' + (cls || ''); el.textContent = text;
     $('tops').insertBefore(el, $('tops').firstChild);
     pillEl = el;
-    pillT = setTimeout(function () { if (pillEl === el) { clearPill(); pump(); } }, ms || 2200);
+    pillT = setTimeout(function () { if (pillEl === el) { clearPill(); pump(); } }, ms || 2200, true); // true: its whole time again after a hold
   }
   UI.toast = function (text, cls, ms) {
     ms = ms || 2200;
@@ -61,7 +62,7 @@
     var pri = /^tide( mv)?$/.test(cls) ? 2 : 1;
     if (pillEl && pri > 1 && pillEl.className.indexOf('tide') < 0) clearPill();
     var must = / must\b/.test(cls || ''); // said only once, so it waits its turn however long the queue is
-    msgQ.push({ text: text, cls: cls, ms: ms, pri: pri, t: Date.now(), keep: must });
+    msgQ.push({ text: text, cls: cls, ms: ms, pri: pri, t: performance.now(), keep: must });
     msgQ = msgQ.filter(function (m, i) { return m.keep || i >= msgQ.length - 4; });
     pump();
   };
@@ -82,8 +83,19 @@
   var bigT = 0;
   UI.big = function (text) {
     var b = $('big'); b.textContent = text; b.classList.remove('go'); void b.offsetWidth; b.classList.add('go');
-    document.body.classList.add('bigon'); LCR.banner = b; clearTimeout(bigT); bigT = setTimeout(function () { document.body.classList.remove('bigon'); LCR.banner = null; }, 1600); // toasts step down while it shows
+    document.body.classList.add('bigon'); LCR.banner = b; clearTimeout(bigT); bigT = setTimeout(function () { document.body.classList.remove('bigon'); LCR.banner = null; }, 1600, true); // toasts step down while it shows
   };
+
+  // behind "turn your phone" (or in another tab) a finger on the board is forgotten at once, so lifting it there does nothing;
+  // back again, what was on screen starts over
+  root.LCHold.on(function (held) {
+    down = null; App.ui.aim = null; App.ui.hover = null;
+    if (held) return;
+    var t = performance.now(), a = App.ui.ask, b = $('big');
+    pillAt = t;
+    if (LCR.banner) { b.classList.remove('go'); void b.offsetWidth; b.classList.add('go'); }
+    if (a && a.until !== Infinity && a.until > t / 1000) { a.until += t / 1000 - a.at; a.at = t / 1000; }
+  });
 
   // ---------- build ring ----------
   // Tapping an empty tile that can take a tower opens a ring of round buttons around it: one per tower in tonight's loadout.
@@ -762,9 +774,9 @@
   UI.showBubble = function (text, key) {
     var pri = key === 'tide' || key === 'movetip' || key === 'hint' ? 2 : 3;
     // a 'hold' toast (Night 1's story line) is read out in full first; the bubble follows it
-    if (pillEl && / hold/.test(pillEl.className)) { msgQ.push({ bubble: true, text: text, key: key, pri: pri, t: Date.now(), keep: true }); return; }
-    if (pri >= 2) { clearPill(); if (bubbleOn() && pri < 3) { msgQ.push({ bubble: true, text: text, key: key, pri: pri, t: Date.now() }); return; } }
-    else if (msgBusy()) { msgQ.push({ bubble: true, text: text, key: key, pri: pri, t: Date.now() }); return; }
+    if (pillEl && / hold/.test(pillEl.className)) { msgQ.push({ bubble: true, text: text, key: key, pri: pri, t: performance.now(), keep: true }); return; }
+    if (pri >= 2) { clearPill(); if (bubbleOn() && pri < 3) { msgQ.push({ bubble: true, text: text, key: key, pri: pri, t: performance.now() }); return; } }
+    else if (msgBusy()) { msgQ.push({ bubble: true, text: text, key: key, pri: pri, t: performance.now() }); return; }
     showBubbleNow(text, key);
   };
   // a message asks the player to build: the lights come up with it (render.js). soft: one slow breath
@@ -918,7 +930,10 @@
       case 'clear':
         track('wave_end', { mode: runMode(G), night: G.night || 0, wave: e.w, lives_lost: Math.max(0, (G._wl == null ? G.lives : G._wl) - G.lives), lives: G.lives, shells: G.shells });
         LCA.play('clear');
+        // the record is kept as the waves fall, so leaving an Endless run never loses it
+        if (G.endless && G.wavesCleared > (LCS.data.endlessBest || 0)) { LCS.data.endlessBest = G.wavesCleared; LCS.save(); }
         if (G.phase === 'prep') {
+          App.ui.burstArmed = false; // no fog left to aim at: a tap on the sea mustn't spend a charge
           UI.tutorialNext(e.w + 1);
           tideWarning(G);
         }
@@ -1109,16 +1124,28 @@
   var ARM_DEAF = 450, ARM_FOR = 3000; // ms: a tap this soon after the last is the end of a double tap; the question is withdrawn after this
   function calm(el) {
     if (!el.classList.contains('armed')) return;
-    clearTimeout(el.armT); el.classList.remove('armed'); el.innerHTML = el.idle; if (el.onCalm) el.onCalm();
+    clearTimeout(el.armT); el.classList.remove('armed'); if (el.idle !== null) el.innerHTML = el.idle; if (el.onCalm) el.onCalm();
   }
   function wait(el) { el.armedAt = performance.now(); clearTimeout(el.armT); el.armT = setTimeout(function () { calm(el); }, ARM_FOR); }
-  // true: this tap confirms. false: it has armed the button, which now reads `ask` in red-orange.
+  // Every "tap again" in the game goes through here, so a double tap never confirms anything.
+  // true: this tap confirms. false: it has armed the button, which now reads `ask` in red-orange (no `ask`: the caller says it elsewhere).
   function confirmTap(el, ask, onCalm) {
-    if (el.classList.contains('armed')) { calm(el); return true; }
-    el.idle = el.innerHTML; el.textContent = ask; el.classList.add('armed'); el.onCalm = onCalm; wait(el);
+    if (el.classList.contains('armed')) {
+      if (performance.now() - el.armedAt < ARM_DEAF) { wait(el); return false; }
+      calm(el); return true;
+    }
+    el.idle = ask ? el.innerHTML : null; if (ask) el.textContent = ask; el.classList.add('armed'); el.onCalm = onCalm; wait(el);
     return false;
   }
   UI.confirmTap = confirmTap; UI.calm = calm;
+  // ---------- the run that starting another one would end (or set aside) ----------
+  UI.heldRun = function () { var G = App.G; return G && (G.wave > 0 || G.towers.length > 0) && !G.paid && G.phase !== 'victory' && G.phase !== 'defeat' ? G : null; };
+  UI.runName = function (G) { return G.endless ? 'your Endless run' : G.storm ? 'your Storm Tide run on Night ' + G.night : 'your run on Night ' + G.night; };
+  // said on the map after the first tap: what that second tap costs
+  UI.lossAsk = function (G) {
+    if (G.un) return 'Tap again to leave your coast. This wave will start over when you go back.'; // between waves nothing is lost, so nothing is asked
+    return 'Tap again and ' + UI.runName(G) + ' will be lost.' + (G.endless ? ' Your best is saved.' : '');
+  };
   // ---------- a tap that has just closed something: for `ms`, another on the same spot isn't meant for what was underneath ----------
   var HUSH_R = 40, hushed = null;
   function hushSpot(ev, ms, hit) { // a click from the keyboard or a script has no spot
@@ -1252,7 +1279,7 @@
   function stormUnlocked() { return Camp.storm(); }
   function stormBtn() {
     var u = stormUnlocked(), d = LCS.data;
-    return '<button class="btn alt storm" id="o-storm"' + (u ? '' : ' disabled') + '><span>Storm Tide<small>' + (u ? 'The Long Night, but tougher. ' + (d.stormStars ? 'Best ' + d.stormStars + '/3 stars' : 'You haven\'t earned a star here yet.') : 'Win Night 12 to unlock') + '</small></span></button>';
+    return '<button class="btn alt storm" id="o-storm"' + (u ? '' : ' disabled') + '><span>Storm Tide<small>' + (u ? 'The Long Night, but tougher. ' + (stormBest(12) ? 'Best ' + stormBest(12) + '/3 stars' : stormWonAt(12) ? 'You\'ve won it before.' : 'You haven\'t earned a star here yet.') : 'Win Night 12 to unlock') + '</small></span></button>';
   }
   function title(G) {
     if (G.un) return 'Uncharted Coast ' + G.un.code;
@@ -1269,8 +1296,13 @@
     // pearls are paid in full the first time a night is won; replaying a night or Storm Tide pays half, so the Village is earned by moving on
     if (!G.endless && (G.storm || (c.won[G.night || 12] || 0) > 0)) { r.pearls = Math.ceil(r.pearls / 2); G.halfPay = true; }
     d.pearls += r.pearls; d.runs = (d.runs || 0) + 1; d.tutorialDone = true;
-    if (G.endless) { G.newBest = r.waves > (d.endlessBest || 0); if (G.newBest) d.endlessBest = r.waves;
-    } else if (G.storm) { if (r.stars > (d.stormStars || 0)) d.stormStars = r.stars; if (r.won) { d.stormWins = (d.stormWins || 0) + 1; d.stormWon = d.stormWon || {}; d.stormWon[G.night || 12] = 1; } }
+    if (G.endless) { G.newBest = r.waves > (G.bestBefore === undefined ? d.endlessBest || 0 : G.bestBefore); d.endlessBest = Math.max(d.endlessBest || 0, r.waves);
+    } else if (G.storm) {
+      var sn = G.night || 12;
+      if (r.stars > (d.stormStars || 0)) d.stormStars = r.stars;
+      if (r.stars > ((d.stormBest || {})[sn] || 0)) { d.stormBest = d.stormBest || {}; d.stormBest[sn] = r.stars; }
+      if (r.won) { d.stormWins = (d.stormWins || 0) + 1; d.stormWon = d.stormWon || {}; d.stormWon[sn] = 1; }
+    }
     else {
       var n = G.night || 12, prev = c.won[n] || 0;
       if (r.won) {
@@ -1291,9 +1323,15 @@
     LCS.save();
   }
 
+  // Storm Tide, night by night. An old save may know a night was won without knowing how well.
+  function stormBest(n) { return (LCS.data.stormBest || {})[n] || 0; }
+  function stormWonAt(n) { return !!(LCS.data.stormWon || {})[n]; }
   function resultGoal(G, r) {
     if (G.endless) return '';
-    if (G.storm) return LCS.data.stormStars ? 'Your best Storm Tide so far is ' + LCS.data.stormStars + ' of 3 stars.' : 'You haven\'t earned a star here yet.';
+    if (G.storm) {
+      var s = stormBest(G.night);
+      return s ? 'Your best on this night in Storm Tide is ' + s + ' of 3 stars.' : stormWonAt(G.night) ? 'You\'ve won this night on Storm Tide before.' : 'You haven\'t earned a Storm Tide star on this night yet.';
+    }
     var n = G.night || 12;
     if (!r.won) return Camp.won(n) ? '' : 'Win Night ' + n + ' to ' + (n === 12 ? 'unlock Storm Tide.' : n < Camp.last() ? 'unlock Night ' + (n + 1) + '.' : 'finish the coast.');
     var parts = [];
@@ -1317,13 +1355,15 @@
         (sn === Story.FLEET ? '<p class="sub ending">' + Story.ENDING + '</p>' : '') + '</div>';
     } else if (sn && !r.won && !Camp.won(sn)) tale = '<div class="teller loss">' + ic('who-pip-worried', 'face') + '<p class="sub story">' + Story.LOSS + '</p></div>';
     else {
-      var line = r.won ? (r.lost >= 10 ? 'The lanterns burn, but the harbor took a hit.' : 'The lanterns burn bright. The harbor is safe.') : G.endless ? (r.waves ? 'You held out for ' + r.waves + (r.waves === 1 ? ' wave.' : ' waves.') + (G.newBest ? ' That\'s your best run yet!' : '') : 'The fog got in before you could clear a wave. Have another go!') : 'The village is still standing. Try again.';
+      var place = r.won ? LC.MAPS[G.map].name : '';
+      var line = r.won ? (r.lost >= 10 ? 'The lanterns burn, but ' + place + ' took a hit.' : 'The lanterns burn bright. ' + place + ' is safe.') : G.endless ? (r.waves ? 'You held out for ' + r.waves + (r.waves === 1 ? ' wave.' : ' waves.') + (G.newBest ? ' That\'s your best run yet!' : '') : 'The fog got in before you could clear a wave. Have another go!') : 'The village is still standing. Try again.';
       tale = '<div class="teller plain">' + ic(r.won ? 'who-pip' : 'who-pip-worried', 'face') + '<p class="sub story">' + line + '</p></div>';
     }
     if (G.endless) html = html.replace('The fog won this time', 'The fog got through at last');
     if (!G.endless) html += '<div class="stars">' + UI.starsHtml(r.stars) + '</div>';
     html += '<div class="stats' + (G.newBest ? ' nb' : '') + '">' + (G.endless ? '<span>Waves survived</span><b>' + r.waves + '</b><span>Best run</span><b>' + (d.endlessBest || 0) + (G.newBest ? ' <em>new best!</em>' : '') + '</b>' : '<span>Waves cleared</span><b>' + r.waves + ' / ' + G.total + '</b><span>Lives left</span><b>' + r.lives + '</b>');
-    if (!G.endless) html += G.storm ? '<span>Best Storm stars</span><b>' + (d.stormStars || 0) + ' / 3</b>' : '<span>Best stars</span><b>' + Camp.won(G.night || 12) + ' / 3</b>';
+    if (!G.endless && !G.storm) html += '<span>Best stars</span><b>' + Camp.won(G.night || 12) + ' / 3</b>';
+    if (G.storm && (stormBest(G.night) || !stormWonAt(G.night))) html += '<span>Best Storm stars</span><b>' + stormBest(G.night) + ' / 3</b>';
     var nxt = (G.night && !G.storm && r.won && G.night < Camp.last()) ? G.night + 1 : 0;
     var paid = G.halfPay ? (G.storm ? 'Pearls (Storm Tide pays half)' : 'Pearls (replays pay half)') : 'Pearls earned';
     // a night with a later one shows the bonus on its reward card; the last has only this one
@@ -1463,7 +1503,7 @@
     // two columns: the backup button takes the last free cell, or a whole row of its own when the switches come out even
     card('<div class="modal prefs"><div class="pf-top"><button class="pf-back" id="o-sback" aria-label="Back"><i>\u2039</i></button><h2>Settings</h2></div><div class="pf-grid">' +
       list.map(function (s) { return '<button class="pf-row" id="' + s.id + '" role="switch" aria-checked="' + s.get() + '"><span>' + s.label + '</span><i></i></button>'; }).join('') +
-      '<button class="btn alt' + (list.length % 2 || (root.LCFS && LCFS.iphoneBrowser() && cfgHome()) ? '' : ' wide') + '" id="o-save">Back up your progress</button>' +
+      '<button class="btn alt' + (list.length % 2 || (root.LCFS && LCFS.iphoneBrowser() && cfgHome()) ? '' : ' wide') + (list.length % 3 ? ' left' + (3 - list.length % 3) : '') + '" id="o-save">Back up your progress</button>' +
       (root.LCFS && LCFS.iphoneBrowser() && cfgHome() ? '<button class="btn alt' + (list.length % 2 ? ' wide' : '') + '" id="o-home">Play without the browser bars</button>' : '') + (root.LCE && LCE.demo ? (LCE.owned() ? '<p class="pf-own">The full game is unlocked. Thank you for playing.</p>' : '<button class="btn alt wide" id="o-full">Unlock the full game</button>') : '') + '</div></div>');
     list.forEach(function (s) { on('#' + s.id, function () { s.flip(); $(s.id).setAttribute('aria-checked', String(s.get())); }); });
     on('#o-sback', function (ev) { if ($('sheet')) closeSheet(ev); else pauseCard(true); });
@@ -1492,6 +1532,7 @@
     clearTimeout(endTimer);
     trackQuit(App.G, 'left');
     if (!opts.quiet && !opts.kept) Keep.drop(); // the night before is left or restarted
+    if (unc && !opts.resume) UI.unchartedBank(); // a coast held for 15 waves keeps its win and pearls when another is sailed
     // the campaign has moved on past a win whose map scene was never shown: it won't be
     if (mode === 'night' && !opts.quiet && d.pendingScene && night > d.pendingScene) { delete d.pendingScene; LCS.save(); }
     var endless = mode === 'endless';
@@ -1505,6 +1546,7 @@
     if (resume) App.coast = resume.seed;
     var G = resume ? LC.UN.unpack(resume, { keeper: !!d.keeper && Camp.won(5) >= 1 }) : unc ? LC.UN.newRun({ seed: App.coast, towers: towers || UI.unchartedTowers(), keeper: !!d.keeper && Camp.won(5) >= 1 }) : LC.newGame({ seed: seed, noBargains: endless && Camp.won(6) < 1, meta: UI.meta(d), tutorial: tutorial, storm: storm, night: night, towers: towers || undefined, endless: endless, keeper: !!d.keeper && Camp.won(5) >= 1 });
     var kept = opts.kept;
+    if (endless) G.bestBefore = d.endlessBest || 0; // what this run has to beat (a kept run brings its own)
     if (kept) { Keep.apply(G, kept); tutorial = G.tutorial; }
     if (!opts.quiet && !unc) Keep.start(G, mode, night, !!(opts.loadout || kept));
     cine = null; firstTide = false; document.body.classList.remove('dawn', 'dusk', 'cine'); ui.slowUntil = 0; ui.slow = null; ui.ask = null; afterSweep = null;
@@ -1580,14 +1622,14 @@
     if (LC.castSpot(App.G, p.tx, p.ty) && tut.key === 'beam') UI.hideBubble();
   }
   // a tap that can't build and isn't a Burst: say so, and light up every spot that works
-  var lastNope = 0;
+  var lastNope = -1e9;
   function nopeTap(p) {
     var G = App.G;
     if (!G || p.c < 0 || p.r < 0 || p.c >= LC.COLS || p.r >= LC.ROWS || (G.phase !== 'prep' && G.phase !== 'wave')) return;
     LCR.addFx('nope', p.c + 0.5, p.r + 0.5, 1, 0.5);
     App.ui.padFlash = performance.now() / 1000 + 2.2;
     App.ui.padAt = { x: p.tx, y: p.ty }; // the lights answer where the finger was
-    var now = Date.now(); if (now - lastNope < 3000) return; lastNope = now;
+    var now = performance.now(); if (now - lastNope < 3000) return; lastNope = now;
     var why = LC.canPlace(G, 'harpoon', p.c, p.r).reason, msg, pay = canPay(G), cost = ' A tower costs ' + cheapestTower(G) + ' shells.';
     if (why === 'route') msg = 'That\'s the fog\'s road.' + (pay ? ' Tap one of the glowing lights to build.' : cost);
     else {
@@ -1659,7 +1701,8 @@
     var pick = lock ? [lock] : [];
     saved.forEach(function (t) { if (pick.length < LOADOUT) pick.push(t); });
     pool.forEach(function (t) { if (pick.length < LOADOUT && pick.indexOf(t) < 0) pick.push(t); });
-    var html = '<div class="modal br lo"><button class="pf-back lo-back" id="lo-back" aria-label="Back"><i>\u2039</i></button><h2>Pick six towers</h2><p class="sub">' + (lock ? LC.TOWER_DEFS[lock].name + ' is new, so it\'s coming along. ' : '') + 'You can pick again ' + (App.picking === 'uncharted' ? 'before every run.' : 'before every night.') + '</p>';
+    var wonIt = !!(nightN && Camp.won(nightN)); // a night already won has nothing new on it
+    var html = '<div class="modal br lo"><button class="pf-back lo-back" id="lo-back" aria-label="Back"><i>\u2039</i></button><h2>Pick six towers</h2><p class="sub">' + (lock ? (wonIt ? 'The ' + LC.TOWER_DEFS[lock].name + ' always comes along on this night. ' : LC.TOWER_DEFS[lock].name + ' is new, so it\'s coming along. ') : '') + 'You can pick again ' + (App.picking === 'uncharted' ? 'before every run.' : 'before every night.') + '</p>';
     var fresh = {}, ndn = nightN && LC.NIGHTS[nightN], wv = function (o) { return o && (o.waves || (o.n >= 8 ? LC.WAVES : null)); };
     if (ndn && wv(ndn)) {
       var seenBefore = {}, tonight = [];
@@ -1667,7 +1710,7 @@
       var lastW = wv(ndn).length - 1; // the Long Night ends with the Old Fog in the Fog Whale's place
       wv(ndn).forEach(function (gs, w) { (gs || []).forEach(function (g) { var f = nightN === 12 && w === lastW && g[0] === 'fogwhale' ? 'oldfog' : g[0]; if (tonight.indexOf(f) < 0) tonight.push(f); }); });
       html += '<div class="lofog">';
-      tonight.forEach(function (t) { var isNew = !seenBefore[t]; if (isNew) (FOG_COUNTER[t] || []).forEach(function (x) { fresh[x] = t; }); html += '<span class="pvi' + (isNew ? ' nw' : '') + '" title="' + LC.ENEMY_DEFS[t].name + '">' + ic('enemy-' + t) + '<em>' + LC.ENEMY_DEFS[t].name + '</em></span>'; });
+      tonight.forEach(function (t) { var isNew = !seenBefore[t]; if (isNew) (FOG_COUNTER[t] || []).forEach(function (x) { fresh[x] = t; }); html += '<span class="pvi' + (isNew && !wonIt ? ' nw' : '') + '" title="' + LC.ENEMY_DEFS[t].name + '">' + ic('enemy-' + t) + '<em>' + LC.ENEMY_DEFS[t].name + '</em></span>'; });
       var td = ndn.tides || 'LLLHHHLLLHHHLLL', turns = 0; for (var i2 = 1; i2 < td.length; i2++) if (td.charAt(i2) !== td.charAt(i2 - 1)) turns++;
       html += '<small>' + (turns ? 'The tide turns ' + (turns === 1 ? 'once' : turns === 2 ? 'twice' : turns + ' times') + ' tonight.' : 'The tide doesn\'t turn tonight.') + '</small></div>';
     }
@@ -1688,7 +1731,7 @@ html += '<div class="brs" id="lo">';
       b.addEventListener('click', function (ev) {
         ev.stopPropagation();
         var t = b.getAttribute('data-t'), i = pick.indexOf(t);
-        if (t === lock) { tell('The ' + LC.TOWER_DEFS[t].name + ' is new tonight, so it stays in.'); return; }
+        if (t === lock) { tell('The ' + LC.TOWER_DEFS[t].name + (wonIt ? ' always comes along on this night.' : ' is new tonight, so it stays in.')); return; }
         if (i < 0 && pick.length >= LOADOUT) { LCA.play('tap'); tell('Six is the most you can take. Take one out first.'); return; }
         if (i >= 0) pick.splice(i, 1); else pick.push(t);
         tell(); paint();
@@ -1787,6 +1830,7 @@ html += '<div class="brs" id="lo">';
       var G = App.G, ui = App.ui; LCA.unlock();
       if (G.phase !== 'wave' && G.phase !== 'prep') return;
       if (G.ab.charges < 1) { nag(G, 'recharge', 'Your Burst is still recharging', 'warn', 1200, $('beamwrap')); return; }
+      if (!ui.burstArmed && G.phase !== 'wave' && !G.enemies.length) { LCA.play('tap'); sayNow('There\'s no fog to hit yet, so save your Burst for the wave.', null, 1800); return; }
       UI.closeRing(); ui.selected = null; ui.burstArmed = !ui.burstArmed; LCA.play('tap');
       if (ui.burstArmed) nag(G, 'aim', 'Now tap the fog you want to hit.', null, 1400, $('beamwrap'));
     });

@@ -9,6 +9,7 @@
 import fs from 'fs';
 import path from 'path';
 import vm from 'vm';
+import { createRequire } from 'module';
 import { fileURLToPath } from 'url';
 const SRC = process.env.LC_SRC ? path.resolve(process.env.LC_SRC) : path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'src');
 
@@ -966,6 +967,27 @@ export function makeTests(env) {
       if (!LC.startWave(H) || H.wave !== next) report('mismatch', 'night ' + n, 'Wave ' + next + ' is waiting', 'tapping Start does not start it');
     }
   };
+
+  // Storm Tide is remembered night by night: a win on one night says nothing about another
+  T.stormNights = (R) => {
+    const d = { pearls: 0, campaign: { won: {} }, tree: {} };
+    ui.pay({ night: 7, storm: true }, { won: true, stars: 2, pearls: 4 }, d);
+    ui.pay({ night: 12, storm: true }, { won: false, stars: 0, pearls: 1 }, d);
+    if (JSON.stringify([d.stormBest, d.stormWon]) !== JSON.stringify([{ 7: 2 }, { 7: 1 }])) R('mismatch', 'Storm Tide cards', 'Your best on this night in Storm Tide', 'after a win on Night 7 and a loss on Night 12: ' + JSON.stringify([d.stormBest, d.stormWon]));
+  };
+  // the place named on a win card is the coast that night is fought on
+  T.safePlace = (R) => {
+    for (const n of range(1, 28)) { const G = mk({ night: n }); if (!LC.MAPS[G.map] || G.map !== (NIGHT(n).map || 'harbor')) R('mismatch', 'Night ' + n + ' win card', 'is safe.', 'the night is fought on ' + G.map); }
+  };
+  // Keeper upgrades count on story nights, Storm Tide and Endless, and not on the Uncharted Coast
+  T.keeperReach = (R) => {
+    const meta = { k_flash3: 1 }, UN = createRequire(import.meta.url)(path.join(SRC, 'uncharted.js'));
+    for (const o of [{ night: 5 }, { night: 5, storm: true }, { endless: true }]) if (LC.newGame(Object.assign({ seed: 1, meta, noEvents: true }, o)).ab.max !== 3) R('mismatch', 'lighthouse panel', 'it helps on every night and in Endless', 'not in ' + JSON.stringify(o));
+    const G = UN.newRun({ seed: 1234, towers: UN.towersFor(LC.TOWER_ORDER), meta });
+    if (G.ab.max !== 2) R('mismatch', 'lighthouse panel', 'except on the Uncharted Coast', 'an Uncharted run holds ' + G.ab.max + ' Bursts');
+  };
+  // the tower locked into the pick is one of that night's towers, won or not
+  T.lockedPick = (R) => { for (const n of range(7, 11)) if (NIGHT(n).newTower && NIGHT(n).towers.indexOf(NIGHT(n).newTower) < 0) R('mismatch', 'Night ' + n + ' tower pick', 'always comes along on this night', NIGHT(n).newTower + ' is not offered'); };
   return T;
 }
 
@@ -1524,6 +1546,24 @@ export const REGISTER = {
     "Win without losing a life or rewinding": "goals"
   },
   "ui": {
+    "your Endless run": "unchecked: what a second tap does is page behaviour, measured by state-check --only held",
+    "your Storm Tide run on Night ": "unchecked: what a second tap does is page behaviour, measured by state-check --only held",
+    "your run on Night ": "unchecked: what a second tap does is page behaviour, measured by state-check --only held",
+    "Tap again to leave your coast. This wave will start over when you go back.": "unchecked: what a second tap does is page behaviour, measured by state-check --only held",
+    "Tap again and ": "unchecked: what a second tap does is page behaviour, measured by state-check --only held",
+    " will be lost.": "unchecked: what a second tap does is page behaviour, measured by state-check --only held",
+    " Your best is saved.": "unchecked: saved as each wave is cleared, measured in the page by state-check --only records",
+    "You've won it before.": "stormNights",
+    "Your best on this night in Storm Tide is ": "stormNights",
+    "You've won this night on Storm Tide before.": "stormNights",
+    "You haven't earned a Storm Tide star on this night yet.": "stormNights",
+    "The lanterns burn, but ": "safePlace",
+    " took a hit.": "safePlace",
+    "The lanterns burn bright. ": "safePlace",
+    " is safe.": "safePlace",
+    " always comes along on this night. ": "lockedPick",
+    " always comes along on this night.": "lockedPick",
+    "There's no fog to hit yet, so save your Burst for the wave.": "unchecked: a tap on the Burst button before a wave, measured in the page by state-check --only records",
     "(prefers-reduced-motion: reduce)": "flavour: code string (CSS class or media query), never shown",
     "Ready? Tap Start and the fog will come.": "flavour: button label, heading or unit word, states no rule",
     ", not enough shells yet": "reasons",
@@ -1709,15 +1749,12 @@ export const REGISTER = {
     "Win Night 12 to unlock": "flavour: button label, heading or unit word, states no rule",
     "Uncharted Coast ": "flavour: button label, heading or unit word, states no rule",
     "Endless Long Night": "flavour: button label, heading or unit word, states no rule",
-    "Your best Storm Tide so far is ": "flavour: button label, heading or unit word, states no rule",
     " of 3 stars.": "flavour: button label, heading or unit word, states no rule",
     "Win Night ": "flavour: button label, heading or unit word, states no rule",
     "unlock Storm Tide.": "flavour: button label, heading or unit word, states no rule",
     "unlock Night ": "flavour: button label, heading or unit word, states no rule",
     "finish the coast.": "flavour: button label, heading or unit word, states no rule",
     "The fog won this time": "flavour: button label, heading or unit word, states no rule",
-    "The lanterns burn, but the harbor took a hit.": "flavour: button label, heading or unit word, states no rule",
-    "The lanterns burn bright. The harbor is safe.": "flavour: button label, heading or unit word, states no rule",
     "You held out for ": "flavour: button label, heading or unit word, states no rule",
     " That's your best run yet!": "flavour: button label, heading or unit word, states no rule",
     "The fog got in before you could clear a wave. Have another go!": "flavour: story colour, no rule or number a player would plan around",
@@ -1829,6 +1866,7 @@ export const REGISTER = {
     "Your Storm Bell is ready again in ": "bellWait"
   },
   "screens": {
+    "Tap again": "unchecked: the armed label on a map button, measured by state-check --only held",
     "Full screen": "unchecked: needs a browser (share, install and save screens)",
     " pearls here.": "wonLines",
     "You opened the Village here.": "wonLines",
@@ -1889,7 +1927,6 @@ export const REGISTER = {
     "full nights": "flavour: code string (CSS class or media query), never shown",
     "One boat is home, and ": "boatCounts",
     " are still out there.": "boatCounts",
-    "Tap again to leave tonight's run": "flavour: button label, heading or unit word, states no rule",
     "New: Uncharted Coast, a different coast every time you sail.": "unchecked: advice or invitation, not a rule the sim can decide",
     "Win Night 4 to sail to uncharted coasts.": "unchecked: advice or invitation, not a rule the sim can decide",
     "Win Night 12 to unlock Storm Tide.": "unchecked: advice or invitation, not a rule the sim can decide",
@@ -1925,6 +1962,10 @@ export const REGISTER = {
     "That's a start on your first house.": "village30"
   },
   "village": {
+    "These make your Lantern Burst and Storm Bell stronger": "keeperReach",
+    ", except on the Uncharted Coast.": "keeperReach",
+    " is already yours, and it helps on every night and in Endless.": "keeperReach",
+    "These upgrades don't reach the Uncharted Coast.": "keeperReach",
     "Rebuild it and pick one: your Bell Buoys cost 20% less, or your Storm Bell recharges 8 seconds faster.": "chapelCost chapelBell",
     "Rebuild it and pick one: your Burst recharges 1 second faster, or your Lamp Posts speed towers up a little more: 22%, not 20%.": "lampA lampB",
     "All five buildings are rebuilt": "flavour: button label, heading or unit word, states no rule",
@@ -1942,7 +1983,6 @@ export const REGISTER = {
     "You need ": "flavour: button label, heading or unit word, states no rule",
     "Clear waves to earn them.": "flavour: button label, heading or unit word, states no rule",
     "Rebuild for": "flavour: button label, heading or unit word, states no rule",
-    "These make your Lantern Burst and Storm Bell stronger.": "kLens kBell",
     "Reset and get your pearls back": "respec respecButton",
     "Nothing to get back yet": "respecButton",
     "Every lamp in the village is lit! Nan won't believe her eyes.": "flavour: story colour, no rule or number a player would plan around",
@@ -1955,7 +1995,6 @@ export const REGISTER = {
     "Rebuild it and pick one: you start with 30 extra shells on most nights, or you can move two towers each tide.": "netMost moveTwo",
     "Rebuild it and pick one: you start each night with 5 extra lives, or rewinding outside Storm Tide gives you 100 shells, not 50.": "seawallLives rewindOutside",
     "Rebuild it and pick one: your towers on docks and rocks shoot 15% farther, or you sell towers for 80% of their cost.": "dockShot shipSell",
-    "Changes start on your next run.": "runLater",
     "Changes start next night, except Move two towers.": "applyLive"
   },
   "gate": {
@@ -1983,6 +2022,7 @@ export const REGISTER = {
     "That code doesn't match. Check it against the one on your itch.io page.": "unchecked: browser, store or save feature the sim cannot show"
   },
   "story": {
+    "The fog just keeps coming tonight. Keep the light on.": "flavour: story colour, no rule or number a player would plan around",
     "The fleet is lost in the fog. Keep the light on.": "flavour: story colour, no rule or number a player would plan around",
     "The Second Helping is home! Marnie Tuck lost the fish but kept her nets.": "rw1",
     "One boat is home. Now the fog is sending something fluffier.": "n2",
@@ -2060,7 +2100,6 @@ export const REGISTER = {
     "Nan is home and every boat is in. Play any night again whenever you like.": "flavour: story colour, no rule or number a player would plan around",
     "The boat is still out there, and your light is still on. Try again.": "flavour: story colour, no rule or number a player would plan around",
     "Cobb tells the story of that night. It gets worse every time he tells it.": "flavour: story colour, no rule or number a player would plan around",
-    "The Old Fog can't sleep. Neither can you.": "flavour: story colour, no rule or number a player would plan around",
     "Tomorrow night you'll meet the Puff. It's slow and tough, and it costs 2 lives if it gets through.": "n2 lives",
     "Tomorrow night you'll meet the Crawler. It wears armor, so small hits barely scratch it.": "n3 crawlerArmor",
     "Tomorrow night the water comes up high, and you can move a tower out of its way.": "n4 haul4",

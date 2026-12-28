@@ -60,17 +60,22 @@ html{background:#0A1226;color-scheme:dark}
   requestAnimationFrame(function () { requestAnimationFrame(function () { if (seen === null) seen = performance.now(); }); });
   function left() {
     var p = performance.getEntriesByName ? performance.getEntriesByName('first-contentful-paint')[0] : null, from = p ? p.startTime : seen;
-    return skip ? 0 : Math.max(0, (from === null ? performance.now() : from) + MIN - performance.now());
+    from = from === null ? performance.now() : from;
+    if (window.LCHold && LCHold.releasedAt) { from = Math.max(from, LCHold.releasedAt); skip = false; } // it was behind "turn your phone": its time starts now
+    return skip ? 0 : Math.max(0, from + MIN - performance.now());
   }
   function leave() {
     clearTimeout(timer);
-    if (!ready || gone) return;
+    if (!ready || gone || (window.LCHold && LCHold.held())) return; // held: main.js asks again on return
     if (left() > 0) { timer = setTimeout(leave, left()); return; }
     gone = true; LCBoot.goneAt = performance.now(); el.classList.add('gone');
     setTimeout(function () { el.style.pointerEvents = 'none'; }, 120);
-    setTimeout(function () { el.parentNode.removeChild(el); }, 420);
+    setTimeout(function () {
+      el.parentNode.removeChild(el);
+      if (window.LCHold && LCHold.releasedAt) LCHold.replay(); // the first line has been behind the opening: its full time from here
+    }, 420);
   }
-  window.LCBoot = { left: left, ready: function () { ready = true; LCBoot.readyAt = performance.now(); leave(); } };
+  window.LCBoot = { left: left, wake: leave, ready: function () { ready = true; LCBoot.readyAt = performance.now(); leave(); } };
   el.addEventListener('click', function (ev) { if (ev.target.tagName !== 'A') { skip = true; leave(); } });
 })();
 </script>
@@ -128,6 +133,7 @@ html{background:#0A1226;color-scheme:dark}
 </div>
 <div id="rotate" role="alert"><div class="rot-sky" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="rot-beam" aria-hidden="true"></div><svg class="rot-house" viewBox="0 0 120 200" aria-hidden="true"><path d="M0 200V178q30-18 60-6t60-10v48z" fill="#0b1430"/><path d="M46 172l6-96h16l6 96z" fill="#16264f"/><path d="M52 76h16l-2 18H54z M50 120h20l-1 16H51z" fill="#e6d9b8" opacity=".85"/><rect x="48" y="60" width="24" height="16" rx="2" fill="#FFD98A"/><path d="M44 60l16-18 16 18z" fill="#0b1430"/></svg><div class="rot-pip" id="rot-pip" aria-hidden="true"></div><svg class="rot-ic" viewBox="0 0 96 96" width="110" height="110" aria-hidden="true"><rect x="32" y="12" width="32" height="56" rx="7" fill="none" stroke="#FFD98A" stroke-width="5"/><circle cx="48" cy="60" r="2.6" fill="#FFD98A"/><path d="M72 74a30 30 0 0 0 14-26" fill="none" stroke="#5FD6C2" stroke-width="5" stroke-linecap="round"/><path d="M86 62v-14h-14" fill="none" stroke="#5FD6C2" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg><h2>Turn your phone sideways</h2><p>The game plays sideways. The fog will wait while you turn.</p></div>
 <!--SCRIPTS-->
+<script src="src/hold.js"></script>
 <script src="src/sim.js"></script>
 <script src="src/uncharted.js"></script>
 <script src="src/store.js"></script>

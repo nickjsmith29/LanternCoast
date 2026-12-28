@@ -577,3 +577,23 @@ The owner was not sure about the rows of lights ("is there a better visual way t
 - The live game's separate pulsing rings on three spots after the flood are replaced by these lights.
 - `shown-check --only lights` asserts every legal spot has a light and no other spot does whenever lights are up, and that there are none at rest; it also checks each occasion above, and on an untouched page reads the light level over time.
 - The lights asked for by a message go out as soon as the wave starts, so none lie on the board while the fog comes in. Road lights far from a tap are a little brighter, because one could not be seen in an Uncharted coast.
+
+## The hold: nothing runs behind "turn your phone" (2026-12-28)
+
+- `src/hold.js` owns one answer (phone upright, or tab hidden) and one clock. The files that show things take `performance.now`, `setTimeout` and `clearTimeout` from it, so anything new in them waits by default. While held, the clock stands still, CSS animations pause, the main loop neither steps nor draws, and sound is off.
+- On return, a message on screen gets its whole time again (timers made with a third argument, `true`), as do the night's name on the map and the build lights' breath.
+- The opening waits and is then seen for its usual 0.9 s, followed by the first line in full.
+- Analytics, painting budgets and coast generation stay on real time.
+- So nothing can stick: the state is read again on resize, orientation change, visibility change, every tap and twice a second.
+
+## Playing through to the end: runs that are waiting, records and late-game lines (2026-12-28)
+
+From two reviewers' play. No balance or rule changes.
+
+- **A waiting run is never ended by one tap or a double tap.** Every "tap again" goes through `UI.confirmTap`, which ignores a second tap within 450 ms. A run counts as waiting once it has a tower or a wave, so a night built but not started, or reloaded during wave 1, counts too. Every start that would end one asks, in words naming what is lost, and on the map the tapped button itself turns red and says "Tap again" until the line goes. A coast between waves is saved as it stands, so leaving it is not asked about; mid-wave it is. While an Endless run is waiting, the Endless button goes back into it, and the pause menu's Restart starts over. `state-check --only held` crosses every route with every kind of waiting run.
+- **A finger down on the board is forgotten when the game is put away** (phone turned upright, tab hidden), so lifting it there spends nothing.
+- **Records are kept as they are earned.** The Endless best is saved as each wave is cleared and shows on its map button. A coast held for 15 waves is paid (pearls and the run) when another is sailed.
+- **Storm Tide is remembered night by night** (`stormWon`, and a new optional `stormBest`). Old saves: Storm wins with no per-night record were the Long Night's; a single best-stars figure is given to a night only when one night has been won, and is otherwise left unsaid.
+- **Burst before a wave** does not arm and spends nothing. An armed Burst is put away when the fog is cleared.
+- **Uncharted takes no village or lighthouse upgrades** (as decided for the first playable, so a shared code plays the same for both). The Uncharted card, the lighthouse panel and the Village during a coast now say so.
+- **Settings in short, wide windows** is three columns, so rows stay 44 px without scrolling.

@@ -119,3 +119,17 @@ The owner asked whether there was a better visual way to show where you can buil
 Outcome: of the new looks he picked the clean board, with the old lights appearing to help ("Can we do A but have the old lights as what appears to helps?", 2026-12-27). What he disliked was having the lights there all the time, more than the lights themselves. Ask what exactly is disliked (the look, or when it shows) before drawing replacements, and offer "show it only when it helps" as one of the designs.
 
 Also learned: a check that compares "with the marks" against "without them" must force the "without" picture. `shown-check` built it from the game's own triggers, so lights stuck on at rest cancelled out and passed. Its sabotage run found that.
+
+## Looking ahead (2026-12-28): the visitor who starts upright
+
+| What was missed | Why our reviews missed it | What changes now |
+|---|---|---|
+| A phone visitor opens the game upright, reads "The fog will wait while you turn", and turns after a few seconds. The fog had waited, but the opening scene and "The fleet is lost in the fog. Keep the light on." had already played behind that screen. Messages, the build lights' breath and the map scene after a win ran out unseen the same way, and messages also did in a hidden tab. | Every review began with the phone already sideways. `state-check` turned the phone mid-wave and asked only whether the battle stood still. | One hold for everything that shows (`src/hold.js`). `tools/critic/entry-check.mjs` starts upright, turns after 10 s, and also turns mid-wave, mid-message, during the map scene and at a win, and hides the tab. It fails on the build before (afd4f1c). |
+
+## Round 8 (2026-12-28): a run lost by accident
+
+| What was missed | Why our tools missed it | What changes now |
+|---|---|---|
+| A double tap on another night's Play confirmed "Tap again to leave tonight's run". Uncharted, its codes and "Back to your coast" ended a story night with no question at all. | Nothing crossed the ways of starting a run with the kinds of run that could be waiting; each confirm was tested from one place. Double taps were tried only on buttons that buy, and on Restart, which had its own guard that the other confirms did not share. | `state-check --only held` tries every start route against every waiting run with one tap, double taps at 80, 150 and 250 ms, and a calm second tap. One confirm (`UI.confirmTap`) for the whole game. A new way to start a run is added to that list. |
+| Endless bests, a held coast's pearls and Storm medals were wrong after leaving or winning elsewhere. | Records were only read after the run that sets them ended the expected way. | `state-check --only records`. |
+| A finger held on the fog while the phone turned upright spent a Burst unseen, and a night with towers but no wave was dropped without a question. | The turning checks never had a finger down, and every waiting run we made was at wave 3. | `entry-check` holds a touch across a turn; `state-check --only held` includes a night only built and one reloaded during wave 1. |

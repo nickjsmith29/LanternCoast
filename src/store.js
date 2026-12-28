@@ -10,12 +10,20 @@
     v: 2, installId: '', analyticsOff: false
   };
   var SAVE_V = 2;
+  // Storm Tide is remembered night by night. Before that, every Storm win was the Long Night's; a single best-stars
+  // figure can only be given to a night when one night has been won, and is otherwise left unknown.
+  function stormByNight() {
+    if (data.stormWins > 0 && !data.stormWon) data.stormWon = { 12: 1 };
+    var won = Object.keys(data.stormWon || {});
+    if (data.stormStars > 0 && !data.stormBest) { data.stormBest = {}; if (won.length === 1) data.stormBest[won[0]] = data.stormStars; }
+  }
   function load() {
     var had = false;
     try {
       var raw = root.localStorage && root.localStorage.getItem(KEY);
       if (raw) { var o = JSON.parse(raw); for (var k in o) data[k] = o[k]; had = !!o.campaign; }
     } catch (e) { /* storage unavailable */ }
+    stormByNight();
     var c = data.campaign;
     if (!c || typeof c !== 'object') c = data.campaign = { won: {}, log: { enemies: {}, towers: {} }, v: 1 };
     if (!c.won) c.won = {};

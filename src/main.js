@@ -4,7 +4,7 @@
   var LCA = root.LCA, LC = root.LC, LCR = root.LCR, LCArt = root.LCArt, UI = root.LCUI, App = root.App;
   var $ = function (id) { return document.getElementById(id); };
   var RAIL_MIN = 58, RAIL_MAX = 72; // side rails (pause, speed, Bell and Burst on the left; stats and the wave button on the right); tiles are about 40 px at 750x342
-  var last = 0, acc = 0, STEP = 1 / 60, rotating = false;
+  var last = 0, acc = 0, STEP = 1 / 60, Hold = root.LCHold;
 
   // Safe-area insets (viewport-fit=cover) read through a probe element, so JS sizing can avoid the notch and home indicator.
   var probe = null;
@@ -55,13 +55,12 @@
     checkOrientation();
   }
 
-  // Browsers cannot force landscape: in portrait a full-screen prompt covers the game and pauses it.
+  // Browsers cannot force landscape: in portrait a full-screen prompt covers the game, and hold.js holds everything behind it.
   function checkOrientation() {
     var portrait = root.innerHeight > root.innerWidth, el = $('rotate');
     if (!el) return;
     if (portrait) { var pp = $('rot-pip'); if (pp && !pp.firstChild && UI && UI.ic) pp.innerHTML = UI.ic('who-pip'); }
-    el.classList.toggle('show', portrait); rotating = portrait;
-    if (portrait) LCA.setIntensity(0);
+    el.classList.toggle('show', portrait);
   }
   function lockLandscape() {
     try {
@@ -74,7 +73,7 @@
   var SLOW_MIN = 0.4, SLOW_IN = 0.25, SLOW_OUT = 0.5;
   function slowK(ui) {
     var s = ui.slow; if (!s) return 1;
-    var nw = performance.now(); if (s.last != null && (ui.paused || ui.overlayOpen)) s.at += nw - s.last; s.last = nw; // a pause or a card holds the beat
+    var nw = Hold.now(); if (s.last != null && (ui.paused || ui.overlayOpen)) s.at += nw - s.last; s.last = nw; // a pause or a card holds the beat
     var e = (nw - s.at) / 1000;
     if (e >= s.dur) { ui.slow = null; return 1; }
     var k = e < SLOW_IN ? e / SLOW_IN : e > s.dur - SLOW_OUT ? (s.dur - e) / SLOW_OUT : 1;
@@ -82,10 +81,11 @@
     return 1 - (1 - SLOW_MIN) * k;
   }
   function frame(ts) {
-    var now = ts / 1000, dt = Math.min(0.1, now - last); last = now;
-    var G = App.G, ui = App.ui;
+    var real = ts / 1000, dt = Math.min(0.1, real - last); last = real;
+    if (Hold.held()) { root.requestAnimationFrame(frame); return; } // unseen: no step, no cards, no drawing
+    var now = Hold.at(ts) / 1000, G = App.G, ui = App.ui;
     UI.tick();
-    if (!ui.paused && !ui.overlayOpen && !rotating) {
+    if (!ui.paused && !ui.overlayOpen) {
       var k = slowK(ui), n = 0; G.rtScale = 1 / ui.speed;
       if (k < 1) { // the slow beat: every frame advances the game a little less (never whole frames skipped), eased in and out
         var d = Math.min(dt * ui.speed * k, 1 / 30); acc = 0;
@@ -142,11 +142,16 @@
     LCR.init($('cv'));
     UI.init();
     layout();
+    LCA.hush(Hold.held());
+    Hold.on(function (held) { // turned, or the tab hidden or shown
+      checkOrientation(); LCA.hush(held);
+      if (!held && root.LCBoot) root.LCBoot.wake();
+    });
     UI.boot();
     root.addEventListener('resize', resized);
     document.addEventListener('pointerdown', function once() { document.removeEventListener('pointerdown', once); lockLandscape(); });
     root.addEventListener('orientationchange', function () { setTimeout(layout, 120); });
-    document.addEventListener('visibilitychange', function () { if (!document.hidden) LCA.resume(); if (document.hidden) { LCA.suspend(); App.ui.paused = true; UI.trackQuit(App.G, 'hidden'); } });
+    document.addEventListener('visibilitychange', function () { if (document.hidden) { App.ui.paused = true; UI.trackQuit(App.G, 'hidden'); } });
     root.addEventListener('pagehide', function () { UI.trackQuit(App.G, 'hidden'); });
     root.requestAnimationFrame(function (ts) { last = ts / 1000; frame(ts); });
     reveal(fonts);

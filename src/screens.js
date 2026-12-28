@@ -1,6 +1,7 @@
 /* Lantern Coast - campaign screens: night select (painted coast maps), unlock reveal card, Keeper's Log. */
 (function (root) {
   'use strict';
+  var setTimeout = root.LCHold.after, clearTimeout = root.LCHold.clear; // stands still while the game can't be seen (hold.js)
   var LC = root.LC, LCS = root.LCS, LCA = root.LCA, UI = root.LCUI, Camp = UI.camp, App = root.App, Story = root.LCStory;
   function $(id) { return document.getElementById(id); }
   var ic = UI.ic;
@@ -959,7 +960,7 @@
     return turns ? 'The tide turns ' + (NUM[turns] || turns + ' times') + '.' : N.tides.charAt(0) === 'H' ? 'The tide stays high.' : 'The tide stays low.';
   }
   function sentence(t) { return /[.!?]$/.test(t) ? t : t + '.'; }
-  function stormMedal(n) { return !!((LCS.data.stormWon || {})[n] || (n === 12 && LCS.data.stormWins)); }
+  function stormMedal(n) { return !!(LCS.data.stormWon || {})[n]; }
   // the run waiting behind the map (opened from the pause menu): night n itself, not finished yet
   function running(G) { return !!G && G.phase !== 'victory' && G.phase !== 'defeat'; }
   // an unwon night's reward as a dark shape with a brass rim: something to wonder about
@@ -1043,6 +1044,7 @@
       });
       html += '</section>';
     });
+    var waitingEndless = !!(UI.heldRun() && UI.heldRun().endless);
     var tot = Camp.stars(), homeBoats = Story.home(d.campaign.won);
     html += '</div><div class="ns-top">' + (back ? '<button class="bk-btn" id="ns-back" aria-label="Back">&lsaquo;</button>' : '') +
       '<div class="tt"><h1 id="ns-name"></h1><small class="boats">' + homeBoats + ' of ' + Story.FLEET + ' boats ' + (homeBoats === 1 ? 'is' : 'are') + ' home</small></div>' +
@@ -1053,7 +1055,7 @@
       '<div class="ns-bar">' +
       barBtn('ns-vil', 'decor-house', 'Village', true) + barBtn('ns-log', 'ui-book', 'Keeper\'s Log', true) +
       barBtn('m-uncharted', 'ui-compass', 'Uncharted', Camp.won(4) >= 1, UI.unchartedSaved() ? '<i class="dot"></i>' : '') +
-      barBtn('m-endless', 'ui-endless', 'Endless', Camp.won(8) >= 1) +
+      barBtn('m-endless', 'ui-endless', 'Endless', Camp.won(8) >= 1, waitingEndless ? '<em class="eb">Resume</em>' : d.endlessBest ? '<em class="eb">Best ' + d.endlessBest + '</em>' : '') +
       barBtn('m-storm', 'ui-storm', 'Storm', Camp.storm()) +
       '</div>' +
       '<div id="ns-card"></div><div id="ns-msg" role="status"></div></div>';
@@ -1073,15 +1075,32 @@
     }
     var cur = -1, sel = 0, scene = null;
     function resume() { App.ui.paused = false; UI.closeOverlay(); UI.dropMap(coastOf(App.G.night || next)); }
-    // leaving a run that has a wave behind it takes a second tap
+    // starting a run while another is waiting takes a second, deliberate tap on the same button
     var armed = null, msgT = 0;
-    function msg(t) { var m = $('ns-msg'); armed = null; m.textContent = t; m.classList.add('show'); clearTimeout(msgT); msgT = setTimeout(hush, 2800); }
-    function hush() { var m = $('ns-msg'); armed = null; clearTimeout(msgT); if (m) m.classList.remove('show'); }
-    function leave(key, go, ev) {
-      if (back && running(App.G) && App.G.wave > 0 && armed !== key) { msg('Tap again to leave tonight\'s run'); armed = key; return; }
+    function disarm() { var b = armed; armed = null; if (b) UI.calm(b); }
+    function msg(t) { var m = el.querySelector('#ns-msg'); m.textContent = t; m.classList.add('show'); clearTimeout(msgT); msgT = setTimeout(hush, 2800, true); }
+    function hush() { var m = el.querySelector('#ns-msg'); disarm(); clearTimeout(msgT); if (m) m.classList.remove('show'); } // this map's own line: an older map's timer mustn't hide it
+    // The button itself turns red and says "Tap again", right under the finger; the line at the top says what would be lost.
+    function ask(btn) {
+      if (btn.classList.contains('mode')) { // a village button keeps its picture: only its name changes
+        var name = btn.querySelector('b'), was = name.textContent;
+        if (UI.confirmTap(btn, null, function () { name.textContent = was; })) return true;
+        name.textContent = 'Tap again';
+      } else if (UI.confirmTap(btn, btn.classList.contains('nc') ? null : 'Tap again')) return true;
+      clearTimeout(btn.armT); // it goes back when the line does (hush), not on a clock of its own
+      return false;
+    }
+    function leave(btn, go, ev) {
+      var G = UI.heldRun();
+      if (G && G.un && G.phase !== 'wave') G = null; // a coast between waves is saved as it stands
+      if (G) {
+        if (armed !== btn) disarm(); // one question at a time
+        if (!ask(btn)) { armed = btn; msg(UI.lossAsk(G)); return; }
+        armed = null;
+      }
       UI.go(ev, go);
     }
-    function play(k, ev) { if (held(k)) UI.go(ev, resume); else leave('n' + k, function () { UI.startRun('night', k); }, ev); }
+    function play(btn, k, ev) { if (held(k)) UI.go(ev, resume); else leave(btn, function () { UI.startRun('night', k); }, ev); }
     function paint(ci) {
       if (scene && scene.defer && !scene.painted) return; // the scene's "before" covers it until its turn comes
       var pane = panes[ci], cv = picture(ci, g, { won: st.won, next: next, built: st.built, reached: Camp.unlocked(COASTS[ci].first) });
@@ -1092,9 +1111,9 @@
       Array.prototype.forEach.call(el.querySelectorAll('.nc'), function (b) { b.classList.toggle('sel', +b.getAttribute('data-n') === k); });
       var card = $('ns-card'); card.innerHTML = cardHtml(k, held(k));
       if (k === LAST && Camp.won(LAST)) card.querySelector('.nsb').textContent = Story.ALL_HOME; // there is no next night to tell of
-      UI.on('#ns-play', function (ev) { LCA.unlock(); play(k, ev); });
-      UI.on('#ns-over', function (ev) { LCA.unlock(); var mode = App.G.storm ? 'storm' : 'night'; leave('o' + k, function () { UI.startRun(mode, k); }, ev); });
-      UI.on('#ns-card .stm[data-n]', function (ev) { LCA.unlock(); leave('s' + k, function () { UI.startRun('storm', k); }, ev); });
+      UI.on('#ns-play', function (ev) { LCA.unlock(); play($('ns-play'), k, ev); });
+      UI.on('#ns-over', function (ev) { LCA.unlock(); var mode = App.G.storm ? 'storm' : 'night'; leave($('ns-over'), function () { UI.startRun(mode, k); }, ev); });
+      UI.on('#ns-card .stm[data-n]', function (ev) { LCA.unlock(); leave(card.querySelector('.stm[data-n]'), function () { UI.startRun('storm', k); }, ev); });
     }
     function show(ci) {
       if (ci === cur || ci < 0 || ci > 2) return;
@@ -1140,7 +1159,7 @@
     if (scene) scene.start();
     if (go) { if (!scene) go(); return; } // nothing to press, and nothing to paint ahead for
     // while nothing is happening: first the board behind Play, then the other coasts, so both open at once
-    ahead([function () { if (!back) root.LCR.draw(App.G, App.ui, performance.now() / 1000); }].concat([0, 1, 2].filter(function (ci) { return ci !== start; }).sort(function (a, b) { return Math.abs(a - start) - Math.abs(b - start); }).map(function (ci) { return function () { paint(ci); }; })), function () { return el.isConnected; });
+    ahead([function () { if (!back) root.LCR.draw(App.G, App.ui, root.LCHold.now() / 1000); }].concat([0, 1, 2].filter(function (ci) { return ci !== start; }).sort(function (a, b) { return Math.abs(a - start) - Math.abs(b - start); }).map(function (ci) { return function () { paint(ci); }; })), function () { return el.isConnected; });
     var swiped = false, from = null;
     el.addEventListener('pointerdown', function (ev) { from = { x: ev.clientX, y: ev.clientY }; swiped = false; });
     el.addEventListener('pointerup', function (ev) {
@@ -1155,13 +1174,13 @@
         var k = +b.getAttribute('data-n'); LCA.unlock(); LCA.play('tap');
         var again = k === sel; // only a lantern that was selected before this tap starts
         show(coastOf(k));
-        if (again && Camp.unlocked(k)) play(k, ev);
-        else select(k);
+        if (again && Camp.unlocked(k)) play(b, k, ev);
+        else { hush(); select(k); }
       });
     });
     UI.on('.ns-arrow.prev', function () { show(cur - 1); });
     UI.on('.ns-arrow.nxt', function () { show(cur + 1); });
-    function mode(sel, open, args, locked) { UI.on(sel, function (ev) { if (open) leave(sel, function () { UI.startRun.apply(UI, args); }, ev); else msg(locked); }); }
+    function mode(sel, open, args, locked) { UI.on(sel, function (ev) { if (open) leave(el.querySelector(sel), function () { UI.startRun.apply(UI, args); }, ev); else { disarm(); msg(locked); } }); }
     // the first look at the map after Night 4: one short highlight and line, never a card in the way of Night 5
     var unc = $('m-uncharted');
     if (unc && Camp.won(4) >= 1 && !d.seen.uncharted) {
@@ -1170,13 +1189,14 @@
         setTimeout(function tell() {
           if (!el.isConnected || d.seen.unchartedLine) return;
           if ($('sheet') || UI.mapScene && UI.mapScene.active) { setTimeout(tell, 300); return; }
-          d.seen.unchartedLine = true; LCS.save(); msg('New: Uncharted Coast, a different coast every time you sail.'); clearTimeout(msgT); msgT = setTimeout(hush, 4800);
+          d.seen.unchartedLine = true; LCS.save(); msg('New: Uncharted Coast, a different coast every time you sail.'); clearTimeout(msgT); msgT = setTimeout(hush, 4800, true);
         }, 700);
       }
     }
     UI.on('#m-uncharted', function (ev) { d.seen.uncharted = true; LCS.save(); if (Camp.won(4) >= 1) UI.go(ev, function () { UI.showUncharted(); }); else msg('Win Night 4 to sail to uncharted coasts.'); });
     mode('#m-storm', Camp.storm(), ['storm', 12], 'Win Night 12 to unlock Storm Tide.');
-    mode('#m-endless', Camp.won(8) >= 1, ['endless'], 'Win Night 8 to unlock Endless.');
+    if (waitingEndless) UI.on('#m-endless', function (ev) { disarm(); UI.go(ev, resume); }); // back into it; the pause menu's Restart starts over
+    else mode('#m-endless', Camp.won(8) >= 1, ['endless'], 'Win Night 8 to unlock Endless.');
     UI.on('#ns-vil', function () { UI.showVillage(function () { UI.showNights(back); }); });
     UI.on('#ns-log', function () { UI.showLog(function () { UI.showNights(back); }); });
     UI.on('#ns-back', function () { if (back) back(); });

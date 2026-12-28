@@ -2,6 +2,7 @@
    the end; tapping one brings it up on the card below, and rebuilding it happens before your eyes. */
 (function (root) {
   'use strict';
+  var performance = root.LCHold.clock, setTimeout = root.LCHold.after, clearTimeout = root.LCHold.clear; // stands still while the game can't be seen (hold.js)
   var LC = root.LC, LCS = root.LCS, LCA = root.LCA, UI = root.LCUI, Camp = UI.camp, App = root.App, Story = root.LCStory;
   var ic = UI.ic;
   function $(id) { return document.getElementById(id); }
@@ -178,8 +179,8 @@
     var jobs = paintJobs(o, over);
     function step() {
       if (art !== token || !el.parentNode) return;
-      var t0 = performance.now();
-      do { jobs.shift()(); } while (jobs.length && performance.now() - t0 < (document.querySelector('.vl.on:not(.gone)') ? 60 : 12)); // bigger pieces while the veil hides it anyway
+      var t0 = root.performance.now(); // a painting budget: real time
+      do { jobs.shift()(); } while (jobs.length && root.performance.now() - t0 < (document.querySelector('.vl.on:not(.gone)') ? 60 : 12)); // bigger pieces while the veil hides it anyway
       if (jobs.length) setTimeout(step, 0);
       else { over.classList.add('in'); el.setAttribute('data-painted', '1'); }
     }
@@ -242,7 +243,7 @@
   function refundable(d) { return LC.KEEPER_TREE.reduce(function (s, n) { return s + (d.tree[n.id] && !(d.treeFree || {})[n.id] ? n.cost : 0); }, 0); }
   function panelHtml() {
     var d = LCS.data, back = refundable(d);
-    return '<div class="vp-h"><span class="vp-lamp">' + ic('tower-lighthouse') + '<i></i></span><div class="vp-t"><b>Your lighthouse</b><small id="vp-msg">' + (cur.msg || 'These make your Lantern Burst and Storm Bell stronger.') + '</small></div>' +
+    return '<div class="vp-h"><span class="vp-lamp">' + ic('tower-lighthouse') + '<i></i></span><div class="vp-t"><b>Your lighthouse</b><small id="vp-msg">' + (cur.msg || 'These make your Lantern Burst and Storm Bell stronger' + (Camp.won(4) >= 1 ? ', except on the Uncharted Coast.' : '.')) + '</small></div>' +
       '<button class="vp-reset" id="o-respec"' + (back ? '' : ' disabled') + '>' + (back ? 'Reset and get your pearls back' : 'Nothing to get back yet') + '</button><button class="vp-x" id="vg-close" aria-label="Close">&times;</button></div><div class="vp-grid">' +
       LC.KEEPER_TREE.map(function (n) {
         var own = !!d.tree[n.id], poor = !own && d.pearls < n.cost;
@@ -306,9 +307,9 @@
   function fireworks() {
     stopFx();
     var me = cur, t0 = performance.now();
-    function frame(now) {
+    function frame() {
       if (cur !== me) return;
-      var t = (now - t0) / 1000, c = fxCanvas(), o = me.o;
+      var t = (performance.now() - t0) / 1000, c = fxCanvas(), o = me.o;
       WORKS.forEach(function (w, i) { firework(c, w[0] * o.w, w[1] * o.h, t - w[2], w[3], i); });
       if (t < 2.9) me.fx = root.requestAnimationFrame(frame); else { fxCanvas(); me.fx = 0; }
     }
@@ -320,7 +321,7 @@
     if (Camp.won(28)) p.querySelector('p').innerHTML = '<b>Pip</b>Every lamp in the village is lit! Nan says it has never looked better.';
     p.classList.add('show');
     var me = cur;
-    clearTimeout(me.pipT); me.pipT = setTimeout(function () { p.classList.remove('show'); }, 3500);
+    clearTimeout(me.pipT); me.pipT = setTimeout(function () { p.classList.remove('show'); }, 3500, true);
   }
 
   // ---------- the rebuild: about 1.8 s, one time value, a tap skips it. The purchase is already saved. ----------
@@ -418,9 +419,9 @@
     refresh();
     setTime(0);
     var me = cur, a = cur.anim;
-    function frame(now) {
+    function frame() {
       if (cur !== me || me.anim !== a) return;
-      if (!a.held) a.t = Math.max(0, now - a.start);
+      if (!a.held) a.t = Math.max(0, performance.now() - a.start);
       while (a.cue < CUES.length && a.t >= CUES[a.cue][0]) { if (!a.held) LCA.play(CUES[a.cue][1]); a.cue++; }
       if (a.t >= BUILD_MS && !a.held) { finish(); return; }
       setTime(a.t);
@@ -443,7 +444,8 @@
   }
   function learn(id) {
     var d = LCS.data, n = LC.KEEPER_TREE.filter(function (q) { return q.id === id; })[0];
-    if (!n || d.tree[id]) return;
+    if (!n) return;
+    if (d.tree[id]) { LCA.play('tap'); cur.msg = n.name + ' is already yours, and it helps on every night and in Endless.'; refresh(); return; }
     if (d.pearls < n.cost) {
       LCA.play('tap');
       var need = n.cost - d.pearls;
@@ -512,7 +514,7 @@
     for (i = 0; i < 9; i++) html += '<i class="vg-fly" style="left:' + (o.l + rnd(i * 5) * (o.w - o.l - o.r)).toFixed(0) + 'px;top:' + (o.shore + 10 + rnd(i * 9) * (o.cardTop - o.shore - 30)).toFixed(0) + 'px;animation-delay:-' + (i * 0.9).toFixed(1) + 's"></i>';
     html += '<div class="vg-spots">' + o.spots.map(function (p) { return spotHtml(p, o); }).join('') + lightHtml(o) + '</div>' +
       '<div class="vg-top"><button class="vg-back" id="o-back" aria-label="' + (back ? 'Back' : 'Close') + '">' + (back ? '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>' : '&times;') + '</button>' +
-      '<div class="vg-tt"><h1>Lantern Village</h1><small><span id="vg-count"></span>' + (during ? '<em>' + (G.un ? 'Changes start on your next run.' : 'Changes start next night, except Move two towers.') + '</em>' : '') + '</small></div>' +
+      '<div class="vg-tt"><h1>Lantern Village</h1><small><span id="vg-count"></span>' + (during ? '<em>' + (G.un ? 'These upgrades don\'t reach the Uncharted Coast.' : 'Changes start next night, except Move two towers.') + '</em>' : '') + '</small></div>' +
       '<span class="vg-chip">' + ic('ui-pearl', 'pearl') + '<b id="pc"></b> pearls</span></div>' +
       '<div class="vg-card" id="vg-card"></div><div class="vg-panel" id="vg-panel"></div><div class="vg-flare"></div><canvas class="vg-fx"></canvas><div class="vg-pip" role="status"></div></div>';
     UI.overlay(html, 'full village');

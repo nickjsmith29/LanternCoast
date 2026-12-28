@@ -57,7 +57,7 @@
   var LOSS = 'The boat is still out there, and your light is still on. Try again.';
   var MODES = {
     storm: 'Cobb tells the story of that night. It gets worse every time he tells it.',
-    endless: 'The Old Fog can\'t sleep. Neither can you.'
+    endless: 'The fog just keeps coming tonight. Keep the light on.'
   };
   // the teaser on a first win: what night n brings, said the night before
   var NEXT = [null, null,
