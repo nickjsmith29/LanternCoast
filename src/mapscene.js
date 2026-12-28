@@ -8,6 +8,7 @@
    Pip is there, a soft veil, and ctx.go starts the battle under it. A tap goes straight there. */
 (function (root) {
   'use strict';
+  var performance = root.LCHold.clock, setTimeout = root.LCHold.after, clearTimeout = root.LCHold.clear; // stands still while the game can't be seen (hold.js)
   var UI = root.LCUI, LCA = root.LCA, Story = root.LCStory;
   var LOCK = '<svg class="lk mx-lk" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2" fill="#FFD98A" stroke="#0A1226" stroke-width="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="#FFD98A" stroke-width="2.5"/></svg>';
   var cur = null; // the scene on screen
@@ -430,20 +431,25 @@
     root.requestAnimationFrame(function () { root.requestAnimationFrame(function () { painted = performance.now(); }); });
     shield.addEventListener('click', function (ev) {
       ev.stopPropagation(); ev.preventDefault();
-      if (sc.done || ev.timeStamp < painted + (ctx.go ? TAP_AFTER : TAP_SKIP)) return;
+      if (sc.done || root.LCHold.at(ev.timeStamp) < painted + (ctx.go ? TAP_AFTER : TAP_SKIP)) return;
       if (ctx.go) { handOver(sc, true); return; }
       if (ctx.q.level >= 3) finish(sc); else sc.skipping = true; // the finished map as soon as it is painted
     });
-    sc.onResize = function () { if (kit.geom().key !== g.key) { if (ctx.go) handOver(sc, true); else finish(sc, true); } }; // only a real change of size ends it
+    sc.onResize = function () { if (!root.LCHold.held() && kit.geom().key !== g.key) { if (ctx.go) handOver(sc, true); else finish(sc, true); } }; // only a real change of size ends it
     root.addEventListener('resize', sc.onResize);
 
     api.active = true; api.duration = sc.dur; api.kind = sc.kind;
     take(sc);
     render(sc, 0);
-    var prev = null;
+    var prev = null, holds = root.LCHold.count;
     function frame(ts) {
       if (cur !== sc || sc.done || !sc.playing) return;
       if (!el.isConnected) { finish(sc, true); return; }
+      if (root.LCHold.held()) { prev = null; sc.raf = root.requestAnimationFrame(frame); return; }
+      if (holds !== root.LCHold.count) { // back again: a night's name that was up gets its whole time
+        holds = root.LCHold.count; prev = null;
+        if (ctx.go && sc.t > HAND.name + 260 && sc.t < HAND.veil) sc.t = HAND.name + 260;
+      }
       var dt = prev === null ? 0 : Math.min(250, ts - prev); prev = ts; // the clock's time: a slow phone drops frames, it doesn't slow down
       var t = sc.t + dt, holding = false;
       sc.holds.forEach(function (h) { if ((h[1] > 2 ? !sc.ready : ctx.q.level < h[1]) && t > h[0]) { t = h[0]; holding = true; } });

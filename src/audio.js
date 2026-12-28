@@ -5,6 +5,7 @@
   var A = { muted: false, musicOn: true, hapticsOn: false };
   var musicGain = null, mTimer = 0, mNext = 0, mStep = 0, mLevel = 0, mTarget = 0;
 
+  var hushed = false;
   function ensure() {
     if (!unlocked) return null;
     if (!ctx) {
@@ -14,7 +15,7 @@
         ctx = new C(); master = ctx.createGain(); master.gain.value = 0.5; master.connect(ctx.destination);
       } catch (e) { return null; }
     }
-    if (ctx.state === 'suspended') { try { ctx.resume(); } catch (e) { /* ignore */ } }
+    if (ctx.state === 'suspended' && !hushed) { try { ctx.resume(); } catch (e) { /* ignore */ } }
     return ctx;
   }
   A.unlock = function () { unlocked = true; ensure(); A.startMusic(); };
@@ -99,8 +100,10 @@
   };
   A.setIntensity = function (x) { mTarget = x; };
   A.musicState = function () { return { timer: !!mTimer, ctx: ctx ? ctx.state : 'none', level: mLevel, target: mTarget, step: mStep }; };
+  // quiet while the game can't be seen (hold.js), and back when it can
+  A.hush = function (on) { hushed = !!on; if (on) A.suspend(); else A.resume(); };
   A.suspend = function () { try { if (ctx && ctx.state === 'running') ctx.suspend(); } catch (e) { /* ignore */ } };
-  A.resume = function () { try { if (unlocked && ctx && ctx.state === 'suspended') ctx.resume(); } catch (e) { /* ignore */ } };
+  A.resume = function () { try { if (unlocked && !hushed && ctx && ctx.state === 'suspended') ctx.resume(); } catch (e) { /* ignore */ } };
 
   // ---- haptics: Capacitor Haptics in the apps, the Vibration API on the web. Off by default on the web, on in the apps. ----
   var PAT = { build: 12, upgrade: [10, 40, 10], medium: 25, life: 70, lose: [40, 60, 40], win: [20, 50, 20, 50, 70], tap: 6 };
@@ -115,7 +118,7 @@
   A.inApp = function () { return !!(root.Capacitor && root.Capacitor.isNativePlatform && root.Capacitor.isNativePlatform()); };
 
   A.play = function (name, arg) {
-    if (!unlocked || A.muted) return;
+    if (!unlocked || A.muted || hushed) return;
     switch (name) {
       case 'place': tone(330, 0.09, 'triangle', 0.22); tone(495, 0.12, 'triangle', 0.2, 0.07); break;
       case 'upgrade': tone(440, 0.1, 'triangle', 0.2); tone(587, 0.1, 'triangle', 0.2, 0.08); tone(880, 0.18, 'triangle', 0.2, 0.16); break;

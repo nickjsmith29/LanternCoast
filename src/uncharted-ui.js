@@ -1,6 +1,7 @@
 /* Lantern Coast - Uncharted Coast screens: the way in, the finds (cards), the chips, and the end of a run. */
 (function (root) {
   'use strict';
+  var performance = root.LCHold.clock, setTimeout = root.LCHold.after, clearTimeout = root.LCHold.clear; // stands still while the game can't be seen (hold.js)
   var LC = root.LC, UN = LC.UN, LCS = root.LCS, LCA = root.LCA, UI = root.LCUI, App = root.App;
   function $(id) { return document.getElementById(id); }
   var ic = UI.ic;
@@ -321,7 +322,7 @@
     el.innerHTML = '<div class="uc-card"><div class="uc-sparks">' + sparks + '</div><div class="uc-pair">' + cardArt(a) + '<span class="uc-plus">+</span>' + cardArt(b) + '</div><small>You made a pair</small><b>' + e.name + '</b><p>' + a.name + ' and ' + b.name + ' now work together.</p></div>';
     $('tops').parentNode.appendChild(el);
     LCA.play('reveal'); if (LCA.haptic) LCA.haptic('medium');
-    setTimeout(function () { if (el.parentNode) el.remove(); }, 2300);
+    setTimeout(function () { if (el.parentNode) el.remove(); }, 2300, true);
   }
   UI.unchartedFinds = function () { offerAt = findsFrom = 0; LCA.play('reveal'); showFinds(); };
   function readChips(out) {

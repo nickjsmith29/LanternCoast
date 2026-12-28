@@ -1,6 +1,7 @@
 /* Lantern Coast - campaign screens: night select (painted coast maps), unlock reveal card, Keeper's Log. */
 (function (root) {
   'use strict';
+  var setTimeout = root.LCHold.after, clearTimeout = root.LCHold.clear; // stands still while the game can't be seen (hold.js)
   var LC = root.LC, LCS = root.LCS, LCA = root.LCA, UI = root.LCUI, Camp = UI.camp, App = root.App, Story = root.LCStory;
   function $(id) { return document.getElementById(id); }
   var ic = UI.ic;
@@ -1075,7 +1076,7 @@
     function resume() { App.ui.paused = false; UI.closeOverlay(); UI.dropMap(coastOf(App.G.night || next)); }
     // leaving a run that has a wave behind it takes a second tap
     var armed = null, msgT = 0;
-    function msg(t) { var m = $('ns-msg'); armed = null; m.textContent = t; m.classList.add('show'); clearTimeout(msgT); msgT = setTimeout(hush, 2800); }
+    function msg(t) { var m = $('ns-msg'); armed = null; m.textContent = t; m.classList.add('show'); clearTimeout(msgT); msgT = setTimeout(hush, 2800, true); }
     function hush() { var m = $('ns-msg'); armed = null; clearTimeout(msgT); if (m) m.classList.remove('show'); }
     function leave(key, go, ev) {
       if (back && running(App.G) && App.G.wave > 0 && armed !== key) { msg('Tap again to leave tonight\'s run'); armed = key; return; }
@@ -1140,7 +1141,7 @@
     if (scene) scene.start();
     if (go) { if (!scene) go(); return; } // nothing to press, and nothing to paint ahead for
     // while nothing is happening: first the board behind Play, then the other coasts, so both open at once
-    ahead([function () { if (!back) root.LCR.draw(App.G, App.ui, performance.now() / 1000); }].concat([0, 1, 2].filter(function (ci) { return ci !== start; }).sort(function (a, b) { return Math.abs(a - start) - Math.abs(b - start); }).map(function (ci) { return function () { paint(ci); }; })), function () { return el.isConnected; });
+    ahead([function () { if (!back) root.LCR.draw(App.G, App.ui, root.LCHold.now() / 1000); }].concat([0, 1, 2].filter(function (ci) { return ci !== start; }).sort(function (a, b) { return Math.abs(a - start) - Math.abs(b - start); }).map(function (ci) { return function () { paint(ci); }; })), function () { return el.isConnected; });
     var swiped = false, from = null;
     el.addEventListener('pointerdown', function (ev) { from = { x: ev.clientX, y: ev.clientY }; swiped = false; });
     el.addEventListener('pointerup', function (ev) {
@@ -1170,7 +1171,7 @@
         setTimeout(function tell() {
           if (!el.isConnected || d.seen.unchartedLine) return;
           if ($('sheet') || UI.mapScene && UI.mapScene.active) { setTimeout(tell, 300); return; }
-          d.seen.unchartedLine = true; LCS.save(); msg('New: Uncharted Coast, a different coast every time you sail.'); clearTimeout(msgT); msgT = setTimeout(hush, 4800);
+          d.seen.unchartedLine = true; LCS.save(); msg('New: Uncharted Coast, a different coast every time you sail.'); clearTimeout(msgT); msgT = setTimeout(hush, 4800, true);
         }, 700);
       }
     }

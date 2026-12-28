@@ -399,6 +399,8 @@ html,body{width:100%}
 #rotate{overflow:hidden;position:fixed;inset:0;z-index:100;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center;
   background:radial-gradient(ellipse at 50% 30%,#10224a 0%,#060c1f 75%)}
 #rotate.show{display:flex}
+/* held (hold.js): nothing behind the screen moves on unseen */
+html.held body>:not(#rotate),html.held body>:not(#rotate) *,html.held body>:not(#rotate) *::before,html.held body>:not(#rotate) *::after{animation-play-state:paused!important}
 #rotate>*{position:relative;z-index:2}
 #rotate .rot-sky,#rotate .rot-beam,#rotate .rot-house{position:absolute;z-index:1;pointer-events:none}
 #rotate .rot-sky{inset:0}

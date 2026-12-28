@@ -1,6 +1,7 @@
 /* Lantern Coast - HUD, panels, overlays, input, tutorial. */
 (function (root) {
   'use strict';
+  var performance = root.LCHold.clock, setTimeout = root.LCHold.after, clearTimeout = root.LCHold.clear; // stands still while the game can't be seen (hold.js)
   var Keep = root.LCKeep, LC = root.LC, LCS = root.LCS, LCA = root.LCA, LCR = root.LCR, LCArt = root.LCArt, Story = root.LCStory;
   function $(id) { return document.getElementById(id); }
   var App = root.App = {
@@ -38,7 +39,7 @@
   function msgBusy() { return !!pillEl || bubbleOn(); }
   function clearPill() { clearTimeout(pillT); if (pillEl && pillEl.parentNode) pillEl.parentNode.removeChild(pillEl); pillEl = pillMust = null; }
   function pump() {
-    var now = Date.now();
+    var now = performance.now();
     msgQ = msgQ.filter(function (m) { return m.keep || now - m.t < 9000; });
     if (msgBusy() || !msgQ.length || (App.ui && App.ui.overlayOpen) || (firstTide && LCR.sweeping())) return;
     msgQ.sort(function (a, b) { return b.pri - a.pri || a.t - b.t; });
@@ -53,7 +54,7 @@
     el.className = 'pill ' + (cls || ''); el.textContent = text;
     $('tops').insertBefore(el, $('tops').firstChild);
     pillEl = el;
-    pillT = setTimeout(function () { if (pillEl === el) { clearPill(); pump(); } }, ms || 2200);
+    pillT = setTimeout(function () { if (pillEl === el) { clearPill(); pump(); } }, ms || 2200, true); // true: its whole time again after a hold
   }
   UI.toast = function (text, cls, ms) {
     ms = ms || 2200;
@@ -61,7 +62,7 @@
     var pri = /^tide( mv)?$/.test(cls) ? 2 : 1;
     if (pillEl && pri > 1 && pillEl.className.indexOf('tide') < 0) clearPill();
     var must = / must\b/.test(cls || ''); // said only once, so it waits its turn however long the queue is
-    msgQ.push({ text: text, cls: cls, ms: ms, pri: pri, t: Date.now(), keep: must });
+    msgQ.push({ text: text, cls: cls, ms: ms, pri: pri, t: performance.now(), keep: must });
     msgQ = msgQ.filter(function (m, i) { return m.keep || i >= msgQ.length - 4; });
     pump();
   };
@@ -82,8 +83,17 @@
   var bigT = 0;
   UI.big = function (text) {
     var b = $('big'); b.textContent = text; b.classList.remove('go'); void b.offsetWidth; b.classList.add('go');
-    document.body.classList.add('bigon'); LCR.banner = b; clearTimeout(bigT); bigT = setTimeout(function () { document.body.classList.remove('bigon'); LCR.banner = null; }, 1600); // toasts step down while it shows
+    document.body.classList.add('bigon'); LCR.banner = b; clearTimeout(bigT); bigT = setTimeout(function () { document.body.classList.remove('bigon'); LCR.banner = null; }, 1600, true); // toasts step down while it shows
   };
+
+  // back from behind "turn your phone" (or from another tab): what was on screen starts over, and no finger is still down
+  root.LCHold.on(function (held) {
+    if (held) return;
+    var t = performance.now(), a = App.ui.ask, b = $('big');
+    down = null; pillAt = t;
+    if (LCR.banner) { b.classList.remove('go'); void b.offsetWidth; b.classList.add('go'); }
+    if (a && a.until !== Infinity && a.until > t / 1000) { a.until += t / 1000 - a.at; a.at = t / 1000; }
+  });
 
   // ---------- build ring ----------
   // Tapping an empty tile that can take a tower opens a ring of round buttons around it: one per tower in tonight's loadout.
@@ -762,9 +772,9 @@
   UI.showBubble = function (text, key) {
     var pri = key === 'tide' || key === 'movetip' || key === 'hint' ? 2 : 3;
     // a 'hold' toast (Night 1's story line) is read out in full first; the bubble follows it
-    if (pillEl && / hold/.test(pillEl.className)) { msgQ.push({ bubble: true, text: text, key: key, pri: pri, t: Date.now(), keep: true }); return; }
-    if (pri >= 2) { clearPill(); if (bubbleOn() && pri < 3) { msgQ.push({ bubble: true, text: text, key: key, pri: pri, t: Date.now() }); return; } }
-    else if (msgBusy()) { msgQ.push({ bubble: true, text: text, key: key, pri: pri, t: Date.now() }); return; }
+    if (pillEl && / hold/.test(pillEl.className)) { msgQ.push({ bubble: true, text: text, key: key, pri: pri, t: performance.now(), keep: true }); return; }
+    if (pri >= 2) { clearPill(); if (bubbleOn() && pri < 3) { msgQ.push({ bubble: true, text: text, key: key, pri: pri, t: performance.now() }); return; } }
+    else if (msgBusy()) { msgQ.push({ bubble: true, text: text, key: key, pri: pri, t: performance.now() }); return; }
     showBubbleNow(text, key);
   };
   // a message asks the player to build: the lights come up with it (render.js). soft: one slow breath
@@ -1580,14 +1590,14 @@
     if (LC.castSpot(App.G, p.tx, p.ty) && tut.key === 'beam') UI.hideBubble();
   }
   // a tap that can't build and isn't a Burst: say so, and light up every spot that works
-  var lastNope = 0;
+  var lastNope = -1e9;
   function nopeTap(p) {
     var G = App.G;
     if (!G || p.c < 0 || p.r < 0 || p.c >= LC.COLS || p.r >= LC.ROWS || (G.phase !== 'prep' && G.phase !== 'wave')) return;
     LCR.addFx('nope', p.c + 0.5, p.r + 0.5, 1, 0.5);
     App.ui.padFlash = performance.now() / 1000 + 2.2;
     App.ui.padAt = { x: p.tx, y: p.ty }; // the lights answer where the finger was
-    var now = Date.now(); if (now - lastNope < 3000) return; lastNope = now;
+    var now = performance.now(); if (now - lastNope < 3000) return; lastNope = now;
     var why = LC.canPlace(G, 'harpoon', p.c, p.r).reason, msg, pay = canPay(G), cost = ' A tower costs ' + cheapestTower(G) + ' shells.';
     if (why === 'route') msg = 'That\'s the fog\'s road.' + (pay ? ' Tap one of the glowing lights to build.' : cost);
     else {

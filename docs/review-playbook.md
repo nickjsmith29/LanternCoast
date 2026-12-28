@@ -16,6 +16,8 @@ Read this with docs/review-lessons.md. The tools compare what the game says with
 2. **What does it do?** Do it in the game and watch the number change. A line you did not see come true is not checked.
 3. **Who can't use it?** 640x360, the notch, muted, reduced motion, keyboard only, someone who skipped the tip.
 4. **What if** it is done twice, late, never, or in the other order? After a reload? Tab away and back? Phone turned upright?
+   Start upright too, as most phone visitors do, and turn after ten seconds: `node tools/critic/entry-check.mjs URL OUT` (in the daily run). Anything new that
+   shows or times out takes its time from `src/hold.js`.
 5. **At the smallest size**, with the longest name and the biggest number.
 6. **On the last night**, and on Night 1.
 7. **With every perk**, and with none.

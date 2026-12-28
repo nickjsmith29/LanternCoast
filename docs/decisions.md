@@ -577,3 +577,11 @@ The owner was not sure about the rows of lights ("is there a better visual way t
 - The live game's separate pulsing rings on three spots after the flood are replaced by these lights.
 - `shown-check --only lights` asserts every legal spot has a light and no other spot does whenever lights are up, and that there are none at rest; it also checks each occasion above, and on an untouched page reads the light level over time.
 - The lights asked for by a message go out as soon as the wave starts, so none lie on the board while the fog comes in. Road lights far from a tap are a little brighter, because one could not be seen in an Uncharted coast.
+
+## The hold: nothing runs behind "turn your phone" (2026-12-28)
+
+- `src/hold.js` owns one answer (phone upright, or tab hidden) and one clock. The files that show things take `performance.now`, `setTimeout` and `clearTimeout` from it, so anything new in them waits by default. While held, the clock stands still, CSS animations pause, the main loop neither steps nor draws, and sound is off.
+- On return, a message on screen gets its whole time again (timers made with a third argument, `true`), as do the night's name on the map and the build lights' breath.
+- The opening waits and is then seen for its usual 0.9 s, followed by the first line in full.
+- Analytics, painting budgets and coast generation stay on real time.
+- So nothing can stick: the state is read again on resize, orientation change, visibility change, every tap and twice a second.

@@ -2,6 +2,7 @@
    the end; tapping one brings it up on the card below, and rebuilding it happens before your eyes. */
 (function (root) {
   'use strict';
+  var performance = root.LCHold.clock, setTimeout = root.LCHold.after, clearTimeout = root.LCHold.clear; // stands still while the game can't be seen (hold.js)
   var LC = root.LC, LCS = root.LCS, LCA = root.LCA, UI = root.LCUI, Camp = UI.camp, App = root.App, Story = root.LCStory;
   var ic = UI.ic;
   function $(id) { return document.getElementById(id); }
@@ -178,8 +179,8 @@
     var jobs = paintJobs(o, over);
     function step() {
       if (art !== token || !el.parentNode) return;
-      var t0 = performance.now();
-      do { jobs.shift()(); } while (jobs.length && performance.now() - t0 < (document.querySelector('.vl.on:not(.gone)') ? 60 : 12)); // bigger pieces while the veil hides it anyway
+      var t0 = root.performance.now(); // a painting budget: real time
+      do { jobs.shift()(); } while (jobs.length && root.performance.now() - t0 < (document.querySelector('.vl.on:not(.gone)') ? 60 : 12)); // bigger pieces while the veil hides it anyway
       if (jobs.length) setTimeout(step, 0);
       else { over.classList.add('in'); el.setAttribute('data-painted', '1'); }
     }
@@ -306,9 +307,9 @@
   function fireworks() {
     stopFx();
     var me = cur, t0 = performance.now();
-    function frame(now) {
+    function frame() {
       if (cur !== me) return;
-      var t = (now - t0) / 1000, c = fxCanvas(), o = me.o;
+      var t = (performance.now() - t0) / 1000, c = fxCanvas(), o = me.o;
       WORKS.forEach(function (w, i) { firework(c, w[0] * o.w, w[1] * o.h, t - w[2], w[3], i); });
       if (t < 2.9) me.fx = root.requestAnimationFrame(frame); else { fxCanvas(); me.fx = 0; }
     }
@@ -320,7 +321,7 @@
     if (Camp.won(28)) p.querySelector('p').innerHTML = '<b>Pip</b>Every lamp in the village is lit! Nan says it has never looked better.';
     p.classList.add('show');
     var me = cur;
-    clearTimeout(me.pipT); me.pipT = setTimeout(function () { p.classList.remove('show'); }, 3500);
+    clearTimeout(me.pipT); me.pipT = setTimeout(function () { p.classList.remove('show'); }, 3500, true);
   }
 
   // ---------- the rebuild: about 1.8 s, one time value, a tap skips it. The purchase is already saved. ----------
@@ -418,9 +419,9 @@
     refresh();
     setTime(0);
     var me = cur, a = cur.anim;
-    function frame(now) {
+    function frame() {
       if (cur !== me || me.anim !== a) return;
-      if (!a.held) a.t = Math.max(0, now - a.start);
+      if (!a.held) a.t = Math.max(0, performance.now() - a.start);
       while (a.cue < CUES.length && a.t >= CUES[a.cue][0]) { if (!a.held) LCA.play(CUES[a.cue][1]); a.cue++; }
       if (a.t >= BUILD_MS && !a.held) { finish(); return; }
       setTime(a.t);

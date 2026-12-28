@@ -1,6 +1,7 @@
 /* Lantern Coast - canvas rendering. Sprites are rasterized once per size from SVG. */
 (function (root) {
   'use strict';
+  var performance = root.LCHold.clock; // stands still while the game can't be seen (hold.js)
   var LC = root.LC;
   var COLS = LC.COLS, ROWS = LC.ROWS;
 
