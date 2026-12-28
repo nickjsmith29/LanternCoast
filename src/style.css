@@ -1364,3 +1364,4 @@ body:has(#tops .pill) #held{visibility:hidden}
 
 .ns-fs .fs-out{display:none}.ns-fs.on .fs-in{display:none}.ns-fs.on .fs-out{display:block}
 @media (max-height:320px){.modal.prefs{padding:4px 18px 6px}.modal.prefs .pf-top{margin-bottom:2px}.modal.prefs .pf-row{min-height:31px;font-size:13.5px}.modal.prefs .pf-grid{gap:4px}.modal.prefs .pf-grid .btn{min-height:31px;font-size:13px}.modal.prefs h2{font-size:19px}.modal.prefs .pf-back{height:32px;flex-basis:32px}.modal.prefs .pf-back i{width:28px;height:28px}.modal.prefs .pf-row i{height:22px;flex-basis:44px}.modal.prefs .pf-row i::after{width:16px;height:16px}.modal.prefs .pf-row[aria-checked="true"] i::after{transform:translateX(21px)}}
+@media (max-height:480px){#rotate{padding-bottom:calc(20vh + 8px);gap:6px}#rotate .rot-ic{display:none}#rotate .rot-pip{width:84px;height:84px}#rotate h2{font-size:24px}}
