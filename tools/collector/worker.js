@@ -13,9 +13,12 @@ export function fold(rec, batch, now) {
   rec.ed = String(batch.ed || '').slice(0, 20) || rec.ed || '';
   rec.sessions = rec.sessions || {};
   if (batch.s) rec.sessions[String(batch.s).slice(0, 16)] = 1;
+  rec.open = rec.open || {}; // seconds the game was open per visit: the last event's time since the page loaded
+  const sk = String(batch.s || '').slice(0, 16);
   for (const ev of Array.isArray(batch.ev) ? batch.ev.slice(0, 100) : []) {
     const e = String(ev && ev.e || '').slice(0, 24), p = (ev && ev.p) || {};
     if (!e) continue;
+    if (sk && typeof ev.t === 'number') rec.open[sk] = Math.max(rec.open[sk] || 0, Math.min(Math.round(ev.t / 1000), 7200));
     rec.n[e] = (rec.n[e] || 0) + 1;
     if (e === 'night_start' && p.mode === 'night') rec.started[p.night] = 1;
     if (e === 'night_end' && p.mode === 'night' && p.won) rec.won[p.night] = 1;
@@ -34,8 +37,8 @@ export function fold(rec, batch, now) {
 }
 
 export function funnel(recs) {
-  const f = { players: recs.length, startedNight1: 0, wonNight: { 1: 0, 2: 0, 3: 0, 4: 0 }, openedGate: 0, tappedBuy: 0, enteredCode: 0, playedUncharted: 0, cameBack: 0, builtATower: 0, nights: {}, uncharted: { players: 0, bestWavesAverage: 0 }, minutesPlayedAverage: 0 };
-  let secs = 0, ucSum = 0;
+  const f = { players: recs.length, startedNight1: 0, wonNight: { 1: 0, 2: 0, 3: 0, 4: 0 }, openedGate: 0, tappedBuy: 0, enteredCode: 0, playedUncharted: 0, cameBack: 0, builtATower: 0, pressedStart: 0, builtATowerOfThoseWhoPressedStart: 0, leftWithin30Seconds: 0, minutesOpenAverage: 0, nights: {}, uncharted: { players: 0, bestWavesAverage: 0 }, minutesPlayedAverage: 0 };
+  let secs = 0, ucSum = 0, openTotal = 0;
   for (const n of [1, 2, 3, 4]) f.nights[n] = { tries: 0, wins: 0, losses: 0, quitsMidNight: 0, playersWhoLostAtLeastOnce: 0 };
   for (const r of recs) {
     if (r.started && r.started[1]) f.startedNight1++;
@@ -46,10 +49,15 @@ export function funnel(recs) {
     if (r.uncharted) f.playedUncharted++;
     if (r.last - r.first > 20 * 3600 * 1000) f.cameBack++; // played again more than a day later
     if (r.firstTower) f.builtATower++;
+    const pressed = r.n && r.n.wave_start > 0; // startedNight1 fires when the game opens; wave_start is the Start button
+    if (pressed) { f.pressedStart++; if (r.firstTower) f.builtATowerOfThoseWhoPressedStart++; }
+    const visits = Object.values(r.open || {}), openSecs = visits.reduce((a, b) => a + b, 0);
+    openTotal += openSecs; if (visits.length && Math.max(...visits) < 30 && !r.firstTower) f.leftWithin30Seconds++;
     secs += r.secs || 0;
     if (r.ucWaves) { f.uncharted.players++; ucSum += r.ucWaves; }
     for (const n of [1, 2, 3, 4]) { const t = f.nights[n]; t.tries += (r.tries || {})[n] || 0; t.wins += r.won && r.won[n] ? 1 : 0; t.losses += (r.lost || {})[n] || 0; t.quitsMidNight += (r.quit || {})[n] || 0; if ((r.lost || {})[n]) t.playersWhoLostAtLeastOnce++; }
   }
+  f.minutesOpenAverage = recs.length ? Math.round(openTotal / recs.length / 6) / 10 : 0; // includes quit nights and visits that never won
   f.minutesPlayedAverage = recs.length ? Math.round(secs / recs.length / 6) / 10 : 0;
   f.uncharted.bestWavesAverage = f.uncharted.players ? Math.round(ucSum / f.uncharted.players * 10) / 10 : 0;
   return f;
