@@ -215,7 +215,7 @@
       if (friend) words += '<p class="sub">Your friend\'s coast ' + friend + ' is here too.</p>';
     } else if (friend) words = '<p class="sub">A friend sent you coast ' + friend + '. Hold it for ' + UN.WAVES + ' waves, and see which of you lasts longer.</p>';
     else words = '<p class="sub">Each trip finds a coast that isn\'t on any chart. Hold it for ' + UN.WAVES + ' waves, and pick up finds along the way that build on each other.</p>';
-    if (night) words += '<p class="sub un-lose">' + cap(UI.runName(night)) + ' is paused at wave ' + night.wave + '. Sailing from here would end it.</p>';
+    if (night) words += '<p class="sub un-lose">' + cap(UI.runName(night)) + ' is paused at wave ' + (night.wave + (night.phase === 'wave' ? 0 : 1)) + '. Sailing from here would end it.</p>';
     if (kept && (kept.un.keep || kept.won)) words += '<p class="sub">If you sail somewhere new, that win still counts and you keep its pearls.</p>';
     if (!(night && (mid || kept))) words += '<p class="sub">Your village and lighthouse upgrades stay at home, so every coast is a fair start.</p>'; // with two runs waiting there's no room, and they've sailed before
     words += '<p class="sub un-best">' + best + '</p>';

@@ -86,11 +86,13 @@
     document.body.classList.add('bigon'); LCR.banner = b; clearTimeout(bigT); bigT = setTimeout(function () { document.body.classList.remove('bigon'); LCR.banner = null; }, 1600, true); // toasts step down while it shows
   };
 
-  // back from behind "turn your phone" (or from another tab): what was on screen starts over, and no finger is still down
+  // behind "turn your phone" (or in another tab) a finger on the board is forgotten at once, so lifting it there does nothing;
+  // back again, what was on screen starts over
   root.LCHold.on(function (held) {
+    down = null; App.ui.aim = null; App.ui.hover = null;
     if (held) return;
     var t = performance.now(), a = App.ui.ask, b = $('big');
-    down = null; pillAt = t;
+    pillAt = t;
     if (LCR.banner) { b.classList.remove('go'); void b.offsetWidth; b.classList.add('go'); }
     if (a && a.until !== Infinity && a.until > t / 1000) { a.until += t / 1000 - a.at; a.at = t / 1000; }
   });
@@ -1137,11 +1139,11 @@
   }
   UI.confirmTap = confirmTap; UI.calm = calm;
   // ---------- the run that starting another one would end (or set aside) ----------
-  UI.heldRun = function () { var G = App.G; return G && G.wave > 0 && !G.paid && G.phase !== 'victory' && G.phase !== 'defeat' ? G : null; };
+  UI.heldRun = function () { var G = App.G; return G && (G.wave > 0 || G.towers.length > 0) && !G.paid && G.phase !== 'victory' && G.phase !== 'defeat' ? G : null; };
   UI.runName = function (G) { return G.endless ? 'your Endless run' : G.storm ? 'your Storm Tide run on Night ' + G.night : 'your run on Night ' + G.night; };
   // said on the map after the first tap: what that second tap costs
   UI.lossAsk = function (G) {
-    if (G.un) return G.phase === 'wave' ? 'Tap again to leave your coast. This wave will start over when you go back.' : 'Tap again to leave your coast. It will be waiting for you in Uncharted.';
+    if (G.un) return 'Tap again to leave your coast. This wave will start over when you go back.'; // between waves nothing is lost, so nothing is asked
     return 'Tap again and ' + UI.runName(G) + ' will be lost.' + (G.endless ? ' Your best is saved.' : '');
   };
   // ---------- a tap that has just closed something: for `ms`, another on the same spot isn't meant for what was underneath ----------

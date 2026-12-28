@@ -631,39 +631,53 @@ async function heldWorker(jobs, listOnly) {
     await page.evaluate(() => { localStorage.removeItem('lantern-coast-night-v1'); const b = document.getElementById('un-back'); if (b) b.click(); delete LCS.data.uncharted.run; LCS.data.uncharted.friend = ''; LCS.data.uncharted.last = 'ABCDEF'; App.ui.paused = false; LCUI.closeOverlay(); });
     await ev(page, ([kind, seed]) => {
       const go = (m, n, o) => { LCUI.startRun(m, n, Object.assign({ loadout: ['harpoon', 'net', 'mortar', 'lamppost', 'bell', 'foghorn'] }, o || {})); };
-      if (kind === 'uncharted' || kind === 'stored') go('uncharted', 0, { seed });
+      if (kind === 'uncharted' || kind === 'uncharted-wave' || kind === 'stored') go('uncharted', 0, { seed });
       else go(kind === 'endless' || kind === 'storm' ? kind : 'night', 5);
       LCUI.messagesReset(); LCUI.hideBubble(); const G = App.G;
       G.shells = 999; for (let r = 2, k = 0; r < LC.ROWS && k < 2; r++) for (let c = 4; c < LC.COLS && k < 2; c++) if (LC.place(G, 'harpoon', c, r)) k++;
+      if (kind === 'built') return; // towers up, the first wave not started
+      if (kind === 'reloaded') { LC.startWave(G); return; }
       G.wave = 3; G.wavesCleared = 3; G.phase = 'prep'; G.countdownOn = false;
+      if (kind === 'uncharted-wave') LC.startWave(G);
     }, [kind, COAST]);
     await sleep(350);
+    if (kind === 'reloaded') { // the page goes away during wave 1: the night comes back as that wave began, towers up, no wave yet
+      await page.reload(); await ready(page);
+      await page.waitForFunction(() => !document.getElementById('boot'), null, { timeout: 30000 }); await sleep(600); // the loading picture would take the taps
+      if (!(await ev(page, () => App.G.wave === 0 && App.G.towers.length > 0))) fail('a night reloaded during wave 1', 'did not come back as expected');
+      await ev(page, () => { LCUI.messagesReset(); LCUI.hideBubble(); });
+    }
     await ev(page, () => { LCS.data.uncharted.last = 'ABCDEF'; }); // so "Try the last coast again" is another coast than the waiting one
     if (kind === 'stored') { await ev(page, () => { window.__run = JSON.stringify(LCS.data.uncharted.run); LCUI.startRun('night', 5, { quiet: true }); }); await sleep(100); }
     await ev(page, () => { window.__G = App.G; });
   };
   const lost = (kind) => ev(page, (kind) => !!document.getElementById('lo-go') || (kind === 'stored' ? JSON.stringify(LCS.data.uncharted.run) !== window.__run : App.G !== window.__G), kind);
-  const toMap = async () => { await click(page, '#b-pause'); await sleep(450); await click(page, '#o-nights'); await sleep(800); };
-  const toStoredMap = async () => { await ev(page, () => LCUI.showNights()); await sleep(800); };
+  const landed = async () => { await page.waitForFunction(() => !document.querySelector('.vl'), null, { timeout: 8000 }).catch(() => {}); }; // the fade between places eats taps
+  const toMap = async () => { await click(page, '#b-pause'); await sleep(450); await click(page, '#o-nights'); await sleep(800); await landed(); };
+  const toStoredMap = async () => { await ev(page, () => LCUI.showNights()); await sleep(800); await landed(); };
   const night = (n) => async () => { for (let i = 0; i < 2; i++) { await click(page, '.ns-arrow.prev:not([hidden])'); await sleep(700); } await click(page, '.nc[data-n="' + n + '"]'); await sleep(650); };
-  const sail = async () => { await click(page, '#m-uncharted'); await sleep(900); };
-  // [name, the kinds of waiting run it can end, how to get there, the button]
-  const RUNS = ['night', 'storm', 'endless', 'uncharted'], SAIL = ['night', 'storm', 'endless', 'uncharted', 'stored'];
+  const sail = async () => { await click(page, '#m-uncharted'); await sleep(900); await landed(); };
+  // [name, the kinds of waiting run it can reach, how to get there, the button]. A coast between waves is saved as it stands,
+  // so only a route that starts another coast or restarts this one can lose it; mid-wave, leaving it loses the wave.
+  const NIGHTS = ['night', 'built', 'reloaded', 'storm', 'endless'], RUNS = NIGHTS.concat('uncharted', 'uncharted-wave'), SAIL = NIGHTS.concat('uncharted', 'stored');
   const routes = [
     ['lantern of another night', RUNS, night(7), '.nc[data-n="7"]'],
     ['Play on another night', RUNS, night(7), '#ns-play'],
-    ['Play on another night, after a look at Uncharted and Back', ['night'], async () => { await sail(); await click(page, '#un-back'); await sleep(800); await night(7)(); }, '#ns-play'],
-    ['Start over', ['night', 'storm'], async () => {}, '#ns-over'],
+    ['Play on another night, after a look at Uncharted and Back', ['night', 'built'], async () => { await sail(); await click(page, '#un-back'); await sleep(800); await night(7)(); }, '#ns-play'],
+    ['Start over', ['night', 'built', 'reloaded', 'storm'], async () => {}, '#ns-over'],
     ['Storm on the card', RUNS, night(7), '#ns-card .stm[data-n]'],
     ['Storm button', RUNS, async () => {}, '#m-storm'],
     ['Endless button', RUNS, async () => {}, '#m-endless'],
-    ['pause menu Restart', ['night', 'storm', 'endless', 'uncharted'], null, '#o-rst'],
+    ['pause menu Restart', NIGHTS.concat('uncharted'), null, '#o-rst'],
     ['Sail to a new coast', SAIL, sail, '#un-new'],
     ['Try the last coast again', SAIL, sail, '#un-last'],
     ['friend\'s coast', SAIL, async () => { await ev(page, () => { LCS.data.uncharted.friend = 'HJKMNP'; }); await sail(); }, '#un-friend'],
     ['coast code', SAIL, async () => { await sail(); await click(page, '#un-type'); await page.fill('#un-in', 'HJKMNP'); }, '#un-go'],
     ['Back to your coast', ['night'], null, '#un-kept']
   ];
+  // the map's own buttons turn red under the finger and say "Tap again", and go back when the line goes
+  const look = (sel) => ev(page, (sel) => { const e = document.querySelector(sel), m = document.getElementById('ns-msg');
+    return { armed: e.classList.contains('armed'), says: (e.matches('.mode') ? e.querySelector('b') : e).textContent, line: !!m && m.classList.contains('show') }; }, sel);
   if (listOnly) { routes.forEach((r, i) => (r[0] === 'Back to your coast' ? ['night+stored'] : r[1]).forEach((kind) => [0, 80, 150, 250].forEach((gap) => jobs.push([i, kind, gap])))); await close(page); return; }
   while (jobs.length) {
     const [ri, kind, gap] = jobs.shift(), [name, , way, btn] = routes[ri];
@@ -675,15 +689,38 @@ async function heldWorker(jobs, listOnly) {
       } else await held(base);
       if (name === 'pause menu Restart') { await click(page, '#b-pause'); await sleep(500); }
       else { if (kind === 'stored') await toStoredMap(); else await toMap(); if (name === 'Back to your coast') await sail(); else await way(); }
+      await page.waitForSelector(btn, { state: 'attached', timeout: 8000 }).catch(() => {}); // a busy machine paints slowly
       await sleep(600);
       const p = await ev(page, (sel) => { const e = document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, btn);
       if (!p) { fail(where, 'the button is not there (' + btn + ')'); continue; }
+      // a run that the tap doesn't end: a coast left between waves (saved), or Endless gone back into
+      const coastSaved = base === 'uncharted' && name !== 'pause menu Restart' && !/coast|Sail/.test(name), back = base === 'endless' && btn === '#m-endless';
+      if (coastSaved || back) {
+        if (gap) continue;
+        if (back && !(await ev(page, () => document.querySelector('#m-endless .eb').textContent === 'Resume'))) fail(where, 'the Endless button does not say it goes back into the run');
+        await page.mouse.click(...p); await sleep(1700);
+        if (back) { if (!(await ev(page, () => App.G === window.__G && !App.ui.overlayOpen && !App.ui.paused))) fail(where, 'one tap does not go back into the Endless run'); }
+        else if (!(await ev(page, () => !!document.getElementById('lo-go') || App.G !== window.__G))) fail(where, 'asked about a coast that is saved as it stands');
+        else if (!(await ev(page, () => !!LCS.data.uncharted.run && LCS.data.uncharted.run.seed === window.__G.un.seed))) fail(where, 'the coast left between waves is not saved');
+        continue;
+      }
+      const onMap = /^(#ns-play|#ns-over|#ns-card|#m-)/.test(btn), was = onMap ? await look(btn) : null;
       await page.mouse.click(...p);
       if (gap) { await sleep(gap); await page.mouse.click(...p); }
       await sleep(700);
       if (await lost(base)) { fail(where, 'the run is gone without a second, deliberate tap'); continue; }
       if (!(await ev(page, () => /Tap again|Tap again/.test((document.querySelector('#overlay') || {}).innerText || '')))) fail(where, 'nothing on screen asks to tap again');
       if (gap) await sleep(100);
+      if (onMap) {
+        let now = await look(btn);
+        if (!now.armed || !/^Tap again$/.test(now.says) || !now.line) fail(where, 'the tapped button does not wait in red with "Tap again": ' + JSON.stringify(now));
+        if (!gap && kind === 'night') { // left alone, the line goes and the button is itself again, then asks afresh
+          await sleep(3000); now = await look(btn);
+          if (now.armed || now.line || now.says !== was.says) fail(where, 'after the line has gone the button still reads ' + JSON.stringify(now));
+          await page.mouse.click(...p); await sleep(700);
+          if (await lost(base)) { fail(where, 'the question was withdrawn but one tap still ends the run'); continue; }
+        }
+      }
       await page.mouse.click(...p); await sleep(1700);
       if (!(await lost(base))) fail(where, 'a second tap made on purpose does not go ahead');
     } catch (e) { fail(where, 'could not check: ' + e.message.split('\n')[0]); }

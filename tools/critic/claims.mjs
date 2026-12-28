@@ -1550,7 +1550,6 @@ export const REGISTER = {
     "your Storm Tide run on Night ": "unchecked: what a second tap does is page behaviour, measured by state-check --only held",
     "your run on Night ": "unchecked: what a second tap does is page behaviour, measured by state-check --only held",
     "Tap again to leave your coast. This wave will start over when you go back.": "unchecked: what a second tap does is page behaviour, measured by state-check --only held",
-    "Tap again to leave your coast. It will be waiting for you in Uncharted.": "unchecked: what a second tap does is page behaviour, measured by state-check --only held",
     "Tap again and ": "unchecked: what a second tap does is page behaviour, measured by state-check --only held",
     " will be lost.": "unchecked: what a second tap does is page behaviour, measured by state-check --only held",
     " Your best is saved.": "unchecked: saved as each wave is cleared, measured in the page by state-check --only records",
@@ -1867,6 +1866,7 @@ export const REGISTER = {
     "Your Storm Bell is ready again in ": "bellWait"
   },
   "screens": {
+    "Tap again": "unchecked: the armed label on a map button, measured by state-check --only held",
     "Full screen": "unchecked: needs a browser (share, install and save screens)",
     " pearls here.": "wonLines",
     "You opened the Village here.": "wonLines",
@@ -2022,7 +2022,7 @@ export const REGISTER = {
     "That code doesn't match. Check it against the one on your itch.io page.": "unchecked: browser, store or save feature the sim cannot show"
   },
   "story": {
-    "Out past the charts, the fog never runs out. Keep the light on.": "flavour: story colour, no rule or number a player would plan around",
+    "The fog just keeps coming tonight. Keep the light on.": "flavour: story colour, no rule or number a player would plan around",
     "The fleet is lost in the fog. Keep the light on.": "flavour: story colour, no rule or number a player would plan around",
     "The Second Helping is home! Marnie Tuck lost the fish but kept her nets.": "rw1",
     "One boat is home. Now the fog is sending something fluffier.": "n2",

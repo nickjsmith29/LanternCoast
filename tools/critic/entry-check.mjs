@@ -135,6 +135,27 @@ const sections = {
     });
     await done(page, 'hidden tab');
   },
+  // a finger held on the fog with Burst armed, the phone turned upright, the finger lifted there: nothing is spent unseen
+  async finger() {
+    const page = await open(SIDE, save(6));
+    await battle(page);
+    await page.waitForFunction(() => App.G.enemies.length > 0, null, { timeout: 15000 });
+    const at = await page.evaluate(() => {
+      App.ui.burstArmed = true; App.G.ab.charges = App.G.ab.max; App.G.enemies.forEach((e) => { e.hp = e.maxHp = 1e9; });
+      const r = document.getElementById('cv').getBoundingClientRect(), T = LCR.L.T, e = App.G.enemies[0];
+      return { x: r.left + e.x * T, y: r.top + e.y * T - (LCR.L.cy || 0), casts: App.G.st.casts };
+    });
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: at.x, y: at.y }] });
+    await sleep(150);
+    check(await page.evaluate(() => !!App.ui.aim), 'a finger down on the fog aims the Burst');
+    await page.setViewportSize(UP); await sleep(500);
+    check(await page.evaluate(() => !App.ui.aim), 'turned upright with the finger down: the aim is dropped');
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await sleep(300); await page.setViewportSize(SIDE); await sleep(500);
+    check(await page.evaluate((n) => App.G.st.casts === n, at.casts), 'the finger lifted while upright spends no Burst');
+    await done(page, 'finger held over a turn');
+  },
   // the scene on the map after a first win
   async scene() {
     const page = await open(SIDE, save(4, { pendingScene: 4 }));

@@ -1044,6 +1044,7 @@
       });
       html += '</section>';
     });
+    var waitingEndless = !!(UI.heldRun() && UI.heldRun().endless);
     var tot = Camp.stars(), homeBoats = Story.home(d.campaign.won);
     html += '</div><div class="ns-top">' + (back ? '<button class="bk-btn" id="ns-back" aria-label="Back">&lsaquo;</button>' : '') +
       '<div class="tt"><h1 id="ns-name"></h1><small class="boats">' + homeBoats + ' of ' + Story.FLEET + ' boats ' + (homeBoats === 1 ? 'is' : 'are') + ' home</small></div>' +
@@ -1054,7 +1055,7 @@
       '<div class="ns-bar">' +
       barBtn('ns-vil', 'decor-house', 'Village', true) + barBtn('ns-log', 'ui-book', 'Keeper\'s Log', true) +
       barBtn('m-uncharted', 'ui-compass', 'Uncharted', Camp.won(4) >= 1, UI.unchartedSaved() ? '<i class="dot"></i>' : '') +
-      barBtn('m-endless', 'ui-endless', 'Endless', Camp.won(8) >= 1, d.endlessBest ? '<em class="eb">Best ' + d.endlessBest + '</em>' : '') +
+      barBtn('m-endless', 'ui-endless', 'Endless', Camp.won(8) >= 1, waitingEndless ? '<em class="eb">Resume</em>' : d.endlessBest ? '<em class="eb">Best ' + d.endlessBest + '</em>' : '') +
       barBtn('m-storm', 'ui-storm', 'Storm', Camp.storm()) +
       '</div>' +
       '<div id="ns-card"></div><div id="ns-msg" role="status"></div></div>';
@@ -1079,11 +1080,22 @@
     function disarm() { var b = armed; armed = null; if (b) UI.calm(b); }
     function msg(t) { var m = el.querySelector('#ns-msg'); m.textContent = t; m.classList.add('show'); clearTimeout(msgT); msgT = setTimeout(hush, 2800, true); }
     function hush() { var m = el.querySelector('#ns-msg'); disarm(); clearTimeout(msgT); if (m) m.classList.remove('show'); } // this map's own line: an older map's timer mustn't hide it
+    // The button itself turns red and says "Tap again", right under the finger; the line at the top says what would be lost.
+    function ask(btn) {
+      if (btn.classList.contains('mode')) { // a village button keeps its picture: only its name changes
+        var name = btn.querySelector('b'), was = name.textContent;
+        if (UI.confirmTap(btn, null, function () { name.textContent = was; })) return true;
+        name.textContent = 'Tap again';
+      } else if (UI.confirmTap(btn, btn.classList.contains('nc') ? null : 'Tap again')) return true;
+      clearTimeout(btn.armT); // it goes back when the line does (hush), not on a clock of its own
+      return false;
+    }
     function leave(btn, go, ev) {
       var G = UI.heldRun();
+      if (G && G.un && G.phase !== 'wave') G = null; // a coast between waves is saved as it stands
       if (G) {
         if (armed !== btn) disarm(); // one question at a time
-        if (!UI.confirmTap(btn)) { armed = btn; msg(UI.lossAsk(G)); return; }
+        if (!ask(btn)) { armed = btn; msg(UI.lossAsk(G)); return; }
         armed = null;
       }
       UI.go(ev, go);
@@ -1183,7 +1195,8 @@
     }
     UI.on('#m-uncharted', function (ev) { d.seen.uncharted = true; LCS.save(); if (Camp.won(4) >= 1) UI.go(ev, function () { UI.showUncharted(); }); else msg('Win Night 4 to sail to uncharted coasts.'); });
     mode('#m-storm', Camp.storm(), ['storm', 12], 'Win Night 12 to unlock Storm Tide.');
-    mode('#m-endless', Camp.won(8) >= 1, ['endless'], 'Win Night 8 to unlock Endless.');
+    if (waitingEndless) UI.on('#m-endless', function (ev) { disarm(); UI.go(ev, resume); }); // back into it; the pause menu's Restart starts over
+    else mode('#m-endless', Camp.won(8) >= 1, ['endless'], 'Win Night 8 to unlock Endless.');
     UI.on('#ns-vil', function () { UI.showVillage(function () { UI.showNights(back); }); });
     UI.on('#ns-log', function () { UI.showLog(function () { UI.showNights(back); }); });
     UI.on('#ns-back', function () { if (back) back(); });

@@ -943,6 +943,12 @@ body.boss #pv *,body.tpo #pv *{pointer-events:none}
 #ns-card .stm.on{background:linear-gradient(#ffe09a,#f0ab45);color:#2a1a04;border-color:#fff1c8;box-shadow:0 0 10px rgba(255,200,100,.7)}
 #ns-card .cd-go.lock{flex-basis:92px;align-items:center;gap:4px;text-align:center;font:700 11.5px/1.25 Nunito,sans-serif;color:#cfd9ff}
 #ns-card .cd-go.lock .lk{width:26px;height:26px}
+/* a map button waiting for its second tap: the same red as the other "tap again" buttons */
+#ns-card #ns-play.armed,#ns-card .cd-go.held #ns-play.armed,#ns-card .stm.armed,#ns-card .cd-go.held .stm.armed,.ns .ns-bar .mode.armed{color:var(--cream);background:radial-gradient(ellipse at 50% 0%,#e8673a,#a52f1c 90%);box-shadow:inset 0 0 0 1.5px var(--brass),0 0 14px rgba(232,103,58,.55);text-shadow:0 1px 2px rgba(0,0,0,.5)}
+#ns-card #ns-play.armed,#ns-card .stm.armed,#ns-card .cd-go.held #ns-play.armed{font-size:13px;line-height:1.1;padding:0 2px}
+.ns .ns-bar .mode.armed{border-radius:12px}
+.ns .ns-bar .mode.armed b{color:var(--cream)}
+.ns .nc.armed .node{box-shadow:0 0 0 3px #e8673a,0 0 14px rgba(232,103,58,.8)}
 #ns-msg{text-wrap:balance;position:absolute;z-index:3;left:50%;top:calc(var(--t) + 26px);transform:translateX(-50%);width:max-content;max-width:60%;text-align:center;padding:7px 14px;border-radius:999px;background:rgba(5,10,30,.94);border:1.5px solid var(--brass);font:700 12.5px/1.25 Nunito,sans-serif;color:var(--warm);opacity:0;visibility:hidden;transition:opacity .2s,visibility 0s .2s;pointer-events:none}
 #ns-msg.show{opacity:1;visibility:visible;transition:opacity .2s}
 @media (max-width:999px){#ns-msg{top:calc(var(--t) + 46px)}} /* phones: clear of the boats line on the left */
