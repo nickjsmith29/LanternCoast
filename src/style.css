@@ -409,9 +409,9 @@ html,body{width:100%}
 #rotate .rot-house{left:50%;bottom:0;height:24vh;width:auto;aspect-ratio:3/5;transform:translateX(-50%)}
 #rotate .rot-beam{left:50%;bottom:calc(24vh * .66 - 45px);width:150vw;height:90px;margin-left:-5px;transform-origin:0 50%;background:linear-gradient(90deg,rgba(255,205,110,.42),rgba(255,205,110,0));clip-path:polygon(0 42%,100% 0,100% 100%,0 58%);animation:rotbeam 6s ease-in-out infinite}
 @keyframes rotbeam{0%,100%{transform:rotate(-18deg)}50%{transform:rotate(-4deg)}}
-#rotate .rot-pip{width:104px;height:104px;border-radius:50%;border:4px solid #C9A25A;box-shadow:0 0 0 3px #0A1226,0 0 26px rgba(255,200,100,.45);overflow:hidden;background:#1d2e5c;margin-bottom:4px}
+#rotate .rot-pip{flex:none;width:104px;height:104px;border-radius:50%;border:4px solid #C9A25A;box-shadow:0 0 0 3px #0A1226,0 0 26px rgba(255,200,100,.45);overflow:hidden;background:#1d2e5c;margin-bottom:4px}
 #rotate .rot-pip img{width:100%;height:100%;object-fit:cover;display:block}
-#rotate .rot-ic{width:72px;height:72px}
+#rotate .rot-ic{flex:none;width:72px;height:72px}
 @media (prefers-reduced-motion:reduce){#rotate .rot-sky i,#rotate .rot-beam{animation:none}}
 #rotate h2{margin:6px 0 0;font:700 28px/1.1 Fredoka,sans-serif;color:var(--warm);text-shadow:0 3px 0 #0A1226}
 #rotate p{margin:0;max-width:300px;font:700 15px/1.35 Nunito,sans-serif;color:#c7d3f2}
