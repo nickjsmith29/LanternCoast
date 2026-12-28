@@ -59,6 +59,7 @@
   function checkOrientation() {
     var portrait = root.innerHeight > root.innerWidth, el = $('rotate');
     if (!el) return;
+    if (portrait) { var pp = $('rot-pip'); if (pp && !pp.firstChild && UI && UI.ic) pp.innerHTML = UI.ic('who-pip'); }
     el.classList.toggle('show', portrait); rotating = portrait;
     if (portrait) LCA.setIntensity(0);
   }
