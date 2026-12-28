@@ -396,9 +396,23 @@ html,body{width:100%}
 #tops{top:4px}
 #pv{max-width:55%}
 #overlay{padding:10px}
-#rotate{position:fixed;inset:0;z-index:100;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center;
+#rotate{overflow:hidden;position:fixed;inset:0;z-index:100;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center;
   background:radial-gradient(ellipse at 50% 30%,#10224a 0%,#060c1f 75%)}
 #rotate.show{display:flex}
+#rotate>*{position:relative;z-index:2}
+#rotate .rot-sky,#rotate .rot-beam,#rotate .rot-house{position:absolute;z-index:1;pointer-events:none}
+#rotate .rot-sky{inset:0}
+#rotate .rot-sky i{position:absolute;width:3px;height:3px;border-radius:50%;background:#FFF4DC;opacity:.7;animation:rotstar 3.2s ease-in-out infinite}
+#rotate .rot-sky i:nth-child(1){left:12%;top:9%}#rotate .rot-sky i:nth-child(2){left:78%;top:14%;animation-delay:.6s}#rotate .rot-sky i:nth-child(3){left:30%;top:22%;animation-delay:1.2s}#rotate .rot-sky i:nth-child(4){left:90%;top:34%;animation-delay:1.8s}#rotate .rot-sky i:nth-child(5){left:8%;top:40%;animation-delay:2.2s}#rotate .rot-sky i:nth-child(6){left:62%;top:8%;animation-delay:.3s}#rotate .rot-sky i:nth-child(7){left:48%;top:30%;animation-delay:1.5s}
+@keyframes rotstar{0%,100%{opacity:.25}50%{opacity:.9}}
+#rotate{padding-bottom:calc(24vh + 16px)}
+#rotate .rot-house{left:50%;bottom:0;height:24vh;width:auto;aspect-ratio:3/5;transform:translateX(-50%)}
+#rotate .rot-beam{left:50%;bottom:calc(24vh * .66 - 45px);width:150vw;height:90px;margin-left:-5px;transform-origin:0 50%;background:linear-gradient(90deg,rgba(255,205,110,.42),rgba(255,205,110,0));clip-path:polygon(0 42%,100% 0,100% 100%,0 58%);animation:rotbeam 6s ease-in-out infinite}
+@keyframes rotbeam{0%,100%{transform:rotate(-18deg)}50%{transform:rotate(-4deg)}}
+#rotate .rot-pip{flex:none;width:104px;height:104px;border-radius:50%;border:4px solid #C9A25A;box-shadow:0 0 0 3px #0A1226,0 0 26px rgba(255,200,100,.45);overflow:hidden;background:#1d2e5c;margin-bottom:4px}
+#rotate .rot-pip img{width:100%;height:100%;object-fit:cover;display:block}
+#rotate .rot-ic{flex:none;width:72px;height:72px}
+@media (prefers-reduced-motion:reduce){#rotate .rot-sky i,#rotate .rot-beam{animation:none}}
 #rotate h2{margin:6px 0 0;font:700 28px/1.1 Fredoka,sans-serif;color:var(--warm);text-shadow:0 3px 0 #0A1226}
 #rotate p{margin:0;max-width:300px;font:700 15px/1.35 Nunito,sans-serif;color:#c7d3f2}
 .rot-ic{filter:drop-shadow(0 0 14px rgba(255,200,100,.5));animation:rot 2.4s ease-in-out infinite}
@@ -1350,3 +1364,4 @@ body:has(#tops .pill) #held{visibility:hidden}
 
 .ns-fs .fs-out{display:none}.ns-fs.on .fs-in{display:none}.ns-fs.on .fs-out{display:block}
 @media (max-height:320px){.modal.prefs{padding:4px 18px 6px}.modal.prefs .pf-top{margin-bottom:2px}.modal.prefs .pf-row{min-height:31px;font-size:13.5px}.modal.prefs .pf-grid{gap:4px}.modal.prefs .pf-grid .btn{min-height:31px;font-size:13px}.modal.prefs h2{font-size:19px}.modal.prefs .pf-back{height:32px;flex-basis:32px}.modal.prefs .pf-back i{width:28px;height:28px}.modal.prefs .pf-row i{height:22px;flex-basis:44px}.modal.prefs .pf-row i::after{width:16px;height:16px}.modal.prefs .pf-row[aria-checked="true"] i::after{transform:translateX(21px)}}
+@media (max-height:480px){#rotate{padding-bottom:calc(20vh + 8px);gap:6px}#rotate .rot-ic{display:none}#rotate .rot-pip{width:84px;height:84px}#rotate h2{font-size:24px}}

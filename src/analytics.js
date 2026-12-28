@@ -7,7 +7,7 @@
 (function (root) {
   'use strict';
   var EVENTS = ['uncharted_start', 'uncharted_end', 'app_open', 'first_tower', 'wave_start', 'wave_end', 'night_start', 'night_end', 'quit_mid_night',
-    'unlock_seen', 'flotsam', 'paywall_seen', 'buy_click', 'unlock_fail', 'purchase', 'uncharted_start', 'uncharted_end', 'share'];
+    'unlock_seen', 'flotsam', 'paywall_seen', 'buy_click', 'unlock_fail', 'purchase', 'uncharted_start', 'uncharted_end', 'share', 'app_hide'];
   var cfg = root.LC_CONFIG || {};
   var URL = cfg.analyticsUrl || '';
   var MAX_QUEUE = 300, BATCH = 20, FLUSH_MS = 10000;
@@ -58,8 +58,11 @@
   function standalone() { if (root.Capacitor) return true; return !!((root.matchMedia && root.matchMedia('(display-mode: standalone)').matches) || (root.navigator && root.navigator.standalone)); }
 
   if (root.addEventListener) {
-    root.addEventListener('pagehide', function () { flush(true); });
-    root.document && root.document.addEventListener('visibilitychange', function () { if (root.document.hidden) flush(true); });
+    // one small note each time the player leaves or switches away, so quick leavers are counted and time open is known
+    var lastHide = 0;
+    function leaving() { var now = Date.now(); if (now - lastHide > 1500) { lastHide = now; var G = root.App && root.App.G; track('app_hide', { phase: G ? G.phase : '', night: G ? G.night || 0 : 0, wave: G ? G.wave || 0 : 0, towers: G && G.towers ? G.towers.length : 0 }); } flush(true); }
+    root.addEventListener('pagehide', leaving);
+    root.document && root.document.addEventListener('visibilitychange', function () { if (root.document.hidden) leaving(); });
   }
   root.LCAn = { track: track, flush: flush, EVENTS: EVENTS, platform: platform, standalone: standalone, recent: recent, enabled: enabled,
     configured: function () { return !!URL; }, sessionId: function () { return sess; } };
