@@ -346,7 +346,7 @@ T.tab = async () => {
   const st = await ev(page, () => ({ card: !!document.querySelector('#overlay.show .modal'), said: /paused|resume/i.test(document.getElementById('app').innerText + document.getElementById('overlay').innerText) }));
   const a = await clock(page); await sleep(900); const moving = (await clock(page))[0] !== a[0];
   if (!moving && !st.card && !st.said) mislead('back to the tab mid-wave', 'the battle is frozen and nothing on screen says paused or offers Resume (ui.paused stays true; only the pause button, then Resume, gets out)');
-  if (!moving && !st.card) { await page.mouse.click(400, 200); await sleep(500); if (await ev(page, () => App.ui.paused)) mislead('back to the tab mid-wave', 'a tap on the board does not get the battle going again'); else await ev(page, () => window.__hide(true)); }
+  if (!moving && !st.card) { await page.mouse.click(400, 200); await sleep(500); if (await ev(page, () => App.ui.paused)) mislead('back to the tab mid-wave', 'a tap on the board does not get the battle going again'); else await ev(page, () => { window.__hide(true); window.__hide(false); }); } // left and came back: paused again
   if (!moving) { await click(page, '#b-pause'); await sleep(500); if (await click(page, '#o-res')) await sleep(400); await running(page, 'after coming back to the tab and resuming'); }
   await close(page);
 };
