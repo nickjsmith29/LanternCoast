@@ -269,7 +269,7 @@
     $('un-in').addEventListener('input', function () { calmAll(); }); // a new code is a new question
     $('un-in').addEventListener('keydown', function (ev) {
       if (ev.key === 'Enter' && !ev.repeat) go(ev); // a doubled Enter only asks again (UI.confirmTap)
-      ev.stopPropagation();
+      if (ev.keyCode !== 27) ev.stopPropagation(); // Esc goes on to the card's Back (ui.js)
     });
   };
   function resume(kept) {

@@ -13,7 +13,7 @@ runs of 15 waves, about 8-12 min at 1x speed.
 - `index.html` loads `src/*.js` and SVGs from `assets/` for local dev (`python3 -m http.server`).
 - `tools/build.mjs` (Node, no deps): produces `dist/lantern-coast.html`, ONE self-contained file: inline CSS+JS,
   every SVG inlined as a data: URI (strip the `<metadata>...</metadata>` block and the `xmlns:c2pa` attribute first).
-  No external requests except optionally Google Fonts (Fredoka + Nunito) with system fallbacks.
+  No external requests (the play counter aside): Fredoka and Nunito ship inside the page, from assets/fonts.
 - Hosting is a sandboxed iframe: no alert/confirm/prompt, no Web Share, clipboard writeText only from a click (catch errors),
   localStorage may throw (wrap in try/catch, game must work without it). Audio only after a user gesture.
 - Canvas sized to its container with devicePixelRatio (cap at 2). Rasterize each SVG once at load to an

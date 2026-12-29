@@ -497,6 +497,18 @@
     seawall: { name: 'Sea Wall', cost: 130, a: 'Start with 5 extra lives', b: 'Rewinding outside Storm Tide gives 100 shells, not 50' },
     shipwright: { name: 'Shipwright', cost: 230, a: 'Towers on docks and rocks shoot 15% farther', b: 'Sell towers for 80% of their cost' }
   };
+  // Whether a Village perk or lighthouse upgrade (by its G.meta key) can do anything on Nights 1 to `last`. The free
+  // edition sells the same ones as the full game, so it has to say which of them are no use yet. Reads the night and
+  // map tables only: newGame would switch the map under a night that is being played.
+  function perkHelps(key, last) {
+    var nights = NIGHTS.slice(1, last + 1), tower = function (t) { return nights.some(function (n) { return n.towers.indexOf(t) >= 0; }); };
+    if (key === 'chapel') return tower('bell');
+    if (key === 'lampB') return tower('lamppost');
+    if (key === 'chapelB' || key === 'k_bell' || key === 'k_stun') return last >= BELL_FROM;
+    if (key === 'k_keeper') return last >= AUTO_AFTER;
+    if (key === 'shipwright') return nights.some(function (n) { return (MAPS[n.map] || MAPS.harbor).rows.some(function (row) { return /[KR]/.test(row); }); });
+    return true;
+  }
   // Keeper tree: permanent lighthouse upgrades bought with pearls, free respec
   var KEEPER_TREE = [
     { id: 'k_flash3', name: 'Third charge', cost: 60, desc: 'Hold 3 Bursts instead of 2' },
@@ -533,6 +545,7 @@
   var SPOT = { c0: 0.1, c1: 0.3, maxm: 2.5, r: 1.3, dmg: 60, lit: 4, mul: 0.3, delay: 0.3 };
   var FLASH = { dur: 2.5, half: 13, dps: 34, charges: 2, recharge: 12, reveal: 3 };
   var BELL = { stun: 2.5, reveal: 5, cooldown: 50 };
+  var BELL_FROM = 5, AUTO_AFTER = 5; // the first night with the Storm Bell, and the night whose win brings Auto-Burst
   var EARLY = { perSec: 3, maxPrep: 30, waveBase: 15, waveMax: 40, cdCut: 5 };
 
   // Endless Long Night: never-ending seeded waves that grow every turn; the score is the waves cleared
@@ -660,7 +673,7 @@
       towers: [], grid: [], enemies: [], projs: [], queue: [], ev: [],
       nextId: 1, countdown: 0, countdownOn: false, countdownHold: false,
       beam: { want: false, on: false, auto: false, autoOn: true, angle: -Math.PI / 2, heat: 0, over: false },
-      ab: { max: FLASH.charges + (meta.k_flash3 ? 1 : 0), bellCd: BELL.cooldown - (meta.k_bell ? 15 : 0) - (meta.chapelB ? 8 : 0), charges: FLASH.charges + (meta.k_flash3 ? 1 : 0), rech: 0, end: 0, power: 1, bell: 0, bellOK: nightDef && !nightDef.endless ? nightDef.n >= 5 : true, keeper: !!opts.keeper },
+      ab: { max: FLASH.charges + (meta.k_flash3 ? 1 : 0), bellCd: BELL.cooldown - (meta.k_bell ? 15 : 0) - (meta.chapelB ? 8 : 0), charges: FLASH.charges + (meta.k_flash3 ? 1 : 0), rech: 0, end: 0, power: 1, bell: 0, bellOK: nightDef && !nightDef.endless ? nightDef.n >= BELL_FROM : true, keeper: !!opts.keeper },
       fl: { dur: FLASH.dur + (meta.k_burn ? 1 : 0), half: 4, dps: FLASH.dps * (meta.k_lens ? 1.3 : 1), r: SPOT.r + (meta.k_cone ? 0.3 : 0), lit: SPOT.lit + (meta.k_burn ? 2 : 0), dmg: SPOT.dmg * (meta.k_lens ? 1.3 : 1), recharge: (FLASH.recharge - (meta.k_recharge ? 3 : 0) - (meta.lampA ? 1 : 0)) * (rules.bright ? 0.5 : 1), stun: BELL.stun + (meta.k_stun ? 1 : 0) }, leakBy: {}, shifts: null, offer: null, fSeen: {}, offers: 0, freeTower: null, whet: 0, boost: {}, thickUntil: 0, attempt: opts.attempt || 0, haul: meta.netloftB ? 2 : (nightDef && nightDef.n >= 1 && nightDef.n <= 3 ? 0 : 1), banks: [], rtScale: 1, dmgT: 0, dmgAb: 0, waveN: 0, waveK0: 0,
       waves: buildWaves(nightDef), snaps: [], rewound: false, wavesCleared: 0,
       leaks: 0, kills: 0, lampLit: LAMPS.map(function () { return true; }),
@@ -1576,7 +1589,7 @@
     ENDLESS: ENDLESS, ruleName: ruleName, isTargetable: isTargetable, isWaterlogged: isWaterlogged,
     LENS: LENS, lensCost: lensCost, buyLens: buyLens, beamStats: beamStats,
     UN: null, snapshot: snapshot, restoreTowers: restoreTowers, hit: function (G, e, amt) { damage(G, e, amt, true); }, burn: rawDamage, splash: splash, landSpot: landSpot, // used by src/uncharted.js
-    curMap: function () { return CUR_MAP; }, MAPS: MAPS, useMap: useMap, stormRule: stormRule, NIGHTS: NIGHTS, ENEMY_ORDER: ENEMY_ORDER, CLASSIC_TOWERS: CLASSIC_TOWERS, ALL_TOWERS: ALL_TOWERS, hasTower: hasTower
+    perkHelps: perkHelps, AUTO_AFTER: AUTO_AFTER, curMap: function () { return CUR_MAP; }, MAPS: MAPS, useMap: useMap, stormRule: stormRule, NIGHTS: NIGHTS, ENEMY_ORDER: ENEMY_ORDER, CLASSIC_TOWERS: CLASSIC_TOWERS, ALL_TOWERS: ALL_TOWERS, hasTower: hasTower
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = LC;
   else root.LC = LC;

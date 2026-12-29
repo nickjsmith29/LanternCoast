@@ -407,7 +407,7 @@
   card('chain', 'blast', 'combo', 'Chain reaction', 'flot-fuse', 'Fog popped by an explosion explodes too, for an eighth of its own health.', { after: ['kegs', 'fusep'] });
   card('wreck', 'blast', 'combo', 'Salvage the wreck', 'flot-salvage', 'Fog popped by an explosion or a Mortar shell drops double shells.', { need: 'mortar' });
   card('bigger', 'blast', 'combo', 'Bigger bangs', 'cap-mortar-0', 'Explosions and Mortar blasts reach a little farther for every Mortar you have, up to a whole tile.', { need: 'mortar' });
-  card('fusep', 'blast', 'rare', 'Lit fuses', 'flot-wrecker', 'Fog your Burst hits is primed. When it pops, it explodes with all of its full health.', {});
+  card('fusep', 'blast', 'rare', 'Lit fuses', 'flot-wrecker', 'Your Burst primes the fog it hits. When that fog pops, it explodes as hard as its own full health.', {});
   card('cluster', 'blast', 'rare', 'Cluster shot', 'cap-mortar-1', 'Every Mortar shell splits, so two more blasts land beside the first for half damage.', { need: 'mortar' });
 
   card('sealegs', 'tide', 'start', 'Sea legs', 'ui-tide-high', 'Waterlogged towers on flooded sand fire twice as fast instead of 40% slower.', {});

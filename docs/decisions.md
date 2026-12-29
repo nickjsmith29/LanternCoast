@@ -26,7 +26,7 @@ Choices made while building the first playable (spec: `docs/build-spec.md`).
 - A tap on an empty board tile starts the beam immediately; on a tower tile it waits for 250 ms or 10 px of movement (so tapping to select still works).
 - After placing a tower the placing mode ends (avoids accidental repeats on touch). Tapping an occupied tile in placing mode selects that tower.
 - Restart in the menu needs two taps (no confirm dialogs in a sandboxed iframe).
-- Fonts (Fredoka, Nunito) are loaded at runtime from Google Fonts with system fallbacks, so offline or blocked fonts never break layout.
+- Fonts (Fredoka, Nunito) ship in assets/fonts (OFL, latin subset; a few symbols they lack come from a DejaVu subset) and are inlined by the build, so the offline download looks right and no visitor's browser asks another company for anything.
 - Village upgrades are bought with pearls and applied at the start of the next normal run.
 - Tutorial progress is stored in localStorage (`seen` flags plus `tutorialDone` after wave 5 or the first finished run).
 
@@ -572,7 +572,8 @@ The owner was not sure about the rows of lights ("is there a better visual way t
   - while a message asks for a tower: "Build a tower first" after Start with no tower (every night and Uncharted), and one slow breath with "Build it/them, then tap Start";
   - after Night 1's first flood, with "build by the lights", for as long as that message is up and 3 seconds more, never under an open tower panel;
   - on Nights 1-3 not yet won: one breath as the night's first prep starts, and once in a prep, after 8 quiet seconds, about 3 seconds more. The 8 seconds count from the last touch or from when the lights last went down.
-- Until the first tower of a first run only the tip's one bright light shows: no breath, no idle return, no lights under the ring. A wrong tap and Start still light every spot, and Start no longer takes that tip, its light or its arrow away. That first night has no opening breath; "build one more" is its breath.
+  - on Nights 2-4 not yet won, before wave 1 with no tower built, after 6 quiet seconds, and they stay until something is built or the wave starts (added 2026-12-29).
+- Until the first tower on Night 1 (every try until it is won) only the tip's one bright light shows: no breath, no idle return, no lights under the ring. A wrong tap and Start still light every spot, and Start no longer takes that tip, its light or its arrow away. That first night has no opening breath; "build one more" is its breath.
 - Rows of lights are on screen only at those times, by the owner's choice. The quality bar against a tiled look still holds for the board at rest, and `tools/critic/pattern-check.mjs` judges that.
 - The live game's separate pulsing rings on three spots after the flood are replaced by these lights.
 - `shown-check --only lights` asserts every legal spot has a light and no other spot does whenever lights are up, and that there are none at rest; it also checks each occasion above, and on an untouched page reads the light level over time.
@@ -597,3 +598,39 @@ From two reviewers' play. No balance or rule changes.
 - **Burst before a wave** does not arm and spends nothing. An armed Burst is put away when the fog is cleared.
 - **Uncharted takes no village or lighthouse upgrades** (as decided for the first playable, so a shared code plays the same for both). The Uncharted card, the lighthouse panel and the Village during a coast now say so.
 - **Settings in short, wide windows** is three columns, so rows stay 44 px without scrolling.
+
+## The free edition's full-game card (2026-12-29)
+
+The paid page is now a plain download, so buyers have no code. The price is unchanged.
+
+- The card says what is sold: a download with all 28 nights that plays in a browser on a computer, offline, and that a save code carries progress into it.
+- It offers something to do now: Uncharted Coast (before Night 4 is won, the free nights).
+- Unlock codes still work, behind a small text link. One gold button at a time.
+- Lines in the free edition that led to paid content now say so ("Full game" on the map card, "Back to the map" after Night 4, Settings, the results cards, locked nights, the Log, Storm Tide and Endless).
+- The Storm medal button on the map and the Back arrow on the Uncharted card take a 40 px tap (both editions).
+
+## Second pass for strangers (2026-12-29): fonts, mouse, keys and an honest Village
+
+No balance, rule, reward or save-format changes.
+
+- **The typefaces ship in the game** (assets/fonts, OFL; four star and circle marks come from a DejaVu subset). The build inlines them with their licences: about 119 KB more page, 79 KB more over the wire, opening time unchanged. No request goes to another company.
+- **Mouse.** Hover states exist only under `(hover:hover) and (pointer:fine)` and use `filter` and `translate`, so nothing moves around them. Over the board the pointer says what a click would do.
+- **Keys.** Esc presses the Back or Close on top, or closes what is open on the board, then pauses. Space and Enter start the wave or skip a scene when nothing has the focus. Buttons pressed with a pointer give the focus back.
+- **The free edition says which upgrades do nothing yet** (`LC.perkHelps` reads the night and map tables), and picks a useful building first. Long glow is not marked: besides the longer reveal it keeps the Burst's extra damage on lit fog, which works on the free nights.
+- **Night 1's first tip names the goal.** "Level-up" is "Upgrade", as on the button. Settings lists Sound, Music and Full screen first, and Vibration only where the device can buzz.
+- **The map's night card** puts its title across its whole width at every size, so no lantern number or coast arrow is under it.
+- **The free edition's Storm Bell reward** says it can be rung on Uncharted Coast (free, and the run has the bell) and reaches the story at Night 5 in the full game.
+
+## Third pass for strangers (2026-12-29): things that look tappable, cut text and the second try
+
+No price, wave, timing, reward or save-format changes.
+
+- **A Village name plate or price tag selects its building**, with the same pointer and hover as the house. No building's tap area covers a neighbour's. The pips under a map lantern open its night too.
+- **No shortened text.** The tower pick shows every description whole, and is tighter in short windows to make room.
+- **Narrow phones with notches.** The map's bottom bar no longer reserves a sixth place when there is under 600 px of usable width, the held night's Resume keeps space round its word, the Keeper's Log labels are a little smaller when a page is under 266 px, and the tip stays clear of the fog chips.
+- **The Village's note while a night is held** sits on its own line.
+- **Night 1's tip and light stay until Night 1 is won**, so a lost, restarted or reloaded try still has them. These tries also open with the same sturdy first Wisp as the very first one.
+- **A player who builds nothing on Nights 2-4 is shown where to** (see "Lights only when they can help"). The board still has no lights at rest.
+- **2x speed still carries into the next night.** The player chose it, and the badge shows it.
+- **Before shipping:** the lighthouse panel says "Changes start next night." while a night is held; the move hint says tapping the tower again leaves it; Lit fuses is reworded; "Tap to skip" has a dark pill; towers not chosen in the tower pick are at full strength and the chosen ones are gold-edged and ticked; the Keeper's Log uses smaller pictures on narrow pages so the longest entry ends above the page arrows.
+

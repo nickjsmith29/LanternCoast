@@ -37,10 +37,13 @@ const TARGET = process.env.LC_TARGET || 'web';
 if (EDITION === 'demo' && !process.env.LC_CODE_SALT) throw new Error('A demo build needs LC_CODE_SALT, or no unlock code could ever match.');
 
 let html = rd('index.html').replace(/%SITE%/g, SITE);
-let css = rd('src/style.css');
+// the fonts travel inside the page, and their licences with them
+const fontDir = path.join(root, 'assets', 'fonts');
+let css = rd('src/style.css').replace(/url\('\.\.\/assets\/fonts\/([\w-]+\.woff2)'\)/g, (m, f) => "url('data:font/woff2;base64," + fs.readFileSync(path.join(fontDir, f)).toString('base64') + "')");
+const licences = fs.readdirSync(fontDir).filter((f) => /^LICENSE/.test(f)).sort().map((f) => f.replace(/^LICENSE-|\.txt$/g, '') + '\n\n' + fs.readFileSync(path.join(fontDir, f), 'utf8')).join('\n\n').replace(/--+>/g, '--');
 // CrazyGames wants every text at least 11 px at 800x450: in that edition the few smaller sizes are raised to 11
 if (TARGET === 'crazygames') css = css.replace(/(font-size:\s*|font:\s*\d+\s+)(9|10|10\.5)px/g, '$111px');
-html = html.replace(/<!--STYLE-->[\s\S]*?<!--\/STYLE-->/, () => '<style>\n' + css + '\n</style>');
+html = html.replace(/<!--STYLE-->[\s\S]*?<!--\/STYLE-->/, () => '<!-- Fonts inside this file and their licences.\n\n' + licences + '\n-->\n<style>\n' + css + '\n</style>');
 
 const scriptSrcs = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
 const buildId = crypto.createHash('sha1').update(html).update(JSON.stringify(assets)).update(scriptSrcs.map(rd).join('')).update(css).digest('hex').slice(0, 10);

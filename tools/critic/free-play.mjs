@@ -144,8 +144,8 @@ function watcher() {
         if (c === null || G.shells < c) late('asks for something that cannot be done', 'shells ' + G.shells + ', cheapest upgrade ' + c);
         if (isNew && G.st.upgrades > 0) flag('tells a player what they already did', l.where, t, G.st.upgrades + ' upgrades already bought tonight');
       }
-      if (/A level-up costs (\d+)/.test(t)) {
-        const q = +/A level-up costs (\d+)/.exec(t)[1], c = cheapUp();
+      if (/An upgrade costs (\d+)/.test(t)) {
+        const q = +/An upgrade costs (\d+)/.exec(t)[1], c = cheapUp();
         if (c === null) flag('tip about a tower the player no longer has', l.where, t, 'there is no tower that can be upgraded');
         else if (c !== q) flag('quoted number is wrong', l.where, t, 'cheapest upgrade is ' + c);
         else if (G.shells >= c) flag('line out of date', l.where, t, 'the player already has ' + G.shells + ' shells, enough for ' + c);
@@ -228,7 +228,7 @@ function watcher() {
       now.set(k, 1);
       if (isNew) {
         __log.push(brief(s) + (s.scene === 'board' ? '' : ' [' + s.scene + ']') + ' | ' + l.where + ': ' + l.text);
-        if (l.where === 'tip') { if (__mem.tips[l.text] && !/level-up/.test(l.text)) flag('same tip shown again', l.where, l.text, 'shown ' + (__mem.tips[l.text] + 1) + ' times with this save', 'misleading'); __mem.tips[l.text] = (__mem.tips[l.text] || 0) + 1; }
+        if (l.where === 'tip') { if (__mem.tips[l.text] && !/An upgrade costs/.test(l.text)) flag('same tip shown again', l.where, l.text, 'shown ' + (__mem.tips[l.text] + 1) + ' times with this save', 'misleading'); __mem.tips[l.text] = (__mem.tips[l.text] || 0) + 1; }
         if (l.where === 'toast') { const q = G.seed + '|' + l.text; __mem.pills[q] = (__mem.pills[q] || 0) + 1; if (__mem.pills[q] > 5) flag('same message over and over', l.where, l.text, __mem.pills[q] + ' times in one night', 'misleading'); }
       }
       judge(l, s, isNew);
@@ -475,8 +475,9 @@ class Player {
     if (this.chance(0.7) && (await this.tap('.vs[data-spot="light"]', { quiet: true, nodead: true }))) {
       for (let k = 0; k < 3; k++) await this.tap('.kn:not(.own)', { quiet: true, nodead: k > 0 });
       if (during) {
-        const hidden = await this.ev(() => { const em = document.querySelector('.vg-tt em'); if (!em) return true; const r = em.getBoundingClientRect(), h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !(h && (h === em || em.contains(h) || h.contains(em) && h.closest('.vg-tt'))); });
-        if (hidden) await this.flag('bought mid-night but the line saying when it counts is covered', 'Village lighthouse panel', 'Keeper upgrades', '"Changes start on your next night." is hidden behind the panel while buying', 'misleading');
+        // the panel lies over the header, so it has to say it itself
+        const hidden = await this.ev(() => { const em = document.querySelector('.vg-panel .vp-later'); if (!em) return true; const r = em.getBoundingClientRect(), h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !(h && (h === em || em.contains(h))); });
+        if (hidden) await this.flag('bought mid-night but the line saying when it counts is covered', 'Village lighthouse panel', 'Keeper upgrades', 'the lighthouse panel does not say when a change counts while a night is held', 'misleading');
       }
       await this.tap('#vg-close', { quiet: true });
     }
@@ -627,7 +628,7 @@ async function selftest() {
     ['speaks of a tower not available tonight', `toast('Mortars work best.')`],
     ['speaks of the bell before there is one', `toast('Now ring the bell.')`],
     ['asks for something that cannot be done', `G.shells=0; toast('Tap your tower to upgrade it.')`],
-    ['tip about a tower the player no longer has', `G.towers.length=0; toast('A level-up costs 60 shells.')`],
+    ['tip about a tower the player no longer has', `G.towers.length=0; toast('An upgrade costs 60 shells.')`],
     ['quoted number is out of date', `toast('Nice! Your 999 shells left are enough for 7 more.')`],
     ['tide wording is wrong', `G.tide='low'; toast('High tide! Fog comes by sea.')`],
     ['line stays up after it stops being true', `G.phase='wave'; toast('The tide comes in after the next wave.')`],
