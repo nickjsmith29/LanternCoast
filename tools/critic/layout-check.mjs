@@ -67,7 +67,7 @@ const S = [
 ];
 
 
-// Short windows: the night card must leave every lantern number and coast arrow bare. The "map" screen above has every
+// The night card must leave every lantern number and coast arrow bare. The "map" screen above has every
 // night won, which gives the shortest cards, so this one walks the longer ones: the next night's story, its
 // challenge and its reward, at several places along all three coasts.
 const WINS = [1, 2, 3, 4, 8, 12, 14, 20, 22, 27];
@@ -113,7 +113,7 @@ async function oneSize(size) {
     } catch (e) { add(screen, 'could not check', e.message.split('\n')[0], size); }
   }
   await ctx.close();
-  if (H > 560 || (SCREENS.length && !SCREENS.includes('night cards'))) return;
+  if ((SCREENS.length && !SCREENS.includes('night cards'))) return;
   for (const n of WINS) {
     const c = await browser.newContext({ viewport: { width: W, height: H }, hasTouch: phone, isMobile: phone, serviceWorkers: 'block', reducedMotion: 'reduce' });
     const won = {}; for (let i = 1; i <= n; i++) won[i] = 2;

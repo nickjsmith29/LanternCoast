@@ -108,6 +108,7 @@ async function walk(size) {
     await s.look('results first win');
     await s.tap('#o-next');
     at('what you won'); await s.f.waitForSelector('#rv-go'); await sleep(1200); await s.look('what you won');
+    const bell = await s.text('.rv-coast'); want(bell === 'Ring it on Uncharted Coast now. The story has it from Night 5, in the full game.', 'what you won', 'the Storm Bell card does not say where it rings: "' + bell + '"', size);
     const go = await s.text('#rv-go'); want(go === 'Back to the map', 'what you won', 'the button says "' + go + '", not where it goes', size);
     await s.tap('#rv-go');
     at('map'); await toMapCard(s); await s.look('map night 5');

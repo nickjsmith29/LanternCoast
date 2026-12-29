@@ -916,6 +916,11 @@ export function makeTests(env) {
   };
   T.gateCarry = (R) => { if (!srcText.ui.includes("id=\"o-save\">Back up your progress") || !srcText.screens.includes('LCS.importCode')) R('mismatch', 'full-game card', 'Settings has Back up your progress and it restores a code', 'gone'); };
   T.gateUncharted = (R) => { if (!LCE.unchartedFree() || /mode === 'uncharted'[^\n]*showGate/.test(srcText.ui)) R('mismatch', 'full-game card', 'Uncharted Coast is free right here', 'it is gated'); };
+  // the free edition's Storm Bell reward: no free story night rings it, an Uncharted run does
+  T.freeBell = (R) => {
+    if ([1, 2, 3, 4].some((n) => mk({ night: n, towers: undefined }).ab.bellOK) || !mk({ night: 5, towers: undefined }).ab.bellOK) R('mismatch', 'Storm Bell reward, free edition', 'the story has it from Night 5', 'the sim says otherwise');
+    if (!/G\.ab\.bellOK = true/.test(fs.readFileSync(path.join(SRC, 'uncharted.js'), 'utf8')) || !LCE.unchartedFree()) R('mismatch', 'Storm Bell reward, free edition', 'ring it on Uncharted Coast now', 'an Uncharted run has no Storm Bell, or is not free');
+  };
   // the free edition's "helps in the full game" notes: for every upgrade, ask the sim whether Nights 1-4 give it
   // anything to work on, and compare with what the Village is told
   T.freeIdle = (R) => {
@@ -1892,6 +1897,8 @@ export const REGISTER = {
     "Your Storm Bell is ready again in ": "bellWait"
   },
   "screens": {
+    "Ring it on Uncharted Coast now. The story has it from Night 5, in the full game.": "freeBell",
+    "It rings from Night 5 on, in the full game.": "freeBell",
     " and a ": "flavour: button label, heading or unit word, states no rule",
     " pearl gift": "flavour: button label, heading or unit word, states no rule",
     "This night is part of the full game.": "gateNights",

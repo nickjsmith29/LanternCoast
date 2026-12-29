@@ -617,4 +617,5 @@ No balance, rule, reward or save-format changes.
 - **Keys.** Esc presses the Back or Close on top, or closes what is open on the board, then pauses. Space and Enter start the wave or skip a scene when nothing has the focus. Buttons pressed with a pointer give the focus back.
 - **The free edition says which upgrades do nothing yet** (`LC.perkHelps` reads the night and map tables), and picks a useful building first. Long glow is not marked: besides the longer reveal it keeps the Burst's extra damage on lit fog, which works on the free nights.
 - **Night 1's first tip names the goal.** "Level-up" is "Upgrade", as on the button. Settings lists Sound, Music and Full screen first, and Vibration only where the device can buzz.
-- **In windows up to 560 px tall** the map's night card puts its title across its whole width, so no lantern number or coast arrow is under it at phone sizes.
+- **The map's night card** puts its title across its whole width at every size, so no lantern number or coast arrow is under it.
+- **The free edition's Storm Bell reward** says it can be rung on Uncharted Coast (free, and the run has the bell) and reaches the story at Night 5 in the full game.

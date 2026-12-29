@@ -1406,19 +1406,17 @@ body:has(#tops .pill) #held{visibility:hidden}
 @media (max-height:320px) and (max-width:599px){.modal.prefs{padding:4px 18px 6px}.modal.prefs .pf-top{margin-bottom:2px}.modal.prefs .pf-row{min-height:31px;font-size:13.5px}.modal.prefs .pf-grid{gap:4px}.modal.prefs .pf-grid .btn{min-height:31px;font-size:13px}.modal.prefs h2{font-size:19px}.modal.prefs .pf-back{height:32px;flex-basis:32px}.modal.prefs .pf-back i{width:28px;height:28px}.modal.prefs .pf-row i{height:22px;flex-basis:44px}.modal.prefs .pf-row i::after{width:16px;height:16px}.modal.prefs .pf-row[aria-checked="true"] i::after{transform:translateX(21px)}}
 @media (max-height:480px){#rotate{padding-bottom:calc(20vh + 8px);gap:6px}#rotate .rot-ic{display:none}#rotate .rot-pip{width:84px;height:84px}#rotate h2{font-size:24px}}
 
-/* short windows: the night card must stay under the lanterns and the coast arrow, so the title takes
-   the whole width and the reward is drawn a little smaller */
-@media (max-height:560px){
-  #ns-card{display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:center;row-gap:2px}
-  #ns-card .cd-t{display:contents}
-  #ns-card .cd-h{grid-column:1/-1}
-  #ns-card .nsb,#ns-card .chl,#ns-card .ft{grid-column:1}
-  #ns-card .cd-go{grid-column:2;grid-row:2/span 3;width:66px}
-  #ns-card .cd-go.lock{width:auto;min-width:66px;max-width:92px}
-  .ns.narrow #ns-card .cd-go{width:58px}.ns.narrow #ns-card .cd-go.lock{width:66px}
-  #ns-card .rw .sil{width:22px;height:22px}
-  #ns-card .rw .sil.shellful{width:26px;height:26px}
-}
+/* the night card must stay under the lanterns and the coast arrow at every size, so the title takes the whole
+   width and the reward is drawn a little smaller */
+#ns-card{display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:center;row-gap:2px}
+#ns-card .cd-t{display:contents}
+#ns-card .cd-h{grid-column:1/-1}
+#ns-card .nsb,#ns-card .chl,#ns-card .ft{grid-column:1}
+#ns-card .cd-go{grid-column:2;grid-row:2/span 3;width:66px}
+#ns-card .cd-go.lock{width:auto;min-width:66px;max-width:92px}
+.ns.narrow #ns-card .cd-go{width:58px}.ns.narrow #ns-card .cd-go.lock{width:66px}
+#ns-card .rw .sil{width:22px;height:22px}
+#ns-card .rw .sil.shellful{width:26px;height:26px}
 
 /* a mouse gets an answer from what it can press: a touch brighter, a brass glow and a 1 px lift. Only filter and
    translate, so nothing around it moves. Touch screens never see it (a tap would leave it stuck on). */
@@ -1436,3 +1434,9 @@ body:has(#tops .pill) #held{visibility:hidden}
 .vp-x{position:relative}.vp-x::after{content:"";position:absolute;inset:-4px}
 .kn i .vc-full{display:inline;color:inherit;font-size:10.5px;white-space:nowrap}
 .vc-perk.on .vc-full{color:#5a2f04}
+
+/* the lighthouse cards line up however long their words are: icon and name from the top, the price along the foot */
+.vg .kn{justify-content:flex-start;padding:4px 4px 3px}
+.kn .kni{flex:0 0 auto;width:clamp(24px,9vh - 6px,42px);height:clamp(24px,9vh - 6px,42px)}
+.kn i{margin-top:auto}
+@media (max-height:378px){.vg .kn{padding:2px 4px 1px}.kn .kni{width:22px;height:22px}.kn span{line-height:1.1}}

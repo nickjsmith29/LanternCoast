@@ -1206,6 +1206,12 @@
     UI.on('#ns-fs', function () { LCFS.toggle(); });
   };
 
+  // The free edition: the Night 4 reward is the Storm Bell, which no free story night has (the rule the Village's notes
+  // go by). Uncharted Coast does ring it, and is free, so say both.
+  function bellNote(rw) {
+    if (rw.kind !== 'lens' || !root.LCE || !LCE.demo || LCE.owned() || LC.perkHelps('k_bell', LCE.freeNights)) return '';
+    return LCE.unchartedFree() ? 'Ring it on Uncharted Coast now. The story has it from Night 5, in the full game.' : 'It rings from Night 5 on, in the full game.';
+  }
   // ---------- unlock reveal ----------
   UI.showReveal = function (G, r) {
     var n = G.night, N = LC.NIGHTS[n], rw = N.reward, info = rewardInfo(rw), d = LCS.data;
@@ -1217,7 +1223,8 @@
       '<small>' + N.name + ' \u00B7 +' + r.pearls + ' pearls' + (G.bonusPearls ? ' and a ' + G.bonusPearls + ' pearl gift' : '') + ' \u00B7 ' + r.lives + (r.lives === 1 ? ' life' : ' lives') + ' left</small></div>' +
       '<div class="rv-body"><div class="rv-art"><div class="rays"></div><div class="halo"></div><div class="sparks">' + spark + '</div>' + artHtml(info, 'art') + '</div>' +
       '<div class="rv-text"><div class="rv-tag">' + info.tag + '</div><h2>' + info.name + '</h2><p class="what">' + info.line + '</p>' + quote +
-      (n === 4 && G.firstWin && !G.storm ? '<div class="rv-coast">' + ic('ui-compass') + '<span>Uncharted Coast is open on the map now.</span></div>' : '') + '</div></div>';
+      (bellNote(rw) ? '<div class="rv-coast">' + ic('ui-compass') + '<span>' + bellNote(rw) + '</span></div>' :
+        n === 4 && G.firstWin && !G.storm ? '<div class="rv-coast">' + ic('ui-compass') + '<span>Uncharted Coast is open on the map now.</span></div>' : '') + '</div></div>';
     // the gold button goes on to the map, which shows the win and has the next night ready to play
     var more = n < Camp.last(), nextUp = Camp.next(), primary = more ? (Camp.won(nextUp) ? 'All nights' : root.LCE && LCE.gated(nextUp) ? 'Back to the map' : 'On to Night ' + nextUp) : 'All nights', second = '';
     var act = function () { UI.showNights(); };
