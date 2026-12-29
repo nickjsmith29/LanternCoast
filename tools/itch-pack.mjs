@@ -35,7 +35,7 @@ fs.writeFileSync(path.join(pack, 'READ ME FIRST.txt'), [
   'PLAY: open "Lantern Coast.html" in any up-to-date browser (Chrome, Edge, Firefox, Safari). It works offline.',
   'Tip: the game is made for landscape. On a phone, turn the phone sideways.',
   'Your progress is saved in the browser you play in. Menu > Settings > Back up your progress makes a code you can keep.', '',
-  'This is the whole game: all 28 nights, Storm Tide, Endless and Uncharted Coast are open from the start. There is nothing to unlock.', ''].join('\n'));
+  'This is the whole game: all 28 nights, Storm Tide, Endless and Uncharted Coast. There is nothing more to buy and no code to enter.', ''].join('\n'));
 execFileSync('zip', ['-q', '-j', path.join(out, 'lantern-coast-full.zip'), path.join(pack, 'Lantern Coast.html'), path.join(pack, 'READ ME FIRST.txt')]);
 fs.rmSync(tmp, { recursive: true, force: true });
 for (const f of fs.readdirSync(out)) console.log(f, (fs.statSync(path.join(out, f)).size / 1024).toFixed(0) + ' KB');
