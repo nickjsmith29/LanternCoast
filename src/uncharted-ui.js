@@ -221,7 +221,7 @@
     if (!(night && (mid || kept))) words += '<p class="sub">Your village and lighthouse upgrades stay at home, so every coast is a fair start.</p>'; // with two runs waiting there's no room, and they've sailed before
     words += '<p class="sub un-best">' + best + '</p>';
     var back = mid || kept, small = back || friend;
-    var acts = '<button class="btn alt" id="un-type">I have a code</button>';
+    var acts = root.LC_CONFIG && root.LC_CONFIG.target === 'crazygames' ? '' : '<button class="btn alt" id="un-type">I have a code</button>'; // no way to get a code there
     if (u.last && u.last !== friend && u.last !== here) acts += '<button class="btn alt" id="un-last">Try ' + u.last + ' again</button>';
     if (back && friend) acts += '<button class="btn alt" id="un-friend">Friend\'s coast<small>' + friend + '</small></button>';
     acts += '<button class="btn' + (small ? ' alt' : ' un-gold') + '" id="un-new">Sail to a new coast</button>';
