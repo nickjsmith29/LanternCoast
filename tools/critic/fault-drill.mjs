@@ -51,7 +51,7 @@ f('pause-no-pause', 'pausing does not pause', 'src/main.js', 'if (!ui.paused && 
 f('tab-runs-on', 'a tab switched away and back', 'src/main.js', "if (document.hidden) { App.ui.paused = true; ", "if (document.hidden) { ", ['state:tab'], /tab/i);
 f('rotate-runs-on', 'rotating the phone mid-battle', 'src/hold.js', 'upright = root.innerHeight > root.innerWidth; hidden', 'upright = false; hidden', ['state:rotate'], /upright|turned/i);
 f('motion-ignored', 'reduced motion ignored', 'src/ui.js', 'function set() { App.ui.reduceMotion = mq.matches; }', 'function set() { App.ui.reduceMotion = false; }', ['state:motion'], /shake/i);
-f('escape-dead', 'keyboard stops working', 'src/ui.js', "else if ($('overlay').querySelector('.modal.mn')) { LCA.play('tap'); resume(); }", "else if ($('overlay').querySelector('.modal.mn-none')) { LCA.play('tap'); resume(); }", ['state:keyboard'], /Escape/i);
+f('escape-dead', 'keyboard stops working', 'src/ui.js', "if ($('overlay').querySelector('.modal.mn')) { LCA.play('tap'); resume(); } return; }", "if ($('overlay').querySelector('.modal.mn-none')) { LCA.play('tap'); resume(); } return; }", ['state:keyboard'], /Escape/i);
 css('focus-lost', 'keyboard focus cannot be seen', '.modal.mn', 'button:focus, button:focus-visible { outline: none !important; box-shadow: none !important; }', ['state:keyboard'], /outline|focus/i);
 f('offline', 'offline start fails', 'src/main.js', "navigator.serviceWorker.register('sw.js')", "navigator.serviceWorker.register('sw-gone.js')", ['state:offline'], /offline/i);
 css('off-screen', 'a panel off the screen at 640x360', '.modal.prefs', '@media (max-height: 380px) { .modal.prefs { transform: translateY(-130px) !important; } }', ['layout:settings'], /off the screen|off screen|runs off/i);

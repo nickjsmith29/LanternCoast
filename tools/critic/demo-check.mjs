@@ -6,6 +6,7 @@
 // Each screen is measured (measure.mjs: labels wider than their button, tap size, overlap, off screen, contrast).
 // Once: nights 5 to 28, Storm Tide and Endless cannot be started by any route, and what the card says about the download
 // is true (with --full: a save code made here restores there, every night starts, and it runs with the network off).
+// Neither edition asks another company for anything, and both draw their own typefaces (fonts.mjs).
 // 960x540 runs inside a frame on another origin, as itch.io shows it. Exit 1 on any problem.
 import { createRequire } from 'module';
 import fs from 'fs';
@@ -14,6 +15,7 @@ import { execFileSync } from 'child_process';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { measure, contrast } from './measure.mjs';
+import { fontProblems } from './fonts.mjs';
 const require = createRequire(import.meta.url);
 let playwright;
 try { playwright = require('playwright'); } catch (e) { playwright = createRequire('/opt/node-tools/node_modules/')('playwright'); }
@@ -269,7 +271,41 @@ async function download() {
 
 const queue = SIZES.slice();
 await Promise.all([0, 1, 2].map(async () => { while (queue.length) await walk(queue.shift()); }));
-for (const [name, fn] of [['locks', locked], ['download', download]]) try { await fn(); } catch (e) { add(name, 'could not check', e.message.split('\n')[0], '844x390'); }
+// The Village sells the full game's upgrades: the ones with nothing to do on the free nights say so, no others do,
+// the building picked first is a useful one, and the download says it of none.
+const IDLE = ['chapel:a', 'chapel:b', 'lamp:b', 'k_bell', 'k_keeper', 'k_stun'];
+async function village() {
+  const size = '640x360', perks = ['chapel', 'netloft', 'lamp', 'seawall', 'shipwright'];
+  for (const [url, idle] of [[DEMO, IDLE], [FULL, []]]) {
+    if (!url) continue;
+    const edition = url === DEMO ? 'free village' : 'download village';
+    // 180 pearls buys the Chapel, the first building along the lane, and it must still not be the one picked
+    let s = await open(size, saveWith(upTo(4), { pearls: 180 }), url);
+    await s.f.evaluate(() => LCUI.showVillage(() => LCUI.showNights())); await sleep(900);
+    const first = await s.f.$eval('.vs.sel', (e) => e.getAttribute('data-spot'));
+    want(first === (idle.length ? 'netloft' : 'chapel'), edition, 'the building picked first is ' + first, size);
+    const notes = {};
+    for (const id of perks) { await s.f.evaluate((id) => document.querySelector('.vs[data-spot="' + id + '"]').click(), id); await sleep(250); notes[id] = await s.text('.vc-side .vc-full'); if (id === 'chapel' || id === 'lamp') await s.look(edition + ' ' + id); }
+    want(notes.chapel === (idle.length ? 'Both of these only help in the full game.' : ''), edition, 'Chapel note: "' + notes.chapel + '"', size);
+    want(notes.lamp === (idle.length ? 'The second one only helps in the full game.' : ''), edition, 'Lamplighters note: "' + notes.lamp + '"', size);
+    for (const id of ['netloft', 'seawall', 'shipwright']) want(!notes[id], edition, id + ' says "' + notes[id] + '"', size);
+    await s.f.evaluate(() => document.querySelector('.vs[data-spot="light"]').click()); await sleep(600);
+    await s.f.addStyleTag({ content: '.vg.panel .vs, .vg.panel .vg-top { visibility: hidden !important }' }); // behind the panel, out of reach
+    await s.look(edition + ' lighthouse');
+    const lamps = await s.f.$$eval('.kn', (els) => els.filter((e) => e.querySelector('.vc-full')).map((e) => e.getAttribute('data-k')).sort());
+    want(lamps.join() === idle.filter((k) => /^k_/.test(k)).sort().join(), edition, 'lighthouse upgrades marked: ' + lamps.join(), size);
+    await s.close();
+    s = await open(size, saveWith(upTo(4), { upgrades: { chapel: 1, netloft: 1, lamp: 1, seawall: 1, shipwright: 1 } }), url);
+    await s.f.evaluate(() => LCUI.showVillage(() => LCUI.showNights())); await sleep(900);
+    const got = [];
+    for (const id of perks) { await s.f.evaluate((id) => document.querySelector('.vs[data-spot="' + id + '"]').click(), id); await sleep(250); got.push(...await s.f.$$eval('.vc-perk', (els) => els.filter((e) => e.querySelector('.vc-full')).map((e) => e.getAttribute('data-p')))); if (id === 'chapel' || id === 'lamp') await s.look(edition + ' ' + id + ' rebuilt'); }
+    want(got.join() === idle.filter((k) => !/^k_/.test(k)).join(), edition, 'perks marked: ' + got.join(), size);
+    await s.close();
+  }
+}
+// both editions draw their own typefaces and ask nothing of anyone else
+async function fonts() { for (const [name, url] of [['free', DEMO], ['download', FULL]]) if (url) for (const t of await fontProblems(browser, url)) add(name + ' fonts', 'wrong', t, '844x390'); }
+for (const [name, fn] of [['locks', locked], ['download', download], ['fonts', fonts], ['village', village]]) try { await fn(); } catch (e) { add(name, 'could not check', e.message.split('\n')[0], '844x390'); }
 await browser.close(); framer.close();
 for (const f of [...found.values()].sort((a, b) => a.kind.localeCompare(b.kind) || a.screen.localeCompare(b.screen) || a.text.localeCompare(b.text))) console.log('FAIL [' + f.screen + '] ' + f.kind + ': ' + f.text + '  (' + f.sizes.sort().join(', ') + ')');
 console.log(found.size ? found.size + ' problems in the free edition' : 'demo check: clean (' + SIZES.length + ' sizes)');

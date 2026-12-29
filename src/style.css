@@ -1,3 +1,9 @@
+/* the game's two fonts, carried inside the build (tools/build.mjs inlines them): no request to anyone, and the same offline.
+   Latin subsets, only the weights used (OFL); the stars and Burst dots neither has come from a tiny DejaVu subset. */
+@font-face{font-family:'Fredoka';font-style:normal;font-weight:500 700;font-display:block;src:url('../assets/fonts/fredoka-latin.woff2') format('woff2');unicode-range:U+20-7E,U+A0-AC,U+AE-FF,U+131,U+152-153,U+2C6,U+2DA,U+2DC,U+300-301,U+303-304,U+308,U+2013-2014,U+2018-201A,U+201C-201E,U+2022,U+2026,U+2039-203A,U+2044,U+20AC,U+2122,U+2212}
+@font-face{font-family:'Nunito';font-style:normal;font-weight:600 800;font-display:block;src:url('../assets/fonts/nunito-latin.woff2') format('woff2');unicode-range:U+20-7E,U+A0-FF,U+131,U+152-153,U+2BB-2BC,U+2C6,U+2DA,U+2DC,U+300-304,U+308-30A,U+323,U+327,U+2009,U+200B,U+2013-2014,U+2018-201A,U+201C-201E,U+2022,U+2026,U+2032-2033,U+2039-203A,U+2044,U+20AC,U+2122,U+2212,U+2215}
+@font-face{font-family:'Fredoka';font-style:normal;font-weight:500 700;font-display:block;src:url('../assets/fonts/symbols.woff2') format('woff2');unicode-range:U+25CB,U+25CF,U+2605-2606}
+@font-face{font-family:'Nunito';font-style:normal;font-weight:600 800;font-display:block;src:url('../assets/fonts/symbols.woff2') format('woff2');unicode-range:U+25CB,U+25CF,U+2605-2606}
 :root{--navy:#0A1226;--navy2:#111d3c;--navy3:#1a2b55;--line:#2a4278;--warm:#FFD98A;--warm2:#FFB547;--peach:#FFC1A8;--cream:#FFF4DC;--teal:#5FD6C2;--red:#FF6B6B;--ok:#7BE0A0}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
 html,body{margin:0;height:100%;background:#050a1c;overflow:hidden;overscroll-behavior:none;touch-action:none;
@@ -11,7 +17,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
 
 /* stage */
 #stage{position:relative;flex:0 0 auto;margin:0 auto;background:#081024;overflow:hidden}
-#cv{display:block;touch-action:none;cursor:crosshair}
+#cv{display:block;touch-action:none}
 #tops{position:absolute;left:0;right:0;top:6px;bottom:0;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;z-index:3}
 .pill{padding:6px 14px;border-radius:999px;font:600 14px/1.1 Fredoka,Nunito,sans-serif;background:rgba(10,18,38,.88);
   border:1.5px solid var(--warm2);color:var(--warm);box-shadow:0 3px 10px rgba(0,0,0,.4);animation:pop .3s}
@@ -1273,9 +1279,10 @@ body:has(#tops .pill) #held.un{visibility:hidden}
 .un-chip{display:flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border-radius:50%;border:2px solid var(--fam);background:rgba(10,18,38,.88);box-shadow:0 0 0 1px #0A1226}
 .un-chip img{width:22px;height:22px;object-fit:contain}
 .modal .un-read{margin:6px 0 0;color:var(--cream)}.modal .un-read[hidden]{display:none}.un-read b{color:var(--warm)}
-#held.un{top:4px;right:4px;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;max-width:min(52%,300px);gap:3px}
+#held.un{top:7px;right:7px;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;max-width:min(52%,300px);gap:14px}
 #held.un .un-chip{pointer-events:auto;position:relative;width:26px;height:26px}
-#held.un .un-chip::after{content:'';position:absolute;inset:-3px -1px}
+#held.un .un-chip::after{content:'';position:absolute;inset:-9px} /* 40px to tap; the gap between chips is as wide as both reaches */
+#held.un .un-buy{position:relative}#held.un .un-buy::after{content:'';position:absolute;inset:-7px 0}
 #held.un .un-chip img{width:18px;height:18px}
 .modal.un-held{max-width:560px;display:flex;flex-direction:column;overflow:hidden}
 .un-list{flex:1 1 auto;min-height:0;overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:3px;text-align:left}
@@ -1398,3 +1405,34 @@ body:has(#tops .pill) #held{visibility:hidden}
 .ns-fs .fs-out{display:none}.ns-fs.on .fs-in{display:none}.ns-fs.on .fs-out{display:block}
 @media (max-height:320px) and (max-width:599px){.modal.prefs{padding:4px 18px 6px}.modal.prefs .pf-top{margin-bottom:2px}.modal.prefs .pf-row{min-height:31px;font-size:13.5px}.modal.prefs .pf-grid{gap:4px}.modal.prefs .pf-grid .btn{min-height:31px;font-size:13px}.modal.prefs h2{font-size:19px}.modal.prefs .pf-back{height:32px;flex-basis:32px}.modal.prefs .pf-back i{width:28px;height:28px}.modal.prefs .pf-row i{height:22px;flex-basis:44px}.modal.prefs .pf-row i::after{width:16px;height:16px}.modal.prefs .pf-row[aria-checked="true"] i::after{transform:translateX(21px)}}
 @media (max-height:480px){#rotate{padding-bottom:calc(20vh + 8px);gap:6px}#rotate .rot-ic{display:none}#rotate .rot-pip{width:84px;height:84px}#rotate h2{font-size:24px}}
+
+/* short windows: the night card must stay under the lanterns and the coast arrow, so the title takes
+   the whole width and the reward is drawn a little smaller */
+@media (max-height:560px){
+  #ns-card{display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:center;row-gap:2px}
+  #ns-card .cd-t{display:contents}
+  #ns-card .cd-h{grid-column:1/-1}
+  #ns-card .nsb,#ns-card .chl,#ns-card .ft{grid-column:1}
+  #ns-card .cd-go{grid-column:2;grid-row:2/span 3;width:66px}
+  #ns-card .cd-go.lock{width:auto;min-width:66px;max-width:92px}
+  .ns.narrow #ns-card .cd-go{width:58px}.ns.narrow #ns-card .cd-go.lock{width:66px}
+  #ns-card .rw .sil{width:22px;height:22px}
+  #ns-card .rw .sil.shellful{width:26px;height:26px}
+}
+
+/* a mouse gets an answer from what it can press: a touch brighter, a brass glow and a 1 px lift. Only filter and
+   translate, so nothing around it moves. Touch screens never see it (a tap would leave it stuck on). */
+@media (hover:hover) and (pointer:fine){
+  button:not([disabled]):not(.nc):not(.vs):not(.cine-pass):hover{filter:brightness(1.1) drop-shadow(0 0 5px rgba(255,205,110,.65));translate:0 -1px}
+  .ns .nc:hover .node{filter:brightness(1.12) drop-shadow(0 0 6px rgba(255,210,120,.95));translate:0 -1px}
+  .vg .vs:hover .vs-b{filter:brightness(1.14) drop-shadow(0 0 7px rgba(255,205,110,.75));translate:0 -3px}
+  .vg .vs:hover .vs-name{border-color:#ffd98a;box-shadow:0 0 0 1.5px #0A1226,0 0 9px rgba(255,205,110,.8)}
+}
+/* the free edition: said on an upgrade that has nothing to do until the full game */
+.vc-full{display:block;font:700 11px/1.2 Nunito,sans-serif;font-style:normal;color:#ffd98a;text-wrap:balance}
+.vc-side.noted{flex-direction:column;align-items:center;gap:4px}
+.vc-side .vc-full{text-align:center}
+.vc-perk .vc-full{display:inline}
+.vp-x{position:relative}.vp-x::after{content:"";position:absolute;inset:-4px}
+.kn i .vc-full{display:inline;color:inherit;font-size:10.5px;white-space:nowrap}
+.vc-perk.on .vc-full{color:#5a2f04}

@@ -33,7 +33,7 @@ const TOOLS = {
 // which tools a changed file calls for; a file not listed here calls for all of them
 const STATE_ALL = 'tips,rewards,reload,kept,oldsave,settings,sound,double,buttons,pause,tab,rotate,keyboard,motion,offline,capstone,balance';
 const MAP = [
-  [/^src\/sim\.js$/, ['claims', 'gift', 'balance', 'perk', 'first-time', 'free-play', 'shown'], 'tips,rewards,double,pause,capstone,balance'],
+  [/^src\/sim\.js$/, ['claims', 'gift', 'balance', 'perk', 'first-time', 'free-play', 'shown', 'demo'], 'tips,rewards,double,pause,capstone,balance'],
   [/^src\/ui\.js$/, ['text', 'claims', 'first-time', 'free-play', 'shown', 'layout', 'perk', 'entry', 'demo'], STATE_ALL.replace(',balance,', ',')],
   [/^src\/(screens|village|gate)\.js$/, ['text', 'claims', 'perk', 'layout', 'shown', 'free-play', 'demo'], 'rewards,reload,double,buttons,pause,motion'],
   [/^src\/(story|edition)\.js$/, ['text', 'claims', 'layout', 'demo'], ''],

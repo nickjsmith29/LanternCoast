@@ -26,7 +26,7 @@ Choices made while building the first playable (spec: `docs/build-spec.md`).
 - A tap on an empty board tile starts the beam immediately; on a tower tile it waits for 250 ms or 10 px of movement (so tapping to select still works).
 - After placing a tower the placing mode ends (avoids accidental repeats on touch). Tapping an occupied tile in placing mode selects that tower.
 - Restart in the menu needs two taps (no confirm dialogs in a sandboxed iframe).
-- Fonts (Fredoka, Nunito) are loaded at runtime from Google Fonts with system fallbacks, so offline or blocked fonts never break layout.
+- Fonts (Fredoka, Nunito) ship in assets/fonts (OFL, latin subset; a few symbols they lack come from a DejaVu subset) and are inlined by the build, so the offline download looks right and no visitor's browser asks another company for anything.
 - Village upgrades are bought with pearls and applied at the start of the next normal run.
 - Tutorial progress is stored in localStorage (`seen` flags plus `tutorialDone` after wave 5 or the first finished run).
 
@@ -607,3 +607,14 @@ The paid page is now a plain download, so buyers have no code. The price is unch
 - Unlock codes still work, behind a small text link. One gold button at a time.
 - Lines in the free edition that led to paid content now say so ("Full game" on the map card, "Back to the map" after Night 4, Settings, the results cards, locked nights, the Log, Storm Tide and Endless).
 - The Storm medal button on the map and the Back arrow on the Uncharted card take a 40 px tap (both editions).
+
+## Second pass for strangers (2026-12-29): fonts, mouse, keys and an honest Village
+
+No balance, rule, reward or save-format changes.
+
+- **The typefaces ship in the game** (assets/fonts, OFL; four star and circle marks come from a DejaVu subset). The build inlines them with their licences: about 119 KB more page, 79 KB more over the wire, opening time unchanged. No request goes to another company.
+- **Mouse.** Hover states exist only under `(hover:hover) and (pointer:fine)` and use `filter` and `translate`, so nothing moves around them. Over the board the pointer says what a click would do.
+- **Keys.** Esc presses the Back or Close on top, or closes what is open on the board, then pauses. Space and Enter start the wave or skip a scene when nothing has the focus. Buttons pressed with a pointer give the focus back.
+- **The free edition says which upgrades do nothing yet** (`LC.perkHelps` reads the night and map tables), and picks a useful building first. Long glow is not marked: besides the longer reveal it keeps the Burst's extra damage on lit fog, which works on the free nights.
+- **Night 1's first tip names the goal.** "Level-up" is "Upgrade", as on the button. Settings lists Sound, Music and Full screen first, and Vibration only where the device can buzz.
+- **In windows up to 560 px tall** the map's night card puts its title across its whole width, so no lantern number or coast arrow is under it at phone sizes.

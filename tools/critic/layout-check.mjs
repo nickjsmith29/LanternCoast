@@ -67,6 +67,27 @@ const S = [
 ];
 
 
+// Short windows: the night card must leave every lantern number and coast arrow bare. The "map" screen above has every
+// night won, which gives the shortest cards, so this one walks the longer ones: the next night's story, its
+// challenge and its reward, at several places along all three coasts.
+const WINS = [1, 2, 3, 4, 8, 12, 14, 20, 22, 27];
+const nightCards = (page) => page.evaluate(async () => {
+  const wait = (m) => new Promise((r) => setTimeout(r, m)), bad = [], on = () => +document.querySelector('.ns-coast.on').dataset.c;
+  for (let c = 0; c < 3; c++) {
+    for (let k = 0; k < 4 && on() !== c; k++) { const a = document.querySelector(on() > c ? '.ns-arrow.prev' : '.ns-arrow.nxt'); if (!a || a.hidden) break; a.click(); await wait(800); }
+    if (on() !== c) continue;
+    for (const l of document.querySelectorAll('.ns-coast.on .nc')) {
+      if (!l.classList.contains('sel')) { l.click(); await wait(30); } // a second tap on the chosen night would play it
+      const card = document.getElementById('ns-card').getBoundingClientRect();
+      for (const e of document.querySelectorAll('.ns-coast.on .nc .node b, .ns-arrow:not([hidden])')) {
+        const q = e.getBoundingClientRect();
+        if (q.width > 1 && Math.min(q.right, card.right) - Math.max(q.left, card.left) > 1 && Math.min(q.bottom, card.bottom) - Math.max(q.top, card.top) > 1) bad.push(['card over the map', 'the card for Night ' + l.dataset.n + ' covers ' + (e.tagName === 'B' ? 'lantern ' + e.textContent.trim() : 'a coast arrow')]);
+      }
+    }
+  }
+  return bad;
+});
+
 const found = new Map();
 const add = (screen, kind, text, size) => { const k = screen + '|' + kind + '|' + text.replace(/\d+x\d+ px|contrast [\d.]+:1/, ''); let f = found.get(k); if (!f) found.set(k, (f = { screen, kind, text, sizes: [] })); if (!f.sizes.includes(size)) f.sizes.push(size); };
 const t0 = Date.now();
@@ -92,6 +113,18 @@ async function oneSize(size) {
     } catch (e) { add(screen, 'could not check', e.message.split('\n')[0], size); }
   }
   await ctx.close();
+  if (H > 560 || (SCREENS.length && !SCREENS.includes('night cards'))) return;
+  for (const n of WINS) {
+    const c = await browser.newContext({ viewport: { width: W, height: H }, hasTouch: phone, isMobile: phone, serviceWorkers: 'block', reducedMotion: 'reduce' });
+    const won = {}; for (let i = 1; i <= n; i++) won[i] = 2;
+    await c.addInitScript(([save, notch]) => { if (notch) window.__lcInsets = { t: 0, r: notch, b: 21, l: notch }; localStorage.setItem('lantern-coast-v1', JSON.stringify(save)); }, [Object.assign({}, save, { seen: Object.assign({ uncharted: 1, unchartedLine: 1 }, save.seen), campaign: Object.assign({}, save.campaign, { won }) }), notch]);
+    const p = await c.newPage(); p.setDefaultTimeout(8000);
+    try {
+      await p.goto(URL_); await p.waitForSelector('.ns-coast.on .nc', { timeout: 30000 }); await sleep(700);
+      for (const [k, t] of await nightCards(p)) add('night cards', k, t, size);
+    } catch (e) { add('night cards', 'could not check', 'after ' + n + ' wins: ' + e.message.split('\n')[0], size); }
+    await c.close();
+  }
 }
 const queue = SIZES.slice();
 await Promise.all([0, 1, 2].map(async () => { while (queue.length) await oneSize(queue.shift()); }));

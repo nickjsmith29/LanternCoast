@@ -54,7 +54,7 @@
       }
     }
     UI.on('#gt-go', go);
-    $('gt-in').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') go(ev); ev.stopPropagation(); });
+    $('gt-in').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') go(ev); if (ev.keyCode !== 27) ev.stopPropagation(); }); // Esc goes on to the card's Back (ui.js)
   };
 
   // iPhone browsers can't go full screen; the way around is the Home Screen, which opens the game with no browser around it

@@ -874,7 +874,7 @@ export function makeTests(env) {
   T.runLater = (R) => { const G = mk(); G.un = {}; ui.applyPerksLive(G, { upgrades: { netloft: 1 }, perks: { netloft: 'b' }, tree: {} }); if (G.meta.netloftB) R('mismatch', 'Village during an Uncharted run', 'changes start on your next run', 'applied now'); };
   T.haulFree = (R) => { const G = mk(); const t = put(G, 'harpoon', 0, 0, (c, r) => LC.terrain(c, r) === 'G'); const s = G.shells; const q = cells(G, 'harpoon', (c, r) => LC.terrain(c, r) === 'G')[0]; if (!LC.haul(G, t, q[0], q[1]) || G.shells !== s) R('mismatch', 'move hint', 'moving is free', s - G.shells); };
   T.firstPad = (R) => { const G = mk({ night: 1 }); G.shells = NIGHT(1).shells; const t = LC.place(G, 'harpoon', 8, 6); const more = Math.floor(G.shells / LC.towerCost(G, 'harpoon')); let k = 0; for (const [c, r] of cells(G, 'harpoon')) if (LC.place(G, 'harpoon', c, r)) k++; if (k !== more) R('mismatch', 'Night 1 tip', 'enough for ' + more + ' more', k); };
-  T.levelUp = (R) => { const G = mk({ night: 1 }); const t = put(G, 'harpoon'); const need = LC.upgradeCost(G, t); G.shells = need - 1; if (LC.upgrade(G, t)) R('mismatch', 'Night 1 tip', 'a level-up costs ' + need, 'bought with less'); G.shells = need; if (!LC.upgrade(G, t)) R('mismatch', 'Night 1 tip', 'a level-up costs ' + need, 'not bought'); };
+  T.levelUp = (R) => { const G = mk({ night: 1 }); const t = put(G, 'harpoon'); const need = LC.upgradeCost(G, t); G.shells = need - 1; if (LC.upgrade(G, t)) R('mismatch', 'Night 1 tip', 'an upgrade costs ' + need, 'bought with less'); G.shells = need; if (!LC.upgrade(G, t)) R('mismatch', 'Night 1 tip', 'an upgrade costs ' + need, 'not bought'); };
   T.twoBursts = (R) => { const G = mk({ night: 1 }); let n = 0; while (n < 6 && LC.castSpot(G, 8, 4)) { n++; run(G, 0.5); } run(G, 30); if (n !== 2 || G.ab.charges !== 2) R('mismatch', 'Night 1 tip', 'you have two, and they recharge', n + ' casts, then ' + G.ab.charges); };
   T.reasons = (R) => {
     const want = { route: /fog's path/, needwater: /shallow water/, flooded: /underwater/, decor: /lamp/, cap: /two Tide Mills/, needpath: /fog's path/, needsand: /dry sand/, locked: /unlocked/, shells: /more shell/ };
@@ -916,6 +916,20 @@ export function makeTests(env) {
   };
   T.gateCarry = (R) => { if (!srcText.ui.includes("id=\"o-save\">Back up your progress") || !srcText.screens.includes('LCS.importCode')) R('mismatch', 'full-game card', 'Settings has Back up your progress and it restores a code', 'gone'); };
   T.gateUncharted = (R) => { if (!LCE.unchartedFree() || /mode === 'uncharted'[^\n]*showGate/.test(srcText.ui)) R('mismatch', 'full-game card', 'Uncharted Coast is free right here', 'it is gated'); };
+  // the free edition's "helps in the full game" notes: for every upgrade, ask the sim whether Nights 1-4 give it
+  // anything to work on, and compare with what the Village is told
+  T.freeIdle = (R) => {
+    const games = [1, 2, 3, 4].map((n) => mk({ night: n, towers: undefined })); // the night's own towers
+    const has = (t) => games.some((G) => LC.hasTower(G, t)), bell = games.some((G) => G.ab.bellOK);
+    const dock = [1, 2, 3, 4].some((n) => { mk({ night: n }); for (let r = 0; r < LC.ROWS; r++) for (let c = 0; c < LC.COLS; c++) if (/[KR]/.test(LC.terrain(c, r))) return true; return false; });
+    const can = { chapel: has('bell'), chapelB: bell, lampB: has('lamppost'), k_bell: bell, k_stun: bell, k_keeper: LC.AUTO_AFTER <= 4, shipwright: dock };
+    const keys = [].concat(...Object.keys(LC.UPGRADES).map((id) => (id === 'lamp' ? ['lampA', 'lampB'] : [id, id + 'B'])), LC.KEEPER_TREE.map((n) => n.id));
+    for (const k of keys) {
+      const really = k in can ? can[k] : true;
+      if (LC.perkHelps(k, 4) !== really) R('mismatch', 'Village, free edition', k + (really ? ' only helps in the full game' : ' helps on the free nights'), 'the sim says otherwise');
+      if (!LC.perkHelps(k, 28)) R('mismatch', 'Village', k + ' helps in the full game', 'the rules find no use for it');
+    }
+  };
   T.gateCode = (R) => { const code = LCE.make('salt', () => 0.3); if (code.replace(/^LANT|-/g, '').length !== 12 || !LCE.check('LANT-123', 'salt').why === 'short') R('mismatch', 'unlock card', 'twelve letters and numbers after LANT', code); };
   // the rewind gift, measured by playing into a defeat and rewinding, against the number the card and message quote
   T.rewindGift = (R) => {
@@ -1554,6 +1568,7 @@ export const REGISTER = {
     "Win without losing a life or rewinding": "goals"
   },
   "ui": {
+    "(pointer: fine)": "flavour: code string (CSS class or media query), never shown",
     " and the nights after it are part of the full game.": "gateNights",
     " and the rest of the coast are part of the full game.": "gateNights",
     "See the full game": "gateNights",
@@ -1697,7 +1712,7 @@ export const REGISTER = {
     " shells left are enough for ": "firstPad",
     "one more Harpoon": "firstPad",
     ", then tap Start.": "firstPad",
-    "Tap the bright light by the bend to build a Harpoon.": "flavour: button label, heading or unit word, states no rule",
+    "Fog is coming for your lighthouse. Tap the bright light to build a Harpoon.": "flavour: button label, heading or unit word, states no rule",
     "Tap your tower to upgrade it.": "levelUp",
     "Tap the fog to hit it with a Lantern Burst. You have two, and they recharge.": "twoBursts",
     "High tide! Fog comes by sea, and towers on the sand fire slower.": "waterlog tideWords",
@@ -1709,7 +1724,7 @@ export const REGISTER = {
     "It pushes fog back, so your towers get more time.": "foghorn",
     "It earns shells each wave, but less while flooded.": "tidemill",
     "Build it on the path to hold a group of fog in place.": "kelp",
-    "A level-up costs ": "levelUp",
+    "An upgrade costs ": "levelUp",
     " shells. You'll have enough soon.": "levelUp",
     "tide hold": "flavour: code string (CSS class or media query), never shown",
     "Your new ": "flavour: button label, heading or unit word, states no rule",
@@ -1877,6 +1892,8 @@ export const REGISTER = {
     "Your Storm Bell is ready again in ": "bellWait"
   },
   "screens": {
+    " and a ": "flavour: button label, heading or unit word, states no rule",
+    " pearl gift": "flavour: button label, heading or unit word, states no rule",
     "This night is part of the full game.": "gateNights",
     "In the full game": "gateNights",
     "Full game": "gateNights",
@@ -1981,6 +1998,12 @@ export const REGISTER = {
     "That's a start on your first house.": "village30"
   },
   "village": {
+    "Both of these only help in the full game.": "freeIdle",
+    " one only helps in the full game.": "freeIdle",
+    "Helps in the full game.": "freeIdle",
+    "· for full game": "freeIdle",
+    " is already yours. It helps in the full game.": "freeIdle",
+    " is yours. It helps in the full game.": "freeIdle",
     "These make your Lantern Burst and Storm Bell stronger": "keeperReach",
     ", except on the Uncharted Coast.": "keeperReach",
     " is already yours, and it helps on every night and in Endless.": "keeperReach",

@@ -390,6 +390,37 @@ T.keyboard = async () => {
     await page.keyboard.press('Enter'); await sleep(600);
     if (await ev(page, () => !!document.querySelector('#overlay.show .mn'))) fail('pause menu by keyboard', 'Enter on the first button (Resume) does nothing');
   }
+  // Esc closes what is open on the board, one thing at a time, before it pauses
+  const cell = await freeCell(page, 'harpoon');
+  await ev(page, ([c, r]) => LCUI.openRing(c, r), cell); await page.keyboard.press('Escape'); await sleep(400);
+  if (await ev(page, () => !!App.ui.ring || !!document.querySelector('#overlay.show'))) fail('Escape on the build ring', 'does not just close the ring');
+  await place(page); await ev(page, () => { App.ui.selected = App.G.towers[0]; }); await sleep(300);
+  await page.keyboard.press('Escape'); await sleep(400);
+  if (await ev(page, () => !!App.ui.selected || !!document.querySelector('#overlay.show'))) fail('Escape on the tower panel', 'does not just close the panel');
+  // Space and Enter call the wave when nothing has the focus, and a button clicked before doesn't keep it
+  for (const key of [' ', 'Enter']) {
+    await start(page, 9); await place(page); await click(page, '#b-fast'); await sleep(200);
+    const speed = await ev(page, () => App.ui.speed);
+    await page.keyboard.press(key); await sleep(400);
+    const got = await ev(page, () => ({ wave: App.G.wave, speed: App.ui.speed }));
+    if (got.wave !== 1) fail('keyboard in battle', JSON.stringify(key) + ' does not start the first wave');
+    if (got.speed !== speed) fail('keyboard in battle', JSON.stringify(key) + ' pressed the button clicked before, too');
+  }
+  // the screens with a Back button: Esc is that button
+  for (const [name, go, gone] of [
+    ['Village', () => LCUI.showVillage(() => LCUI.showNights()), '#o-back'],
+    ['Keeper\'s Log', () => LCUI.showLog(() => LCUI.showNights()), '#lg-back'],
+    ['the tower pick', () => LCUI.startRun('night', 24), '#lo-back']
+  ]) {
+    await ev(page, () => LCUI.showNights()); await sleep(500);
+    await ev(page, go); await sleep(900);
+    if (!(await page.$(gone))) { note('Escape on ' + name, 'its Back button was not found'); continue; }
+    await page.keyboard.press('Escape'); await sleep(900);
+    if (await page.$(gone)) fail('Escape on ' + name, 'does not go back');
+  }
+  await ev(page, () => LCUI.showNights()); await sleep(600);
+  await click(page, '#ns-set'); await sleep(500); await page.keyboard.press('Escape'); await sleep(600);
+  if (await page.$('#o-sback') || !(await page.$('#ns-set'))) fail('Escape in Settings on the map', 'does not come back to the map');
   await close(page);
 };
 
