@@ -1499,7 +1499,7 @@
       add('o-fps', 'Show frame rate', function () { return LCR.fpsOn(); }, function () { LCR.showFps(!LCR.fpsOn()); });
     }
     if (root.LCFS && LCFS.supported() && !LCFS.chromeless()) add('o-fs', 'Full screen', function () { return LCFS.active(); }, function () { LCFS.toggle(); setTimeout(function () { var b = $('o-fs'); if (b) b.setAttribute('aria-checked', String(LCFS.active())); }, 350); });
-    if (root.LC_CONFIG && root.LC_CONFIG.analyticsUrl) add('o-an', 'Share play data', function () { return !d.analyticsOff; }, function () { d.analyticsOff = !d.analyticsOff; LCS.save(); });
+    if (!(root.LC_CONFIG && root.LC_CONFIG.target === 'crazygames')) add('o-an', 'Share play data', function () { return !d.analyticsOff; }, function () { d.analyticsOff = !d.analyticsOff; LCS.save(); });
     // two columns: the backup button takes the last free cell, or a whole row of its own when the switches come out even
     card('<div class="modal prefs"><div class="pf-top"><button class="pf-back" id="o-sback" aria-label="Back"><i>\u2039</i></button><h2>Settings</h2></div><div class="pf-grid">' +
       list.map(function (s) { return '<button class="pf-row" id="' + s.id + '" role="switch" aria-checked="' + s.get() + '"><span>' + s.label + '</span><i></i></button>'; }).join('') +
