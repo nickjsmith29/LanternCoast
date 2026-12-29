@@ -3,7 +3,7 @@
 ## Built
 - A free build (`LC_EDITION=demo`): Nights 1 to 4 and Uncharted Coast are open; Night 5 onward shows "Unlock" and an unlock card with a buy button and a code box. Settings has an "Unlock the full game" button too.
 - Unlock codes (`LANT-XXXX-XXXX-XXXX`), checked on the device with no server. This stops casual sharing only; the whole game is inside the page, so someone determined can get around it.
-- `node tools/itch-pack.mjs` makes `dist-itch/`: the free page's zip, the paid page's zip (full game plus a README holding a code) and `codes.txt`.
+- `node tools/itch-pack.mjs` makes `dist-itch/`: the free page's zip, the paid page's zip (the full game, open from the start, plus a short README; no code) and `codes.txt` (codes for the free page's unlock box, for friends).
 - A play counter: `tools/collector/worker.js` (Cloudflare Worker, free plan) plus `GET /report?key=...` for the funnel: players, started Night 1, won Nights 1 to 4, saw the unlock card, tapped Buy, entered a code, tried Uncharted, came back another day.
 - Page text and pictures: `docs/itch-page.md`, `lantern-coast/itch/`.
 - The live GitHub Pages game is unchanged: still all 28 nights. Decide whether to cut it down to the free version (build it with `LC_EDITION=demo`).

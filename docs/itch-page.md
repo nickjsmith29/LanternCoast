@@ -27,8 +27,8 @@ Tags: tower-defense, cozy, relaxing, singleplayer, touch-friendly, mobile, 2D, c
 Genre: Strategy. Made with: JavaScript. Platforms: HTML5.
 
 ## Page 2: Lantern Coast, Full Game ($4.99)
-Kind of project: Downloadable. Price $4.99 (itch takes 10% by default; you can lower that). Upload `dist-itch/lantern-coast-full.zip` (platform: all/Web). The zip holds the whole game as one file that opens in any browser, offline, and a READ ME with an unlock code for the free web page.
-Page text: same opening as above, then "28 nights, three coasts, nine towers. Open the downloaded file in your browser and play. It works offline. Your purchase also opens the full game on the free web page: your unlock code is inside the download."
+Kind of project: Downloadable. Price $4.99 (itch takes 10% by default; you can lower that). Upload `dist-itch/lantern-coast-full.zip` (platform: all/Web). The zip holds the whole game as one file that opens in any browser, offline, and a short READ ME. Everything is open from the start; there is no code to enter.
+Page text: same opening as above, then "28 nights, three coasts, nine towers. Open the downloaded file in your browser and play. It works offline. Everything is open from the start: there is nothing to unlock."
 
 ## Trailer
 `lantern-coast/launch/lantern-coast-trailer.mp4` (24 s) can be uploaded to YouTube and linked on either page. It was filmed before Uncharted Coast and the new first nights, so it shows neither.
