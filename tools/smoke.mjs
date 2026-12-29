@@ -391,9 +391,13 @@ await page.evaluate(() => { LCUI.showMenu(); }); await click('#o-set'); await sl
 check(await page.evaluate(() => LCS.data.musicOff === true && !LCA.musicState().timer), 'Music toggle stops the loop and is saved');
 await click('#o-mus');
 check(await page.evaluate(() => LCA.musicState().timer), 'Music toggle starts it again, sound effects stay separate');
-await click('#o-hap');
-check(await page.evaluate(() => LCS.data.haptics === true && LCA.hapticsOn), 'Haptics toggle turns haptics on');
-await click('#o-hap');
+if (await page.evaluate(() => matchMedia('(pointer: fine)').matches)) {
+  check(await page.evaluate(() => !document.getElementById('o-hap') && !!document.getElementById('o-mus')), 'a computer, which cannot buzz, is not offered Vibration');
+} else {
+  await click('#o-hap');
+  check(await page.evaluate(() => LCS.data.haptics === true && LCA.hapticsOn), 'Haptics toggle turns haptics on');
+  await click('#o-hap');
+}
 await page.evaluate(() => { LCUI.closeOverlay(); });
 await shot(page, '23-menu');
 
