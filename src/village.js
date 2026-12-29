@@ -34,9 +34,20 @@
   function countLine(k) { return k >= 5 ? 'All five buildings are rebuilt' : k + ' of 5 buildings ' + (k === 1 ? 'is' : 'are') + ' rebuilt'; }
   function pearls(n) { return n + (n === 1 ? ' pearl' : ' pearls'); }
   function reduced() { return !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches); }
-  // the first building you can pay for, else the cheapest one left, else the lighthouse
+  // The free edition: whether an upgrade does anything before the full game (the sim's rules say, not a list here)
+  function freeOnly() { return !!(root.LCE && LCE.demo && !LCE.owned()); }
+  function helps(key) { return !freeOnly() || LC.perkHelps(key, LCE.freeNights); }
+  function perkKey(id, p) { return id === 'lamp' ? (p === 'a' ? 'lampA' : 'lampB') : (p === 'a' ? id : id + 'B'); }
+  function useful(id) { return helps(perkKey(id, 'a')) || helps(perkKey(id, 'b')); }
+  // said on a building that is still to be rebuilt, when one or both of its perks are no use yet
+  function idleNote(id) {
+    var a = helps(perkKey(id, 'a')), b = helps(perkKey(id, 'b'));
+    if (a && b) return '';
+    return '<span class="vc-full">' + (!a && !b ? 'Both of these only help in the full game.' : 'The ' + (a ? 'second' : 'first') + ' one only helps in the full game.') + '</span>';
+  }
+  // the first building you can pay for, else the cheapest one left, else the lighthouse; only ones that do something
   function firstPick() {
-    var d = LCS.data, left = ORDER.filter(function (id) { return !d.upgrades[id]; });
+    var d = LCS.data, left = ORDER.filter(function (id) { return !d.upgrades[id] && useful(id); });
     var can = left.filter(function (id) { return d.pearls >= LC.UPGRADES[id].cost; })[0];
     return can || left.sort(function (a, b) { return LC.UPGRADES[a].cost - LC.UPGRADES[b].cost || ORDER.indexOf(a) - ORDER.indexOf(b); })[0] || 'light';
   }
@@ -231,11 +242,11 @@
     if (building) return h + '<p>The hammers are out!</p></div>';
     if (own) {
       return h + '<div class="vc-perks" role="group" aria-label="Pick one perk. You can switch any time.">' + ['a', 'b'].map(function (p) {
-        return '<button class="vc-perk' + (pk === p ? ' on' : '') + '" data-p="' + id + ':' + p + '" aria-pressed="' + (pk === p) + '"><i></i><span>' + u[p] + '.</span></button>';
+        return '<button class="vc-perk' + (pk === p ? ' on' : '') + '" data-p="' + id + ':' + p + '" aria-pressed="' + (pk === p) + '"><i></i><span>' + u[p] + '.' + (helps(perkKey(id, p)) ? '' : ' <em class="vc-full">Helps in the full game.</em>') + '</span></button>';
       }).join('') + '</div>' + '</div>';
     }
     var need = u.cost - d.pearls;
-    return h + '<p>' + PITCH[id] + '</p></div><div class="vc-side">' + (need > 0 ?
+    return h + '<p>' + PITCH[id] + '</p></div><div class="vc-side' + (idleNote(id) ? ' noted' : '') + '">' + idleNote(id) + (need > 0 ?
       '<div class="vc-need"><b>You need ' + need + ' more ' + (need === 1 ? 'pearl' : 'pearls') + '</b><span>Clear waves to earn them.</span></div>' :
       '<button class="vc-gold" data-b="' + id + '"><span>Rebuild for</span><span class="vc-cost">' + ic('ui-pearl', 'pearl') + pearls(u.cost) + '</span></button>') + '</div>';
   }
@@ -243,11 +254,12 @@
   function refundable(d) { return LC.KEEPER_TREE.reduce(function (s, n) { return s + (d.tree[n.id] && !(d.treeFree || {})[n.id] ? n.cost : 0); }, 0); }
   function panelHtml() {
     var d = LCS.data, back = refundable(d);
-    return '<div class="vp-h"><span class="vp-lamp">' + ic('tower-lighthouse') + '<i></i></span><div class="vp-t"><b>Your lighthouse</b><small id="vp-msg">' + (cur.msg || 'These make your Lantern Burst and Storm Bell stronger' + (Camp.won(4) >= 1 ? ', except on the Uncharted Coast.' : '.')) + '</small></div>' +
+    var later = cur.el.querySelector('.vg-tt em'); // a night is held: the header's line is under this panel, so say it here
+    return '<div class="vp-h"><span class="vp-lamp">' + ic('tower-lighthouse') + '<i></i></span><div class="vp-t"><b>Your lighthouse</b><small id="vp-msg">' + (later ? '<em class="vp-later">' + (/Uncharted/.test(later.textContent) ? 'These upgrades don\'t reach the Uncharted Coast.' : 'Changes start next night.') + '</em> ' + (cur.msg || '') : cur.msg || 'These make your Lantern Burst and Storm Bell stronger' + (Camp.won(4) >= 1 ? ', except on the Uncharted Coast.' : '.')) + '</small></div>' +
       '<button class="vp-reset" id="o-respec"' + (back ? '' : ' disabled') + '>' + (back ? 'Reset and get your pearls back' : 'Nothing to get back yet') + '</button><button class="vp-x" id="vg-close" aria-label="Close">&times;</button></div><div class="vp-grid">' +
       LC.KEEPER_TREE.map(function (n) {
         var own = !!d.tree[n.id], poor = !own && d.pearls < n.cost;
-        return '<button class="kn' + (own ? ' own' : '') + (poor ? ' poor' : '') + '" data-k="' + n.id + '">' + ic('lens-' + n.id.replace(/^k_/, ''), 'kni') + '<b>' + n.name + '</b><span>' + n.desc + '</span><i>' + (own ? 'Owned' : ic('ui-pearl', 'pearl') + n.cost) + '</i></button>';
+        return '<button class="kn' + (own ? ' own' : '') + (poor ? ' poor' : '') + '" data-k="' + n.id + '">' + ic('lens-' + n.id.replace(/^k_/, ''), 'kni') + '<b>' + n.name + '</b><span>' + n.desc + '</span>' + '<i>' + (own ? 'Owned' : ic('ui-pearl', 'pearl') + n.cost) + (helps(n.id) ? '' : '<em class="vc-full">· for full game</em>') + '</i></button>';
       }).join('') + '</div>';
   }
   // bring everything that can change up to date, without rebuilding the scene
@@ -445,7 +457,7 @@
   function learn(id) {
     var d = LCS.data, n = LC.KEEPER_TREE.filter(function (q) { return q.id === id; })[0];
     if (!n) return;
-    if (d.tree[id]) { LCA.play('tap'); cur.msg = n.name + ' is already yours, and it helps on every night and in Endless.'; refresh(); return; }
+    if (d.tree[id]) { LCA.play('tap'); cur.msg = n.name + (helps(id) ? ' is already yours, and it helps on every night and in Endless.' : ' is already yours. It helps in the full game.'); refresh(); return; }
     if (d.pearls < n.cost) {
       LCA.play('tap');
       var need = n.cost - d.pearls;
@@ -454,7 +466,7 @@
     }
     d.pearls -= n.cost; d.tree[id] = 1; LCS.save();
     LCA.play('upgrade'); LCA.play('mx-lamp');
-    cur.msg = n.name + ' is yours.';
+    cur.msg = n.name + (helps(id) ? ' is yours.' : ' is yours. It helps in the full game.');
     refresh();
     // the lamp flares once
     var el = cur.el;

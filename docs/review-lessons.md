@@ -133,3 +133,40 @@ Also learned: a check that compares "with the marks" against "without them" must
 | A double tap on another night's Play confirmed "Tap again to leave tonight's run". Uncharted, its codes and "Back to your coast" ended a story night with no question at all. | Nothing crossed the ways of starting a run with the kinds of run that could be waiting; each confirm was tested from one place. Double taps were tried only on buttons that buy, and on Restart, which had its own guard that the other confirms did not share. | `state-check --only held` tries every start route against every waiting run with one tap, double taps at 80, 150 and 250 ms, and a calm second tap. One confirm (`UI.confirmTap`) for the whole game. A new way to start a run is added to that list. |
 | Endless bests, a held coast's pearls and Storm medals were wrong after leaving or winning elsewhere. | Records were only read after the run that sets them ended the expected way. | `state-check --only records`. |
 | A finger held on the fog while the phone turned upright spent a Burst unseen, and a night with towers but no wave was dropped without a question. | The turning checks never had a finger down, and every waiting run we made was at wave 3. | `entry-check` holds a touch across a turn; `state-check --only held` includes a night only built and one reloaded during wave 1. |
+
+## Looking ahead (2026-12-29): the edition strangers play was never reviewed
+
+The free itch.io build went public. Every daily tool builds the full edition, so the screens only the free one has were seen by one script at three sizes.
+
+| What was missed | Why our reviews missed it | What changes now |
+|---|---|---|
+| "Unlock" ran over both edges of its gold button at 640x360 and 667x375. | `itch-check` photographed it and measured nothing. `layout-check` never ran on the free build, and it also let a label run 3 px past its button. | `layout-check` and `demo-check` share `measure.mjs`, which fails on a label that is not inside its button (seen to fail on the build before, daafba2). |
+| The full-game card still asked buyers for a code after the paid download stopped having one. | The change was made in the packing tool; nothing tied the card's words to what is sold. | The card's lines are in the claims register, and `demo-check` opens the paid build, restores a free save into it and starts all 28 nights. |
+| "On to Night 5", "Next night", "Win Night 4 to unlock Night 5" and "Tap Unlock" on cards with no such button. | Text was checked against the full game's rules only. | For each line about what comes next, ask what a player of the free edition gets when they do it. |
+| The fault drill had five snippets that no longer fitted the source. | It runs daily and weekly, not before a ship, and a moved snippet stops the whole drill. | `review.mjs` checks every snippet fits, on every run. |
+| A tab switched back that carried on playing would have passed. | `state-check` asked only that nothing runs while the tab is hidden. | It also asks that the game waits, paused, on return. |
+| The download fetched its typefaces from Google, so offline it showed stand-ins. | "Works offline" was checked as "a night starts", never as "looks the same". | `fonts.mjs` (run by `demo-check`) blocks every outside request and checks the drawn font; `text-check` fails on a character neither font has. |
+| The map card covered lanterns and the coast arrow on a small phone. | The layout check's save had every night won, which gives the shortest cards. | `layout-check` walks the cards of a part-way campaign along all three coasts. |
+| The free edition sold upgrades that could do nothing in it. | Claims checked what each upgrade does, not whether the player can ever use it. | The `freeIdle` claim asks the sim for every upgrade; `demo-check` reads the notes in the Village. |
+
+## A fresh reviewer (2026-12-29): the class behind each finding
+
+| What was found | Why our reviews missed it | The check that now catches the whole class | Seen to fail on |
+|---|---|---|---|
+| The free edition was never reviewed after its rules changed. | Every daily tool built the full edition. A rule change was tested where it was made, not on the screens that describe it. | `review.mjs` builds the free edition and the paid download and runs `demo-check.mjs` whenever the sim, the screens, the style, the edition or the packing change. | daafba2 |
+| No mouse or keyboard play. | Every reviewer role held a phone. Nobody was asked to use a computer, which is where itch.io players are. | `state-check --only keyboard` presses Esc, Space, Enter and Tab on the board and on every screen with a Back button. The playbook has an "At a computer" role. | 1c03500 (9 failures) |
+| Fonts came from the network. | "Works offline" was checked as "a night starts", never as "looks the same". | `fonts.mjs` (run by `demo-check`) blocks every outside request and checks the drawn font. | 1c03500 |
+| Village name plates and price tags looked like buttons and ignored taps. | Tap checks started from the buttons in the code, so something that only looks like one was never tapped. | `measure.mjs` ("dead button") takes everything drawn like a button (bordered, rounded, filled), taps the middle of what is seen and fails if nothing answers. Read-outs are listed by name in that file, so a new one is a decision. | 0c6978e (Village tags, map pips) |
+| Descriptions ended in "..." on the tower pick. | A line clamp hides overflow by design, so the overlap and overflow checks saw nothing wrong. | `measure.mjs` fails on any clamped or shortened text on any screen, and `layout-check` opens the tower pick at the narrow and notched sizes. | 0c6978e |
+| Losing or restarting Night 1 took away the tip and the light. | `first-time.mjs` played each first night once, and only forward. | The retry is a first-time flow: restart, loss then Try again, loss then reload. `first-time.mjs` also sits idle on Nights 2-4 with nothing built. | 0c6978e |
+
+The new notched sizes also showed two older overlaps (Keeper's Log labels, the tip on the fog chips). `layout-check` now runs 640x360 and 667x375 with insets by default: a phone's usable width is what a layout gets.
+
+## Pre-ship run (2026-12-29)
+
+| What was found | Why our reviews missed it | The check that now catches the whole class | Seen to fail on |
+|---|---|---|---|
+| Buying in the lighthouse panel mid-night, the line saying when it counts was under the panel. | The line was checked for its truth and for overlaps with the panel closed. Nothing asked whether it could still be read where the player was acting. | `free-play.mjs` buys in the panel while a night is held and fails if the panel itself does not say when the change counts. A line that governs a purchase is shown where the purchase is made. | c2dd1de |
+| The move hint never said how to stop. | Every test moved the tower. A mode was checked for how to finish it, not how to leave it. | `shown-check --only lights` leaves a move by tapping the tower again; the hint's promise is in the claims register. Ask of every mode: does the screen say how to get out? | c2dd1de (the words; the tap already worked) |
+| The free edition's Storm Bell lines name the Uncharted Coast and only one claims tool knew them. | The two registers scan different files by different rules, and only `claims-check` was run after the words changed. | Both claims tools run after any player-facing line changes; `claims-uncharted` now measures the bell lines (`--break bell` fails it). | c2dd1de |
+

@@ -111,17 +111,11 @@
     ev.length = 0;
   }
 
-  // resolves once the two fonts are in (or can't be had)
+  // resolves once the fonts are in. They travel inside the page (style.css), so this is only the time it takes to read them.
   function loadFonts() {
-    return new Promise(function (res) {
-      try {
-        var l = document.createElement('link');
-        l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap';
-        l.onload = function () { if (document.fonts) Promise.all([document.fonts.load('700 16px Fredoka'), document.fonts.load('700 14px Nunito')]).then(res, res); else res(); };
-        l.onerror = res;
-        document.head.appendChild(l);
-      } catch (e) { res(); /* offline is fine */ }
-    });
+    if (!document.fonts || !document.fonts.load) return Promise.resolve();
+    var want = [['700 16px Fredoka'], ['700 14px Nunito'], ['700 16px Fredoka', '\u2605'], ['700 14px Nunito', '\u2605']];
+    return Promise.all(want.map(function (w) { return document.fonts.load(w[0], w[1]); })).catch(function () { /* the system's letters, then */ });
   }
   // The opening (index.html) stays over the game until the first real screen has been drawn, its pictures decoded.
   // Fonts are waited for only inside the opening's minimum time: they never make it longer.

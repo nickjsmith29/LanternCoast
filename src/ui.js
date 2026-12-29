@@ -721,7 +721,7 @@
 
   // ---------- tutorial ----------
   var TUT = {
-    1: ['Tap the bright light by the bend to build a Harpoon.', 'build'],
+    1: ['Fog is coming for your lighthouse. Tap the bright light to build a Harpoon.', 'build'],
     2: ['Tap your tower to upgrade it.', 'upgrade'],
     3: ['Tap the fog to hit it with a Lantern Burst. You have two, and they recharge.', 'beam'],
     4: ['High tide! Fog comes by sea, and towers on the sand fire slower.', 'tide'],
@@ -812,7 +812,7 @@
     if (d[1] === 'upgrade') { // never ask for an upgrade the player can't pay for: say what it costs and wait until they can
       var need = cheapestUpgrade(G);
       if (need === null || G.st.upgrades) return;
-      if (G.shells < need) { UI.showBubble('A level-up costs ' + need + ' shells. You\'ll have enough soon.', 'upwait'); return; }
+      if (G.shells < need) { UI.showBubble('An upgrade costs ' + need + ' shells. You\'ll have enough soon.', 'upwait'); return; }
     }
     LCS.data.seen[n] = true; LCS.save();
     UI.showBubble(d[0], d[1]);
@@ -1333,6 +1333,7 @@
       return s ? 'Your best on this night in Storm Tide is ' + s + ' of 3 stars.' : stormWonAt(G.night) ? 'You\'ve won this night on Storm Tide before.' : 'You haven\'t earned a Storm Tide star on this night yet.';
     }
     var n = G.night || 12;
+    if (!r.won && root.LCE && LCE.gated(n + 1)) return Camp.won(n) ? '' : 'Night ' + (n + 1) + ' and the nights after it are part of the full game.';
     if (!r.won) return Camp.won(n) ? '' : 'Win Night ' + n + ' to ' + (n === 12 ? 'unlock Storm Tide.' : n < Camp.last() ? 'unlock Night ' + (n + 1) + '.' : 'finish the coast.');
     var parts = [];
     var next = n >= Camp.last() ? UI.nextGoal() : ''; // earlier nights already tease the next one below
@@ -1381,7 +1382,9 @@
     var goal = resultGoal(G, r);
     if (goal) html += '<div class="goal">' + goal + '</div>';
     if (r.won) html += UI.homeTipHtml();
-    if (nxt && G.firstWin) { // a replay has nothing new to promise
+    var paidNext = !!(nxt && root.LCE && LCE.gated(nxt)); // the free version stops here
+    if (paidNext && G.firstWin) html += '<div class="dly tmrw"><span>Night ' + nxt + ' and the rest of the coast are part of the full game.</span></div>';
+    else if (nxt && G.firstWin) { // a replay has nothing new to promise
       var ne = LC.NIGHTS[nxt].newEnemy;
       html += '<div class="dly tmrw">' + (ne ? ic('enemy-' + ne, 'new-fog') : '') + '<span>' + Story.tomorrow(nxt) + '</span></div>';
     }
@@ -1390,7 +1393,7 @@
     html += '</div><div class="rr">' + tale;
     var see = r.won && !G.storm && !G.endless && G.night === Camp.last() && d.pendingScene === Camp.last(); // the homecoming is waiting on the map
     if (see) html += '<button class="btn" id="o-see">See the coast<small>Every boat is home</small></button><div class="row2"><button class="btn alt" id="o-again">Play again</button>' + share + '</div>';
-    else if (nxt) html += '<button class="btn" id="o-next">' + (G.firstWin && !G.revealShown && UI.showReveal ? 'See what you won' : 'Next night<small>Night ' + nxt + ' \u00B7 ' + (root.LCE && LCE.gated(nxt) ? 'the full game' : LC.NIGHTS[nxt].name) + '</small>') + '</button><div class="row2"><button class="btn alt" id="o-again">Replay this night</button>' + share + '</div>';
+    else if (nxt) html += '<button class="btn" id="o-next">' + (G.firstWin && !G.revealShown && UI.showReveal ? 'See what you won' : paidNext ? 'See the full game<small>Night ' + nxt + ' is part of it</small>' : 'Next night<small>Night ' + nxt + ' \u00B7 ' + LC.NIGHTS[nxt].name + '</small>') + '</button><div class="row2"><button class="btn alt" id="o-again">Replay this night</button>' + share + '</div>';
     else html += '<button class="btn" id="o-again">' + (r.won ? 'Play again' : 'Try again') + '</button>';
     if (G.night === 12 && !G.storm && r.won) html += stormBtn();
     html += '<div class="row2">' + (see ? '' : '<button class="btn alt" id="o-nights">All nights</button>') + '<button class="btn alt" id="o-vil">Village</button>' + (nxt || see ? '' : share) + '</div></div></div>';
@@ -1491,20 +1494,21 @@
     var add = function (id, label, get, flip) { list.push({ id: id, label: label, get: get, flip: flip }); };
     add('o-snd', 'Sound', function () { return !LCA.muted; }, function () { LCA.setMuted(!LCA.muted); d.muted = LCA.muted; LCS.save(); });
     add('o-mus', 'Music', function () { return !d.musicOff; }, function () { d.musicOff = !d.musicOff; LCA.setMusic(!d.musicOff); LCS.save(); });
-    add('o-hap', 'Vibration', function () { return !!LCA.hapticsOn; }, function () { LCA.hapticsOn = !LCA.hapticsOn; d.haptics = LCA.hapticsOn; LCS.save(); LCA.haptic('build'); });
-    if (Camp.won(5) >= 1) add('o-keep', 'Auto-Burst', function () { return !!d.keeper; }, function () { d.keeper = !d.keeper; LCS.save(); if (App.G) App.G.ab.keeper = d.keeper; }); // counts at once
+    if (root.LCFS && LCFS.supported() && !LCFS.chromeless()) add('o-fs', 'Full screen', function () { return LCFS.active(); }, function () { LCFS.toggle(); setTimeout(function () { var b = $('o-fs'); if (b) b.setAttribute('aria-checked', String(LCFS.active())); }, 350); });
+    // only where the device can buzz: not on a computer, whatever its browser offers
+    if (navigator.vibrate && !(root.matchMedia && root.matchMedia('(pointer: fine)').matches)) add('o-hap', 'Vibration', function () { return !!LCA.hapticsOn; }, function () { LCA.hapticsOn = !LCA.hapticsOn; d.haptics = LCA.hapticsOn; LCS.save(); LCA.haptic('build'); });
+    if (Camp.won(LC.AUTO_AFTER) >= 1) add('o-keep', 'Auto-Burst', function () { return !!d.keeper; }, function () { d.keeper = !d.keeper; LCS.save(); if (App.G) App.G.ab.keeper = d.keeper; }); // counts at once
+    add('o-an', 'Share play data', function () { return !d.analyticsOff; }, function () { d.analyticsOff = !d.analyticsOff; LCS.save(); });
     if (root.LCGL && root.LCGL.available()) {
       add('o-drw', 'Smooth drawing', function () { return LCR.backend() === 'gl'; }, function () { LCR.setBackend(LCR.backend() === 'gl' ? '2d' : 'gl', true); });
       add('o-fx', 'Glow and mist', function () { return LCR.fxOn(); }, function () { LCR.setFx(!LCR.fxOn()); });
       add('o-fps', 'Show frame rate', function () { return LCR.fpsOn(); }, function () { LCR.showFps(!LCR.fpsOn()); });
     }
-    if (root.LCFS && LCFS.supported() && !LCFS.chromeless()) add('o-fs', 'Full screen', function () { return LCFS.active(); }, function () { LCFS.toggle(); setTimeout(function () { var b = $('o-fs'); if (b) b.setAttribute('aria-checked', String(LCFS.active())); }, 350); });
-    add('o-an', 'Share play data', function () { return !d.analyticsOff; }, function () { d.analyticsOff = !d.analyticsOff; LCS.save(); });
     // two columns: the backup button takes the last free cell, or a whole row of its own when the switches come out even
     card('<div class="modal prefs"><div class="pf-top"><button class="pf-back" id="o-sback" aria-label="Back"><i>\u2039</i></button><h2>Settings</h2></div><div class="pf-grid">' +
       list.map(function (s) { return '<button class="pf-row" id="' + s.id + '" role="switch" aria-checked="' + s.get() + '"><span>' + s.label + '</span><i></i></button>'; }).join('') +
       '<button class="btn alt' + (list.length % 2 || (root.LCFS && LCFS.iphoneBrowser() && cfgHome()) ? '' : ' wide') + (list.length % 3 ? ' left' + (3 - list.length % 3) : '') + '" id="o-save">Back up your progress</button>' +
-      (root.LCFS && LCFS.iphoneBrowser() && cfgHome() ? '<button class="btn alt' + (list.length % 2 ? ' wide' : '') + '" id="o-home">Play without the browser bars</button>' : '') + (root.LCE && LCE.demo ? (LCE.owned() ? '<p class="pf-own">The full game is unlocked. Thank you for playing.</p>' : '<button class="btn alt wide" id="o-full">Unlock the full game</button>') : '') + '</div></div>');
+      (root.LCFS && LCFS.iphoneBrowser() && cfgHome() ? '<button class="btn alt' + (list.length % 2 ? ' wide' : '') + '" id="o-home">Play without the browser bars</button>' : '') + (root.LCE && LCE.demo ? (LCE.owned() ? '<p class="pf-own">The full game is unlocked. Thank you for playing.</p>' : '<button class="btn alt wide" id="o-full">Get the full game</button>') : '') + '</div></div>');
     list.forEach(function (s) { on('#' + s.id, function () { s.flip(); $(s.id).setAttribute('aria-checked', String(s.get())); }); });
     on('#o-sback', function (ev) { if ($('sheet')) closeSheet(ev); else pauseCard(true); });
     on('#o-save', function () { UI.showSaveCode(showSettings); });
@@ -1539,12 +1543,12 @@
     night = endless || unc ? 0 : Math.max(1, Math.min(Camp.last(), night || 1));
     App.mode = mode; App.night = night || App.night;
     var seed = (Date.now() / 1000) | 0;
-    var tutorial = !unc && night === 1 && !d.tutorialDone && !opts.quiet;
+    var tutorial = !unc && night === 1 && !Camp.won(1) && !opts.quiet; // the first tip and its light stay until Night 1 is won: a lost or restarted try still needs them
     var storm = mode === 'storm';
     var towers = opts.loadout || null;
     var resume = unc && opts.resume;
     if (resume) App.coast = resume.seed;
-    var G = resume ? LC.UN.unpack(resume, { keeper: !!d.keeper && Camp.won(5) >= 1 }) : unc ? LC.UN.newRun({ seed: App.coast, towers: towers || UI.unchartedTowers(), keeper: !!d.keeper && Camp.won(5) >= 1 }) : LC.newGame({ seed: seed, noBargains: endless && Camp.won(6) < 1, meta: UI.meta(d), tutorial: tutorial, storm: storm, night: night, towers: towers || undefined, endless: endless, keeper: !!d.keeper && Camp.won(5) >= 1 });
+    var G = resume ? LC.UN.unpack(resume, { keeper: !!d.keeper && Camp.won(LC.AUTO_AFTER) >= 1 }) : unc ? LC.UN.newRun({ seed: App.coast, towers: towers || UI.unchartedTowers(), keeper: !!d.keeper && Camp.won(LC.AUTO_AFTER) >= 1 }) : LC.newGame({ seed: seed, noBargains: endless && Camp.won(6) < 1, meta: UI.meta(d), tutorial: tutorial, storm: storm, night: night, towers: towers || undefined, endless: endless, keeper: !!d.keeper && Camp.won(LC.AUTO_AFTER) >= 1 });
     var kept = opts.kept;
     if (endless) G.bestBefore = d.endlessBest || 0; // what this run has to beat (a kept run brings its own)
     if (kept) { Keep.apply(G, kept); tutorial = G.tutorial; }
@@ -1575,7 +1579,7 @@
   };
   // the night as it was before the page reloaded: one line, and nothing moves until the player says so
   function welcomeBack(G, d) {
-    G.ab.keeper = !!d.keeper && Camp.won(5) >= 1;
+    G.ab.keeper = !!d.keeper && Camp.won(LC.AUTO_AFTER) >= 1;
     UI.applyPerksLive();
     if (G.phase !== 'prep') { UI.onEvent({ k: G.phase }); return; } // the last wave was over: its card
     UI.toast('Welcome back. Wave ' + (G.wave + 1) + ' is waiting whenever you\'re ready.', 'tide hold', 3200);
@@ -1638,8 +1642,64 @@
     }
     UI.toast(msg, 'warn', 1600); // a short pill: it shows even while a tip is up
   }
+  // The mouse's shape over the board says what a click would do there.
+  var mouse = null, shape = '';
+  function fogNear(p) { return App.G.enemies.some(function (e) { return Math.hypot(e.x - p.tx, e.y - p.ty) < 0.8; }); }
+  function boardShape() {
+    var G = App.G, ui = App.ui;
+    if (!mouse || !G || ui.overlayOpen || ui.paused || (G.phase !== 'prep' && G.phase !== 'wave')) return 'default';
+    var p = ptr(mouse), on = p.c >= 0 && p.r >= 0 && p.c < LC.COLS && p.r < LC.ROWS, tw = on ? G.grid[p.r][p.c] : null;
+    if (ui.hauling) return on && LC.canMove(G, ui.hauling, p.c, p.r) ? 'pointer' : 'not-allowed';
+    if (tw && G.towers.indexOf(tw) >= 0) return 'pointer';
+    if (ui.ring || ui.selected || ui.lensOpen) return 'default'; // a click only closes it
+    if (ui.burstArmed) return 'crosshair';
+    if (on && ringBuildable(G, p.c, p.r)) return 'pointer';
+    return G.phase === 'wave' && G.ab.charges >= 1 && !G.spot && fogNear(p) ? 'pointer' : 'default';
+  }
+  function showShape() { var s = boardShape(); if (s !== shape) cv.style.cursor = shape = s; }
+  // Esc presses whatever Back or Close is on top. Nothing that hands out a reward or ends a run is in this list.
+  var CLOSERS = ['un-close', 'un-cancel', 'gt-cancel', 'vg-close', 'sc-back', 'o-sback', 'hm-back', 'gt-back', 'un-back', 'ul-back', 'lg-back', 'lo-back', 'br-x', 'o-back', 'ns-back'];
+  function onTop(el) {
+    var r = el && el.getBoundingClientRect();
+    if (!r || !r.width) return false;
+    var hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return !!hit && el.contains(hit);
+  }
+  function escape() {
+    for (var i = 0; i < CLOSERS.length; i++) if (onTop($(CLOSERS[i]))) { $(CLOSERS[i]).click(); return; }
+    var G = App.G, ui = App.ui;
+    if (ui.overlayOpen) { if ($('overlay').querySelector('.modal.mn')) { LCA.play('tap'); resume(); } return; }
+    if (!G || (G.phase !== 'prep' && G.phase !== 'wave')) return;
+    if (ui.ring) UI.closeRing();
+    else if (ui.hauling) { ui.hauling = null; ui.placing = null; ui.hover = null; }
+    else if (ui.selected) ui.selected = null;
+    else if (ui.lensOpen) { openLens(false); return; }
+    else if (ui.burstArmed) ui.burstArmed = false;
+    else if (!$('rules').hidden) hideRules();
+    else { LCA.play('tap'); showMenu(); return; }
+    LCA.play('tap');
+  }
+  // Space or Enter: go on. Only when no button or text box has the focus, which would get the key itself.
+  function goOn() {
+    var G = App.G, ui = App.ui;
+    if ($('paused').classList.contains('show')) { LCA.play('tap'); resume(); }
+    else if (cine && cine.kind === 'pass') { if (performance.now() - cine.at > 400) endPass(); }
+    else if (UI.mapScene && UI.mapScene.active) UI.mapScene.skip();
+    else if (document.querySelector('.vg.building')) UI.village.skip();
+    else if (!ui.overlayOpen && G && (G.phase === 'prep' || G.phase === 'wave')) UI.callWave();
+  }
+  function onKey(ev) {
+    var esc = ev.key === 'Escape' || ev.key === 'Esc', on = ev.key === ' ' || ev.key === 'Enter';
+    if ((!esc && !on) || ev.repeat || ev.ctrlKey || ev.metaKey || ev.altKey || veilBusy || $('boot') || $('rotate').classList.contains('show')) return;
+    LCA.unlock();
+    if (esc) { if (!document.querySelector('.mx-hand')) escape(); return; }
+    if (document.activeElement && document.activeElement !== document.body) return;
+    ev.preventDefault();
+    goOn();
+  }
   function bindInput() {
     cv = $('cv');
+    cv.addEventListener('pointermove', function (ev) { mouse = ev.pointerType === 'mouse' ? { clientX: ev.clientX, clientY: ev.clientY } : null; showShape(); });
     cv.addEventListener('pointerdown', function (ev) {
       if (App.ui.overlayOpen || App.ui.paused || performance.now() < boardFrom) return;
       LCA.unlock();
@@ -1723,7 +1783,7 @@ html += '<div class="brs" id="lo">';
     function paint() {
       Array.prototype.forEach.call($('overlay').querySelectorAll('button[data-t]'), function (b) {
         var t = b.getAttribute('data-t'), on_ = pick.indexOf(t) >= 0;
-        b.style.opacity = on_ ? 1 : 0.45; b.style.outline = on_ ? '2px solid #f4c15d' : 'none';
+        b.classList.toggle('on', on_); b.setAttribute('aria-pressed', on_ ? 'true' : 'false');
       });
       var go_ = $('lo-go'); go_.disabled = pick.length !== LOADOUT; go_.textContent = pick.length === LOADOUT ? (App.picking === 'uncharted' ? 'Set sail' : 'Start the night') : 'Pick ' + (LOADOUT - pick.length) + ' more';
     }
@@ -1784,6 +1844,7 @@ html += '<div class="brs" id="lo">';
   UI.hushBoard = function (ms) { boardFrom = performance.now() + ms; };
   UI.handsBusy = function () { var U = App.ui; return !!(U.selected || U.placing || U.hauling || U.ring || U.lensOpen || U.burstArmed || down || bubbleOn()); };
   UI.tick = function () {
+    if (mouse) showShape(); // the fog, the tide and the Burst change under a still mouse
     if (afterSweep && !LCR.sweeping() && !App.ui.overlayOpen) { var f = afterSweep; afterSweep = null; f(); }
     if (cine && cine.kind === 'pass' && (!LCR.oldFog() || LCR.oldFog().t >= 4)) endPass();
     // The Flotsam cards never interrupt: they wait for the sweep, for a tip to be read, and for your hands to be free
@@ -1853,20 +1914,15 @@ html += '<div class="brs" id="lo">';
       var t = App.ui.selected; if (!t || !LC.haulReady(App.G)) return;
       App.ui.hauling = t; App.ui.placing = t.type; App.ui.selected = null; App.ui.hover = null;
       LCS.data.seen.haultip = true; LCS.save(); if (tut.key === 'movetip') UI.hideBubble(); // they've found Move: that tip has nothing left to say
-      UI.toast('Tap a free spot to move this tower. Moving is free.', 'tide mv', 2400);
+      UI.toast('Tap a free spot to move this tower for free, or tap the tower again to leave it there.', 'tide mv', 4500);
     });
     $('b-sell').addEventListener('click', function () {
       var G = App.G, t = App.ui.selected;
       if (t) { LC.sell(G, t); App.ui.selected = null; }
     });
-    document.addEventListener('keydown', function (ev) {
-      if ((ev.key !== 'Escape' && ev.key !== 'Esc') || ev.repeat || veilBusy || $('boot') || $('rotate').classList.contains('show') || document.querySelector('.mx-hand')) return;
-      if (App.ui.overlayOpen) {
-        var b = $('sc-back') || $('o-sback'); // the save code goes back to Settings, Settings to where it came from
-        if (b) b.click();
-        else if ($('overlay').querySelector('.modal.mn')) { LCA.play('tap'); resume(); }
-      } else if (App.G && (App.G.phase === 'prep' || App.G.phase === 'wave')) { LCA.play('tap'); showMenu(); }
-    });
+    document.addEventListener('keydown', onKey);
+    // a button pressed with the mouse or a finger lets go of the focus, so a later Space doesn't press it again
+    document.addEventListener('click', function (ev) { var el = ev.detail > 0 && ev.target.closest ? ev.target.closest('button') : null; if (el) el.blur(); });
     bindPreview();
     $('pvstar').addEventListener('click', tapStar);
     $('rules').addEventListener('click', function () { LCA.unlock(); LCA.play('tap'); hideRules(); });

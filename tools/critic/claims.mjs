@@ -872,9 +872,10 @@ export function makeTests(env) {
     }
   };
   T.runLater = (R) => { const G = mk(); G.un = {}; ui.applyPerksLive(G, { upgrades: { netloft: 1 }, perks: { netloft: 'b' }, tree: {} }); if (G.meta.netloftB) R('mismatch', 'Village during an Uncharted run', 'changes start on your next run', 'applied now'); };
+  T.haulLeave = (R) => { if (!/G\.grid\[r\]\[c\] === ht\) \{ ui\.hauling = null;/.test(srcText.ui)) R('mismatch', 'move hint', 'tap the tower again to leave it there', 'that tap no longer ends the move (shown-check --only lights taps it for real)'); };
   T.haulFree = (R) => { const G = mk(); const t = put(G, 'harpoon', 0, 0, (c, r) => LC.terrain(c, r) === 'G'); const s = G.shells; const q = cells(G, 'harpoon', (c, r) => LC.terrain(c, r) === 'G')[0]; if (!LC.haul(G, t, q[0], q[1]) || G.shells !== s) R('mismatch', 'move hint', 'moving is free', s - G.shells); };
   T.firstPad = (R) => { const G = mk({ night: 1 }); G.shells = NIGHT(1).shells; const t = LC.place(G, 'harpoon', 8, 6); const more = Math.floor(G.shells / LC.towerCost(G, 'harpoon')); let k = 0; for (const [c, r] of cells(G, 'harpoon')) if (LC.place(G, 'harpoon', c, r)) k++; if (k !== more) R('mismatch', 'Night 1 tip', 'enough for ' + more + ' more', k); };
-  T.levelUp = (R) => { const G = mk({ night: 1 }); const t = put(G, 'harpoon'); const need = LC.upgradeCost(G, t); G.shells = need - 1; if (LC.upgrade(G, t)) R('mismatch', 'Night 1 tip', 'a level-up costs ' + need, 'bought with less'); G.shells = need; if (!LC.upgrade(G, t)) R('mismatch', 'Night 1 tip', 'a level-up costs ' + need, 'not bought'); };
+  T.levelUp = (R) => { const G = mk({ night: 1 }); const t = put(G, 'harpoon'); const need = LC.upgradeCost(G, t); G.shells = need - 1; if (LC.upgrade(G, t)) R('mismatch', 'Night 1 tip', 'an upgrade costs ' + need, 'bought with less'); G.shells = need; if (!LC.upgrade(G, t)) R('mismatch', 'Night 1 tip', 'an upgrade costs ' + need, 'not bought'); };
   T.twoBursts = (R) => { const G = mk({ night: 1 }); let n = 0; while (n < 6 && LC.castSpot(G, 8, 4)) { n++; run(G, 0.5); } run(G, 30); if (n !== 2 || G.ab.charges !== 2) R('mismatch', 'Night 1 tip', 'you have two, and they recharge', n + ' casts, then ' + G.ab.charges); };
   T.reasons = (R) => {
     const want = { route: /fog's path/, needwater: /shallow water/, flooded: /underwater/, decor: /lamp/, cap: /two Tide Mills/, needpath: /fog's path/, needsand: /dry sand/, locked: /unlocked/, shells: /more shell/ };
@@ -904,9 +905,36 @@ export function makeTests(env) {
     if (G.shells !== bonus) R('mismatch', 'wave button', '+' + bonus + ' shells', G.shells);
   };
   T.lastFogRewind = (R) => { const G = mk({ night: 8 }); LC.startWave(G); G.phase = 'prep'; G.wave = 1; LC.startWave(G); G.phase = 'prep'; LC.startWave(G); G.phase = 'defeat'; const w = LC.rewindTarget(G); LC.rewind(G); if (G.wave + 1 !== w) R('mismatch', 'rewind card', 'try again from wave ' + w, 'next wave is ' + (G.wave + 1)); G.phase = 'defeat'; if (LC.rewind(G)) R('mismatch', 'rewind card', 'once a night', 'twice'); };
-  T.gateCounts = (R) => {
-    const left = LC.NIGHTS.length - 1 - LCE.freeNights;
-    if (left <= 0 || !range(LCE.freeNights + 1, LC.NIGHTS.length - 1).some((n) => NIGHT(n).reward.kind === 'tower' || NIGHT(n).newTower)) R('mismatch', 'unlock card', 'more nights with new towers', 'none');
+  // the free version: what it says about the full game. The download itself is opened and played by demo-check.mjs.
+  T.gateNights = (R) => {
+    const last = LC.NIGHTS.length - 1;
+    for (const n of range(1, last)) if (LCE.gated(n) !== n > LCE.freeNights) R('mismatch', 'free version', 'Night ' + n + (n > LCE.freeNights ? ' is part of the full game' : ' is free'), 'gated: ' + LCE.gated(n));
+    if (!/\(mode === 'storm' \|\| mode === 'endless'\) && !LCE\.owned\(\)/.test(srcText.ui)) R('mismatch', 'free version', 'Storm Tide and Endless are part of the full game', 'startRun no longer checks');
+  };
+  T.gateDownload = (R) => {
+    const pack = fs.readFileSync(path.join(SRC, '..', 'tools', 'itch-pack.mjs'), 'utf8');
+    if (!/build\(b, \{ LC_EDITION: 'full' \}\)/.test(pack) || !pack.includes("path.join(pack, 'Lantern Coast.html')")) R('mismatch', 'full-game card', 'the download is the whole game, to open in a browser', 'itch-pack.mjs no longer packs the full build that way');
+  };
+  T.gateCarry = (R) => { if (!srcText.ui.includes("id=\"o-save\">Back up your progress") || !srcText.screens.includes('LCS.importCode')) R('mismatch', 'full-game card', 'Settings has Back up your progress and it restores a code', 'gone'); };
+  T.gateUncharted = (R) => { if (!LCE.unchartedFree() || /mode === 'uncharted'[^\n]*showGate/.test(srcText.ui)) R('mismatch', 'full-game card', 'Uncharted Coast is free right here', 'it is gated'); };
+  // the free edition's Storm Bell reward: no free story night rings it, an Uncharted run does
+  T.freeBell = (R) => {
+    if ([1, 2, 3, 4].some((n) => mk({ night: n, towers: undefined }).ab.bellOK) || !mk({ night: 5, towers: undefined }).ab.bellOK) R('mismatch', 'Storm Bell reward, free edition', 'the story has it from Night 5', 'the sim says otherwise');
+    if (!/G\.ab\.bellOK = true/.test(fs.readFileSync(path.join(SRC, 'uncharted.js'), 'utf8')) || !LCE.unchartedFree()) R('mismatch', 'Storm Bell reward, free edition', 'ring it on Uncharted Coast now', 'an Uncharted run has no Storm Bell, or is not free');
+  };
+  // the free edition's "helps in the full game" notes: for every upgrade, ask the sim whether Nights 1-4 give it
+  // anything to work on, and compare with what the Village is told
+  T.freeIdle = (R) => {
+    const games = [1, 2, 3, 4].map((n) => mk({ night: n, towers: undefined })); // the night's own towers
+    const has = (t) => games.some((G) => LC.hasTower(G, t)), bell = games.some((G) => G.ab.bellOK);
+    const dock = [1, 2, 3, 4].some((n) => { mk({ night: n }); for (let r = 0; r < LC.ROWS; r++) for (let c = 0; c < LC.COLS; c++) if (/[KR]/.test(LC.terrain(c, r))) return true; return false; });
+    const can = { chapel: has('bell'), chapelB: bell, lampB: has('lamppost'), k_bell: bell, k_stun: bell, k_keeper: LC.AUTO_AFTER <= 4, shipwright: dock };
+    const keys = [].concat(...Object.keys(LC.UPGRADES).map((id) => (id === 'lamp' ? ['lampA', 'lampB'] : [id, id + 'B'])), LC.KEEPER_TREE.map((n) => n.id));
+    for (const k of keys) {
+      const really = k in can ? can[k] : true;
+      if (LC.perkHelps(k, 4) !== really) R('mismatch', 'Village, free edition', k + (really ? ' only helps in the full game' : ' helps on the free nights'), 'the sim says otherwise');
+      if (!LC.perkHelps(k, 28)) R('mismatch', 'Village', k + ' helps in the full game', 'the rules find no use for it');
+    }
   };
   T.gateCode = (R) => { const code = LCE.make('salt', () => 0.3); if (code.replace(/^LANT|-/g, '').length !== 12 || !LCE.check('LANT-123', 'salt').why === 'short') R('mismatch', 'unlock card', 'twelve letters and numbers after LANT', code); };
   // the rewind gift, measured by playing into a defeat and rewinding, against the number the card and message quote
@@ -980,6 +1008,8 @@ export function makeTests(env) {
     for (const n of range(1, 28)) { const G = mk({ night: n }); if (!LC.MAPS[G.map] || G.map !== (NIGHT(n).map || 'harbor')) R('mismatch', 'Night ' + n + ' win card', 'is safe.', 'the night is fought on ' + G.map); }
   };
   // Keeper upgrades count on story nights, Storm Tide and Endless, and not on the Uncharted Coast
+  // bought in the lighthouse panel while a night is held: nothing from it reaches the night already being played
+  T.keeperLater = (R) => { const G = mk({ night: 5 }), had = G.ab.max; ui.applyPerksLive(G, { upgrades: {}, perks: {}, tree: { k_flash3: 1 } }); if (G.ab.max !== had) R('mismatch', 'lighthouse panel, night held', 'changes start next night', 'Third charge reached tonight'); };
   T.keeperReach = (R) => {
     const meta = { k_flash3: 1 }, UN = createRequire(import.meta.url)(path.join(SRC, 'uncharted.js'));
     for (const o of [{ night: 5 }, { night: 5, storm: true }, { endless: true }]) if (LC.newGame(Object.assign({ seed: 1, meta, noEvents: true }, o)).ab.max !== 3) R('mismatch', 'lighthouse panel', 'it helps on every night and in Endless', 'not in ' + JSON.stringify(o));
@@ -1546,6 +1576,12 @@ export const REGISTER = {
     "Win without losing a life or rewinding": "goals"
   },
   "ui": {
+    "(pointer: fine)": "flavour: code string (CSS class or media query), never shown",
+    " and the nights after it are part of the full game.": "gateNights",
+    " and the rest of the coast are part of the full game.": "gateNights",
+    "See the full game": "gateNights",
+    " is part of it": "gateNights",
+    "Get the full game": "gateNights",
     "your Endless run": "unchecked: what a second tap does is page behaviour, measured by state-check --only held",
     "your Storm Tide run on Night ": "unchecked: what a second tap does is page behaviour, measured by state-check --only held",
     "your run on Night ": "unchecked: what a second tap does is page behaviour, measured by state-check --only held",
@@ -1684,7 +1720,7 @@ export const REGISTER = {
     " shells left are enough for ": "firstPad",
     "one more Harpoon": "firstPad",
     ", then tap Start.": "firstPad",
-    "Tap the bright light by the bend to build a Harpoon.": "flavour: button label, heading or unit word, states no rule",
+    "Fog is coming for your lighthouse. Tap the bright light to build a Harpoon.": "flavour: button label, heading or unit word, states no rule",
     "Tap your tower to upgrade it.": "levelUp",
     "Tap the fog to hit it with a Lantern Burst. You have two, and they recharge.": "twoBursts",
     "High tide! Fog comes by sea, and towers on the sand fire slower.": "waterlog tideWords",
@@ -1696,7 +1732,7 @@ export const REGISTER = {
     "It pushes fog back, so your towers get more time.": "foghorn",
     "It earns shells each wave, but less while flooded.": "tidemill",
     "Build it on the path to hold a group of fog in place.": "kelp",
-    "A level-up costs ": "levelUp",
+    "An upgrade costs ": "levelUp",
     " shells. You'll have enough soon.": "levelUp",
     "tide hold": "flavour: code string (CSS class or media query), never shown",
     "Your new ": "flavour: button label, heading or unit word, states no rule",
@@ -1776,7 +1812,6 @@ export const REGISTER = {
     "Play again": "flavour: button label, heading or unit word, states no rule",
     "See what you won": "flavour: button label, heading or unit word, states no rule",
     "Next night": "flavour: button label, heading or unit word, states no rule",
-    "the full game": "flavour: button label, heading or unit word, states no rule",
     "Replay this night": "flavour: button label, heading or unit word, states no rule",
     "Try again": "flavour: button label, heading or unit word, states no rule",
     "All nights": "flavour: button label, heading or unit word, states no rule",
@@ -1787,7 +1822,6 @@ export const REGISTER = {
     "Share play data": "unchecked: needs a browser (share, install and save screens)",
     "Back up your progress": "unchecked: needs a browser (share, install and save screens)",
     "The full game is unlocked. Thank you for playing.": "unchecked: needs a browser (share, install and save screens)",
-    "Unlock the full game": "unchecked: needs a browser (share, install and save screens)",
     "Full screen": "unchecked: needs a browser (share, install and save screens)",
     "Play without the browser bars": "unchecked: needs a browser (share, install and save screens)",
     "The waves never stop. How long can you last?\n": "flavour: button label, heading or unit word, states no rule",
@@ -1825,7 +1859,7 @@ export const REGISTER = {
     "Tap the fog to hit it with a burst of light.": "twoBursts",
     "Your Burst is still recharging": "flavour: button label, heading or unit word, states no rule",
     "Now tap the fog you want to hit.": "flavour: button label, heading or unit word, states no rule",
-    "Tap a free spot to move this tower. Moving is free.": "haulFree",
+    "Tap a free spot to move this tower for free, or tap the tower again to leave it there.": "haulFree haulLeave",
     " faster, and they hit fog in its light ": "panel searchPanel",
     " shells a wave for now": "panel",
     ", but it still slows fog.": "sluiceWet",
@@ -1866,6 +1900,19 @@ export const REGISTER = {
     "Your Storm Bell is ready again in ": "bellWait"
   },
   "screens": {
+    "Ring it on Uncharted Coast now. The story has it from Night 5, in the full game.": "freeBell",
+    "It rings from Night 5 on, in the full game.": "freeBell",
+    " and a ": "flavour: button label, heading or unit word, states no rule",
+    " pearl gift": "flavour: button label, heading or unit word, states no rule",
+    "This night is part of the full game.": "gateNights",
+    "In the full game": "gateNights",
+    "Full game": "gateNights",
+    "Storm Tide is part of the full game.": "gateNights",
+    "Endless is part of the full game.": "gateNights",
+    "Back to the map": "flavour: button label",
+    "It comes with Night ": "gateNights",
+    ", which is part of the full game.": "gateNights",
+    "You'll meet it up close on Night 12, which is part of the full game.": "gateNights",
     "Tap again": "unchecked: the armed label on a map button, measured by state-check --only held",
     "Full screen": "unchecked: needs a browser (share, install and save screens)",
     " pearls here.": "wonLines",
@@ -1917,7 +1964,6 @@ export const REGISTER = {
     "Win this night to light a boat home, and pearls will wash ashore.": "flavour: story colour, no rule or number a player would plan around",
     "You've earned all three stars here.": "flavour: button label, heading or unit word, states no rule",
     "You won ": "flavour: button label, heading or unit word, states no rule",
-    "This night is part of the full game. Tap Unlock to see how to get it.": "gateCounts",
     "Win Night ": "flavour: button label, heading or unit word, states no rule",
     "Start over": "flavour: button label, heading or unit word, states no rule",
     "Play this night on Storm Tide for a medal": "flavour: button label, heading or unit word, states no rule",
@@ -1962,6 +2008,12 @@ export const REGISTER = {
     "That's a start on your first house.": "village30"
   },
   "village": {
+    "Both of these only help in the full game.": "freeIdle",
+    " one only helps in the full game.": "freeIdle",
+    "Helps in the full game.": "freeIdle",
+    "· for full game": "freeIdle",
+    " is already yours. It helps in the full game.": "freeIdle",
+    " is yours. It helps in the full game.": "freeIdle",
     "These make your Lantern Burst and Storm Bell stronger": "keeperReach",
     ", except on the Uncharted Coast.": "keeperReach",
     " is already yours, and it helps on every night and in Endless.": "keeperReach",
@@ -1995,21 +2047,28 @@ export const REGISTER = {
     "Rebuild it and pick one: you start with 30 extra shells on most nights, or you can move two towers each tide.": "netMost moveTwo",
     "Rebuild it and pick one: you start each night with 5 extra lives, or rewinding outside Storm Tide gives you 100 shells, not 50.": "seawallLives rewindOutside",
     "Rebuild it and pick one: your towers on docks and rocks shoot 15% farther, or you sell towers for 80% of their cost.": "dockShot shipSell",
-    "Changes start next night, except Move two towers.": "applyLive"
+    "Changes start next night, except Move two towers.": "applyLive",
+    "Changes start next night.": "keeperLater"
   },
   "gate": {
+    "The full game is a download with all ": "gateDownload",
+    " nights. It plays in a browser on your computer, even without the internet.": "gateDownload",
+    "It costs ": "unchecked: the price is the store page's",
+    " once, with no ads and nothing else to buy.": "gateDownload",
+    "To bring your progress along, copy your code under Back up your progress in Settings, then paste it into the download.": "gateCarry",
+    "Play Uncharted Coast": "gateUncharted",
+    "Free, right here": "gateUncharted",
+    "Play the free nights": "gateNights",
+    "Nights 1 to ": "gateNights",
+    "Type your unlock code to open every night in this version.": "gateCode",
+    " on your computer.": "gateDownload",
+    "Type your unlock code first.": "flavour: button label",
+    "That isn't a code this game knows. Check each letter and number, then try again.": "gateCode",
+    " is part of the full game": "gateNights",
     "Play with nothing around it": "flavour: a title or name, states no rule",
     "iPhone browsers can't hide their bars, but a game saved to your Home Screen can. Open ": "unchecked: describes how iOS Safari behaves; checked by hand on a phone",
     " in Safari, tap Share, then Add to Home Screen.": "unchecked: describes how iOS Safari behaves; checked by hand on a phone",
     "Your progress there starts fresh. To bring it over, back it up here in Settings first, then paste the code there.": "unchecked: describes the save code screens, needs a browser",
-    " is part of the full game": "gateCounts",
-    "You have cleared the free nights. ": "gateCounts",
-    " more nights wait down the coast, with new towers to find and the rest of the lost fleet to bring home.": "gateCounts",
-    "Unlock the full game": "gateCounts",
-    "The free nights are yours to keep. The full game adds ": "gateCounts",
-    " more nights, new towers and the rest of the lost fleet.": "gateCounts",
-    "One price, ": "unchecked: browser, store or save feature the sim cannot show",
-    ", with no ads and nothing else to buy.": "unchecked: browser, store or save feature the sim cannot show",
     "Get the full game": "unchecked: browser, store or save feature the sim cannot show",
     " on itch.io": "unchecked: browser, store or save feature the sim cannot show",
     "I have an unlock code": "unchecked: browser, store or save feature the sim cannot show",
@@ -2017,9 +2076,7 @@ export const REGISTER = {
     "The store page is not set up yet.": "unchecked: browser, store or save feature the sim cannot show",
     "Opening the store page. If nothing opens, go to ": "unchecked: browser, store or save feature the sim cannot show",
     "Thank you! The whole coast is open now.": "unchecked: browser, store or save feature the sim cannot show",
-    "Type the code from your itch.io page first.": "unchecked: browser, store or save feature the sim cannot show",
     "That code looks too short. It has twelve letters and numbers after LANT.": "gateCode",
-    "That code doesn't match. Check it against the one on your itch.io page.": "unchecked: browser, store or save feature the sim cannot show"
   },
   "story": {
     "The fog just keeps coming tonight. Keep the light on.": "flavour: story colour, no rule or number a player would plan around",

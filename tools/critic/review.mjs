@@ -18,6 +18,7 @@ const BASE = opt('preship', null), DAILY = argv.includes('--daily'), PORT = +opt
 if (!!BASE === DAILY) { console.log('usage: node tools/critic/review.mjs --preship BASE | --daily  [--port N] [--out DIR] [--dry]'); process.exit(2); }
 const OUT = path.resolve(opt('out', fs.mkdtempSync(path.join(os.tmpdir(), 'lc-review-'))));
 fs.mkdirSync(OUT, { recursive: true });
+const SALT = 'test-salt';
 const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', maxBuffer: 1 << 26 });
 
 // ---------- every tool: [arguments, needs a browser] ----------
@@ -26,18 +27,20 @@ const TOOLS = {
   perk: (u) => ['perk-check.mjs', u], 'first-time': (u, o) => ['first-time.mjs', u, o], 'free-play': (u, o) => ['free-play.mjs', u, o], shown: (u, o) => ['shown-check.mjs', u, o],
   pattern: (u, o) => ['pattern-check.mjs', u, o], entry: (u, o) => ['entry-check.mjs', u, o],
   state: (u, o, only) => ['state-check.mjs', u, ...(only ? ['--only', only] : [])], layout: (u, o) => ['layout-check.mjs', u, o],
+  demo: (u, o) => ['demo-check.mjs', u.replace(/[^/]*$/, 'demo/lantern-coast.html'), o, '--full', u.replace(/[^/]*$/, 'paid/lantern-coast.html'), '--salt', SALT], // the free itch.io edition
   tour: (u, o) => ['tour.mjs', '--url', u, '--out', o, '--w', '640', '--h', '360']
 };
 // which tools a changed file calls for; a file not listed here calls for all of them
 const STATE_ALL = 'tips,rewards,reload,kept,oldsave,settings,sound,double,buttons,pause,tab,rotate,keyboard,motion,offline,capstone,balance';
 const MAP = [
-  [/^src\/sim\.js$/, ['claims', 'gift', 'balance', 'perk', 'first-time', 'free-play', 'shown'], 'tips,rewards,double,pause,capstone,balance'],
-  [/^src\/ui\.js$/, ['text', 'claims', 'first-time', 'free-play', 'shown', 'layout', 'perk', 'entry'], STATE_ALL.replace(',balance,', ',')],
-  [/^src\/(screens|village|gate)\.js$/, ['text', 'claims', 'perk', 'layout', 'shown', 'free-play'], 'rewards,reload,double,buttons,pause,motion'],
-  [/^src\/(story|edition)\.js$/, ['text', 'claims', 'layout'], ''],
+  [/^src\/sim\.js$/, ['claims', 'gift', 'balance', 'perk', 'first-time', 'free-play', 'shown', 'demo'], 'tips,rewards,double,pause,capstone,balance'],
+  [/^src\/ui\.js$/, ['text', 'claims', 'first-time', 'free-play', 'shown', 'layout', 'perk', 'entry', 'demo'], STATE_ALL.replace(',balance,', ',')],
+  [/^src\/(screens|village|gate)\.js$/, ['text', 'claims', 'perk', 'layout', 'shown', 'free-play', 'demo'], 'rewards,reload,double,buttons,pause,motion'],
+  [/^src\/(story|edition)\.js$/, ['text', 'claims', 'layout', 'demo'], ''],
+  [/^tools\/itch-pack\.mjs$/, ['claims', 'demo'], ''],
   [/^src\/(render|gl|terrain)\.js$/, ['shown', 'pattern', 'first-time'], 'motion,rotate'],
   [/^src\/mapscene\.js$/, ['layout'], 'motion,buttons'],
-  [/^src\/(style\.css)$|^index\.html$/, ['layout', 'first-time', 'entry'], 'buttons,keyboard,motion,rotate'],
+  [/^src\/(style\.css)$|^index\.html$/, ['layout', 'first-time', 'entry', 'demo'], 'buttons,keyboard,motion,rotate'],
   [/^src\/audio\.js$/, [], 'sound,settings,tab'],
   [/^src\/(main|hold)\.js$/, ['entry'], 'reload,kept,oldsave,settings,pause,tab,rotate,offline'],
   [/^src\/(store|analytics|keep)\.js$/, [], 'reload,kept,oldsave,settings,pause,tab,rotate,offline'],
@@ -112,7 +115,12 @@ async function server(dir, port) {
   await new Promise((res, rej) => { s.once('error', rej); s.listen(port, '127.0.0.1', res); });
   return s;
 }
-const build = async (dir) => { const r = await sh(process.execPath, ['tools/build.mjs'], dir, { LC_OUT: OUT + '/build-' + (dir === root ? 'new' : 'base') }); if (r.code) { console.log('BUILD FAILED\n' + r.out); process.exit(2); } };
+const build = async (dir) => {
+  const to = OUT + '/build-' + (dir === root ? 'new' : 'base'), demo = names.includes('demo');
+  // for demo-check: the free edition and the paid download, as itch-pack.mjs builds them, beside the web build
+  const all = [[to, {}], ...(demo ? [[to + '/demo', { LC_EDITION: 'demo', LC_TARGET: 'itch', LC_CODE_SALT: SALT, LC_BUY_URL: 'https://example.itch.io/full' }], [to + '/paid', { LC_EDITION: 'full', LC_TARGET: 'itch' }]] : [])];
+  for (const [out, env] of all) { const r = await sh(process.execPath, ['tools/build.mjs'], dir, { LC_EDITION: '', ...env, LC_OUT: out }); if (r.code) { console.log('BUILD FAILED\n' + r.out); process.exit(2); } }
+};
 const FINDING = /^(FAIL|MISLEADING|MISMATCH|UNVERIFIED|STALE|BROKEN|TEST ERROR|Night \d+:|[\w-]+\.js:\d+ )|\| says:/;
 const norm = (l) => l.replace(/\s*\{[^}]*\.png\}/g, '').replace(/ \(\d+ s\)/g, '').replace(/(\.js):\d+/g, '$1');
 async function run(dir, url, name, tag) {
@@ -126,6 +134,9 @@ async function run(dir, url, name, tag) {
 }
 
 const t0 = Date.now(), results = {};
+// the fault drill's snippets must still fit the source: seconds to check, and a change that moves one is how it breaks
+const fit = await sh(process.execPath, ['tools/critic/fault-drill.mjs', '--check'], root);
+console.log('\n== fault drill snippets: ' + fit.out.trim());
 await build(root);
 let srv = await server(OUT + '/build-new', PORT);
 const url = 'http://127.0.0.1:' + PORT + '/';
@@ -157,6 +168,7 @@ if (DAILY) {
 
 console.log('\n================ SUMMARY ================');
 let findings = 0, broken = 0;
+if (fit.code) { broken++; console.log('BROKEN  fault drill snippets: fix them in tools/critic/fault-drill.mjs before shipping\n' + fit.out.trim()); }
 for (const n of names) {
   const r = results[n], shown = r.fresh || r.lines;
   if (r.broke) { broken++; console.log('BROKEN  ' + n + '  (see ' + OUT + '/new-' + n + '.log)'); continue; }

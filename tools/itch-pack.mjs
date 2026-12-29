@@ -2,6 +2,7 @@
 //   dist-itch/lantern-coast-free-web.zip   the free page (HTML5, "playable in browser"): Nights 1-4 + Uncharted Coast, unlock code screen
 //   dist-itch/lantern-coast-full.zip       the paid page's download: every night open from the start, plays offline from any browser, no code needed
 //   dist-itch/codes.txt                    codes you can hand out for the free page's unlock box (keep private; the paid download no longer contains one)
+// tools/critic/demo-check.mjs checks the free page's build and the paid download (review.mjs runs it).
 // Settings (environment):
 //   LC_CODE_SALT   required. A private word. The same salt must be used for every later build and for tools/make-codes.mjs.
 //   LC_BUY_URL     the paid itch page, e.g. https://you.itch.io/lantern-coast-full

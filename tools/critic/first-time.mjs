@@ -62,9 +62,42 @@ for (const [W, H] of SIZES) {
       check(await page.evaluate(() => document.getElementById('b-next').classList.contains('cd')), tag + ': Night 4 shows a running countdown ring before the next wave');
       await shot('n4-ring');
     }
+    // nothing built and nothing done: by now the build lights are up; a tower puts them away
+    if (n === 4) await page.evaluate(() => { LCUI.startRun('night', 4); });
+    await page.waitForTimeout(12000);
+    const stuck = await page.evaluate(() => ({ towers: App.G.towers.length, light: LCR.lightLevel() }));
+    check(!stuck.towers && stuck.light > 0.99, tag + ': Night ' + n + ' shows a player who builds nothing where to (lights ' + stuck.light.toFixed(2) + ')');
+    await shot('n' + n + '-stuck');
+    await page.evaluate(() => { for (let r = 3; r < LC.ROWS; r++) for (let c = 5; c < LC.COLS; c++) if (LC.place(App.G, 'harpoon', c, r)) return; });
+    await page.waitForTimeout(900);
+    check((await page.evaluate(() => LCR.lightLevel())) < 0.05, tag + ': Night ' + n + ' puts the lights away once a tower is built');
     const lines = await page.evaluate(() => document.getElementById('bubble-t').textContent);
     console.log('     Night ' + n + ' tip on screen: "' + lines + '"');
   }
+  check(errs.length === 0, tag + ': no page errors' + (errs.length ? ' (' + errs[0] + ')' : ''));
+  await ctx.close();
+}
+// the retry after a loss is a first time too: until Night 1 is won, every try has the tip and its bright light
+for (const [W, H] of SIZES.slice(0, 1)) {
+  const tag = W + 'x' + H + ' retry';
+  const ctx = await browser.newContext({ viewport: { width: W, height: H }, serviceWorkers: 'block' });
+  const page = await ctx.newPage(); const errs = []; page.on('pageerror', (e) => errs.push(e.message + ' ' + (e.stack || '').split('\n').slice(1, 3).join(' ')));
+  const ready = async () => { await page.waitForFunction(() => window.App && window.App.G && !document.getElementById('boot'), null, { timeout: 30000 }); await page.waitForTimeout(800); };
+  const guided = async (how) => {
+    await page.waitForFunction(() => App.ui.suggest && !App.ui.overlayOpen && App.G.phase === 'prep' && App.G.wave === 0, null, { timeout: 9000 }).catch(() => {});
+    const got = await page.evaluate(() => ({ night: App.G.night, spot: !!App.ui.suggest && App.ui.hint === 'build' && !App.ui.overlayOpen && App.G.phase === 'prep' && App.G.wave === 0, tip: document.getElementById('bubble').classList.contains('show') ? document.getElementById('bubble-t').textContent : '' }));
+    check(got.night === 1 && got.spot && /build a Harpoon/.test(got.tip), tag + ': ' + how + ', Night 1 has its tip and bright light (' + JSON.stringify(got) + ')');
+    await page.screenshot({ path: OUT + '/' + tag.replace(' ', '-') + '-' + how.replace(/[^a-z]+/g, '-') + '.png' });
+  };
+  const lose = async () => { await page.evaluate(() => { const G = App.G; G.enemies.length = 0; G.queue.length = 0; G.offer = null; G.wave = 3; G.lives = 0; G.phase = 'defeat'; G.rewound = true; LCUI.showResults(); }); await page.waitForSelector('#o-again'); await page.waitForTimeout(900); };
+  await page.goto(URL_); await ready(); await guided('first try');
+  await page.click('#b-pause'); await page.click('#o-rst'); await page.waitForTimeout(600);
+  if (await page.$('#o-rst')) await page.click('#o-rst'); // "tap again"
+  await guided('after a restart');
+  await lose(); await page.click('#o-again'); await guided('after a loss, Try again');
+  await lose(); await page.reload(); await ready(); await page.evaluate(() => LCUI.startRun('night', 1)); await guided('after a loss and a reload');
+  await page.evaluate(() => { LCS.data.campaign.won[1] = 2; LCS.save(); LCUI.startRun('night', 1); }); await page.waitForTimeout(4000);
+  check(!(await page.evaluate(() => App.G.tutorial || !!App.ui.suggest)), tag + ': once Night 1 is won, replaying it has no first tip');
   check(errs.length === 0, tag + ': no page errors' + (errs.length ? ' (' + errs[0] + ')' : ''));
   await ctx.close();
 }
