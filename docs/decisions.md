@@ -597,3 +597,13 @@ From two reviewers' play. No balance or rule changes.
 - **Burst before a wave** does not arm and spends nothing. An armed Burst is put away when the fog is cleared.
 - **Uncharted takes no village or lighthouse upgrades** (as decided for the first playable, so a shared code plays the same for both). The Uncharted card, the lighthouse panel and the Village during a coast now say so.
 - **Settings in short, wide windows** is three columns, so rows stay 44 px without scrolling.
+
+## The free edition's full-game card (2026-12-29)
+
+The paid page is now a plain download, so buyers have no code. The price is unchanged.
+
+- The card says what is sold: a download with all 28 nights that plays in a browser on a computer, offline, and that a save code carries progress into it.
+- It offers something to do now: Uncharted Coast (before Night 4 is won, the free nights).
+- Unlock codes still work, behind a small text link. One gold button at a time.
+- Lines in the free edition that led to paid content now say so ("Full game" on the map card, "Back to the map" after Night 4, Settings, the results cards, locked nights, the Log, Storm Tide and Endless).
+- The Storm medal button on the map and the Back arrow on the Uncharted card take a 40 px tap (both editions).

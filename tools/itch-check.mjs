@@ -44,13 +44,13 @@ for (const [W, H] of [[844, 390], [667, 375], [932, 430]]) {
   await shot('map');
   // Night 5 is the selected lantern when the map opens
   const label = await page.$eval('#ns-play', (b) => b.textContent);
-  check(/Unlock/.test(label), tag + ' Night 5 card says "' + label + '"');
+  check(/Full game/.test(label), tag + ' Night 5 card says "' + label + '"');
   await shot('night5-card');
   await page.click('#ns-play'); await sleep(900);
   check(!!(await page.$('.modal.gate')), tag + ' card opens the gate');
   await page.click('#gt-have'); await sleep(200);
   await page.fill('#gt-in', 'LANT-AAAA-BBBB-CCCC'); await page.click('#gt-go'); await sleep(200);
-  check(/doesn.t match/.test(await page.$eval('#gt-msg', (e) => e.textContent)), tag + ' wrong code is refused');
+  check(/isn.t a code/.test(await page.$eval('#gt-msg', (e) => e.textContent)), tag + ' wrong code is refused');
   await shot('gate-wrong');
   await page.fill('#gt-in', code.toLowerCase().replace(/-/g, ' ')); await page.click('#gt-go'); await sleep(1800);
   check(await page.evaluate(() => LCE.owned()), tag + ' right code unlocks');
@@ -72,11 +72,11 @@ for (const [W, H] of [[844, 390], [667, 375], [932, 430]]) {
   await page.click('#o-next'); await sleep(900);
   await shot('flow-2-reveal');
   const go = await page.$eval('#rv-go', (b) => b.textContent);
-  check(/On to Night 5/.test(go), tag + ' reveal button: ' + go);
+  check(/Back to the map/.test(go), tag + ' reveal button: ' + go);
   await page.click('#rv-go'); await sleep(6000);
   await shot('flow-3-map');
-  const pl = await page.$('#ns-play'); check(!!pl && /Unlock/.test(await pl.textContent()), tag + ' map offers Unlock for Night 5');
-  if (pl) { await pl.click(); await sleep(800); check(!!(await page.$('.modal.gate')), tag + ' unlock card opens'); await shot('flow-4-gate'); }
+  const pl = await page.$('#ns-play'); check(!!pl && /Full game/.test(await pl.textContent()), tag + ' map offers the full game for Night 5');
+  if (pl) { await pl.click(); await sleep(800); check(!!(await page.$('.modal.gate')), tag + ' full-game card opens'); await shot('flow-4-gate'); }
   check(errors.length === 0, tag + ' no page errors ' + errors.join('|'));
   await ctx.close();
 }

@@ -904,10 +904,18 @@ export function makeTests(env) {
     if (G.shells !== bonus) R('mismatch', 'wave button', '+' + bonus + ' shells', G.shells);
   };
   T.lastFogRewind = (R) => { const G = mk({ night: 8 }); LC.startWave(G); G.phase = 'prep'; G.wave = 1; LC.startWave(G); G.phase = 'prep'; LC.startWave(G); G.phase = 'defeat'; const w = LC.rewindTarget(G); LC.rewind(G); if (G.wave + 1 !== w) R('mismatch', 'rewind card', 'try again from wave ' + w, 'next wave is ' + (G.wave + 1)); G.phase = 'defeat'; if (LC.rewind(G)) R('mismatch', 'rewind card', 'once a night', 'twice'); };
-  T.gateCounts = (R) => {
-    const left = LC.NIGHTS.length - 1 - LCE.freeNights;
-    if (left <= 0 || !range(LCE.freeNights + 1, LC.NIGHTS.length - 1).some((n) => NIGHT(n).reward.kind === 'tower' || NIGHT(n).newTower)) R('mismatch', 'unlock card', 'more nights with new towers', 'none');
+  // the free version: what it says about the full game. The download itself is opened and played by demo-check.mjs.
+  T.gateNights = (R) => {
+    const last = LC.NIGHTS.length - 1;
+    for (const n of range(1, last)) if (LCE.gated(n) !== n > LCE.freeNights) R('mismatch', 'free version', 'Night ' + n + (n > LCE.freeNights ? ' is part of the full game' : ' is free'), 'gated: ' + LCE.gated(n));
+    if (!/\(mode === 'storm' \|\| mode === 'endless'\) && !LCE\.owned\(\)/.test(srcText.ui)) R('mismatch', 'free version', 'Storm Tide and Endless are part of the full game', 'startRun no longer checks');
   };
+  T.gateDownload = (R) => {
+    const pack = fs.readFileSync(path.join(SRC, '..', 'tools', 'itch-pack.mjs'), 'utf8');
+    if (!/build\(b, \{ LC_EDITION: 'full' \}\)/.test(pack) || !pack.includes("path.join(pack, 'Lantern Coast.html')")) R('mismatch', 'full-game card', 'the download is the whole game, to open in a browser', 'itch-pack.mjs no longer packs the full build that way');
+  };
+  T.gateCarry = (R) => { if (!srcText.ui.includes("id=\"o-save\">Back up your progress") || !srcText.screens.includes('LCS.importCode')) R('mismatch', 'full-game card', 'Settings has Back up your progress and it restores a code', 'gone'); };
+  T.gateUncharted = (R) => { if (!LCE.unchartedFree() || /mode === 'uncharted'[^\n]*showGate/.test(srcText.ui)) R('mismatch', 'full-game card', 'Uncharted Coast is free right here', 'it is gated'); };
   T.gateCode = (R) => { const code = LCE.make('salt', () => 0.3); if (code.replace(/^LANT|-/g, '').length !== 12 || !LCE.check('LANT-123', 'salt').why === 'short') R('mismatch', 'unlock card', 'twelve letters and numbers after LANT', code); };
   // the rewind gift, measured by playing into a defeat and rewinding, against the number the card and message quote
   T.rewindGift = (R) => {
@@ -1546,6 +1554,11 @@ export const REGISTER = {
     "Win without losing a life or rewinding": "goals"
   },
   "ui": {
+    " and the nights after it are part of the full game.": "gateNights",
+    " and the rest of the coast are part of the full game.": "gateNights",
+    "See the full game": "gateNights",
+    " is part of it": "gateNights",
+    "Get the full game": "gateNights",
     "your Endless run": "unchecked: what a second tap does is page behaviour, measured by state-check --only held",
     "your Storm Tide run on Night ": "unchecked: what a second tap does is page behaviour, measured by state-check --only held",
     "your run on Night ": "unchecked: what a second tap does is page behaviour, measured by state-check --only held",
@@ -1776,7 +1789,6 @@ export const REGISTER = {
     "Play again": "flavour: button label, heading or unit word, states no rule",
     "See what you won": "flavour: button label, heading or unit word, states no rule",
     "Next night": "flavour: button label, heading or unit word, states no rule",
-    "the full game": "flavour: button label, heading or unit word, states no rule",
     "Replay this night": "flavour: button label, heading or unit word, states no rule",
     "Try again": "flavour: button label, heading or unit word, states no rule",
     "All nights": "flavour: button label, heading or unit word, states no rule",
@@ -1787,7 +1799,6 @@ export const REGISTER = {
     "Share play data": "unchecked: needs a browser (share, install and save screens)",
     "Back up your progress": "unchecked: needs a browser (share, install and save screens)",
     "The full game is unlocked. Thank you for playing.": "unchecked: needs a browser (share, install and save screens)",
-    "Unlock the full game": "unchecked: needs a browser (share, install and save screens)",
     "Full screen": "unchecked: needs a browser (share, install and save screens)",
     "Play without the browser bars": "unchecked: needs a browser (share, install and save screens)",
     "The waves never stop. How long can you last?\n": "flavour: button label, heading or unit word, states no rule",
@@ -1866,6 +1877,15 @@ export const REGISTER = {
     "Your Storm Bell is ready again in ": "bellWait"
   },
   "screens": {
+    "This night is part of the full game.": "gateNights",
+    "In the full game": "gateNights",
+    "Full game": "gateNights",
+    "Storm Tide is part of the full game.": "gateNights",
+    "Endless is part of the full game.": "gateNights",
+    "Back to the map": "flavour: button label",
+    "It comes with Night ": "gateNights",
+    ", which is part of the full game.": "gateNights",
+    "You'll meet it up close on Night 12, which is part of the full game.": "gateNights",
     "Tap again": "unchecked: the armed label on a map button, measured by state-check --only held",
     "Full screen": "unchecked: needs a browser (share, install and save screens)",
     " pearls here.": "wonLines",
@@ -1917,7 +1937,6 @@ export const REGISTER = {
     "Win this night to light a boat home, and pearls will wash ashore.": "flavour: story colour, no rule or number a player would plan around",
     "You've earned all three stars here.": "flavour: button label, heading or unit word, states no rule",
     "You won ": "flavour: button label, heading or unit word, states no rule",
-    "This night is part of the full game. Tap Unlock to see how to get it.": "gateCounts",
     "Win Night ": "flavour: button label, heading or unit word, states no rule",
     "Start over": "flavour: button label, heading or unit word, states no rule",
     "Play this night on Storm Tide for a medal": "flavour: button label, heading or unit word, states no rule",
@@ -1998,18 +2017,24 @@ export const REGISTER = {
     "Changes start next night, except Move two towers.": "applyLive"
   },
   "gate": {
+    "The full game is a download with all ": "gateDownload",
+    " nights. It plays in a browser on your computer, even without the internet.": "gateDownload",
+    "It costs ": "unchecked: the price is the store page's",
+    " once, with no ads and nothing else to buy.": "gateDownload",
+    "To bring your progress along, copy your code under Back up your progress in Settings, then paste it into the download.": "gateCarry",
+    "Play Uncharted Coast": "gateUncharted",
+    "Free, right here": "gateUncharted",
+    "Play the free nights": "gateNights",
+    "Nights 1 to ": "gateNights",
+    "Type your unlock code to open every night in this version.": "gateCode",
+    " on your computer.": "gateDownload",
+    "Type your unlock code first.": "flavour: button label",
+    "That isn't a code this game knows. Check each letter and number, then try again.": "gateCode",
+    " is part of the full game": "gateNights",
     "Play with nothing around it": "flavour: a title or name, states no rule",
     "iPhone browsers can't hide their bars, but a game saved to your Home Screen can. Open ": "unchecked: describes how iOS Safari behaves; checked by hand on a phone",
     " in Safari, tap Share, then Add to Home Screen.": "unchecked: describes how iOS Safari behaves; checked by hand on a phone",
     "Your progress there starts fresh. To bring it over, back it up here in Settings first, then paste the code there.": "unchecked: describes the save code screens, needs a browser",
-    " is part of the full game": "gateCounts",
-    "You have cleared the free nights. ": "gateCounts",
-    " more nights wait down the coast, with new towers to find and the rest of the lost fleet to bring home.": "gateCounts",
-    "Unlock the full game": "gateCounts",
-    "The free nights are yours to keep. The full game adds ": "gateCounts",
-    " more nights, new towers and the rest of the lost fleet.": "gateCounts",
-    "One price, ": "unchecked: browser, store or save feature the sim cannot show",
-    ", with no ads and nothing else to buy.": "unchecked: browser, store or save feature the sim cannot show",
     "Get the full game": "unchecked: browser, store or save feature the sim cannot show",
     " on itch.io": "unchecked: browser, store or save feature the sim cannot show",
     "I have an unlock code": "unchecked: browser, store or save feature the sim cannot show",
@@ -2017,9 +2042,7 @@ export const REGISTER = {
     "The store page is not set up yet.": "unchecked: browser, store or save feature the sim cannot show",
     "Opening the store page. If nothing opens, go to ": "unchecked: browser, store or save feature the sim cannot show",
     "Thank you! The whole coast is open now.": "unchecked: browser, store or save feature the sim cannot show",
-    "Type the code from your itch.io page first.": "unchecked: browser, store or save feature the sim cannot show",
     "That code looks too short. It has twelve letters and numbers after LANT.": "gateCode",
-    "That code doesn't match. Check it against the one on your itch.io page.": "unchecked: browser, store or save feature the sim cannot show"
   },
   "story": {
     "The fog just keeps coming tonight. Keep the light on.": "flavour: story colour, no rule or number a player would plan around",

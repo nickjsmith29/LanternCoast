@@ -133,3 +133,15 @@ Also learned: a check that compares "with the marks" against "without them" must
 | A double tap on another night's Play confirmed "Tap again to leave tonight's run". Uncharted, its codes and "Back to your coast" ended a story night with no question at all. | Nothing crossed the ways of starting a run with the kinds of run that could be waiting; each confirm was tested from one place. Double taps were tried only on buttons that buy, and on Restart, which had its own guard that the other confirms did not share. | `state-check --only held` tries every start route against every waiting run with one tap, double taps at 80, 150 and 250 ms, and a calm second tap. One confirm (`UI.confirmTap`) for the whole game. A new way to start a run is added to that list. |
 | Endless bests, a held coast's pearls and Storm medals were wrong after leaving or winning elsewhere. | Records were only read after the run that sets them ended the expected way. | `state-check --only records`. |
 | A finger held on the fog while the phone turned upright spent a Burst unseen, and a night with towers but no wave was dropped without a question. | The turning checks never had a finger down, and every waiting run we made was at wave 3. | `entry-check` holds a touch across a turn; `state-check --only held` includes a night only built and one reloaded during wave 1. |
+
+## Looking ahead (2026-12-29): the edition strangers play was never reviewed
+
+The free itch.io build went public. Every daily tool builds the full edition, so the screens only the free one has were seen by one script at three sizes.
+
+| What was missed | Why our reviews missed it | What changes now |
+|---|---|---|
+| "Unlock" ran over both edges of its gold button at 640x360 and 667x375. | `itch-check` photographed it and measured nothing. `layout-check` never ran on the free build, and it also let a label run 3 px past its button. | `layout-check` and `demo-check` share `measure.mjs`, which fails on a label that is not inside its button (seen to fail on the build before, daafba2). |
+| The full-game card still asked buyers for a code after the paid download stopped having one. | The change was made in the packing tool; nothing tied the card's words to what is sold. | The card's lines are in the claims register, and `demo-check` opens the paid build, restores a free save into it and starts all 28 nights. |
+| "On to Night 5", "Next night", "Win Night 4 to unlock Night 5" and "Tap Unlock" on cards with no such button. | Text was checked against the full game's rules only. | For each line about what comes next, ask what a player of the free edition gets when they do it. |
+| The fault drill had five snippets that no longer fitted the source. | It runs daily and weekly, not before a ship, and a moved snippet stops the whole drill. | `review.mjs` checks every snippet fits, on every run. |
+| A tab switched back that carried on playing would have passed. | `state-check` asked only that nothing runs while the tab is hidden. | It also asks that the game waits, paused, on return. |

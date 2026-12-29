@@ -344,6 +344,7 @@ T.tab = async () => {
   await start(page, 9); await place(page, 1); await ev(page, () => { App.G.lives = 99; LC.startWave(App.G); }); await sleep(800);
   await ev(page, () => window.__hide(true)); await sleep(200); await frozen(page, 'tab switched away');
   await ev(page, () => window.__hide(false)); await sleep(900);
+  await frozen(page, 'back to the tab mid-wave, before any tap'); // it waits, paused, until the player says so
   const st = await ev(page, () => ({ card: !!document.querySelector('#overlay.show .modal'), said: /paused|resume/i.test(document.getElementById('app').innerText + document.getElementById('overlay').innerText) }));
   const a = await clock(page); await sleep(900); const moving = (await clock(page))[0] !== a[0];
   if (!moving && !st.card && !st.said) mislead('back to the tab mid-wave', 'the battle is frozen and nothing on screen says paused or offers Resume (ui.paused stays true; only the pause button, then Resume, gets out)');

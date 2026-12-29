@@ -32,6 +32,12 @@ For any change to what is drawn on the board:
 3. **No known violation ships.** If the notes would say "rows still faintly show", or anything else the quality bar forbids, the change is not finished: fix it or try a different design.
 4. **More than one idea.** When the owner dislikes how something looks, make at least two different designs, not one idea tuned further, and take in the whole complaint: how it looks as well as whether it is accurate.
 
+## The free edition
+
+The free itch.io build is what strangers play, so it is reviewed like the game itself. `review.mjs` builds it and the paid download and runs
+`demo-check.mjs` on them (daily, and before shipping any change to the screens, the edition, the style or the packing). Look at its
+pictures, and ask of every line about what comes next: is it true for someone who has not paid?
+
 ## Five reviewers
 
 Each gets one prompt. All of them look at pictures and play **before reading any code**. Give each a build URL and the tour
@@ -78,4 +84,5 @@ has been seen to fail.
 ## What no tool here sees
 
 Whether it looks good or feels fun; anything painted on the canvas except the build light, rows of marks at rest and range circles; how loud or pleasant a
-sound is; real phones (frame rate, Safari, touch feel); how hard a night feels; screens of the paid unlock gate.
+sound is; real phones (frame rate, Safari, touch feel); how hard a night feels; itch.io's own pages, checkout and frame, and how a downloaded file
+opens on a real computer in Safari, Edge or Firefox.

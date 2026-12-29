@@ -1333,6 +1333,7 @@
       return s ? 'Your best on this night in Storm Tide is ' + s + ' of 3 stars.' : stormWonAt(G.night) ? 'You\'ve won this night on Storm Tide before.' : 'You haven\'t earned a Storm Tide star on this night yet.';
     }
     var n = G.night || 12;
+    if (!r.won && root.LCE && LCE.gated(n + 1)) return Camp.won(n) ? '' : 'Night ' + (n + 1) + ' and the nights after it are part of the full game.';
     if (!r.won) return Camp.won(n) ? '' : 'Win Night ' + n + ' to ' + (n === 12 ? 'unlock Storm Tide.' : n < Camp.last() ? 'unlock Night ' + (n + 1) + '.' : 'finish the coast.');
     var parts = [];
     var next = n >= Camp.last() ? UI.nextGoal() : ''; // earlier nights already tease the next one below
@@ -1381,7 +1382,9 @@
     var goal = resultGoal(G, r);
     if (goal) html += '<div class="goal">' + goal + '</div>';
     if (r.won) html += UI.homeTipHtml();
-    if (nxt && G.firstWin) { // a replay has nothing new to promise
+    var paidNext = !!(nxt && root.LCE && LCE.gated(nxt)); // the free version stops here
+    if (paidNext && G.firstWin) html += '<div class="dly tmrw"><span>Night ' + nxt + ' and the rest of the coast are part of the full game.</span></div>';
+    else if (nxt && G.firstWin) { // a replay has nothing new to promise
       var ne = LC.NIGHTS[nxt].newEnemy;
       html += '<div class="dly tmrw">' + (ne ? ic('enemy-' + ne, 'new-fog') : '') + '<span>' + Story.tomorrow(nxt) + '</span></div>';
     }
@@ -1390,7 +1393,7 @@
     html += '</div><div class="rr">' + tale;
     var see = r.won && !G.storm && !G.endless && G.night === Camp.last() && d.pendingScene === Camp.last(); // the homecoming is waiting on the map
     if (see) html += '<button class="btn" id="o-see">See the coast<small>Every boat is home</small></button><div class="row2"><button class="btn alt" id="o-again">Play again</button>' + share + '</div>';
-    else if (nxt) html += '<button class="btn" id="o-next">' + (G.firstWin && !G.revealShown && UI.showReveal ? 'See what you won' : 'Next night<small>Night ' + nxt + ' \u00B7 ' + (root.LCE && LCE.gated(nxt) ? 'the full game' : LC.NIGHTS[nxt].name) + '</small>') + '</button><div class="row2"><button class="btn alt" id="o-again">Replay this night</button>' + share + '</div>';
+    else if (nxt) html += '<button class="btn" id="o-next">' + (G.firstWin && !G.revealShown && UI.showReveal ? 'See what you won' : paidNext ? 'See the full game<small>Night ' + nxt + ' is part of it</small>' : 'Next night<small>Night ' + nxt + ' \u00B7 ' + LC.NIGHTS[nxt].name + '</small>') + '</button><div class="row2"><button class="btn alt" id="o-again">Replay this night</button>' + share + '</div>';
     else html += '<button class="btn" id="o-again">' + (r.won ? 'Play again' : 'Try again') + '</button>';
     if (G.night === 12 && !G.storm && r.won) html += stormBtn();
     html += '<div class="row2">' + (see ? '' : '<button class="btn alt" id="o-nights">All nights</button>') + '<button class="btn alt" id="o-vil">Village</button>' + (nxt || see ? '' : share) + '</div></div></div>';
@@ -1504,7 +1507,7 @@
     card('<div class="modal prefs"><div class="pf-top"><button class="pf-back" id="o-sback" aria-label="Back"><i>\u2039</i></button><h2>Settings</h2></div><div class="pf-grid">' +
       list.map(function (s) { return '<button class="pf-row" id="' + s.id + '" role="switch" aria-checked="' + s.get() + '"><span>' + s.label + '</span><i></i></button>'; }).join('') +
       '<button class="btn alt' + (list.length % 2 || (root.LCFS && LCFS.iphoneBrowser() && cfgHome()) ? '' : ' wide') + (list.length % 3 ? ' left' + (3 - list.length % 3) : '') + '" id="o-save">Back up your progress</button>' +
-      (root.LCFS && LCFS.iphoneBrowser() && cfgHome() ? '<button class="btn alt' + (list.length % 2 ? ' wide' : '') + '" id="o-home">Play without the browser bars</button>' : '') + (root.LCE && LCE.demo ? (LCE.owned() ? '<p class="pf-own">The full game is unlocked. Thank you for playing.</p>' : '<button class="btn alt wide" id="o-full">Unlock the full game</button>') : '') + '</div></div>');
+      (root.LCFS && LCFS.iphoneBrowser() && cfgHome() ? '<button class="btn alt' + (list.length % 2 ? ' wide' : '') + '" id="o-home">Play without the browser bars</button>' : '') + (root.LCE && LCE.demo ? (LCE.owned() ? '<p class="pf-own">The full game is unlocked. Thank you for playing.</p>' : '<button class="btn alt wide" id="o-full">Get the full game</button>') : '') + '</div></div>');
     list.forEach(function (s) { on('#' + s.id, function () { s.flip(); $(s.id).setAttribute('aria-checked', String(s.get())); }); });
     on('#o-sback', function (ev) { if ($('sheet')) closeSheet(ev); else pauseCard(true); });
     on('#o-save', function () { UI.showSaveCode(showSettings); });

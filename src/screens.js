@@ -994,10 +994,11 @@
       '<span class="nsb">' + (n === next && !won ? Story.before(n) : sentence(N.sub)) + '</span>' +
       '<span class="chl">' + STAR1 + (won >= 3 ? 'You\'ve earned all three stars here.' : sentence(LC.challengeText(n))) + '</span>' +
       '<span class="ft"><span class="td">' + tideLine(N) + '</span>' +
-      '<span class="rw' + (won ? ' got' : '') + '">' + (won ? artHtml(rw) + '<em>' + wonLine(N.reward) + '</em>' : silhouette(rw) + '<em>' + (root.LCE && LCE.gated(n) ? 'This night is part of the full game. Tap Unlock to see how to get it.' : tease(n)) + '</em>') + '</span></span></div>';
-    if (!open) return h + '<div class="cd-go lock">' + LOCK + '<span>Win Night ' + (n - 1) + ' first</span></div>';
+      '<span class="rw' + (won ? ' got' : '') + '">' + (won ? artHtml(rw) + '<em>' + wonLine(N.reward) + '</em>' : silhouette(rw) + '<em>' + (root.LCE && LCE.gated(n) ? 'This night is part of the full game.' : tease(n)) + '</em>') + '</span></span></div>';
+    var paid = !!(root.LCE && LCE.gated(n)); // the free version: a night that comes with the full game
+    if (!open) return h + '<div class="cd-go lock">' + LOCK + '<span>' + (paid && LCE.gated(n - 1) ? 'In the full game' : 'Win Night ' + (n - 1) + ' first') + '</span></div>';
     var storm = Camp.storm() && (won >= 3 || (n === 12 && won > 0)) && !(held && held.storm);
-    return h + '<div class="cd-go' + (held ? ' held' : '') + '"><button id="ns-play">' + (held ? 'Resume' : root.LCE && LCE.gated(n) ? 'Unlock' : 'Play') + '</button>' + (held ? '<button class="stm" id="ns-over">Start over</button>' : '') +
+    return h + '<div class="cd-go' + (held ? ' held' : '') + '"><button id="ns-play"' + (paid && !held ? ' class="paid"' : '') + '>' + (held ? 'Resume' : paid ? 'Full game' : 'Play') + '</button>' + (held ? '<button class="stm" id="ns-over">Start over</button>' : '') +
       (storm ? '<button class="stm' + (stormMedal(n) ? ' on' : '') + '" data-n="' + n + '" aria-label="Play this night on Storm Tide for a medal">' + ic('ui-storm') + 'Storm</button>' : '') + '</div>';
   }
 
@@ -1194,9 +1195,10 @@
       }
     }
     UI.on('#m-uncharted', function (ev) { d.seen.uncharted = true; LCS.save(); if (Camp.won(4) >= 1) UI.go(ev, function () { UI.showUncharted(); }); else msg('Win Night 4 to sail to uncharted coasts.'); });
-    mode('#m-storm', Camp.storm(), ['storm', 12], 'Win Night 12 to unlock Storm Tide.');
+    var free = !!(root.LCE && LCE.demo && !LCE.owned());
+    mode('#m-storm', Camp.storm(), ['storm', 12], free ? 'Storm Tide is part of the full game.' : 'Win Night 12 to unlock Storm Tide.');
     if (waitingEndless) UI.on('#m-endless', function (ev) { disarm(); UI.go(ev, resume); }); // back into it; the pause menu's Restart starts over
-    else mode('#m-endless', Camp.won(8) >= 1, ['endless'], 'Win Night 8 to unlock Endless.');
+    else mode('#m-endless', Camp.won(8) >= 1, ['endless'], free ? 'Endless is part of the full game.' : 'Win Night 8 to unlock Endless.');
     UI.on('#ns-vil', function () { UI.showVillage(function () { UI.showNights(back); }); });
     UI.on('#ns-log', function () { UI.showLog(function () { UI.showNights(back); }); });
     UI.on('#ns-back', function () { if (back) back(); });
@@ -1217,7 +1219,7 @@
       '<div class="rv-text"><div class="rv-tag">' + info.tag + '</div><h2>' + info.name + '</h2><p class="what">' + info.line + '</p>' + quote +
       (n === 4 && G.firstWin && !G.storm ? '<div class="rv-coast">' + ic('ui-compass') + '<span>Uncharted Coast is open on the map now.</span></div>' : '') + '</div></div>';
     // the gold button goes on to the map, which shows the win and has the next night ready to play
-    var more = n < Camp.last(), nextUp = Camp.next(), primary = more ? (Camp.won(nextUp) ? 'All nights' : 'On to Night ' + nextUp) : 'All nights', second = '';
+    var more = n < Camp.last(), nextUp = Camp.next(), primary = more ? (Camp.won(nextUp) ? 'All nights' : root.LCE && LCE.gated(nextUp) ? 'Back to the map' : 'On to Night ' + nextUp) : 'All nights', second = '';
     var act = function () { UI.showNights(); };
     var goNext = more && !Camp.won(nextUp) && !G.storm && !G.endless && nextUp === n + 1 && [12, 20, 28].indexOf(n) < 0 && !(root.LCE && LCE.gated(nextUp)); // boss nights go to the map, where the fog clears
     if (goNext) { primary = 'Play Night ' + nextUp; act = function () { UI.sailTo(nextUp); }; }
@@ -1269,11 +1271,11 @@
     var all = [], cur = 0, swiped = false;
     LC.TOWER_ORDER.forEach(function (t) {
       var def = LC.TOWER_DEFS[t], ok = Camp.tower(t), un = Camp.unlockNight(t);
-      all.push({ kind: 'tower', id: t, art: 'tower-' + t, ok: ok, name: def.name, desc: def.blurb + '.', tip: def.tip, hint: un ? 'Win Night ' + un + ' to unlock it.' : '' });
+      all.push({ kind: 'tower', id: t, art: 'tower-' + t, ok: ok, name: def.name, desc: def.blurb + '.', tip: def.tip, hint: !un ? '' : root.LCE && LCE.gated(un) ? 'It comes with Night ' + un + ', which is part of the full game.' : 'Win Night ' + un + ' to unlock it.' });
     });
     Camp.logFog().forEach(function (t) {
       var def = LC.ENEMY_DEFS[t], ok = Camp.enemy(t);
-      all.push({ kind: 'enemy', id: t, art: 'enemy-' + t, ok: ok, name: def.name, desc: def.desc, tip: def.tip, note: Story.NOTES[t], hint: t === 'oldfog' ? (LCS.data.seen.oldfogPass ? 'You\'ve seen it far out at sea. You\'ll meet it on Night 12.' : 'You\'ll meet it on Night 12.') : 'You haven\'t met this one yet.' });
+      all.push({ kind: 'enemy', id: t, art: 'enemy-' + t, ok: ok, name: def.name, desc: def.desc, tip: def.tip, note: Story.NOTES[t], hint: t === 'oldfog' && root.LCE && LCE.gated(12) ? 'You\'ll meet it up close on Night 12, which is part of the full game.' : t === 'oldfog' ? (LCS.data.seen.oldfogPass ? 'You\'ve seen it far out at sea. You\'ll meet it on Night 12.' : 'You\'ll meet it on Night 12.') : 'You haven\'t met this one yet.'  });
     });
     function sketch(e) { return ic(e.art, e.ok ? '' : 'sil') + (e.ok ? '' : '<b>?</b>'); }
     function pinned(cls, html) { return '<div class="' + cls + '"><i class="pin"></i>' + html + '</div>'; }

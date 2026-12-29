@@ -2,7 +2,7 @@
 //   node tools/critic/fault-drill.mjs                 every fault (about 11 min on 4 cores)
 //   node tools/critic/fault-drill.mjs --quick         6 faults, a different 6 each day (--day N to pick)
 //   node tools/critic/fault-drill.mjs --only a,b      chosen faults     --list        names and kinds
-//   --jobs N (default 3)    --keep (leave the scratch copies)
+//   --jobs N (default 3)    --keep (leave the scratch copies)    --check (only: do all the patches still apply?)
 // A fault is CAUGHT only if a tool prints a new finding (one the clean copy does not print) that is ABOUT the fault (its
 // `about` pattern). "text changed" means only the claims register noticed a reworded line: any rewording does that, so it
 // does not count. A fault with a `gap` reason is a known hole: it is run and printed every time but does not fail the exit.
@@ -39,17 +39,17 @@ f('tip-stale-number', 'a number in a tip is wrong', 'src/ui.js', "UI.showBubble(
 f('button-dead', 'a button that does nothing', 'src/ui.js', "$('b-x').addEventListener('click', function () { App.ui.selected = null; LCA.play('tap'); });", "$('b-x').addEventListener('click', function () { LCA.play('tap'); });", ['state:buttons@tower panel'], /b-x|Close|does nothing/i);
 f('double-buy', 'a double tap buys twice', 'src/ui.js', "if (t && t.level === 1 && LC.TOWER_DEFS[t.type].alt) { UI.showBranch(t); return; }", '', ['state:double'], /double tap/i);
 f('win-pearls', 'a win pays the wrong pearls', 'src/ui.js', 'd.pearls += r.pearls; d.runs', 'd.pearls += r.pearls - 3; d.runs', ['state:rewards'], /pearls/i);
-f('not-saved', 'progress not saved', 'src/ui.js', "    LCS.save();\n  }\n\n  function resultGoal", "  }\n\n  function resultGoal", ['state:reload'], /not saved|reload/i);
+f('not-saved', 'progress not saved', 'src/ui.js', "    LCS.save();\n  }\n\n  // Storm Tide, night by night.", "  }\n\n  // Storm Tide, night by night.", ['state:reload'], /not saved|reload/i);
 f('lost-on-reload', 'progress lost after a reload', 'src/store.js', 'for (var k in o) data[k] = o[k]; had', "for (var k in o) if (k !== 'upgrades') data[k] = o[k]; had", ['state:reload+oldsave'], /reload|kept/i);
 f('reload-refills', 'a reload gives the used tower move back', 'src/keep.js', 'G.countdownOn = false; G.countdown = 0; G.beam.want', 'G.countdownOn = false; G.haul = 1; G.countdown = 0; G.beam.want', ['state:kept'], /moving a tower.*moves|"moves"/i);
 f('old-save', 'an old save from an earlier version', 'src/store.js', 'if (!had && ((data.normalWins || 0) > 0', 'if (had && ((data.normalWins || 0) > 0', ['state:oldsave'], /old|kept/i);
 f('setting-forgotten', 'a setting that does not stick', 'src/ui.js', 'LCA.setMusic(!LCS.data.musicOff);', 'LCA.setMusic(true);', ['state:settings'], /Music/i);
 f('mute-forgotten', 'a sound plays when muted', 'src/ui.js', 'LCA.setMuted(!!LCS.data.muted);', 'LCA.setMuted(false);', ['state:sound+settings'], /Sound off|Sound/i);
 f('sound-never', 'a sound that never plays', 'src/audio.js', "case 'upgrade': tone(", "case 'upgrade_': tone(", ['state:sound'], /upgrad/i);
-f('time-under-card', 'time runs while a card is open', 'src/main.js', 'if (!ui.paused && !ui.overlayOpen && !rotating) {', 'if (!ui.paused && !rotating) {', ['state:pause'], /keeps running/i);
-f('pause-no-pause', 'pausing does not pause', 'src/main.js', 'if (!ui.paused && !ui.overlayOpen && !rotating) {', 'if (!rotating) {', ['state:pause'], /pause|keeps running/i);
-f('tab-runs-on', 'a tab switched away and back', 'src/main.js', "LCA.suspend(); App.ui.paused = true;", "LCA.suspend();", ['state:tab'], /tab/i);
-f('rotate-runs-on', 'rotating the phone mid-battle', 'src/main.js', "el.classList.toggle('show', portrait); rotating = portrait;", "el.classList.toggle('show', portrait); rotating = false;", ['state:rotate'], /upright|turned/i);
+f('time-under-card', 'time runs while a card is open', 'src/main.js', 'if (!ui.paused && !ui.overlayOpen) {', 'if (!ui.paused) {', ['state:pause'], /keeps running/i);
+f('pause-no-pause', 'pausing does not pause', 'src/main.js', 'if (!ui.paused && !ui.overlayOpen) {', 'if (!ui.overlayOpen) {', ['state:tab'], /pause|keeps running/i);
+f('tab-runs-on', 'a tab switched away and back', 'src/main.js', "if (document.hidden) { App.ui.paused = true; ", "if (document.hidden) { ", ['state:tab'], /tab/i);
+f('rotate-runs-on', 'rotating the phone mid-battle', 'src/hold.js', 'upright = root.innerHeight > root.innerWidth; hidden', 'upright = false; hidden', ['state:rotate'], /upright|turned/i);
 f('motion-ignored', 'reduced motion ignored', 'src/ui.js', 'function set() { App.ui.reduceMotion = mq.matches; }', 'function set() { App.ui.reduceMotion = false; }', ['state:motion'], /shake/i);
 f('escape-dead', 'keyboard stops working', 'src/ui.js', "else if ($('overlay').querySelector('.modal.mn')) { LCA.play('tap'); resume(); }", "else if ($('overlay').querySelector('.modal.mn-none')) { LCA.play('tap'); resume(); }", ['state:keyboard'], /Escape/i);
 css('focus-lost', 'keyboard focus cannot be seen', '.modal.mn', 'button:focus, button:focus-visible { outline: none !important; box-shadow: none !important; }', ['state:keyboard'], /outline|focus/i);
@@ -89,6 +89,7 @@ for (const x of F) {
   else { const n = src.split(x.find).length - 1; if (n !== 1) moved.push(x.id + ': ' + x.file + ' has the snippet ' + n + ' times, not once: ' + JSON.stringify(x.find.slice(0, 70))); }
 }
 if (moved.length) { console.log('THE SOURCE MOVED, fix these faults in fault-drill.mjs first:\n  ' + moved.join('\n  ')); process.exit(2); }
+if (has('check')) { console.log('all ' + F.length + ' faults still apply'); process.exit(0); }
 
 let run = F;
 if (opt('only')) { const want = opt('only').split(','); run = F.filter((x) => want.includes(x.id)); if (run.length !== want.length) { console.log('unknown fault in --only; see --list'); process.exit(2); } }
@@ -99,7 +100,7 @@ const work = fs.mkdtempSync(path.join(os.tmpdir(), 'lc-drill-'));
 function copy(dir) {
   fs.mkdirSync(dir + '/tools', { recursive: true });
   for (const d of ['src', 'tools/critic', 'tools/playtest']) fs.cpSync(path.join(root, d), path.join(dir, d), { recursive: true });
-  for (const p of ['index.html', 'tools/build.mjs', 'tools/sw.template.js']) fs.copyFileSync(path.join(root, p), path.join(dir, p));
+  for (const p of ['index.html', 'tools/build.mjs', 'tools/sw.template.js', 'tools/itch-pack.mjs']) fs.copyFileSync(path.join(root, p), path.join(dir, p));
   for (const d of ['assets', 'pwa']) fs.symlinkSync(path.join(root, d), path.join(dir, d));
 }
 const sh = (cmd, args, cwd, env, limit = 420000) => new Promise((res) => {
