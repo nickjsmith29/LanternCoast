@@ -98,7 +98,7 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
 .vg-tt small{display:block;font:800 12px/1.3 Nunito,sans-serif;color:#fff4dc;text-shadow:0 1px 2px #000,0 0 6px #000}
 .vg-tt small span{display:inline-block;transform-origin:left center}
 .vg-tt small span.bump{animation:vgbump .3s;color:#ffe09a}
-.vg-tt small em{font-style:normal;color:#b9d3ff;margin-left:9px}
+.vg-tt small em{display:block;font-style:normal;color:#b9d3ff;text-wrap:balance}
 .vg-chip{display:flex;align-items:center;gap:5px;height:34px;padding:0 13px;border-radius:999px;border:2px solid var(--brass);background:var(--enamel);box-shadow:var(--lift);font:600 13px/1 Fredoka,sans-serif;white-space:nowrap}
 .vg-chip b{font-size:17px;color:#d6f1ff}.vg-chip img{width:18px;height:18px}
 /* a building on the lane: its yard, glow, drawing, villager, name and price */
@@ -368,7 +368,7 @@ body:has(#tops .pill) #pv *{pointer-events:none} /* out of sight, so out of reac
 .modal.lo .brb{grid-template-rows:auto;grid-auto-rows:auto;row-gap:1px}
 .modal.lo .brb>.ti{grid-row:1/3;align-self:start;width:34px;height:34px}
 .modal.lo .brb b{font-size:13px;line-height:1.1}
-.modal.lo .brb span{font-size:10.5px;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.modal.lo .brb span{font-size:10.5px;line-height:1.15;text-wrap:pretty}
 .modal.lo .brb .cnt{grid-column:2;color:#ffd98a;font:800 10px/1.1 Nunito,sans-serif}
 .modal.lo .btn{flex:0 0 auto}
 .lofog{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:0 0 6px}
@@ -962,8 +962,8 @@ body.boss #pv *,body.tpo #pv *{pointer-events:none}
 @media (max-width:999px){#ns-msg{top:calc(var(--t) + 46px)}} /* phones: clear of the boats line on the left */
 .ns.narrow .ns-top h1{font-size:20px}
 .ns.narrow .ns-chips{gap:5px}.ns.narrow .chip{padding:0 8px}
-.ns.narrow .mode{min-width:42px}.ns.narrow .mode .mi{width:40px;height:40px}.ns.narrow .mode b{white-space:normal;box-sizing:content-box;max-width:44px;padding:0 1px;line-height:1.05}
-.ns.narrow .ns-bar{gap:4px}
+.ns.narrow .mode{min-width:44px}.ns.narrow .mode .mi{width:40px;height:40px}.ns.narrow .mode b{font-size:10.5px;padding:0;line-height:1.05}
+.ns.narrow .ns-bar{gap:5px}
 .ns.narrow #ns-card{gap:6px;padding:5px 6px 5px 9px}.ns.narrow #ns-card .cd-t{gap:1px}.ns.narrow #ns-card .nsb{font-size:11.5px;line-height:1.2}.ns.narrow #ns-card .chl,.ns.narrow #ns-card .wv{line-height:1.18}
 .ns.narrow #ns-card .cd-go{flex-basis:58px}.ns.narrow #ns-card .cd-go.lock{flex-basis:66px}
 .ns.narrow #ns-card .cd-t>b{font-size:14px}
@@ -1440,3 +1440,25 @@ body:has(#tops .pill) #held{visibility:hidden}
 .kn .kni{flex:0 0 auto;width:clamp(24px,9vh - 6px,42px);height:clamp(24px,9vh - 6px,42px)}
 .kn i{margin-top:auto}
 @media (max-height:378px){.vg .kn{padding:2px 4px 1px}.kn .kni{width:22px;height:22px}.kn span{line-height:1.1}}
+
+/* a building's name plate and price are part of its button: they are drawn like one, so a tap on them picks it */
+.vs-name,.vs-price{pointer-events:auto}
+/* so are Pip and the reward shape that sit on a map lantern */
+.ns .nc .pip,.ns .nc .tz{pointer-events:auto}
+/* narrow phones: room around the word on the paused night's button */
+.ns.narrow #ns-card .cd-go.held{width:64px}.ns.narrow #ns-card .cd-go.held #ns-play{font-size:15px}
+/* the tower pick on short phones: tighter, so three rows of whole sentences fit without scrolling */
+@media (max-height:380px){
+  .modal.lo{padding:6px 10px 8px}.modal.lo h2{margin:0;font-size:19px;line-height:1.15}.modal.lo .sub{margin:0 0 3px;font-size:12px}
+  .modal.lo .lofog{margin-top:0;margin-bottom:2px}
+  .modal.lo .brs{gap:4px;margin:0 0 3px;padding:2px}.modal.lo .brb{padding:2px 5px}.modal.lo .brb .cnt{font-size:9.5px}
+  .modal.lo .btn{margin:0;min-height:40px;padding-top:6px;padding-bottom:6px}
+}
+#ns-card .cd-go.held{gap:11px}#ns-card .cd-go.held .stm::after{inset:-7px 0}
+/* a waiting night's card has up to three buttons: their column takes the title's row too, so the card grows no taller */
+#ns-card:has(.cd-go.held) .cd-h{grid-column:1}
+#ns-card .cd-go.held{grid-row:1/span 4}
+/* a phone with a notch leaves the Keeper's Log less than 270px a page, and the tip less room beside the fog chips */
+.log-page.left{container-type:inline-size}
+@container (max-width:265px){.log .ln{font-size:10.5px;letter-spacing:-.45px}}
+@media (max-width:660px){#bubble{max-width:min(316px,58%)}}

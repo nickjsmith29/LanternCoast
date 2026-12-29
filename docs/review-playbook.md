@@ -38,7 +38,7 @@ The free itch.io build is what strangers play, so it is reviewed like the game i
 `demo-check.mjs` on them (daily, and before shipping any change to the screens, the edition, the style or the packing). Look at its
 pictures, and ask of every line about what comes next: is it true for someone who has not paid?
 
-## Five reviewers
+## Six reviewers
 
 Each gets one prompt. All of them look at pictures and play **before reading any code**. Give each a build URL and the tour
 pictures (`node tools/critic/tour.mjs --w 640 --h 360 --out DIR`).
@@ -67,6 +67,11 @@ pictures (`node tools/critic/tour.mjs --w 640 --h 360 --out DIR`).
 > Do not open the code yet. Collect every sentence the game shows, with a screenshot of the moment it shows. For each one ask:
 > is it true right now, on this night, with this player's towers, shells, tide and perks? Would a child take it to mean
 > something else? Report each false or misleading sentence with what really happens, measured by playing.
+
+**At a computer**
+> You have a mouse and a keyboard and no touch screen. Do not open any source file first. Play in a window at 1280x800. Hover
+> everything, click everything that looks like a button, including labels and tags, and try Esc, Space, Enter and Tab on every
+> screen. Report anything that looks clickable and is not, and anything that only a finger could do.
 
 ## The question before every daily run
 

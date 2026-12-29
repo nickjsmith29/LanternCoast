@@ -1543,7 +1543,7 @@
     night = endless || unc ? 0 : Math.max(1, Math.min(Camp.last(), night || 1));
     App.mode = mode; App.night = night || App.night;
     var seed = (Date.now() / 1000) | 0;
-    var tutorial = !unc && night === 1 && !d.tutorialDone && !opts.quiet;
+    var tutorial = !unc && night === 1 && !Camp.won(1) && !opts.quiet; // the first tip and its light stay until Night 1 is won: a lost or restarted try still needs them
     var storm = mode === 'storm';
     var towers = opts.loadout || null;
     var resume = unc && opts.resume;

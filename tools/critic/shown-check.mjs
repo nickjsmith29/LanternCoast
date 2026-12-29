@@ -10,7 +10,7 @@
 //           When they come and go is checked too: Start with no tower, the first run's opening, a tap with too few shells, a tower
 //           panel after the flood, and, on an untouched page with real fades, the light level over time
 //           Lights are up only when they can help, so each of those times is checked (after a wrong tap, under the open build ring,
-//           in the breath as a prep starts on Nights 1-3, after Night 1's first flood, while a tower is moved), and at rest there
+//           in the breath as a prep starts on Nights 1-3, for a player who builds nothing before wave 1 of Nights 2-4, after Night 1's first flood, while a tower is moved), and at rest there
 //           must be none
 //   ring    towers offered, price shown against shells taken, greyed look against what a tap does, the message on a greyed one
 //   range   drawn range circles against the distance at which the tower really acts in the sim
@@ -52,6 +52,7 @@ const S = {
   'light-rest': { sec: 'lights', add: /lights on the board at rest/, rep: [['else want = nudge(G, ui, t);', 'else want = G.night <= 4 ? 1 : nudge(G, ui, t);']] },
   'light-nobreath': { sec: 'lights', add: /no breath/, rep: [['var len = G.wave === 0 && !(G.tutorial && G.night === 1) ? BREATH : 0;', 'var len = 0;']] },
   'light-noring': { sec: 'lights', add: /under the open build ring.*no light/, rep: [['if ((ui.ring && !firstRun(G)) || nope)', 'if (nope)']] },
+  'light-nostuck': { sec: 'lights', add: /builds nothing is not shown/, rep: [['STUCK = 6', 'STUCK = 600']] },
   'light-nostart': { sec: 'lights', add: /Start with no tower/, rep: [['askLights(2.2);', '']] },
   'light-losetip': { sec: 'lights', add: /takes the first tip away/, rep: [["if (bubbleOn() && tut.key !== 'build') {", 'if (bubbleOn()) {']] },
   'light-opening': { sec: 'lights', add: /first run/, rep: [['|| firstRun(G) || G.phase', '|| G.phase']] },
@@ -553,6 +554,7 @@ async function lights() {
     {
       const p = await open(852, 393, open2, true);
       await night(p, 2);
+      await p.evaluate(() => LC.place(App.G, 'harpoon', 11, 5)); // with a tower down: one breath, one idle return
       const breathed = read(await level(p, 5));
       checks += 2;
       if (breathed.ups !== 1 || breathed.end > 0.05 || breathed.longest > 3) await fail('no breath of light, or one that stays, as a night starts', 'Night 2: ' + say(breathed), p);
@@ -562,6 +564,21 @@ async function lights() {
       const later = read(await level(p, 4));
       checks++;
       if (later.max > 0.05) await fail('the lights breathe again before a later wave', 'Night 2 wave 2: ' + say(later), p);
+      await p.context().close();
+    }
+    // a player stuck before wave 1 of Nights 2 to 4: after about 6 quiet seconds the lights come and stay, until a tower is built
+    for (const n of [2, 4]) {
+      const open3 = save(); delete open3.campaign.won[n];
+      const p = await open(852, 393, open3, true);
+      await night(p, n);
+      const early = read(await level(p, n === 4 ? 5 : 2)), after = read(await level(p, 9)), still = read(await level(p, 4));
+      checks += 2;
+      if (n === 4 && early.max > 0.05) await fail('lights on the board at rest', 'Night 4 in the first 5 s: ' + say(early), p);
+      if (after.end < 0.99 || still.end < 0.99 || still.longest < 3.9) await fail('a player who builds nothing is not shown where to', 'Night ' + n + ': after 11 s ' + after.end.toFixed(2) + ', after 15 s ' + still.end.toFixed(2), p);
+      await p.evaluate(() => LC.place(App.G, 'harpoon', 11, 5));
+      const built = read(await level(p, 1.5));
+      checks++;
+      if (built.end > 0.05) await fail('the lights for a stuck player stay after a tower is built', 'Night ' + n + ': ' + say(built), p);
       await p.context().close();
     }
     {

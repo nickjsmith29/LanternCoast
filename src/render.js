@@ -1661,9 +1661,10 @@
   // ---------- when the lights are up ----------
   // Nothing lies on the board at rest. The lights fade in when they can help: after a tap that can't build (with shells for a tower),
   // with the build ring, while a tower is being moved, while a message asks for a tower (ui.ask), and on Nights 1-3 not yet won once
-  // as the night's first prep starts and then once a prep if the player waits. Until the first tower of a first run only the tip's one
+  // as the night's first prep starts and then once a prep if the player waits. On Nights 2-4 not yet won, a player who has built
+  // nothing before wave 1 and does nothing for a few seconds gets them to stay. Until the first tower of a first run only the tip's one
   // bright light shows, apart from the answer to a tap or to Start.
-  var BREATH = 2.6, IDLE = 8, IDLE_SHOW = 3, pulse = { id: '', at: 0, G: null };
+  var BREATH = 2.6, IDLE = 8, IDLE_SHOW = 3, STUCK = 6, pulse = { id: '', at: 0, G: null };
   var lit = { a: 0, key: '', list: [] }, was = { a: 0, list: [] }, spot = { list: null }, litAt = 0, litFor = null, lightA = 1, calledAt = 0; // calledAt: last up for a tap, the ring or a message
   function canPayAny(G) { return G.towerSet.some(function (q) { return G.shells >= LC.towerCost(G, q); }); }
   R.forgetBreath = function () { pulse = { id: '', at: 0, G: null }; }; // the checks ask for the breath again
@@ -1675,12 +1676,18 @@
     return u >= 0 && u < len ? (reduced() ? 1 : soft(u / 0.7) * (1 - soft((u - len + 0.8) / 0.8))) : 0;
   }
   function nudge(G, ui, t) {
-    if (G.un || !(G.night >= 1 && G.night <= 3) || wonNight(G) || firstRun(G) || G.phase !== 'prep' || ui.overlayOpen || ui.paused || ui.selected || ui.ring || ui.placing || sweep || !canPayAny(G)) return 0;
+    var stuck = G.night >= 2 && G.night <= 4 && G.wave === 0 && !G.towers.length; // nothing built yet on an early night
+    if (G.un || !((G.night >= 1 && G.night <= 3) || stuck) || wonNight(G) || firstRun(G) || G.phase !== 'prep' || ui.overlayOpen || ui.paused || ui.selected || ui.ring || ui.placing || sweep || !canPayAny(G)) return 0;
     var id = G.night + '|' + G.wave;
     if (pulse.id !== id || pulse.G !== G) pulse = { id: id, G: G, at: t + 0.4, idle: null };
     if (R.holdBreath) return 1; // checks only
     var len = G.wave === 0 && !(G.tutorial && G.night === 1) ? BREATH : 0; // the breath is once a night, as its first prep starts (a first run's comes with "build one more")
+    if (stuck) { // Night 4 has no breath of its own
+      if (G.night > 3) len = 0;
+      if (pulse.stay || t - Math.max(lastTouch, calledAt, pulse.at + len) > STUCK) { pulse.stay = true; return 1; }
+    } else if (pulse.stay) return 0; // they were stuck and have built: the lights go, and don't come back by themselves this prep
     if (t < pulse.at + len) return swell(t - pulse.at, len);
+    if (G.night > 3) return 0;
     if (pulse.idle === null && t - Math.max(lastTouch, calledAt, pulse.at + len) > IDLE) pulse.idle = t; // and it comes back once a prep
     return pulse.idle === null ? 0 : swell(t - pulse.idle, IDLE_SHOW);
   }

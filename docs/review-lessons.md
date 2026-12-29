@@ -148,3 +148,17 @@ The free itch.io build went public. Every daily tool builds the full edition, so
 | The download fetched its typefaces from Google, so offline it showed stand-ins. | "Works offline" was checked as "a night starts", never as "looks the same". | `fonts.mjs` (run by `demo-check`) blocks every outside request and checks the drawn font; `text-check` fails on a character neither font has. |
 | The map card covered lanterns and the coast arrow on a small phone. | The layout check's save had every night won, which gives the shortest cards. | `layout-check` walks the cards of a part-way campaign along all three coasts. |
 | The free edition sold upgrades that could do nothing in it. | Claims checked what each upgrade does, not whether the player can ever use it. | The `freeIdle` claim asks the sim for every upgrade; `demo-check` reads the notes in the Village. |
+
+## A fresh reviewer (2026-12-29): the class behind each finding
+
+| What was found | Why our reviews missed it | The check that now catches the whole class | Seen to fail on |
+|---|---|---|---|
+| The free edition was never reviewed after its rules changed. | Every daily tool built the full edition. A rule change was tested where it was made, not on the screens that describe it. | `review.mjs` builds the free edition and the paid download and runs `demo-check.mjs` whenever the sim, the screens, the style, the edition or the packing change. | daafba2 |
+| No mouse or keyboard play. | Every reviewer role held a phone. Nobody was asked to use a computer, which is where itch.io players are. | `state-check --only keyboard` presses Esc, Space, Enter and Tab on the board and on every screen with a Back button. The playbook has an "At a computer" role. | 1c03500 (9 failures) |
+| Fonts came from the network. | "Works offline" was checked as "a night starts", never as "looks the same". | `fonts.mjs` (run by `demo-check`) blocks every outside request and checks the drawn font. | 1c03500 |
+| Village name plates and price tags looked like buttons and ignored taps. | Tap checks started from the buttons in the code, so something that only looks like one was never tapped. | `measure.mjs` ("dead button") takes everything drawn like a button (bordered, rounded, filled), taps the middle of what is seen and fails if nothing answers. Read-outs are listed by name in that file, so a new one is a decision. | 0c6978e (Village tags, map pips) |
+| Descriptions ended in "..." on the tower pick. | A line clamp hides overflow by design, so the overlap and overflow checks saw nothing wrong. | `measure.mjs` fails on any clamped or shortened text on any screen, and `layout-check` opens the tower pick at the narrow and notched sizes. | 0c6978e |
+| Losing or restarting Night 1 took away the tip and the light. | `first-time.mjs` played each first night once, and only forward. | The retry is a first-time flow: restart, loss then Try again, loss then reload. `first-time.mjs` also sits idle on Nights 2-4 with nothing built. | 0c6978e |
+
+The new notched sizes also showed two older overlaps (Keeper's Log labels, the tip on the fog chips). `layout-check` now runs 640x360 and 667x375 with insets by default: a phone's usable width is what a layout gets.
+

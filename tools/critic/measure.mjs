@@ -82,6 +82,30 @@ export function measure(notch) {
     const wide = Math.max(r.width, (mine(cx - 19, cy) ? 19 : 0) + (mine(cx + 19, cy) ? 19 : 0)), tall = Math.max(r.height, (mine(cx, cy - 19) ? 19 : 0) + (mine(cx, cy + 19) ? 19 : 0));
     if (wide < 38 || tall < 38) out.push(['small tap', 'button "' + label + '" is ' + Math.round(r.width) + 'x' + Math.round(r.height) + ' px to tap (under 40)']);
   }
+  // no words are dropped: not by an ellipsis (above) and not by a line clamp
+  for (const e of rootEl.querySelectorAll('*')) {
+    const s = getComputedStyle(e);
+    if (s.webkitLineClamp !== 'none' && shown(e) && e.clientHeight > 0 && e.scrollHeight > e.clientHeight + 1) out.push(['cut off', '"' + short(e.textContent) + '" is shortened after ' + s.webkitLineClamp + ' lines']);
+  }
+  // whatever is drawn like a button takes a tap in the middle of what is drawn: a bordered, rounded, filled shape with
+  // words or a picture is either inside a button that the tap reaches, or one of the read-outs named here
+  const READOUT = ['.chip', '.vg-chip', '.modal.lo .pvi', '#pv', '#pv *', '#res', '#res *', '#bubble', '#bubble *', '.pill', '.pill *', '.modal', '#tp', '#rules', '#boot *', '.ns .streak', '.vp-h', '.rv-quote', '.reveal', '.stats', '.stats *', '.log *:not(.lc):not(.lc *)', '#ns-card', '#ns-msg', '.vg-card', '.vg-panel', '.vc-art', '.vg-pip', '#tinfo', '#tinfo *', '.rt', '.rt *', '.rp', '.rp *', '.nw', '.dot'];
+  const solid = (c) => { const m = /rgba?\(([^)]+)\)/.exec(c); if (!m) return false; const v = m[1].split(','); return v.length < 4 || +v[3] > 0.5; };
+  for (const e of rootEl.querySelectorAll('*')) {
+    const r = e.getBoundingClientRect(), s = getComputedStyle(e);
+    if (r.height < 16 || r.height > 70 || r.width < 16 || r.width > 260 || e.closest('svg')) continue;
+    if (!['Top', 'Right', 'Bottom', 'Left'].every((d) => parseFloat(s['border' + d + 'Width']) >= 1 && s['border' + d + 'Style'] === 'solid' && solid(s['border' + d + 'Color']))) continue;
+    if (parseFloat(s.borderTopLeftRadius) < 6 || !(s.backgroundImage !== 'none' || solid(s.backgroundColor)) || !shown(e) || scroller(e)) continue;
+    if (!e.textContent.trim() && !e.querySelector('img')) continue;
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    if (cx < 0 || cy < 0 || cx > W || cy > H) continue;
+    const own = e.closest('button, [role="button"], a[href], label, input, textarea');
+    if (own) {
+      if (own.disabled || own.matches('[aria-disabled="true"]')) continue;
+      const h = document.elementFromPoint(cx, cy);
+      if (!h || !own.contains(h)) out.push(['dead button', '"' + short(e.textContent || name(e)) + '" (' + name(e) + ') looks like part of a button and a tap on it does nothing']);
+    } else if (!READOUT.some((q) => e.matches(q))) out.push(['dead button', '"' + short(e.textContent || name(e)) + '" (' + name(e) + ') is drawn like a button and is not one']);
+  }
   // for the contrast pass
   const lines = [];
   for (const x of texts) {

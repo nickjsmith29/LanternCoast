@@ -12,7 +12,7 @@ let playwright;
 try { playwright = require('playwright'); } catch (e) { playwright = createRequire('/opt/node-tools/node_modules/')('playwright'); }
 const argv = process.argv.slice(2);
 const flag = (n) => { const i = argv.indexOf('--' + n); if (i < 0) return null; return argv.splice(i, 2)[1]; };
-const SIZES = (flag('sizes') || '640x360,667x375,852x393,960x540,1280x800').split(',');
+const SIZES = (flag('sizes') || '640x360,640x360+47,667x375,667x375+59,852x393,960x540,1280x800').split(',');
 const SCREENS = (flag('screens') || '').split(',').filter(Boolean);
 const [URL_, OUT] = argv;
 if (!URL_) { console.log('usage: node tools/critic/layout-check.mjs URL [OUTDIR] [--sizes ...] [--screens ...]'); process.exit(2); }
@@ -55,6 +55,10 @@ const S = [
   ['upgrade choice', async (p) => { await start(p, 12); await put(p, 'foghorn', 1); await p.evaluate(() => { const t = App.ui.selected; App.ui.selected = null; LCUI.showBranch(t); }); }],
   ['washed ashore', async (p) => { await start(p, 12); await p.evaluate(() => { App.G.offer = { cards: [{ id: 'driftwood' }, { id: 'bellmetal' }, { id: 'thick' }] }; LCUI.showOffer(); }); }],
   ['tower pick', async (p) => { await p.evaluate(() => LCUI.startRun('night', 24)); }],
+  ['uncharted tower pick', async (p) => { await p.evaluate(() => { App.coast = 1234; LCUI.startRun('uncharted', 0); }); }],
+  // a night kept waiting: the map card says Resume, and the Village says when its changes start
+  ['map with a held night', async (p) => { await start(p, 12); await put(p, 'harpoon', 0); await p.evaluate(() => { App.ui.selected = null; }); await p.click('#b-pause'); await sleep(500); await p.click('#o-nights'); await sleep(900); if (!(await p.$('#ns-over'))) throw new Error('the card does not say Resume'); }],
+  ['village with a held night', async (p) => { await start(p, 12); await put(p, 'harpoon', 0); await p.evaluate(() => { App.ui.selected = null; }); await p.click('#b-pause'); await sleep(500); await p.click('#o-vil'); await sleep(800); if (!(await p.$('.vg-tt em'))) throw new Error('the header does not say when changes start'); }],
   ['pause menu', async (p) => { await start(p, await longest(p)); await p.click('#b-pause'); }],
   ['settings', async (p) => { await start(p, 8); await p.click('#b-pause'); await sleep(400); await p.click('#o-set'); }],
   ['save code', async (p) => { await p.evaluate(() => LCUI.showSaveCode(() => {})); }],
@@ -93,7 +97,7 @@ const add = (screen, kind, text, size) => { const k = screen + '|' + kind + '|' 
 const t0 = Date.now();
 const browser = await playwright.chromium.launch();
 async function oneSize(size) {
-  const [W, H] = size.split('x').map(Number), notch = W === 852 ? 59 : 0, phone = W < 1000;
+  const [W, H] = size.split('+')[0].split('x').map(Number), notch = +size.split('+')[1] || (W === 852 ? 59 : 0), phone = W < 1000; // 667x375+59: a 59 px inset each side
   const ctx = await browser.newContext({ viewport: { width: W, height: H }, hasTouch: phone, isMobile: phone, serviceWorkers: 'block', reducedMotion: 'reduce' });
   await ctx.addInitScript(([save, notch]) => { if (notch) window.__lcInsets = { t: 0, r: notch, b: 21, l: notch }; localStorage.setItem('lantern-coast-v1', JSON.stringify(save)); localStorage.removeItem('lantern-coast-night-v1'); }, [save, notch]); // each screen starts clean: no night kept from the screen before
   const page = await ctx.newPage(); page.setDefaultTimeout(5000);
