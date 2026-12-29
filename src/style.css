@@ -1461,4 +1461,4 @@ body:has(#tops .pill) #held{visibility:hidden}
 /* a phone with a notch leaves the Keeper's Log less than 270px a page, and the tip less room beside the fog chips */
 .log-page.left{container-type:inline-size}
 @container (max-width:265px){.log .ln{font-size:10.5px;letter-spacing:-.45px}}
-@media (max-width:660px){#bubble{max-width:min(316px,58%)}}
+@media (max-width:660px){#bubble:not(.low){margin-right:1px}} /* moved clear of the chips rather than narrowed, which cut words */

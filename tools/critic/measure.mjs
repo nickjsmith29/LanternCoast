@@ -89,7 +89,7 @@ export function measure(notch) {
   }
   // whatever is drawn like a button takes a tap in the middle of what is drawn: a bordered, rounded, filled shape with
   // words or a picture is either inside a button that the tap reaches, or one of the read-outs named here
-  const READOUT = ['.chip', '.vg-chip', '.modal.lo .pvi', '#pv', '#pv *', '#res', '#res *', '#bubble', '#bubble *', '.pill', '.pill *', '.modal', '#tp', '#rules', '#boot *', '.ns .streak', '.vp-h', '.rv-quote', '.reveal', '.stats', '.stats *', '.log *:not(.lc):not(.lc *)', '#ns-card', '#ns-msg', '.vg-card', '.vg-panel', '.vc-art', '.vg-pip', '#tinfo', '#tinfo *', '.rt', '.rt *', '.rp', '.rp *', '.nw', '.dot'];
+  const READOUT = ['.chip', '.vg-chip', '.modal.lo .pvi', '#pv', '#pv *', '#res', '#res *', '#bubble', '#bubble *', '.pill', '.pill *', '.modal', '#tp', '#rules', '#boot *', '.ns .streak', '.vp-h', '.rv-quote', '.rv-tag', '.reveal', '.stats', '.stats *', '.log *:not(.lc):not(.lc *)', '#ns-card', '#ns-msg', '.vg-card', '.vg-panel', '.vc-art', '.vg-pip', '#tinfo', '#tinfo *', '.rt', '.rt *', '.rp', '.rp *', '.nw', '.dot'];
   const solid = (c) => { const m = /rgba?\(([^)]+)\)/.exec(c); if (!m) return false; const v = m[1].split(','); return v.length < 4 || +v[3] > 0.5; };
   for (const e of rootEl.querySelectorAll('*')) {
     const r = e.getBoundingClientRect(), s = getComputedStyle(e);
