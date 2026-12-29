@@ -632,3 +632,5 @@ No price, wave, timing, reward or save-format changes.
 - **Night 1's tip and light stay until Night 1 is won**, so a lost, restarted or reloaded try still has them. These tries also open with the same sturdy first Wisp as the very first one.
 - **A player who builds nothing on Nights 2-4 is shown where to** (see "Lights only when they can help"). The board still has no lights at rest.
 - **2x speed still carries into the next night.** The player chose it, and the badge shows it.
+- **Before shipping:** the lighthouse panel says "Changes start next night." while a night is held; the move hint says tapping the tower again leaves it; Lit fuses is reworded; "Tap to skip" has a dark pill; towers not chosen in the tower pick are at full strength and the chosen ones are gold-edged and ticked; the Keeper's Log uses smaller pictures on narrow pages so the longest entry ends above the page arrows.
+

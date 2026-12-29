@@ -475,8 +475,9 @@ class Player {
     if (this.chance(0.7) && (await this.tap('.vs[data-spot="light"]', { quiet: true, nodead: true }))) {
       for (let k = 0; k < 3; k++) await this.tap('.kn:not(.own)', { quiet: true, nodead: k > 0 });
       if (during) {
-        const hidden = await this.ev(() => { const em = document.querySelector('.vg-tt em'); if (!em) return true; const r = em.getBoundingClientRect(), h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !(h && (h === em || em.contains(h) || h.contains(em) && h.closest('.vg-tt'))); });
-        if (hidden) await this.flag('bought mid-night but the line saying when it counts is covered', 'Village lighthouse panel', 'Keeper upgrades', '"Changes start on your next night." is hidden behind the panel while buying', 'misleading');
+        // the panel lies over the header, so it has to say it itself
+        const hidden = await this.ev(() => { const em = document.querySelector('.vg-panel .vp-later'); if (!em) return true; const r = em.getBoundingClientRect(), h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !(h && (h === em || em.contains(h))); });
+        if (hidden) await this.flag('bought mid-night but the line saying when it counts is covered', 'Village lighthouse panel', 'Keeper upgrades', 'the lighthouse panel does not say when a change counts while a night is held', 'misleading');
       }
       await this.tap('#vg-close', { quiet: true });
     }

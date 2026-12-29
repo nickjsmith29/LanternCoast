@@ -8,6 +8,9 @@ export function measure(notch) {
   const rootEl = overlay || document.getElementById('app');
   const shown = (e) => { for (let q = e; q && q !== document.body; q = q.parentElement) { const s = getComputedStyle(q); if (s.display === 'none' || s.visibility === 'hidden' || +s.opacity < 0.15) return false; } return true; };
   const scroller = (e) => { for (let q = e.parentElement; q && q !== rootEl; q = q.parentElement) { const s = getComputedStyle(q); if (/(auto|scroll)/.test(s.overflowY + s.overflowX) && (q.scrollHeight > q.clientHeight + 1 || q.scrollWidth > q.clientWidth + 1)) { const b = q.getBoundingClientRect(); if (b.top >= -1 && b.bottom <= H + 1 && b.left >= -1 && b.right <= W + 1) return q; } } return null; };
+  // the Village's lighthouse panel is opaque and lies over the scene: what has its middle under it is not on show
+  const over = document.querySelector('#overlay.show .vg.panel .vg-panel');
+  const under = (e, x, y) => { if (!over || over.contains(e)) return false; const b = over.getBoundingClientRect(); return x > b.left && x < b.right && y > b.top && y < b.bottom; };
   // every line of text that is on show
   const texts = [];
   const walker = document.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT);
@@ -17,6 +20,7 @@ export function measure(notch) {
     const r = document.createRange(); r.selectNodeContents(n);
     const rects = [...r.getClientRects()].filter((q) => q.width > 1 && q.height > 1);
     let hiddenAway = false; for (let p = el; p && p !== rootEl; p = p.parentElement) { const st = getComputedStyle(p), b = p.getBoundingClientRect(); if (/(hidden|clip)/.test(st.overflow) && (b.width < 4 || b.height < 4)) hiddenAway = true; }
+    if (rects.some((q) => under(el, (q.left + q.right) / 2, (q.top + q.bottom) / 2))) continue;
     if (rects.length && !hiddenAway) texts.push({ el, t: short(n.textContent), rects, sc: scroller(el) });
   }
   const buttons = [...rootEl.querySelectorAll('button, [role="button"], a[href], textarea')].filter((b) => shown(b) && b.getBoundingClientRect().width > 1 && getComputedStyle(b).pointerEvents !== 'none');
@@ -70,7 +74,7 @@ export function measure(notch) {
   }
   for (const b of buttons) {
     const r = b.getBoundingClientRect(), label = short(b.getAttribute('aria-label') || b.innerText || name(b)) || name(b);
-    if (scroller(b)) continue;
+    if (scroller(b) || under(b, r.left + r.width / 2, r.top + r.height / 2)) continue;
     const seen = Math.max(0, Math.min(r.right, W) - Math.max(r.left, 0)) * Math.max(0, Math.min(r.bottom, H) - Math.max(r.top, 0));
     if (seen < r.width * r.height * 0.75) { out.push(['off screen', 'button "' + label + '" is partly off the screen']); continue; }
     const mid = { left: r.left + r.width * 0.5, right: r.left + r.width * 0.5, top: r.top + r.height * 0.5, bottom: r.top + r.height * 0.5 };
@@ -98,7 +102,7 @@ export function measure(notch) {
     if (parseFloat(s.borderTopLeftRadius) < 6 || !(s.backgroundImage !== 'none' || solid(s.backgroundColor)) || !shown(e) || scroller(e)) continue;
     if (!e.textContent.trim() && !e.querySelector('img')) continue;
     const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-    if (cx < 0 || cy < 0 || cx > W || cy > H) continue;
+    if (cx < 0 || cy < 0 || cx > W || cy > H || under(e, cx, cy)) continue;
     const own = e.closest('button, [role="button"], a[href], label, input, textarea');
     if (own) {
       if (own.disabled || own.matches('[aria-disabled="true"]')) continue;

@@ -1783,7 +1783,7 @@ html += '<div class="brs" id="lo">';
     function paint() {
       Array.prototype.forEach.call($('overlay').querySelectorAll('button[data-t]'), function (b) {
         var t = b.getAttribute('data-t'), on_ = pick.indexOf(t) >= 0;
-        b.style.opacity = on_ ? 1 : 0.45; b.style.outline = on_ ? '2px solid #f4c15d' : 'none';
+        b.classList.toggle('on', on_); b.setAttribute('aria-pressed', on_ ? 'true' : 'false');
       });
       var go_ = $('lo-go'); go_.disabled = pick.length !== LOADOUT; go_.textContent = pick.length === LOADOUT ? (App.picking === 'uncharted' ? 'Set sail' : 'Start the night') : 'Pick ' + (LOADOUT - pick.length) + ' more';
     }
@@ -1914,7 +1914,7 @@ html += '<div class="brs" id="lo">';
       var t = App.ui.selected; if (!t || !LC.haulReady(App.G)) return;
       App.ui.hauling = t; App.ui.placing = t.type; App.ui.selected = null; App.ui.hover = null;
       LCS.data.seen.haultip = true; LCS.save(); if (tut.key === 'movetip') UI.hideBubble(); // they've found Move: that tip has nothing left to say
-      UI.toast('Tap a free spot to move this tower. Moving is free.', 'tide mv', 2400);
+      UI.toast('Tap a free spot to move this tower for free, or tap the tower again to leave it there.', 'tide mv', 4500);
     });
     $('b-sell').addEventListener('click', function () {
       var G = App.G, t = App.ui.selected;

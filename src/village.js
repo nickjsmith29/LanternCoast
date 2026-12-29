@@ -254,7 +254,8 @@
   function refundable(d) { return LC.KEEPER_TREE.reduce(function (s, n) { return s + (d.tree[n.id] && !(d.treeFree || {})[n.id] ? n.cost : 0); }, 0); }
   function panelHtml() {
     var d = LCS.data, back = refundable(d);
-    return '<div class="vp-h"><span class="vp-lamp">' + ic('tower-lighthouse') + '<i></i></span><div class="vp-t"><b>Your lighthouse</b><small id="vp-msg">' + (cur.msg || 'These make your Lantern Burst and Storm Bell stronger' + (Camp.won(4) >= 1 ? ', except on the Uncharted Coast.' : '.')) + '</small></div>' +
+    var later = cur.el.querySelector('.vg-tt em'); // a night is held: the header's line is under this panel, so say it here
+    return '<div class="vp-h"><span class="vp-lamp">' + ic('tower-lighthouse') + '<i></i></span><div class="vp-t"><b>Your lighthouse</b><small id="vp-msg">' + (later ? '<em class="vp-later">' + (/Uncharted/.test(later.textContent) ? 'These upgrades don\'t reach the Uncharted Coast.' : 'Changes start next night.') + '</em> ' + (cur.msg || '') : cur.msg || 'These make your Lantern Burst and Storm Bell stronger' + (Camp.won(4) >= 1 ? ', except on the Uncharted Coast.' : '.')) + '</small></div>' +
       '<button class="vp-reset" id="o-respec"' + (back ? '' : ' disabled') + '>' + (back ? 'Reset and get your pearls back' : 'Nothing to get back yet') + '</button><button class="vp-x" id="vg-close" aria-label="Close">&times;</button></div><div class="vp-grid">' +
       LC.KEEPER_TREE.map(function (n) {
         var own = !!d.tree[n.id], poor = !own && d.pearls < n.cost;

@@ -686,6 +686,14 @@ async function lights() {
   await tap(page, free.c, free.r); await frame(page); checks++;
   const after = await page.evaluate(() => ({ at: [App.G.towers[0].c, App.G.towers[0].r], msg: [...document.querySelectorAll('.pill')].map((e) => e.textContent).join(' / '), marks: SC.marks({ overlayOpen: false, hover: null }).length }));
   if (after.at[0] === mill[0] && after.at[1] === mill[1]) await fail('with two Tide Mills, Move says "' + said + '" but neither mill can be moved anywhere (tap on free dry sand answers "' + after.msg + '", ' + after.marks + ' spots marked)', 'any night with Tide Mills', page);
+  // the move hint's way out: tapping the tower again leaves it where it is, with the move still to use
+  await page.evaluate(() => { SC.quiet(); SC.start(9, { towers: ['harpoon', 'net', 'mortar', 'lamppost', 'bell', 'foghorn'] }); SC.tide('low'); const G = App.G; SC.clearBoard(); G.shells = 99999; for (let r = 2, t = null; r < LC.ROWS && !t; r++) for (let c = 2; c < LC.COLS && !t; c++) if (LC.canPlace(G, 'harpoon', c, r).ok) t = LC.place(G, 'harpoon', c, r); G.haul = 1; G.tideTurns = 1; });
+  await frame(page);
+  const own = await page.evaluate(() => [App.G.towers[0].c, App.G.towers[0].r]);
+  await tap(page, own[0], own[1]); await frame(page); await page.click('#b-haul'); await frame(page);
+  await tap(page, own[0], own[1]); await frame(page); checks++;
+  const left = await page.evaluate(() => ({ moving: !!App.ui.hauling, at: [App.G.towers[0].c, App.G.towers[0].r], haul: App.G.haul }));
+  if (left.moving || left.at[0] !== own[0] || left.at[1] !== own[1] || left.haul !== 1) await fail('tapping the tower again does not leave it there', JSON.stringify(left), page);
   await page.context().close();
 }
 

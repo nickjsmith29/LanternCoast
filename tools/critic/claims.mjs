@@ -872,6 +872,7 @@ export function makeTests(env) {
     }
   };
   T.runLater = (R) => { const G = mk(); G.un = {}; ui.applyPerksLive(G, { upgrades: { netloft: 1 }, perks: { netloft: 'b' }, tree: {} }); if (G.meta.netloftB) R('mismatch', 'Village during an Uncharted run', 'changes start on your next run', 'applied now'); };
+  T.haulLeave = (R) => { if (!/G\.grid\[r\]\[c\] === ht\) \{ ui\.hauling = null;/.test(srcText.ui)) R('mismatch', 'move hint', 'tap the tower again to leave it there', 'that tap no longer ends the move (shown-check --only lights taps it for real)'); };
   T.haulFree = (R) => { const G = mk(); const t = put(G, 'harpoon', 0, 0, (c, r) => LC.terrain(c, r) === 'G'); const s = G.shells; const q = cells(G, 'harpoon', (c, r) => LC.terrain(c, r) === 'G')[0]; if (!LC.haul(G, t, q[0], q[1]) || G.shells !== s) R('mismatch', 'move hint', 'moving is free', s - G.shells); };
   T.firstPad = (R) => { const G = mk({ night: 1 }); G.shells = NIGHT(1).shells; const t = LC.place(G, 'harpoon', 8, 6); const more = Math.floor(G.shells / LC.towerCost(G, 'harpoon')); let k = 0; for (const [c, r] of cells(G, 'harpoon')) if (LC.place(G, 'harpoon', c, r)) k++; if (k !== more) R('mismatch', 'Night 1 tip', 'enough for ' + more + ' more', k); };
   T.levelUp = (R) => { const G = mk({ night: 1 }); const t = put(G, 'harpoon'); const need = LC.upgradeCost(G, t); G.shells = need - 1; if (LC.upgrade(G, t)) R('mismatch', 'Night 1 tip', 'an upgrade costs ' + need, 'bought with less'); G.shells = need; if (!LC.upgrade(G, t)) R('mismatch', 'Night 1 tip', 'an upgrade costs ' + need, 'not bought'); };
@@ -1007,6 +1008,8 @@ export function makeTests(env) {
     for (const n of range(1, 28)) { const G = mk({ night: n }); if (!LC.MAPS[G.map] || G.map !== (NIGHT(n).map || 'harbor')) R('mismatch', 'Night ' + n + ' win card', 'is safe.', 'the night is fought on ' + G.map); }
   };
   // Keeper upgrades count on story nights, Storm Tide and Endless, and not on the Uncharted Coast
+  // bought in the lighthouse panel while a night is held: nothing from it reaches the night already being played
+  T.keeperLater = (R) => { const G = mk({ night: 5 }), had = G.ab.max; ui.applyPerksLive(G, { upgrades: {}, perks: {}, tree: { k_flash3: 1 } }); if (G.ab.max !== had) R('mismatch', 'lighthouse panel, night held', 'changes start next night', 'Third charge reached tonight'); };
   T.keeperReach = (R) => {
     const meta = { k_flash3: 1 }, UN = createRequire(import.meta.url)(path.join(SRC, 'uncharted.js'));
     for (const o of [{ night: 5 }, { night: 5, storm: true }, { endless: true }]) if (LC.newGame(Object.assign({ seed: 1, meta, noEvents: true }, o)).ab.max !== 3) R('mismatch', 'lighthouse panel', 'it helps on every night and in Endless', 'not in ' + JSON.stringify(o));
@@ -1856,7 +1859,7 @@ export const REGISTER = {
     "Tap the fog to hit it with a burst of light.": "twoBursts",
     "Your Burst is still recharging": "flavour: button label, heading or unit word, states no rule",
     "Now tap the fog you want to hit.": "flavour: button label, heading or unit word, states no rule",
-    "Tap a free spot to move this tower. Moving is free.": "haulFree",
+    "Tap a free spot to move this tower for free, or tap the tower again to leave it there.": "haulFree haulLeave",
     " faster, and they hit fog in its light ": "panel searchPanel",
     " shells a wave for now": "panel",
     ", but it still slows fog.": "sluiceWet",
@@ -2044,7 +2047,8 @@ export const REGISTER = {
     "Rebuild it and pick one: you start with 30 extra shells on most nights, or you can move two towers each tide.": "netMost moveTwo",
     "Rebuild it and pick one: you start each night with 5 extra lives, or rewinding outside Storm Tide gives you 100 shells, not 50.": "seawallLives rewindOutside",
     "Rebuild it and pick one: your towers on docks and rocks shoot 15% farther, or you sell towers for 80% of their cost.": "dockShot shipSell",
-    "Changes start next night, except Move two towers.": "applyLive"
+    "Changes start next night, except Move two towers.": "applyLive",
+    "Changes start next night.": "keeperLater"
   },
   "gate": {
     "The full game is a download with all ": "gateDownload",

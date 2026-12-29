@@ -37,6 +37,7 @@ const fx = (v) => (Math.round(v * 1000) / 1000).toString();
 
 // ---------------------------------------------------------------- in-memory breaks (to prove the checks bite)
 const BREAKS = {
+  bell: () => { const n = UN.newRun; UN.newRun = (o) => { const G = n(o); G.ab.bellOK = false; return G; }; },
   tar: () => { const h = UN.hurt; UN.hurt = (G, e, d) => h(G, e, d) / (G.un.cards.tar ? 1.3 : 1); },
   salt: () => { const w = UN.waveEnd; UN.waveEnd = (G, n) => { const s = G.shells; w(G, n); if (G.un.cards.saltpay) G.shells = s; }; },
   text: () => { UN.CARDS.cold.desc = UN.CARDS.cold.desc.replace('30%', '35%'); },
@@ -314,7 +315,7 @@ claimFind('bigger', 'Explosions and Mortar blasts reach a little farther for eve
   const mr = (n) => { const G = run(); give(G, 'bigger'); spots(G, 'mortar').slice(0, n).forEach(([a, b]) => build(G, 'mortar', a, b)); let best = 0; for (let d = 0.8; d <= 3; d += 0.05) { const e = fog(G, 5 + d, 4); const h = e.hp; UN.mortarLanded(G, { tx: 5, ty: 4, own: { shots: 1, type: 'mortar' } }, LC.TOWER_DEFS.mortar.levels[0]); G.enemies.length = 0; if (e.hp < h) best = d; } return best; };
   claim('find "' + c.name + '"', c.desc, mr(2) > mr(0), 'Mortar blast reach ' + fx(mr(0)) + ' -> ' + fx(mr(2)));
 });
-claimFind('fusep', 'Fog your Burst hits is primed. When it pops, it explodes with all of its full health.', (c) => {
+claimFind('fusep', 'Your Burst primes the fog it hits. When that fog pops, it explodes as hard as its own full health.', (c) => {
   const where = 'find "' + c.name + '"';
   const boom = (cards, wave, byBurst) => {
     const G = run(); if (wave) G.wave = wave; give(G, ...cards);
@@ -600,6 +601,14 @@ const TWIST = {
   whales: ['Whale road', 'A Fog Whale leads every wave now.', (w, a, b) => [b.first('fogwhale'), 'a wave not led by a Fog Whale']],
   night: ['The longest night', 'The fog is half as tough again, and keeps getting tougher every three waves.', (w, a, b) => [near(b.hp(0) / a.hp(0), 1.5) && near(b.hp(3) / a.hp(3), 2.25), 'health x' + fx(b.hp(0) / a.hp(0)) + ' then x' + fx(b.hp(3) / a.hp(3))]]
 };
+function bellChecks() {
+  require(path.join(ROOT, 'src/edition.js'));
+  const G = run(), where = 'free edition, Storm Bell reward', says = 'Ring it on Uncharted Coast now. The story has it from Night 5, in the full game.';
+  LC.startWave(G); steps(G, 1);
+  claim(where, says, globalThis.LCE.unchartedFree() && G.ab.bellOK && LC.castBell(G), 'an Uncharted run has no Storm Bell to ring, or is not free');
+  const story = (n) => LC.newGame({ seed: 1, meta: {}, night: n, noEvents: true }).ab.bellOK;
+  claim(where, says, ![1, 2, 3, 4].some(story) && story(5), 'the story nights do not get it at Night 5');
+}
 function twistChecks() {
   UN.TWISTS.forEach((tw, i) => {
     const reg = TWIST[tw.id], where = 'twist "' + tw.name + '"';
@@ -898,6 +907,8 @@ function visible(s) {
 // Every line of the mode's own screens, plus the lines of the shared screens it shows. Tags say which test or why none is needed.
 const L = (tag, ...s) => s.map((x) => [x, tag]);
 const TEXT = new Map([
+  // the free edition's Storm Bell reward names this mode: measured in bellChecks
+  ...L('bell', 'Ring it on Uncharted Coast now. The story has it from Night 5, in the full game.', 'It rings from Night 5 on, in the full game.'),
   ...L('label', 'Lantern Coast', 'Back', 'Uncharted Coast', 'Uncharted', 'Coast code', 'Sail by code', 'Cancel', 'Sail there', 'I have a code', 'Try', 'Sail to a new coast', 'Start playing', 'All', 'Your finds', 'Back to your choice', 'Back to the coast', 'Finish here', 'Keep going', 'Village', 'All nights', 'Try this coast again', 'Share', 'Shared', 'Text to send', 'Copy the text above', 'Copied, now send it', 'Uncharted Coast finds', 'Tap a find to read it.', 'You found something', 'Set sail', 'Start the night', 'Pick', 'Pick six towers', 'is new, so it\'s coming along.', 'before every night.', 'Replay any night you like', 'The fog reached the village', 'Wave', 'full desk', 'tide two', 'tide two must', 'The fog got through', 'What a night!', 'This coast is on the chart', 'Type the code of the coast you want.', 'The finds you come across are drawn in here.'),
   ...L('flavour', 'Each trip finds a coast that isn\'t on any chart. Hold it for', 'waves, and pick up finds along the way that build on each other.', 'Keep one. It lasts the whole run, and finds of the same color work well together.', 'Keep one. It lasts the rest of the run.', 'This one is rare, and it changes how you play.', '\u00B7 rare', 'Sandy harbor', 'Kelp shallows', 'Frozen pier', 'a sandy harbor', 'all kelp shallows', 'a frozen pier', 'Every night is yours. There are always uncharted coasts to sail.', 'New: Uncharted Coast, a different coast every time you sail.'),
   ...L('internal', 'use strict', 'AbortError', 'Enter', 'a lane ends far from the lighthouse', 'lane under the wave preview', 'lanes meet again', 'not winding', 'crosses itself', 'touches itself', 'the two lanes touch', 'lane runs through something', 'beach lane in water', 'lane along the top edge', 'entry edge', 'exit edge', 'a lane ends under the Burst or Start button', 'build spots', 'the good spots cover too little', 'no dock', 'a jetty with no shore', 'no water spots by the sea lane', 'too little beach', 'no coast for seed'),
@@ -1029,6 +1040,7 @@ guard('twists', twistChecks);
 guard('rules', ruleChecks);
 guard('screens', screenChecks);
 guard('did', didChecks);
+guard('bell', bellChecks);
 guard('coasts', coastChecks);
 const offered = guard('offers', offerChecks);
 if (!flag('no-browser')) { try { await browserChecks(); } catch (e) { report(found, 'tool: browser', 'check did not run', e.message); } }

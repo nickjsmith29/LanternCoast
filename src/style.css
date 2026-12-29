@@ -1302,7 +1302,7 @@ body:has(#tops .pill) #held.un{visibility:hidden}
 #overlay.cine{background:none;backdrop-filter:none;-webkit-backdrop-filter:none}
 body.cine #hud,body.cine #bottom,body.cine #tops,body.cine #pv,body.cine #pvg,body.cine #rules,body.cine #held,body.cine #big,body.cine #paused,body.cine #bossbar{visibility:hidden}
 .cine-pass,.beat{position:fixed;left:0;top:0;right:0;bottom:0;cursor:pointer}
-.cine-pass small{position:absolute;left:0;right:0;bottom:calc(10px + var(--appb,0px));text-align:center;font:700 12px Nunito,sans-serif;color:rgba(255,244,220,.75);text-shadow:0 1px 3px #000;animation:beat-line .6s .5s ease-out both}
+.cine-pass small{position:absolute;left:0;right:0;bottom:calc(10px + var(--appb,0px));text-align:center;width:fit-content;margin:0 auto;padding:4px 14px;border-radius:999px;background:rgba(8,16,40,.72);font:700 13px Nunito,sans-serif;color:#FFF4DC;text-shadow:0 1px 3px #000;animation:beat-line .6s .5s ease-out both}
 .beat{display:flex;align-items:flex-end;justify-content:center;padding:0 0 calc(12px + var(--appb,0px))}
 .beat-text{box-sizing:border-box;width:min(500px,62%);margin-right:6%;padding:10px 16px 10px;border-radius:18px;text-align:center;color:#FFF4DC;background:rgba(12,22,52,.92);border:2px solid #C9973F;box-shadow:0 0 0 3px #0A1226,0 8px 22px rgba(0,0,0,.5),0 0 24px rgba(255,190,90,.18);animation:beat-line .7s ease-out both}
 .beat-text p{margin:0 0 3px;font-weight:800;font-size:clamp(13px,4vh,18px);line-height:1.35;text-wrap:balance;animation:beat-line .6s ease-out both}
@@ -1462,3 +1462,14 @@ body:has(#tops .pill) #held{visibility:hidden}
 .log-page.left{container-type:inline-size}
 @container (max-width:265px){.log .ln{font-size:10.5px;letter-spacing:-.45px}}
 @media (max-width:660px){#bubble:not(.low){margin-right:1px}} /* moved clear of the chips rather than narrowed, which cut words */
+/* on those pages the longest entry ran down behind the page arrows: smaller pictures give the words the room */
+.log-page.right{container-type:inline-size}
+@container (max-width:290px){.log .lg-sheet{gap:0}.log .lg-sheet .ld-art{width:74px;height:74px}.log .lg-sheet .ld-head.enemy .ld-art{width:68px;height:68px}.log .lg-sheet .nan .face{width:40px;height:40px}.log .lg-sheet .nan p{font-size:12.5px;line-height:1.2}.log .lg-sheet .tip{margin-top:0;padding-top:4px;padding-bottom:3px}}
+/* the tower pick: every tower reads as there to take; the chosen ones are brighter, gold-edged and ticked */
+.modal.lo .brb{position:relative;background:linear-gradient(#2c4478,#223662);border-color:#5570ac}
+.modal.lo .brb.on{background:linear-gradient(#4a6cb8,#33508f);border-color:#f4c15d;box-shadow:0 0 0 1px #f4c15d}
+.modal.lo .brb.on::after{content:"";position:absolute;right:6px;top:5px;width:4px;height:8px;border:solid #ffd98a;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+.vp-later{font-style:normal;color:#ffd98a}
+/* a notched phone's lighthouse cards are narrow: smaller words, so the price stays on the card */
+.vp-grid{container-type:inline-size}
+@container (max-width:540px){.vg .kn span{font-size:10.5px;line-height:1.1}}

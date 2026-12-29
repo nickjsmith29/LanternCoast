@@ -162,3 +162,11 @@ The free itch.io build went public. Every daily tool builds the full edition, so
 
 The new notched sizes also showed two older overlaps (Keeper's Log labels, the tip on the fog chips). `layout-check` now runs 640x360 and 667x375 with insets by default: a phone's usable width is what a layout gets.
 
+## Pre-ship run (2026-12-29)
+
+| What was found | Why our reviews missed it | The check that now catches the whole class | Seen to fail on |
+|---|---|---|---|
+| Buying in the lighthouse panel mid-night, the line saying when it counts was under the panel. | The line was checked for its truth and for overlaps with the panel closed. Nothing asked whether it could still be read where the player was acting. | `free-play.mjs` buys in the panel while a night is held and fails if the panel itself does not say when the change counts. A line that governs a purchase is shown where the purchase is made. | c2dd1de |
+| The move hint never said how to stop. | Every test moved the tower. A mode was checked for how to finish it, not how to leave it. | `shown-check --only lights` leaves a move by tapping the tower again; the hint's promise is in the claims register. Ask of every mode: does the screen say how to get out? | c2dd1de (the words; the tap already worked) |
+| The free edition's Storm Bell lines name the Uncharted Coast and only one claims tool knew them. | The two registers scan different files by different rules, and only `claims-check` was run after the words changed. | Both claims tools run after any player-facing line changes; `claims-uncharted` now measures the bell lines (`--break bell` fails it). | c2dd1de |
+
