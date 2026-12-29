@@ -1,7 +1,7 @@
 // Packs Lantern Coast for itch.io: node tools/itch-pack.mjs  ->  dist-itch/
 //   dist-itch/lantern-coast-free-web.zip   the free page (HTML5, "playable in browser"): Nights 1-4 + Uncharted Coast, unlock code screen
-//   dist-itch/lantern-coast-full.zip       the paid page's download: every night, plays offline from any browser, includes the unlock code
-//   dist-itch/codes.txt                    codes you can hand out (keep private)
+//   dist-itch/lantern-coast-full.zip       the paid page's download: every night open from the start, plays offline from any browser, no code needed
+//   dist-itch/codes.txt                    codes you can hand out for the free page's unlock box (keep private; the paid download no longer contains one)
 // Settings (environment):
 //   LC_CODE_SALT   required. A private word. The same salt must be used for every later build and for tools/make-codes.mjs.
 //   LC_BUY_URL     the paid itch page, e.g. https://you.itch.io/lantern-coast-full
@@ -35,10 +35,7 @@ fs.writeFileSync(path.join(pack, 'READ ME FIRST.txt'), [
   'PLAY: open "Lantern Coast.html" in any up-to-date browser (Chrome, Edge, Firefox, Safari). It works offline.',
   'Tip: the game is made for landscape. On a phone, turn the phone sideways.',
   'Your progress is saved in the browser you play in. Menu > Settings > Back up your progress makes a code you can keep.', '',
-  'PLAYING THE FREE WEB VERSION INSTEAD? Your unlock code opens every night there too:', '',
-  '    ' + codes[0], '',
-  'Enter it under Settings > Unlock the full game (or when the game asks after Night 4).', ''].join('\n'));
+  'This is the whole game: all 28 nights, Storm Tide, Endless and Uncharted Coast are open from the start. There is nothing to unlock.', ''].join('\n'));
 execFileSync('zip', ['-q', '-j', path.join(out, 'lantern-coast-full.zip'), path.join(pack, 'Lantern Coast.html'), path.join(pack, 'READ ME FIRST.txt')]);
 fs.rmSync(tmp, { recursive: true, force: true });
 for (const f of fs.readdirSync(out)) console.log(f, (fs.statSync(path.join(out, f)).size / 1024).toFixed(0) + ' KB');
-console.log('Code for the paid download README:', codes[0]);
