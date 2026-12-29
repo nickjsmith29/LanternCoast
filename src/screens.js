@@ -1223,7 +1223,7 @@
     if (goNext) { primary = 'Play Night ' + nextUp; act = function () { UI.sailTo(nextUp); }; }
     if (rw.kind === 'village') second = '<button class="btn alt" id="rv-village">Visit the Village</button>';
     else if (rw.kind === 'storm') { if (more) second = '<button class="btn alt" id="rv-storm">Try Storm Tide</button>'; else { primary = 'Try Storm Tide'; act = function () { UI.startRun('storm', 12); }; } }
-    html += UI.homeTipHtml() + '<div class="rv-foot">' + (primary === 'Try Storm Tide' ? '<button class="btn alt" id="rv-nights">All nights</button>' : '') + (goNext ? '<button class="btn alt" id="rv-nights">All nights</button>' : '') + '<button class="btn alt" id="rv-share">Share</button>' + second + '<button class="btn glow" id="rv-go">' + primary + '</button></div></div>';
+    html += UI.homeTipHtml() + '<div class="rv-foot">' + (primary === 'Try Storm Tide' ? '<button class="btn alt" id="rv-nights">All nights</button>' : '') + (goNext ? '<button class="btn alt" id="rv-nights">All nights</button>' : '') + (root.LC_CONFIG && root.LC_CONFIG.target === 'crazygames' ? '' : '<button class="btn alt" id="rv-share">Share</button>') + second + '<button class="btn glow" id="rv-go">' + primary + '</button></div></div>';
     UI.overlay(html, 'reveal-bg');
     UI.warmScene();
     UI.track('unlock_seen', { night: n, kind: rw.kind, id: rw.id || rw.type || '', stars: r.stars });

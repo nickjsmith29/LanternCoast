@@ -37,12 +37,14 @@ const TARGET = process.env.LC_TARGET || 'web';
 if (EDITION === 'demo' && !process.env.LC_CODE_SALT) throw new Error('A demo build needs LC_CODE_SALT, or no unlock code could ever match.');
 
 let html = rd('index.html').replace(/%SITE%/g, SITE);
-const css = rd('src/style.css');
+let css = rd('src/style.css');
+// CrazyGames wants every text at least 11 px at 800x450: in that edition the few smaller sizes are raised to 11
+if (TARGET === 'crazygames') css = css.replace(/(font-size:\s*|font:\s*\d+\s+)(9|10|10\.5)px/g, '$111px');
 html = html.replace(/<!--STYLE-->[\s\S]*?<!--\/STYLE-->/, () => '<style>\n' + css + '\n</style>');
 
 const scriptSrcs = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
 const buildId = crypto.createHash('sha1').update(html).update(JSON.stringify(assets)).update(scriptSrcs.map(rd).join('')).update(css).digest('hex').slice(0, 10);
-let inline = '<script>window.LC_CONFIG=' + JSON.stringify({ analyticsUrl: ANALYTICS, siteUrl: SITE, version: buildId, sw: TARGET !== 'itch', edition: EDITION, target: TARGET, freeNights: Number(process.env.LC_FREE_NIGHTS || 4), price: process.env.LC_PRICE || '$4.99', buyUrl: process.env.LC_BUY_URL || '', salt: EDITION === 'demo' ? process.env.LC_CODE_SALT : '', unchartedFree: process.env.LC_UNCHARTED_FREE !== '0', homeUrl: process.env.LC_HOME_URL || '' }) + ';</script>\n';
+let inline = '<script>window.LC_CONFIG=' + JSON.stringify({ analyticsUrl: ANALYTICS, siteUrl: SITE, version: buildId, sw: TARGET !== 'itch' && TARGET !== 'crazygames', edition: EDITION, target: TARGET, freeNights: Number(process.env.LC_FREE_NIGHTS || 4), price: process.env.LC_PRICE || '$4.99', buyUrl: process.env.LC_BUY_URL || '', salt: EDITION === 'demo' ? process.env.LC_CODE_SALT : '', unchartedFree: process.env.LC_UNCHARTED_FREE !== '0', homeUrl: process.env.LC_HOME_URL || '' }) + ';</script>\n';
 inline += '<script>window.LC_ASSETS=' + JSON.stringify(assets) + ';</script>\n';
 for (const s of scriptSrcs) inline += '<script>\n' + rd(s).replace(/<\/script/gi, '<\\/script') + '\n</script>\n';
 html = html.replace(/<!--SCRIPTS-->[\s\S]*?<!--\/SCRIPTS-->/, () => inline);

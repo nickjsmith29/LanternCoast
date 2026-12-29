@@ -30,6 +30,7 @@
   // ---------- towers, links, sharing ----------
   UI.unchartedTowers = function () { return UN.towersFor(LC.TOWER_ORDER.filter(function (t) { return UI.camp.tower(t); })); };
   function link(code) {
+    if (root.LC_CONFIG && root.LC_CONFIG.target === 'crazygames') return ''; // no address to send people to
     var base = root.LC_CONFIG && root.LC_CONFIG.siteUrl;
     if (!base && /^https?:$/.test(root.location.protocol)) base = root.location.origin + root.location.pathname;
     return base ? base + '?coast=' + code : '';

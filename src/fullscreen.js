@@ -8,7 +8,7 @@
   function fsEl() { return d.fullscreenElement || d.webkitFullscreenElement || null; }
   var tapped = 0;
   var FS = root.LCFS = {
-    supported: function () { return !!((el.requestFullscreen || el.webkitRequestFullscreen) && d.fullscreenEnabled !== false && d.webkitFullscreenEnabled !== false); },
+    supported: function () { if (cfg.target === 'crazygames') return false; /* CrazyGames adds its own button and bans ours */ return !!((el.requestFullscreen || el.webkitRequestFullscreen) && d.fullscreenEnabled !== false && d.webkitFullscreenEnabled !== false); },
     active: function () { return !!fsEl(); },
     // an installed web app or the iPhone app already has no browser around it
     chromeless: function () { return !!(root.Capacitor || (root.matchMedia && root.matchMedia('(display-mode: standalone)').matches) || (root.navigator && root.navigator.standalone)); },

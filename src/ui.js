@@ -1247,7 +1247,7 @@
 
   UI.homeTipHtml = function () {
     var d = LCS.data;
-    if (root.LC_CONFIG && root.LC_CONFIG.target === 'itch') return ''; // the itch.io version points iPhone players to full screen from Settings instead
+    if (root.LC_CONFIG && (root.LC_CONFIG.target === 'itch' || root.LC_CONFIG.target === 'crazygames')) return ''; // the itch.io version points iPhone players to full screen from Settings instead
     if (d.seen.homeTip || !root.LCAn || root.LCAn.platform() !== 'ios' || root.LCAn.standalone()) return '';
     d.seen.homeTip = true; LCS.save();
     return '<div class="addhome"><b>Keep your progress</b> Tap Share, then Add to Home Screen. Otherwise Safari may clear your save if you\'re away for 7 days. You can also back it up with a save code, in Settings (the gear on the map).</div>';
@@ -1386,7 +1386,7 @@
       html += '<div class="dly tmrw">' + (ne ? ic('enemy-' + ne, 'new-fog') : '') + '<span>' + Story.tomorrow(nxt) + '</span></div>';
     }
     // one gold button on top, then the others in rows
-    var share = r.won ? '<button class="btn alt" id="o-sharecard">Share</button>' : '';
+    var share = r.won && !(root.LC_CONFIG && root.LC_CONFIG.target === 'crazygames') ? '<button class="btn alt" id="o-sharecard">Share</button>' : '';
     html += '</div><div class="rr">' + tale;
     var see = r.won && !G.storm && !G.endless && G.night === Camp.last() && d.pendingScene === Camp.last(); // the homecoming is waiting on the map
     if (see) html += '<button class="btn" id="o-see">See the coast<small>Every boat is home</small></button><div class="row2"><button class="btn alt" id="o-again">Play again</button>' + share + '</div>';
@@ -1499,7 +1499,7 @@
       add('o-fps', 'Show frame rate', function () { return LCR.fpsOn(); }, function () { LCR.showFps(!LCR.fpsOn()); });
     }
     if (root.LCFS && LCFS.supported() && !LCFS.chromeless()) add('o-fs', 'Full screen', function () { return LCFS.active(); }, function () { LCFS.toggle(); setTimeout(function () { var b = $('o-fs'); if (b) b.setAttribute('aria-checked', String(LCFS.active())); }, 350); });
-    add('o-an', 'Share play data', function () { return !d.analyticsOff; }, function () { d.analyticsOff = !d.analyticsOff; LCS.save(); });
+    if (root.LC_CONFIG && root.LC_CONFIG.analyticsUrl) add('o-an', 'Share play data', function () { return !d.analyticsOff; }, function () { d.analyticsOff = !d.analyticsOff; LCS.save(); });
     // two columns: the backup button takes the last free cell, or a whole row of its own when the switches come out even
     card('<div class="modal prefs"><div class="pf-top"><button class="pf-back" id="o-sback" aria-label="Back"><i>\u2039</i></button><h2>Settings</h2></div><div class="pf-grid">' +
       list.map(function (s) { return '<button class="pf-row" id="' + s.id + '" role="switch" aria-checked="' + s.get() + '"><span>' + s.label + '</span><i></i></button>'; }).join('') +
