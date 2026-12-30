@@ -54,6 +54,8 @@ const S = [
   ...['tidemill', 'kelp', 'crabpot'].map((t) => ['tower panel ' + t, async (p) => { await start(p, 12); await p.evaluate((t) => { App.G.towerSet.push(t); }, t); await put(p, t, 1); }]),
   ['upgrade choice', async (p) => { await start(p, 12); await put(p, 'foghorn', 1); await p.evaluate(() => { const t = App.ui.selected; App.ui.selected = null; LCUI.showBranch(t); }); }],
   ['washed ashore', async (p) => { await start(p, 12); await p.evaluate(() => { App.G.offer = { cards: [{ id: 'driftwood' }, { id: 'bellmetal' }, { id: 'thick' }] }; LCUI.showOffer(); }); }],
+  ['washed ashore long', async (p) => { await start(p, 12); await p.evaluate(() => { App.G.offer = { cards: [{ id: 'fuse' }, { id: 'lamps' }, { id: 'swift' }] }; LCUI.showOffer(); }); }],
+  ['final upgrade', async (p) => { await start(p, 12); await put(p, 'foghorn', 1); await p.evaluate(() => { const t = App.ui.selected; App.ui.selected = null; App.G.shells = 999; LCUI.showBranch(t); }); }],
   ['tower pick', async (p) => { await p.evaluate(() => LCUI.startRun('night', 24)); }],
   ['uncharted tower pick', async (p) => { await p.evaluate(() => { App.coast = 1234; LCUI.startRun('uncharted', 0); }); }],
   // a night kept waiting: the map card says Resume, and the Village says when its changes start
@@ -99,15 +101,29 @@ const found = new Map();
 const add = (screen, kind, text, size) => { const k = screen + '|' + kind + '|' + text.replace(/\d+x\d+ px|contrast [\d.]+:1/, ''); let f = found.get(k); if (!f) found.set(k, (f = { screen, kind, text, sizes: [] })); if (!f.sizes.includes(size)) f.sizes.push(size); };
 const t0 = Date.now();
 const browser = await playwright.chromium.launch();
+// A busy machine can miss a page load ("Timeout 5000ms", "interrupted by another navigation"), which says nothing about the
+// game: the load gets a long limit and one more try on a fresh page. A screen that fails twice is still a finding.
+async function fresh(ctx, old, timeout, url, ready) {
+  for (let go = 0; ; go++) {
+    if (old) await old.close().catch(() => {});
+    old = await ctx.newPage(); old.setDefaultTimeout(timeout);
+    try { await old.goto(url, { timeout: 30000 }); await ready(old); return old; }
+    catch (e) { if (go) { await old.close().catch(() => {}); throw e; } }
+  }
+}
 async function oneSize(size) {
   const [W, H] = size.split('+')[0].split('x').map(Number), notch = +size.split('+')[1] || (W === 852 ? 59 : 0), phone = W < 1000; // 667x375+59: a 59 px inset each side
   const ctx = await browser.newContext({ viewport: { width: W, height: H }, hasTouch: phone, isMobile: phone, serviceWorkers: 'block', reducedMotion: 'reduce' });
   await ctx.addInitScript(([save, notch]) => { if (notch) window.__lcInsets = { t: 0, r: notch, b: 21, l: notch }; localStorage.setItem('lantern-coast-v1', JSON.stringify(save)); localStorage.removeItem('lantern-coast-night-v1'); }, [save, notch]); // each screen starts clean: no night kept from the screen before
-  const page = await ctx.newPage(); page.setDefaultTimeout(5000);
+  let page = null;
   const list = S.filter(([n]) => !SCREENS.length || SCREENS.includes(n));
   for (const [screen, go] of list) {
     try {
-      await page.goto(URL_); await page.waitForFunction(() => window.App && window.App.G, null, { timeout: 30000 }); await page.waitForFunction(() => { const b = document.getElementById('boot'); return !b || getComputedStyle(b).display === 'none'; }, null, { timeout: 15000 }); await sleep(150); // the opening scene has gone
+      const booted = async (p) => { await p.waitForFunction(() => window.App && window.App.G, null, { timeout: 30000 }); await p.waitForFunction(() => { const b = document.getElementById('boot'); return !b || getComputedStyle(b).display === 'none'; }, null, { timeout: 15000 }); };
+      // the same page from screen to screen, as before; only a load that fails gets a fresh one
+      try { if (!page) throw new Error('no page yet'); await page.goto(URL_, { timeout: 30000 }); await booted(page); }
+      catch (e) { const old = page; page = null; page = await fresh(ctx, old, 5000, URL_, booted); }
+      await sleep(150); // the opening scene has gone
       await go(page); await sleep(650);
       await page.evaluate(() => { App.G.countdown = 999; App.G.countdownOn = false; if (LCUI.settle) LCUI.settle(); });
       const m = await page.evaluate(measure, notch);
@@ -125,9 +141,8 @@ async function oneSize(size) {
     const c = await browser.newContext({ viewport: { width: W, height: H }, hasTouch: phone, isMobile: phone, serviceWorkers: 'block', reducedMotion: 'reduce' });
     const won = {}; for (let i = 1; i <= n; i++) won[i] = 2;
     await c.addInitScript(([save, notch]) => { if (notch) window.__lcInsets = { t: 0, r: notch, b: 21, l: notch }; localStorage.setItem('lantern-coast-v1', JSON.stringify(save)); }, [Object.assign({}, save, { seen: Object.assign({ uncharted: 1, unchartedLine: 1 }, save.seen), campaign: Object.assign({}, save.campaign, { won }) }), notch]);
-    const p = await c.newPage(); p.setDefaultTimeout(8000);
     try {
-      await p.goto(URL_); await p.waitForSelector('.ns-coast.on .nc', { timeout: 30000 }); await sleep(700);
+      const p = await fresh(c, null, 8000, URL_, (p) => p.waitForSelector('.ns-coast.on .nc', { timeout: 30000 })); await sleep(700);
       for (const [k, t] of await nightCards(p)) add('night cards', k, t, size);
     } catch (e) { add('night cards', 'could not check', 'after ' + n + ' wins: ' + e.message.split('\n')[0], size); }
     await c.close();

@@ -35,11 +35,11 @@ const box = { LC, track() {}, runMode: () => 'night', towerCounts: () => ({}), r
 vm.createContext(box);
 vm.runInContext(fs.readFileSync(path.join(SRC, 'keep.js'), 'utf8'), box); box.Keep = box.LCKeep; // pay() drops the kept night: the real Keep
 vm.runInContext([
-  ...['function num(', 'function tiles(', 'function secs(', 'function pct(', 'function wetRate(', 'function lampBoost(', 'function netSlow(', 'function tstats(', 'function panelLine(', 'function onBeach(', 'function tideBanner(', 'function nextDesc(', 'function listOr(', 'function fogAdvice(', 'function reasonMsg(', 'UI.applyPerksLive = ', 'UI.meta = ', 'var LOADOUT', 'var FOG_COUNTER', 'function picksTonight('].map((s) => lift('ui', s)),
+  ...['function num(', 'function tiles(', 'function secs(', 'function pct(', 'function wetRate(', 'function lampBoost(', 'function netSlow(', 'function tstats(', 'function panelLine(', 'function onBeach(', 'function tideBanner(', 'function nextDesc(', 'function choiceText(', 'function starCost(', 'function listOr(', 'function fogAdvice(', 'function reasonMsg(', 'UI.applyPerksLive = ', 'UI.meta = ', 'var LOADOUT', 'var FOG_COUNTER', 'function picksTonight('].map((s) => lift('ui', s)),
   lift('screens', 'var NUM = '), lift('screens', 'function tideLine('), lift('village', 'function respec('), lift('village', 'function refundable('), lift('ui', 'function pay('), lift('screens', 'function wonLine(')
 ].join('\n'), box);
 const ui = {
-  tstats: box.tstats, nextDesc: box.nextDesc, fogAdvice: box.fogAdvice, tideLine: box.tideLine, panelText: box.panelLine, banner: box.tideBanner,
+  tstats: box.tstats, choiceText: box.choiceText, starCost: box.starCost, nextDesc: box.nextDesc, fogAdvice: box.fogAdvice, tideLine: box.tideLine, panelText: box.panelLine, banner: box.tideBanner,
   picksTonight: box.picksTonight, LOADOUT: box.LOADOUT, FOG_COUNTER: box.FOG_COUNTER,
   reasonMsg: (G, res, type) => { box.App.G = G; return box.reasonMsg(res, type); },
   applyPerksLive: (G, d) => { box.App.G = G; G.meta = Object.assign({}, G.meta); box.LCS.data = d; box.UI.applyPerksLive(); },

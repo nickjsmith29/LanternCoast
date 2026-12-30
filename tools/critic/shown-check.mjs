@@ -876,7 +876,7 @@ async function range() {
       }
     }
   }
-  // Bright lamps card: "Lamp Posts reach farther tonight": the circle has to grow as far as the speed-up does, and the light stays true
+  // Bright lamps card: "Tonight Lamp Posts speed up towers from half again as far away": the circle has to grow as far as the speed-up does, and the light stays true
   const pos = await setup('lamppost', 0, 0);
   await page.evaluate(() => { App.G.boost.lamp = 1; }); await frame(page); await tap(page, pos[0], pos[1]); await frame(page);
   const c = await page.evaluate(() => SC.circles({ selected: App.ui.selected, overlayOpen: false }));
@@ -885,7 +885,7 @@ async function range() {
   const b2 = await page.evaluate(() => SC.lab({ boost: { lamp: 1 } }, (L) => { Object.assign(L.G.boost, { lamp: 1 }); L.put('lamppost', 0, 0, 7, 4); let far = 0; for (let dc = 1; dc <= 6; dc++) { const h = L.put('harpoon', 0, 0, 7 + dc, 4); SC.step(L.G, 1 / 60); if (h.buff > 0) far = dc; L.G.towers.pop(); L.G.grid[h.r][h.c] = null; } return far; }));
   const main = c[0] ? Math.round(c[0].r * 100) / 100 : 0, glow = glows.find((x) => x < main - 0.05) || 0;
   checks += 2;
-  if (Math.abs(main - b2) > 0.15) await fail('card "Bright lamps: Lamp Posts reach farther tonight": the circle is ' + main + ' tiles but towers are sped up to ' + b2, 'any night with that card', page);
+  if (Math.abs(main - b2) > 0.15) await fail('card "Bright lamps: Tonight Lamp Posts speed up towers from half again as far away": the circle is ' + main + ' tiles but towers are sped up to ' + b2, 'any night with that card', page);
   if (Math.abs(glow - r2.max) > 0.15) await fail('with Bright lamps the inner light is drawn at ' + glow + ' tiles but hidden fog is lit to ' + r2.max, 'any night with that card', page);
   // splash past the circle
   const sp = await page.evaluate(() => [0, 2].map((l) => ({ l, s: SC.stats({ type: 'mortar', level: l, branch: 0 }).splash })));
@@ -946,7 +946,8 @@ async function panel() {
     if (!extra || !extra.noWords) { await words(type, level, branch, p, where, extra && extra.stats); await nextLine(type, level, branch, p, where, extra && extra.stats); }
     // Upgrade button against a real click
     if (level < 2) {
-      const cost = +p.up;
+      const cost = p.up === 'Free' ? 0 : +p.up; // the panel says "Free" for an upgrade that takes nothing
+      if (!(cost >= 0)) await fail('Upgrade shows "' + p.up + '", which is no price', where, page);
       if (cost > 0) {
         await page.evaluate((s) => { App.G.shells = s; }, cost - 1); await frame(page); await frame(page);
         const off = (await read()).upOff; checks++;
@@ -1167,7 +1168,7 @@ async function hud() {
     const tough = eff.waves.filter((w) => w.hp > 1.001);
     if (tough.length !== n || tough.some((w) => Math.abs((w.hp - 1) * 100 - pc) > 1) || eff.waves.some((w) => w.plain !== w.thick)) await fail('card "Thick fog: ' + words.thick + '": ' + eff.waves.map((w) => 'wave ' + w.k + ' has ' + w.thick + ' fog (' + w.plain + ' without), ' + Math.round((w.hp - 1) * 100) + '% tougher').join('; '), 'Flotsam card, Night 6 on', page);
   }
-  if (eff.tar[1] - eff.tar[0] !== 15) await fail('card "Tarred nets: Nets slow fog 15% more": slow goes from ' + eff.tar[0] + '% to ' + eff.tar[1] + '%', 'Flotsam card', page);
+  if (eff.tar[1] - eff.tar[0] !== 15) await fail('card "Tarred nets: Nets slow fog harder tonight. A 45% slow becomes 60%.": slow goes from ' + eff.tar[0] + '% to ' + eff.tar[1] + '%', 'Flotsam card', page);
   const BOUNTY = 'Popping fog pays more, but towers cost 20% more';
   if (!fs.readFileSync(new URL('../../src/sim.js', import.meta.url), 'utf8').includes("desc: '" + BOUNTY + "'")) await fail('the Bountiful Sea rule was reworded and is no longer measured: update this check', 'Storm Tide', page);
   const up = eff.bounty.price[1] / eff.bounty.price[0] - 1;

@@ -691,7 +691,7 @@ body.tpo #bubble{visibility:hidden} /* the tower panel never covers a tip: the t
 #tops .pill{align-self:center}
 #bubble{max-width:min(340px,58%);margin:0 6px 0 auto;padding:6px 10px 6px 6px;gap:8px;border-radius:16px}
 #bubble .av{flex-basis:30px;height:30px}#bubble .av img{width:60px;height:60px;left:-15px;top:-3px}
-#bubble p{font-size:12px;line-height:1.22;text-wrap:balance;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+#bubble p{font-size:12px;line-height:1.22;text-wrap:balance} /* a tip takes the lines it needs: it is never cut */
 #bubble small{display:none}
 #bubble::after{display:none}
 body.bub #pvg{visibility:visible}
@@ -811,6 +811,7 @@ body.ovl #rules,body.tpo #rules{visibility:hidden}
 body.boss #big{top:38px}
 body.tpo #big{visibility:hidden}
 body.boss #bossbar{top:calc(8px - var(--oy))}
+@media (prefers-reduced-motion:no-preference){body.bub #tops{transition:top .22s ease-out}body.bub #bubble{transition:margin-top .22s ease-out}} /* a tip under the wave title slides up when the title goes, it does not jump */
 body.bigon #tops{top:calc(48px - var(--oy))}
 body.boss.bigon #tops{top:calc(74px - var(--oy))}
 body.boss #pv,body.boss #pvg,body.tpo #pv{visibility:hidden}
@@ -1023,7 +1024,6 @@ body.boss #pv *,body.tpo #pv *{pointer-events:none}
 /* narrow phones: tips are a short, wide card at the very top */
 @media (max-width:700px){
   #bubble,#bubble.low{box-sizing:border-box;width:330px;max-width:calc(100% - 16px);margin-top:calc(6px - var(--oy))}
-  #bubble p{-webkit-line-clamp:2}
   body:has(#tops .pill.warn) #bubble{visibility:hidden} /* a tap that can't work explains itself first; the tip comes back after */
   body.bigon #bubble{margin-top:0}
 }
@@ -1473,3 +1473,9 @@ body:has(#tops .pill) #held{visibility:hidden}
 /* a notched phone's lighthouse cards are narrow: smaller words, so the price stays on the card */
 .vp-grid{container-type:inline-size}
 @container (max-width:540px){.vg .kn span{font-size:10.5px;line-height:1.1}}
+
+/* Win, loss and rule cards: no word is left alone on the last line */
+.modal.res .goal,.modal.res .teller .sub,.modal.res .dly,#rules .rr1,#rules i{text-wrap:balance}
+.modal.res p,.modal.res .dly span,.modal.rw p,.reveal p{text-wrap:pretty}
+#rules em{display:block;margin-top:3px;font:800 10.5px/1.25 Nunito,sans-serif;color:var(--warm)}
+.vc-swap{display:block;font:700 11px/1.2 Nunito,sans-serif;color:#c3d1f7}

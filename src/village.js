@@ -8,11 +8,11 @@
   function $(id) { return document.getElementById(id); }
   var ORDER = ['chapel', 'netloft', 'lamp', 'seawall', 'shipwright'];
   var PITCH = {
-    chapel: 'Rebuild it and pick one: your Bell Buoys cost 20% less, or your Storm Bell recharges 8 seconds faster.',
-    netloft: 'Rebuild it and pick one: you start with 30 extra shells on most nights, or you can move two towers each tide.',
-    lamp: 'Rebuild it and pick one: your Burst recharges 1 second faster, or your Lamp Posts speed towers up a little more: 22%, not 20%.',
-    seawall: 'Rebuild it and pick one: you start each night with 5 extra lives, or rewinding outside Storm Tide gives you 100 shells, not 50.',
-    shipwright: 'Rebuild it and pick one: your towers on docks and rocks shoot 15% farther, or you sell towers for 80% of their cost.'
+    chapel: 'Rebuild it and pick one (you can switch for free): your Bell Buoys cost 20% less, or your Storm Bell recharges 8 seconds faster.',
+    netloft: 'Rebuild it and pick one (you can switch for free): you start with 30 extra shells on most nights, or you can move two towers each tide.',
+    lamp: 'Rebuild it and pick one (you can switch for free): your Burst recharges 1 second faster, or your Lamp Posts speed towers up a little more: 22%, not 20%.',
+    seawall: 'Rebuild it and pick one (you can switch for free): you start each night with 5 extra lives, or rewinding outside Storm Tide gives you 100 shells, not 50.',
+    shipwright: 'Rebuild it and pick one (you can switch for free): your towers on docks and rocks shoot 15% farther, or you sell towers for 80% of their cost.'
   };
   // where the windows are on each rebuilt drawing (in its 96px box): x, y, width, height, round
   var WINDOWS = {
@@ -243,7 +243,7 @@
     if (own) {
       return h + '<div class="vc-perks" role="group" aria-label="Pick one perk. You can switch any time.">' + ['a', 'b'].map(function (p) {
         return '<button class="vc-perk' + (pk === p ? ' on' : '') + '" data-p="' + id + ':' + p + '" aria-pressed="' + (pk === p) + '"><i></i><span>' + u[p] + '.' + (helps(perkKey(id, p)) ? '' : ' <em class="vc-full">Helps in the full game.</em>') + '</span></button>';
-      }).join('') + '</div>' + '</div>';
+      }).join('') + '</div><small class="vc-swap">Switching is free.</small></div>';
     }
     var need = u.cost - d.pearls;
     return h + '<p>' + PITCH[id] + '</p></div><div class="vc-side' + (idleNote(id) ? ' noted' : '') + '">' + idleNote(id) + (need > 0 ?

@@ -7,8 +7,19 @@ Read this with docs/review-lessons.md. The tools compare what the game says with
 | When | Command | Time |
 |---|---|---|
 | Before shipping a change | `node tools/critic/review.mjs --preship <base branch>` | depends on the diff |
-| Daily | `node tools/critic/review.mjs --daily` | about 20 min |
+| Daily | `node tools/critic/review.mjs --daily` | about 24 min |
+| Any check in WebKit, the engine Safari is built on | `node tools/critic/webkit.mjs tools/critic/layout-check.mjs URL` (any tool in place of layout-check) | 2 to 6 times the Chromium run |
 | After changing the review itself, or weekly | `node tools/critic/fault-drill.mjs` | about 11 min |
+
+## WebKit
+
+The owner plays on an iPhone, so the daily run repeats a part of the checks in WebKit (`webkit-layout` at 640x360 and 852x393
+with the notch, `webkit-entry`, `webkit-state`: pause and keyboard; about 4 minutes). Install it once:
+`apt-get install webkit2gtk-driver xvfb`. Without it these three report DID NOT RUN (exit 2), never a pass.
+
+**The honest limit: this is WebKitGTK on Linux with a mouse, not an iPhone.** A pass does not cover touch, `pointer: coarse`
+styles, real safe areas, Safari's toolbar, iOS audio and home-screen rules, frame rate on a phone, or `backdrop-filter`
+(this build accepts it and draws no blur). Those still need the phone. `deviceScaleFactor` is whole numbers only.
 
 ## Pre-ship checklist, for every new or changed feature
 
@@ -89,5 +100,5 @@ has been seen to fail.
 ## What no tool here sees
 
 Whether it looks good or feels fun; anything painted on the canvas except the build light, rows of marks at rest and range circles; how loud or pleasant a
-sound is; real phones (frame rate, Safari, touch feel); how hard a night feels; itch.io's own pages, checkout and frame, and how a downloaded file
+sound is; real phones (frame rate, iOS Safari beyond what WebKit above shares with it, touch feel); how hard a night feels; itch.io's own pages, checkout and frame, and how a downloaded file
 opens on a real computer in Safari, Edge or Firefox.

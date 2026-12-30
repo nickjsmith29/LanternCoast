@@ -123,8 +123,9 @@ T.reload = async () => {
   if (price === null) fail('Village, Net Loft card', 'no price or no rebuild button to tap');
   else if (p0 - d1.pearls !== price) fail('Village, Net Loft card', 'says "Rebuild for ' + price + '", ' + (p0 - d1.pearls) + ' pearls were taken');
   if (!d1.upgrades.netloft) fail('Village, Net Loft', 'tapping rebuild did not rebuild it');
-  const counter = await ev(page, () => { const e = [...document.querySelectorAll('#overlay .vg [class*="pearl"], #overlay .vg [class*="count"], #overlay .vg-pearls, #vg-n')].map((x) => x.textContent.trim()).find((t) => /^\d+$/.test(t)); return e ? +e : null; });
-  if (counter !== null && counter !== d1.pearls) fail('Village pearl counter after a purchase', 'shows ' + counter + ', the save has ' + d1.pearls);
+  const counter = await ev(page, () => { const e = document.querySelector('#overlay .vg #pc'); return e && /^\d+$/.test(e.textContent.trim()) ? +e.textContent : null; });
+  if (counter === null) fail('Village pearl counter', 'the check finds no number to read');
+  else if (counter !== d1.pearls) fail('Village pearl counter after a purchase', 'shows ' + counter + ', the save has ' + d1.pearls);
   const memory = await ev(page, () => JSON.parse(JSON.stringify(LCS.data)));
   await page.reload(); await ready(page);
   const now = await ev(page, () => JSON.parse(JSON.stringify(LCS.data)));
@@ -303,9 +304,11 @@ T.buttons = async () => {
   if (!wanted || wanted.includes('tower pick')) {
     const page = await open(campaign(8));
     await ev(page, () => LCUI.startRun('night', 9)); await sleep(800);
-    const look = () => ev(page, () => ({ said: document.querySelector('.lo .sub').textContent, picked: [...document.querySelectorAll('.brb')].filter((b) => b.style.opacity === '1').map((b) => b.dataset.t).join() }));
+    const look = () => ev(page, () => ({ said: document.querySelector('.lo .sub').textContent, picked: [...document.querySelectorAll('.brb.on')].map((b) => b.dataset.t).join() }));
     const lock = await ev(page, () => LC.NIGHTS[9].newTower || LC.NIGHTS[8].reward.id);
-    for (const [what, pick, words] of [['a seventh tower', () => ev(page, () => [...document.querySelectorAll('.brb')].find((b) => b.style.opacity !== '1').dataset.t), /Six is the most .*Take one out first/], ['the new tower', () => lock, /is new tonight, so it stays/]]) {
+    const six = (await look()).picked.split(',').filter(Boolean);
+    if (six.length !== 6 || six.indexOf(lock) < 0) fail('tower pick', 'the check finds "' + six.join() + '" marked as chosen, not six with ' + lock + ' among them: it may be looking for a mark the screen no longer has');
+    for (const [what, pick, words] of [['a seventh tower', () => ev(page, () => document.querySelector('.brb[data-t]:not(.on)').dataset.t), /Six is the most .*Take one out first/], ['the new tower', () => lock, /is new tonight, so it stays/]]) {
       const before = await look(), t = await pick(); await click(page, '.brb[data-t="' + t + '"]'); await sleep(300); const after = await look();
       if (before.picked !== after.picked) fail('tower pick, ' + what, 'tapping it changed the six');
       if (!words.test(after.said)) mislead('tower pick, ' + what, 'tapping it does nothing and nothing says why');
