@@ -217,7 +217,7 @@
       case 'net': return 'Each net does ' + L.dmg + ' damage and slows the fog by ' + pct(netSlow(G, L)) + '.';
       case 'mortar': return 'Each blast does ' + L.dmg + ' damage to everything close by.';
       case 'bell': return 'Every ' + secs(L.pulse) + ' it does ' + L.dmg + ' damage to all the fog around it' + (L.stun ? ' and stuns it.' : '.');
-      case 'lamppost': return L.lit ? 'Nearby towers fire ' + pct(lampBoost(G, t)) + ' faster, and they hit fog in its light ' + pct(L.lit) + ' harder.' : 'Nearby towers fire ' + pct(lampBoost(G, t)) + ' faster and can see hidden fog.';
+      case 'lamppost': return L.lit ? 'Nearby towers fire ' + pct(lampBoost(G, t)) + ' faster and can see hidden fog, and they hit fog in its light ' + pct(L.lit) + ' harder.' : 'Nearby towers fire ' + pct(lampBoost(G, t)) + ' faster and can see hidden fog.';
       case 'foghorn': return 'Every ' + secs(L.period) + ' it does ' + L.dmg + ' damage and ' + (L.push ? 'pushes the fog back.' : 'slows the fog by ' + pct(L.slow) + '.');
       case 'tidemill': return t.wet ? 'It\'s flooded, so it only earns ' + Math.round(L.income * 0.6) + ' shells a wave for now' + (L.sluice ? ', but it still slows fog.' : '.') : 'It earns you ' + L.income + ' shells after every wave' + (L.sluice ? ' and slows fog at high tide.' : '.');
       case 'kelp': return L.sting ? 'It holds fog for ' + secs(L.snare) + ' and stings it for ' + L.sting + ' damage a second.' : 'It holds a bunch of fog still for ' + secs(L.snare) + ', and can grab again after ' + num(L.recharge) + '.';

@@ -870,6 +870,8 @@ export function makeTests(env) {
     const G = mk({ night: 13 }); const l = put(G, 'lamppost', 2, 1); const near = cells(G, 'harpoon', (c, r) => Math.hypot(c - l.c, r - l.r) <= 1.5)[0];
     const h = LC.place(G, 'harpoon', near[0], near[1]); const e = foe(G, 'drifter', l.x + 1, l.y); const got = measureHits(G, e, 12).dmg;
     if (Math.abs(got / t - 1.2) > 0.03) R('mismatch', 'Searchlight panel', 'your towers hit fog in its light 20% harder', 'a Harpoon does ' + f1(got) + ' against ' + f1(t) + ' (' + (h ? 'tower placed' : 'no tower') + ')');
+    const s = foe(G, 'snuffer', l.x + 1.2, l.y); run(G, 0.3);
+    if (!LC.isTargetable(G, s)) R('mismatch', 'Searchlight panel', 'nearby towers can see hidden fog', 'a Snuffer by the lamp stays hidden');
   };
   T.sluiceWet = (R) => {
     const G = mk({ night: 13 }); const t = put(G, 'tidemill', 2, 1, (c, r) => LC.terrain(c, r) === 'S'); if (!t) return;
@@ -1915,7 +1917,7 @@ export const REGISTER = {
     "Your Burst is still recharging": "flavour: button label, heading or unit word, states no rule",
     "Now tap the fog you want to hit.": "flavour: button label, heading or unit word, states no rule",
     "Tap a free spot to move this tower for free, or tap the tower again to leave it there.": "haulFree haulLeave",
-    " faster, and they hit fog in its light ": "panel searchPanel",
+    " faster and can see hidden fog, and they hit fog in its light ": "panel searchPanel",
     " shells a wave for now": "panel",
     ", but it still slows fog.": "sluiceWet",
     ", and can grab again after ": "kelpAgain",
