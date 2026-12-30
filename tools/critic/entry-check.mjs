@@ -139,7 +139,7 @@ const sections = {
   async finger() {
     const page = await open(SIDE, save(6));
     await battle(page);
-    await page.waitForFunction(() => App.G.enemies.length > 0, null, { timeout: 15000 });
+    await page.waitForFunction(() => { App.G.enemies.forEach((e) => { e.hp = e.maxHp = 1e9; }); return App.G.enemies.length > 0; }, null, { timeout: 15000 }); // kept alive from the first sight: a slow driver finds them popped
     const at = await page.evaluate(() => {
       App.ui.burstArmed = true; App.G.ab.charges = App.G.ab.max; App.G.enemies.forEach((e) => { e.hp = e.maxHp = 1e9; });
       const r = document.getElementById('cv').getBoundingClientRect(), T = LCR.L.T, e = App.G.enemies[0];

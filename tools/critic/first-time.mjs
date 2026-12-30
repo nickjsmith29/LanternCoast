@@ -113,6 +113,13 @@ for (const [W, H] of SIZES.slice(0, 1)) {
     const st = await page.evaluate(() => { const G = App.G; let need = null; G.towers.forEach((t) => { const c = LC.upgradeCost(G, t); if (c !== null && (need === null || c < need)) need = c; }); return { tip: document.getElementById('bubble').classList.contains('show') ? document.getElementById('bubble-t').textContent : '', shells: G.shells, need, phase: G.phase }; });
     const asksUpgrade = /Tap your tower to upgrade/.test(st.tip);
     check(!asksUpgrade || (st.need !== null && st.shells >= st.need), 'off-script, ' + count + ' tower(s) before wave 1: the tip never asks for an upgrade the player can\'t afford ("' + st.tip + '", ' + st.shells + ' shells, upgrade costs ' + st.need + ')');
+    // and is told about upgrading at all: the wait-for-it line while short, the real tip the moment the shells are there.
+    // A tip raised at the wrong moment is taken down at once but counts as said, so the player would never get it.
+    if (count && st.phase === 'prep' && st.need !== null) {
+      await page.evaluate(() => { const G = App.G; G.shells = 999; }); await page.waitForTimeout(600);
+      const later = await page.evaluate(() => (document.getElementById('bubble').classList.contains('show') ? document.getElementById('bubble-t').textContent : ''));
+      check(/upgrade/i.test(later), 'off-script, ' + count + ' tower(s): once the shells are there the upgrade tip shows (tip after wave 1 "' + st.tip + '", then "' + later + '")');
+    }
     check(errs.length === 0, 'off-script, ' + count + ' tower(s): no page errors');
     await ctx.close();
   }

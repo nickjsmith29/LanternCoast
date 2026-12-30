@@ -25,26 +25,34 @@ const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', maxB
 const TOOLS = {
   text: () => ['text-check.mjs'], claims: () => ['claims-check.mjs'], 'claims-uncharted': () => ['claims-uncharted.mjs', '--port', String(PORT + 1)], gift: () => ['gift-check.mjs'], balance: () => ['balance-check.mjs'],
   perk: (u) => ['perk-check.mjs', u], 'first-time': (u, o) => ['first-time.mjs', u, o], 'free-play': (u, o) => ['free-play.mjs', u, o], shown: (u, o) => ['shown-check.mjs', u, o],
+  price: (u) => ['price-check.mjs', u], tips: (u, o) => ['tip-check.mjs', u, o],
   pattern: (u, o) => ['pattern-check.mjs', u, o], entry: (u, o) => ['entry-check.mjs', u, o],
   state: (u, o, only) => ['state-check.mjs', u, ...(only ? ['--only', only] : [])], layout: (u, o) => ['layout-check.mjs', u, o],
   demo: (u, o) => ['demo-check.mjs', u.replace(/[^/]*$/, 'demo/lantern-coast.html'), o, '--full', u.replace(/[^/]*$/, 'paid/lantern-coast.html'), '--salt', SALT], // the free itch.io edition
   tour: (u, o) => ['tour.mjs', '--url', u, '--out', o, '--w', '640', '--h', '360']
 };
+// the daily run's second engine: a few minutes of the checks above in WebKit, which is what an iPhone's Safari is built on
+// (WebKitGTK here, with a mouse: see webkit.mjs for what that leaves out). Exit 2, never a pass, when it is not installed.
+const WEBKIT = {
+  'webkit-layout': (u, o) => ['webkit.mjs', 'tools/critic/layout-check.mjs', u, o, '--sizes', '640x360,852x393', '--screens', 'battle,battle with a tip and a message,tower panel harpoon,build ring,washed ashore,tower pick,pause menu,settings,map,village,log,victory,defeat'],
+  'webkit-entry': (u, o) => ['webkit.mjs', 'tools/critic/entry-check.mjs', u, o],
+  'webkit-state': (u) => ['webkit.mjs', 'tools/critic/state-check.mjs', u, '--only', 'keyboard,pause']
+};
 // which tools a changed file calls for; a file not listed here calls for all of them
 const STATE_ALL = 'tips,rewards,reload,kept,oldsave,settings,sound,double,buttons,pause,tab,rotate,keyboard,motion,offline,capstone,balance';
 const MAP = [
-  [/^src\/sim\.js$/, ['claims', 'gift', 'balance', 'perk', 'first-time', 'free-play', 'shown', 'demo'], 'tips,rewards,double,pause,capstone,balance'],
-  [/^src\/ui\.js$/, ['text', 'claims', 'first-time', 'free-play', 'shown', 'layout', 'perk', 'entry', 'demo'], STATE_ALL.replace(',balance,', ',')],
-  [/^src\/(screens|village|gate)\.js$/, ['text', 'claims', 'perk', 'layout', 'shown', 'free-play', 'demo'], 'rewards,reload,double,buttons,pause,motion'],
+  [/^src\/sim\.js$/, ['claims', 'gift', 'balance', 'perk', 'first-time', 'free-play', 'shown', 'demo', 'price', 'tips'], 'tips,rewards,double,pause,capstone,balance'],
+  [/^src\/ui\.js$/, ['text', 'claims', 'first-time', 'free-play', 'shown', 'layout', 'perk', 'entry', 'demo', 'price', 'tips'], STATE_ALL.replace(',balance,', ',')],
+  [/^src\/(screens|village|gate)\.js$/, ['text', 'claims', 'perk', 'layout', 'shown', 'free-play', 'demo', 'price', 'tips'], 'rewards,reload,double,buttons,pause,motion'],
   [/^src\/(story|edition)\.js$/, ['text', 'claims', 'layout', 'demo'], ''],
   [/^tools\/itch-pack\.mjs$/, ['claims', 'demo'], ''],
   [/^src\/(render|gl|terrain)\.js$/, ['shown', 'pattern', 'first-time'], 'motion,rotate'],
   [/^src\/mapscene\.js$/, ['layout'], 'motion,buttons'],
-  [/^src\/(style\.css)$|^index\.html$/, ['layout', 'first-time', 'entry', 'demo'], 'buttons,keyboard,motion,rotate'],
+  [/^src\/(style\.css)$|^index\.html$/, ['layout', 'first-time', 'entry', 'demo', 'tips'], 'buttons,keyboard,motion,rotate'],
   [/^src\/audio\.js$/, [], 'sound,settings,tab'],
   [/^src\/(main|hold)\.js$/, ['entry'], 'reload,kept,oldsave,settings,pause,tab,rotate,offline'],
   [/^src\/(store|analytics|keep)\.js$/, [], 'reload,kept,oldsave,settings,pause,tab,rotate,offline'],
-  [/^src\/uncharted.*\.js$/, ['text', 'claims-uncharted', 'balance', 'free-play', 'shown'], 'buttons'],
+  [/^src\/uncharted.*\.js$/, ['text', 'claims-uncharted', 'balance', 'free-play', 'shown', 'price', 'tips'], 'buttons'],
   [/^(tools\/critic\/|docs\/)|\.md$/, [], '']
 ];
 
@@ -60,7 +68,7 @@ if (BASE) {
   if (changed.some((f) => /^src\//.test(f))) set.add('text');
   if (sec.size) { set.add('state'); stateOnly = [...sec].join(','); }
   names = Object.keys(TOOLS).filter((t) => set.has(t) && t !== 'tour');
-} else names = Object.keys(TOOLS);
+} else names = [...Object.keys(TOOLS), ...Object.keys(WEBKIT)];
 
 // ---------- what a person has to read and answer ----------
 function readAloud() {
@@ -106,8 +114,9 @@ if (argv.includes('--dry')) process.exit(0);
 const sh = (cmd, args, cwd, env, limit = 900000) => new Promise((res) => {
   const p = spawn(cmd, args, { cwd, env: { ...process.env, ...env } }); let out = '';
   p.stdout.on('data', (d) => (out += d)); p.stderr.on('data', (d) => (out += d));
-  const t = setTimeout(() => { out += '\nTIMEOUT'; p.kill('SIGKILL'); }, limit);
-  p.on('close', (code) => { clearTimeout(t); res({ code, out }); });
+  let hard = 0;
+  const t = setTimeout(() => { out += '\nTIMEOUT'; p.kill('SIGTERM'); hard = setTimeout(() => p.kill('SIGKILL'), 5000); }, limit); // SIGTERM first: webkit.mjs ends the browsers it started
+  p.on('close', (code) => { clearTimeout(t); clearTimeout(hard); res({ code, out }); });
 });
 async function server(dir, port) {
   const types = { html: 'text/html; charset=utf-8', js: 'text/javascript', png: 'image/png', webmanifest: 'application/manifest+json' };
@@ -124,9 +133,9 @@ const build = async (dir) => {
 const FINDING = /^(FAIL|MISLEADING|MISMATCH|UNVERIFIED|STALE|BROKEN|TEST ERROR|Night \d+:|[\w-]+\.js:\d+ )|\| says:/;
 const norm = (l) => l.replace(/\s*\{[^}]*\.png\}/g, '').replace(/ \(\d+ s\)/g, '').replace(/(\.js):\d+/g, '$1');
 async function run(dir, url, name, tag) {
-  const args = TOOLS[name](url + 'lantern-coast.html', OUT + '/' + tag + '-' + name, stateOnly);
+  const args = (TOOLS[name] || WEBKIT[name])(url + 'lantern-coast.html', OUT + '/' + tag + '-' + name, stateOnly);
   args[0] = 'tools/critic/' + args[0];
-  const s = Date.now(), r = await sh(process.execPath, args, dir);
+  const s = Date.now(), r = await sh(process.execPath, args, dir, name === 'webkit-entry' ? { LC_WK_JOBS: '1' } : {}); // its timed checks need the machine to themselves
   fs.writeFileSync(OUT + '/' + tag + '-' + name + '.log', r.out);
   const lines = r.out.split('\n').filter((l) => FINDING.test(l));
   const broke = /\nTIMEOUT/.test(r.out) || (r.code !== 0 && r.code !== 1) || (r.code === 1 && !lines.length);

@@ -199,13 +199,13 @@ function watcher() {
         if (!ok) flag(G.phase === 'wave' ? 'line stays up after it stops being true' : 'tide wording is wrong', l.where, t, 'phase ' + G.phase + ', wave ' + G.wave + ', tide now ' + G.tide + '; it turns after wave ' + (LC.tideTurnsIn(G) === null ? '-' : (G.phase === 'wave' ? G.wave : G.wave + 1) + LC.tideTurnsIn(G) - 1), G.phase === 'wave' ? 'misleading' : 'mismatch');
         if (ok && isNew && !/dotted line/.test(t) === false && App.ui.spots === undefined) { /* the dotted line is drawn on the canvas: judged from screenshots */ }
       }
-      if (say && /Only one left!/.test(t) && (G.enemies.length !== 1 || G.queue.length)) flag('quoted number is wrong', l.where, t, G.enemies.length + ' on the board, ' + G.queue.length + ' still to come');
-      if (l.where === 'banner' && /Only one left!/.test(t) && isNew && (G.enemies.filter((e) => !e.dead).length > 1 || G.queue.length)) flag('quoted number is wrong', l.where, t, G.enemies.length + ' on the board, ' + G.queue.length + ' still to come');
+      if (say && /Only one fog left!/.test(t) && (G.enemies.length !== 1 || G.queue.length)) flag('quoted number is wrong', l.where, t, G.enemies.length + ' on the board, ' + G.queue.length + ' still to come');
+      if (l.where === 'banner' && /Only one fog left!/.test(t) && isNew && (G.enemies.filter((e) => !e.dead).length > 1 || G.queue.length)) flag('quoted number is wrong', l.where, t, G.enemies.length + ' on the board, ' + G.queue.length + ' still to come');
       if (l.where.startsWith('wave button')) {
         if ((m = /WAVE (\d+)/.exec(t))) { const want = G.phase === 'prep' || LC.canCallEarly(G) ? G.wave + 1 : G.wave; if (+m[1] !== want) flag('wave number is wrong', l.where, t, 'it is wave ' + want); }
         if (/TIDE/.test(t) && LC.tideFor(G, G.wave + 1) === G.tide) flag('tide wording is wrong', l.where, t, 'the tide does not turn after this wave');
       }
-      if (l.where.startsWith('button') && (m = /^(Upgrade|Choose) (\d+)/.exec(t)) && App.ui.selected) { const c = LC.upgradeCost(G, App.ui.selected); if (c !== +m[2]) flag('quoted number is wrong', l.where, t, 'upgrade costs ' + c); }
+      if (l.where.startsWith('button') && (m = /^(Upgrade|Choose) (\d+|Free)/.exec(t)) && App.ui.selected) { const c = LC.upgradeCost(G, App.ui.selected); if (c !== (m[2] === 'Free' ? 0 : +m[2])) flag('quoted number is wrong', l.where, t, 'upgrade costs ' + c); }
       if (l.where.startsWith('button') && (m = /^Move \((\d+)\)/.exec(t)) && +m[1] !== G.haul) flag('quoted number is wrong', l.where, t, 'moves left ' + G.haul);
       if (l.where === 'tower panel' && /waterlogged/.test(t) && !(App.ui.selected && LC.isWaterlogged(G, App.ui.selected))) flag('line out of date', l.where, t, 'the chosen tower is not waterlogged');
       if (l.where === 'tower panel' && App.ui.selected && /waterlogged/.test(t) === false && LC.isWaterlogged(G, App.ui.selected) && App.ui.selected.type !== 'tidemill' && /does|fires|damage/.test(t)) flag('panel does not say the tower is waterlogged', l.where, t, 'it is waterlogged');
@@ -644,7 +644,7 @@ async function selftest() {
     ['same message over and over', null, async () => { for (let k = 0; k < 6; k++) await p.ev(() => { const d = document.createElement('div'); d.className = 'pill'; d.textContent = 'Again.'; document.getElementById('tops').appendChild(d); __watch(); d.remove(); __watch(); }); }],
     ['stuck', null, async () => { const k = p.prep, w = p.startWave; p.prep = async () => {}; p.startWave = async () => {}; await p.play(30); p.prep = k; p.startWave = w; }],
     ['tells a player what they already did', `G.st.upgrades=1; G.shells=999; toast('Tap your tower to upgrade it.'); __watch(); G.st.upgrades=0`],
-    ['quoted number is wrong', `toast('You get it. Only one left!'); G.enemies.push({ dead: false }, { dead: false }); __watch(); G.enemies.length=0`],
+    ['quoted number is wrong', `toast('You get it. Only one fog left!'); G.enemies.push({ dead: false }, { dead: false }); __watch(); G.enemies.length=0`],
     ['says ready to build, but the player cannot pay', `G.shells=0; toast('Your new Harpoon is ready to build.')`],
     ['bell said to be ready or ringable, but it is recharging', `const b = G.ab.bellOK, c = G.ab.bell; G.ab.bellOK = true; G.ab.bell = 30; toast('Use a Burst or ring the bell.'); __watch(); G.ab.bellOK = b; G.ab.bell = c`],
     ['sell value on the button is not what is paid back', null, async () => { await p.ev(() => { App.G.phase = 'prep'; App.G.shells = 500; const sl = LC.sell; LC.sell = function (G) { const v = sl.apply(this, arguments); G.shells -= 3; return v; }; }); await p.build({ type: 'harpoon' }); await p.sell(); }],

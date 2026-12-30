@@ -34,8 +34,10 @@ f('price-shown', 'price shown differs from price charged (battle)', 'src/ui.js',
 f('price-charged', 'price charged differs from price shown (Village)', 'src/village.js', 'd.pearls -= u.cost; d.upgrades[id] = 1;', 'd.pearls -= u.cost + 20; d.upgrades[id] = 1;', ['state:reload'], /Rebuild for|pearls were taken/i);
 f('light-missing', 'a build light is missing', 'src/render.js', 'if (!ok) continue;\n      var kind = spotKind', 'if (!ok || r === 4) continue;\n      var kind = spotKind', ['shown:lights'], /light/i);
 f('circle-large', 'a range circle too large', 'src/render.js', 'function rangeCircle(x, y, r, col) {', 'function rangeCircle(x, y, r, col) {\n    r = r * 1.2;', ['shown:range'], /circle/i);
-f('tip-wrong-moment', 'a tip at the wrong moment', 'src/ui.js', 'if (G.shells < need) { UI.showBubble(', 'if (G.shells < 0) { UI.showBubble(', ['first'], /upgrade/i);
+f('tip-wrong-moment', 'the upgrade tip raised before it can be paid: it is taken down again and never comes back', 'src/ui.js', 'if (G.shells < need) { UI.showBubble(', 'if (G.shells < 0) { UI.showBubble(', ['first'], /upgrade/i);
 f('tip-stale-number', 'a number in a tip is wrong', 'src/ui.js', "UI.showBubble(more > 0 ? 'Nice! Your ' + G.shells + ' shells left", "UI.showBubble(more > 0 ? 'Nice! Your ' + (G.shells + 50) + ' shells left", ['state:tips', 'first'], /shells left|out of date|wrong/i);
+f('price-stale', 'the tower panel keeps the price from before a card or find', 'src/ui.js', "var key = [t.id, t.level, t.branch, line, next, sell, uc].join('|');", "var key = [t.id, t.level, t.branch, line].join('|');", ['price'], /Upgrade|Sell|Free/);
+css('tip-cut', 'a tip cut off after two lines', '#bubble p', '#bubble p { display: -webkit-box !important; -webkit-line-clamp: 2 !important; -webkit-box-orient: vertical !important; overflow: hidden !important; }', ['tips'], /cut short/);
 f('button-dead', 'a button that does nothing', 'src/ui.js', "$('b-x').addEventListener('click', function () { App.ui.selected = null; LCA.play('tap'); });", "$('b-x').addEventListener('click', function () { LCA.play('tap'); });", ['state:buttons@tower panel'], /b-x|Close|does nothing/i);
 f('double-buy', 'a double tap buys twice', 'src/ui.js', "if (t && t.level === 1 && LC.TOWER_DEFS[t.type].alt) { UI.showBranch(t); return; }", '', ['state:double'], /double tap/i);
 f('win-pearls', 'a win pays the wrong pearls', 'src/ui.js', 'd.pearls += r.pearls; d.runs', 'd.pearls += r.pearls - 3; d.runs', ['state:rewards'], /pearls/i);
@@ -121,6 +123,8 @@ function command(tool, url, out) {
   if (name === 'balance') return [at('balance-check.mjs')];
   if (name === 'text') return [at('text-check.mjs')];
   if (name === 'perk') return [at('perk-check.mjs'), url + 'lantern-coast.html'];
+  if (name === 'price') return [at('price-check.mjs'), url + 'lantern-coast.html'];
+  if (name === 'tips') return [at('tip-check.mjs'), url + 'lantern-coast.html', '--sizes', '640x360d,640x360+47'];
   if (name === 'first') return [at('first-time.mjs'), url + 'lantern-coast.html', out, '--sizes', '640x360'];
   if (name === 'shown') return [at('shown-check.mjs'), url + 'lantern-coast.html', out, '--only', arg];
   if (name === 'free') return [at('free-play.mjs'), url + 'lantern-coast.html', out, '--only', arg];

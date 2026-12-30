@@ -50,15 +50,27 @@ async function open(size, save, url = DEMO) {
     window.__opened = []; window.open = (u) => { window.__opened.push(u); return null; };
     if (save && !localStorage.getItem('lantern-coast-v1')) localStorage.setItem('lantern-coast-v1', JSON.stringify(save)); // a fresh browser only, never a reload
   }, [save, notch]);
-  const page = await ctx.newPage(); page.setDefaultTimeout(8000);
-  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(framed ? 'http://localhost:' + framer.address().port + '/' : url);
-  let f = page.mainFrame();
-  if (framed) f = await (await page.waitForSelector('iframe')).contentFrame();
+  let page = null, f = null, s = null;
+  const errors = [];
   const ready = async () => { await f.waitForFunction(() => window.App && window.App.G, null, { timeout: 30000 }); await f.waitForFunction(() => { const b = document.getElementById('boot'); return !b || getComputedStyle(b).display === 'none'; }, null, { timeout: 20000 }); await sleep(250); };
-  await ready();
-  const s = {
+  // A busy machine can miss a page load, which says nothing about the game: the load gets a long limit and one more try on a
+  // fresh page (the save stays with the browser context). A page that fails twice is still a finding.
+  const load = async () => {
+    for (let go = 0; ; go++) {
+      if (page) await page.close().catch(() => {});
+      page = await ctx.newPage(); page.setDefaultTimeout(8000); page.on('pageerror', (e) => errors.push(e.message));
+      try {
+        await page.goto(framed ? 'http://localhost:' + framer.address().port + '/' : url, { timeout: 30000 });
+        f = framed ? await (await page.waitForSelector('iframe')).contentFrame() : page.mainFrame();
+        await ready(); if (s) { s.page = page; s.f = f; }
+        return;
+      } catch (e) { if (go) throw e; }
+    }
+  };
+  await load();
+  s = {
     page, f, size, notch, errors, ready,
+    async reload() { try { await page.reload({ timeout: 30000 }); await ready(); } catch (e) { await load(); } },
     // a real tap or click on what is there; a screen that isn't ready for it in time is a finding
     async tap(sel) { await f.waitForSelector(sel, { state: 'visible' }); if (phone) await f.tap(sel); else await f.click(sel); await sleep(650); },
     has: (sel) => f.$(sel).then(async (e) => !!e && e.isVisible()),
@@ -231,7 +243,7 @@ async function locked() {
   const had = await s.f.evaluate(() => !!localStorage.getItem('lantern-coast-night-v1'));
   want(had, 'locks', 'the test could not make a kept night', size);
   await s.f.evaluate(() => { LCS.data.fullGame = ''; LCS.save(); });
-  await s.page.reload(); await s.ready(); await sleep(500);
+  await s.reload(); await sleep(500);
   want(!(await ran()), 'locks', 'a kept night resumes without the full game: ' + (await ran()), size);
   await s.close();
 }
