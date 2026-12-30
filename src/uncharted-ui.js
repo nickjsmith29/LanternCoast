@@ -463,19 +463,20 @@
     if (G.phase === 'victory' && !G.un.keep && !G.finished) { showHeldIt(G); return; }
     pay(G);
     var u = save(), n = G.wavesCleared, won = n >= UN.WAVES, seed = G.un.seed;
+    var cg = !!(root.LC_CONFIG && root.LC_CONFIG.target === 'crazygames'); // that edition has no share buttons
     var head = !won ? 'The fog got through' : G.un.keep ? 'What a night!' : 'This coast is on the chart';
     var html = '<div class="modal un-end"><div class="ue-l"><h2' + (won ? '' : ' class="bad"') + '>' + head + '</h2>' +
       '<div class="ntag">Uncharted Coast ' + G.un.code + ' \u00B7 ' + UN.LOOK_NAMES[G.un.look] + '</div>' +
       '<div class="stats"><span>Waves survived</span><b>' + n + '</b><span>Best</span><b>' + (G.newBest ? '<em>new best!</em> ' : '') + u.best + '</b><span>Lives left</span><b>' + G.lives + '</b><span class="pe">Pearls earned</span><b style="color:#bfeaff">+' + G.pearlsWon + '</b></div>' +
       (G.un.list.length ? '<p class="sub un-mine">What your finds did</p><div class="un-did">' + G.un.list.map(function (id) { var c = UN.CARDS[id]; return '<div style="--fam:' + UN.FAMILIES[c.fam].color + '">' + ic(c.art) + '<p><b>' + c.name + '</b><span>' + UN.did(G, id) + '</span></p></div>'; }).join('') + '</div>' : '<p class="sub un-none">You didn\'t make it to your first find this time. They turn up after every second wave.</p>') +
       '</div><div class="ue-r"><div class="ue-pic">' + chartHtml(seed, won ? 'lit' : '') + '<textarea class="share" id="un-ta" readonly style="display:none" aria-label="Text to send"></textarea></div>' +
-      '<p class="sub">Send your friend this coast and see who lasts longer.</p><button class="btn alt" id="un-share">Share</button></div>' +
+      (cg ? '' : '<p class="sub">Send your friend this coast and see who lasts longer.</p><button class="btn alt" id="un-share">Share</button>') + '</div>' +
       '<div class="un-acts"><button class="btn alt" id="un-nights">All nights</button><button class="btn alt" id="un-vil">Village</button><button class="btn alt" id="un-again">Try this coast again</button><button class="btn un-gold" id="un-new">Sail to a new coast</button></div></div>';
     UI.overlay(html);
     fillCharts();
     armed('#un-new', function (ev) { sail(newSeed(), ev); });
     armed('#un-again', function (ev) { sail(seed, ev); });
-    armed('#un-share', function () { share(G, $('un-share'), $('un-ta')); }); // all armed: "Finish here" was where "All nights" is now
+    if (!cg) armed('#un-share', function () { share(G, $('un-share'), $('un-ta')); }); // all armed: "Finish here" was where "All nights" is now
     armed('#un-nights', function (ev) { UI.go(ev, function () { UI.showNights(); }); });
     armed('#un-vil', function (ev) { UI.go(ev, function () { UI.showVillage(function () { UI.unchartedEnd(G); }); }); });
   };
