@@ -1247,7 +1247,7 @@
 
   UI.homeTipHtml = function () {
     var d = LCS.data;
-    if (root.LC_CONFIG && root.LC_CONFIG.target === 'itch') return ''; // the itch.io version points iPhone players to full screen from Settings instead
+    if (root.LC_CONFIG && (root.LC_CONFIG.target === 'itch' || root.LC_CONFIG.target === 'crazygames')) return ''; // the itch.io version points iPhone players to full screen from Settings instead
     if (d.seen.homeTip || !root.LCAn || root.LCAn.platform() !== 'ios' || root.LCAn.standalone()) return '';
     d.seen.homeTip = true; LCS.save();
     return '<div class="addhome"><b>Keep your progress</b> Tap Share, then Add to Home Screen. Otherwise Safari may clear your save if you\'re away for 7 days. You can also back it up with a save code, in Settings (the gear on the map).</div>';
@@ -1389,7 +1389,7 @@
       html += '<div class="dly tmrw">' + (ne ? ic('enemy-' + ne, 'new-fog') : '') + '<span>' + Story.tomorrow(nxt) + '</span></div>';
     }
     // one gold button on top, then the others in rows
-    var share = r.won ? '<button class="btn alt" id="o-sharecard">Share</button>' : '';
+    var share = r.won && !(root.LC_CONFIG && root.LC_CONFIG.target === 'crazygames') ? '<button class="btn alt" id="o-sharecard">Share</button>' : '';
     html += '</div><div class="rr">' + tale;
     var see = r.won && !G.storm && !G.endless && G.night === Camp.last() && d.pendingScene === Camp.last(); // the homecoming is waiting on the map
     if (see) html += '<button class="btn" id="o-see">See the coast<small>Every boat is home</small></button><div class="row2"><button class="btn alt" id="o-again">Play again</button>' + share + '</div>';
@@ -1498,7 +1498,7 @@
     // only where the device can buzz: not on a computer, whatever its browser offers
     if (navigator.vibrate && !(root.matchMedia && root.matchMedia('(pointer: fine)').matches)) add('o-hap', 'Vibration', function () { return !!LCA.hapticsOn; }, function () { LCA.hapticsOn = !LCA.hapticsOn; d.haptics = LCA.hapticsOn; LCS.save(); LCA.haptic('build'); });
     if (Camp.won(LC.AUTO_AFTER) >= 1) add('o-keep', 'Auto-Burst', function () { return !!d.keeper; }, function () { d.keeper = !d.keeper; LCS.save(); if (App.G) App.G.ab.keeper = d.keeper; }); // counts at once
-    add('o-an', 'Share play data', function () { return !d.analyticsOff; }, function () { d.analyticsOff = !d.analyticsOff; LCS.save(); });
+    if (!(root.LC_CONFIG && root.LC_CONFIG.target === 'crazygames')) add('o-an', 'Share play data', function () { return !d.analyticsOff; }, function () { d.analyticsOff = !d.analyticsOff; LCS.save(); });
     if (root.LCGL && root.LCGL.available()) {
       add('o-drw', 'Smooth drawing', function () { return LCR.backend() === 'gl'; }, function () { LCR.setBackend(LCR.backend() === 'gl' ? '2d' : 'gl', true); });
       add('o-fx', 'Glow and mist', function () { return LCR.fxOn(); }, function () { LCR.setFx(!LCR.fxOn()); });

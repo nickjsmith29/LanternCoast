@@ -39,13 +39,15 @@ if (EDITION === 'demo' && !process.env.LC_CODE_SALT) throw new Error('A demo bui
 let html = rd('index.html').replace(/%SITE%/g, SITE);
 // the fonts travel inside the page, and their licences with them
 const fontDir = path.join(root, 'assets', 'fonts');
-const css = rd('src/style.css').replace(/url\('\.\.\/assets\/fonts\/([\w-]+\.woff2)'\)/g, (m, f) => "url('data:font/woff2;base64," + fs.readFileSync(path.join(fontDir, f)).toString('base64') + "')");
+let css = rd('src/style.css').replace(/url\('\.\.\/assets\/fonts\/([\w-]+\.woff2)'\)/g, (m, f) => "url('data:font/woff2;base64," + fs.readFileSync(path.join(fontDir, f)).toString('base64') + "')");
 const licences = fs.readdirSync(fontDir).filter((f) => /^LICENSE/.test(f)).sort().map((f) => f.replace(/^LICENSE-|\.txt$/g, '') + '\n\n' + fs.readFileSync(path.join(fontDir, f), 'utf8')).join('\n\n').replace(/--+>/g, '--');
+// CrazyGames wants every text at least 11 px at 800x450: in that edition the few smaller sizes are raised to 11
+if (TARGET === 'crazygames') css = css.replace(/(font-size:\s*|font:\s*\d+\s+)(9|10|10\.5)px/g, '$111px');
 html = html.replace(/<!--STYLE-->[\s\S]*?<!--\/STYLE-->/, () => '<!-- Fonts inside this file and their licences.\n\n' + licences + '\n-->\n<style>\n' + css + '\n</style>');
 
 const scriptSrcs = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
 const buildId = crypto.createHash('sha1').update(html).update(JSON.stringify(assets)).update(scriptSrcs.map(rd).join('')).update(css).digest('hex').slice(0, 10);
-let inline = '<script>window.LC_CONFIG=' + JSON.stringify({ analyticsUrl: ANALYTICS, siteUrl: SITE, version: buildId, sw: TARGET !== 'itch', edition: EDITION, target: TARGET, freeNights: Number(process.env.LC_FREE_NIGHTS || 4), price: process.env.LC_PRICE || '$4.99', buyUrl: process.env.LC_BUY_URL || '', salt: EDITION === 'demo' ? process.env.LC_CODE_SALT : '', unchartedFree: process.env.LC_UNCHARTED_FREE !== '0', homeUrl: process.env.LC_HOME_URL || '' }) + ';</script>\n';
+let inline = '<script>window.LC_CONFIG=' + JSON.stringify({ analyticsUrl: ANALYTICS, siteUrl: SITE, version: buildId, sw: TARGET !== 'itch' && TARGET !== 'crazygames', edition: EDITION, target: TARGET, freeNights: Number(process.env.LC_FREE_NIGHTS || 4), price: process.env.LC_PRICE || '$4.99', buyUrl: process.env.LC_BUY_URL || '', salt: EDITION === 'demo' ? process.env.LC_CODE_SALT : '', unchartedFree: process.env.LC_UNCHARTED_FREE !== '0', homeUrl: process.env.LC_HOME_URL || '' }) + ';</script>\n';
 inline += '<script>window.LC_ASSETS=' + JSON.stringify(assets) + ';</script>\n';
 for (const s of scriptSrcs) inline += '<script>\n' + rd(s).replace(/<\/script/gi, '<\\/script') + '\n</script>\n';
 html = html.replace(/<!--SCRIPTS-->[\s\S]*?<!--\/SCRIPTS-->/, () => inline);

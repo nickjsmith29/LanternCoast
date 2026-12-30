@@ -1,0 +1,8 @@
+// Packs the CrazyGames edition: node tools/cg-pack.mjs -> dist-cg/lantern-coast-crazygames.zip (one index.html, all 28 nights open, no outside links)
+import fs from 'fs'; import path from 'path'; import { execFileSync } from 'child_process'; import { fileURLToPath } from 'url';
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), out = path.join(root, 'dist-cg'), tmp = path.join(out, 'pack');
+fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(tmp, { recursive: true });
+execFileSync('node', [path.join(root, 'tools/build.mjs')], { env: { ...process.env, LC_TARGET: 'crazygames', LC_EDITION: 'full', LC_OUT: tmp, LC_ANALYTICS_URL: '', SITE_URL: '' }, stdio: 'inherit' });
+for (const f of fs.readdirSync(tmp)) if (f !== 'index.html') fs.rmSync(path.join(tmp, f)); // the portal needs no icons, manifest or service worker
+execFileSync('zip', ['-q', '-j', path.join(out, 'lantern-coast-crazygames.zip'), path.join(tmp, 'index.html')]);
+console.log('dist-cg/lantern-coast-crazygames.zip', (fs.statSync(path.join(out, 'lantern-coast-crazygames.zip')).size / 1024).toFixed(0) + ' KB');

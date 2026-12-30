@@ -17,6 +17,7 @@ const SCREENS = (flag('screens') || '').split(',').filter(Boolean);
 const [URL_, OUT] = argv;
 if (!URL_) { console.log('usage: node tools/critic/layout-check.mjs URL [OUTDIR] [--sizes ...] [--screens ...]'); process.exit(2); }
 if (OUT) fs.mkdirSync(OUT, { recursive: true });
+const MIN_TEXT = Number(process.env.LC_MIN_TEXT || 0); // LC_MIN_TEXT=11 for the CrazyGames edition
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const save = (() => {
@@ -112,6 +113,7 @@ async function oneSize(size) {
       await page.evaluate(() => { App.G.countdown = 999; App.G.countdownOn = false; if (LCUI.settle) LCUI.settle(); });
       const m = await page.evaluate(measure, notch);
       for (const [k, t] of m.out) add(screen, k, t, size);
+      if (MIN_TEXT) for (const L of m.lines) if (L.size < MIN_TEXT) add(screen, 'small text', '"' + L.t + '" is ' + L.size + ' px (needs ' + MIN_TEXT + ')', size);
       if (OUT) await page.screenshot({ path: OUT + '/' + size + '-' + screen.replace(/ /g, '-') + '.png' });
       await page.addStyleTag({ content: '*, *::before, *::after { color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important; -webkit-text-stroke: 0 !important; caret-color: transparent !important; transition: none !important; }' });
       await sleep(80);
