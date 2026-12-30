@@ -1,0 +1,387 @@
+// The clarity fixes of LC-cg0.2, each held against the running game.
+//   LC_OUT=/tmp/b node tools/build.mjs ; serve /tmp/b over http ; node tools/critic/clarity-check.mjs URL OUTDIR
+//   --only mark,tide,oldfog,tips,prompt,cards,wave,cleared,small   run some sections only
+//   --root DIR          the repo whose packs the "small" section builds (default: this one)
+//   --sabotage NAME     break one thing in the served page (in memory) to see its check fail
+//   --prove             run every sabotage and confirm each one adds a FAIL
+// Exit 1 if any FAIL.
+import { createRequire } from 'module';
+import fs from 'fs';
+import path from 'path';
+import { execFileSync } from 'child_process';
+import { fileURLToPath } from 'url';
+const require = createRequire(import.meta.url);
+let playwright;
+try { playwright = require('playwright'); } catch (e) { playwright = createRequire('/opt/node-tools/node_modules/')('playwright'); }
+
+const argv = process.argv.slice(2);
+const flag = (n) => { const i = argv.indexOf('--' + n); if (i < 0) return null; const v = argv[i + 1]; argv.splice(i, v && !v.startsWith('--') ? 2 : 1); return v && !v.startsWith('--') ? v : true; };
+const ONLY = flag('only'), SABOTAGE = flag('sabotage'), PROVE = flag('prove'), ROOT = flag('root') || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const [URL_, OUT] = argv;
+if (!URL_ || !OUT) { console.log('usage: node tools/critic/clarity-check.mjs URL OUTDIR [--only a,b] [--root DIR] [--sabotage NAME] [--prove]'); process.exit(2); }
+fs.mkdirSync(OUT, { recursive: true });
+
+const S = {
+  'no-mark': { sec: 'mark', rep: [["ctx.strokeStyle = '#FFF1CC';", "ctx.strokeStyle = 'rgba(0,0,0,0)';"]] },
+  'no-preview-in-wave': { sec: 'tide', rep: [["(G.phase !== 'prep' && G.phase !== 'wave')) return null;", "G.phase !== 'prep') return null;"]] },
+  'night1-told': { sec: 'tide', rep: [["if (LC.tideTurnsIn(G) !== 1 || (G.night === 1 && G.tideTurns === 0)) return null;", 'if (LC.tideTurnsIn(G) !== 1) return null;']] },
+  'drop-everyone': { sec: 'tide', rep: [["return LC.terrain(t.c, t.r) === 'S' && t.type !== 'lamppost'", "return LC.terrain(t.c, t.r) === 'S'"]] },
+  'free-move': { sec: 'tide', rep: [["if (G.haul > 0 && G.night >= 4) {", "if (G.night >= 1) { UI.showBubble('Move a tower for free.', 'tide'); } if (G.haul > 0 && G.night >= 4) {"]] },
+  'oldfog-at-once': { sec: 'oldfog', rep: [['var OLDFOG_WARN = 3;', 'var OLDFOG_WARN = 0;']] },
+  'tip-flag-early': { sec: 'tips', rep: [["fogPill = { G: G, type: type, el: pillEl, up: 0, last: now };", "fogPill = { G: G, type: type, el: pillEl, up: 0, last: now }; told(type);"]] },
+  'tip-again': { sec: 'tips', rep: [["if (LC.ENEMY_DEFS[type].boss || LCS.data.seen['tip-' + type]) return;", 'if (LC.ENEMY_DEFS[type].boss) return;'], ["if (G._due[list[i]] && !LCS.data.seen['tip-' + list[i]]) return list[i];", 'if (G._due[list[i]]) return list[i];']] },
+  'bell-after-rung': { sec: 'tips', rep: [["if (d.newFeature === 'lens' && !seen.bellHint && !seen.rung)", "if (d.newFeature === 'lens' && !seen.bellHint)"], ["if (key === 'bellhint') return !G.st.bells && !LCS.data.seen.rung;", "if (key === 'bellhint') return true;"]] },
+  'prompt-on-start': { sec: 'prompt', rep: [['#tops{align-items:flex-end}', '#tops{align-items:flex-end}#bubble{position:fixed;right:0;bottom:0;width:340px}']] },
+  'wave-plus-one': { sec: 'wave', rep: [["var nw = G.phase === 'prep' ?", "var nw = G.phase !== 'wave' ?"]] },
+  'cleared-on-spots': { sec: 'cleared', rep: [['margin:0 auto;padding:3px 12px', 'margin:0 8px;padding:3px 12px']] },
+  'cleared-stays': { sec: 'cleared', rep: [['clearT = setTimeout(unclear, 2600, true);', '']] },
+  'small-count': { sec: 'small', rep: [["color:#ffd98a;font:800 11px/1.1", "color:#ffd98a;font:800 10px/1.1"], [".modal.lo .brb .cnt{font-size:11px}", ".modal.lo .brb .cnt{font-size:9.5px}"]] }
+};
+const SECTIONS = ['mark', 'tide', 'oldfog', 'tips', 'prompt', 'cards', 'wave', 'cleared', 'small'];
+const want = ONLY ? String(ONLY).split(',') : SECTIONS;
+
+if (PROVE) {
+  let bad = 0;
+  for (const [name, sab] of Object.entries(S)) {
+    if (!want.includes(sab.sec)) continue;
+    let out;
+    try { out = execFileSync(process.execPath, [process.argv[1], URL_, OUT + '/prove', '--only', sab.sec, '--sabotage', name, '--root', ROOT], { encoding: 'utf8', maxBuffer: 1 << 26 }); } catch (e) { out = (e.stdout || '') + (e.stderr || ''); }
+    const line = out.split('\n').find((l) => l.startsWith('FAIL'));
+    if (!line) bad++;
+    console.log((line ? 'proved     ' : 'NOT PROVED ') + name + '  ' + (line || out.split('\n').slice(-3).join(' | ')).slice(0, 200));
+  }
+  process.exit(bad ? 1 : 0);
+}
+
+let fails = 0, checks = 0;
+const check = (ok, what, got) => { checks++; if (!ok) { fails++; console.log('FAIL ' + what + (got === undefined ? '' : '  (' + (typeof got === 'string' ? got : JSON.stringify(got)) + ')')); } };
+const browser = await playwright.chromium.launch();
+const errors = [];
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const SIZES = [[800, 450], [1280, 720], [844, 390], [667, 375]];
+function save(won, extra) {
+  const w = {}; for (let i = 1; i <= won; i++) w[i] = 2;
+  return Object.assign({ v: 2, muted: true, analyticsOff: true, tutorialDone: won > 0, runs: won, seen: {}, campaign: { won: w, log: { enemies: {}, towers: {} }, v: 1 } }, extra || {});
+}
+async function open(data, W = 800, H = 450, opts) {
+  const ctx = await browser.newContext(Object.assign({ viewport: { width: W, height: H }, serviceWorkers: 'block' }, opts || {}));
+  await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+  if (SABOTAGE) {
+    const sab = S[SABOTAGE]; if (!sab) { console.log('unknown sabotage ' + SABOTAGE); process.exit(2); }
+    await ctx.route((u) => u.href.split('?')[0] === new URL(URL_).href.split('?')[0], async (route) => {
+      const res = await route.fetch(); let body = await res.text();
+      for (const [a, b] of sab.rep) { if (!body.includes(a)) { console.log('SABOTAGE ' + SABOTAGE + ' cannot apply: ' + a); process.exit(2); } body = body.split(a).join(b); }
+      await route.fulfill({ response: res, body });
+    });
+  }
+  await ctx.addInitScript((d) => { if (!sessionStorage.x) { localStorage.setItem('lantern-coast-v1', JSON.stringify(d)); sessionStorage.x = 1; } }, data);
+  const p = await ctx.newPage(); p.on('pageerror', (e) => errors.push(e.message));
+  await p.goto(URL_); await p.waitForFunction(() => window.App && window.App.G && !document.getElementById('boot'), null, { timeout: 30000 });
+  await p.evaluate(() => {
+    // what is being said right now, and every line said since the last look
+    window.CK = { said: [], said_: () => [...document.querySelectorAll('.pill, #bubble.show #bubble-t')].map((e) => e.textContent) };
+    setInterval(() => CK.said_().forEach((t) => { if (CK.said.indexOf(t) < 0) CK.said.push(t); }), 50);
+    CK.quiet = () => { LCUI.messagesReset(); LCUI.hideBubble(); document.querySelectorAll('.pill').forEach((e) => e.remove()); CK.said = []; };
+    // strokes and fills of one colour painted in the next frame
+    CK.painted = (colour) => new Promise((done) => {
+      const ctx = document.getElementById('scene').getContext('2d'), s = ctx.stroke, f = ctx.fill, out = { stroke: 0, fill: 0 };
+      ctx.stroke = function () { if (String(ctx.strokeStyle).toLowerCase() === colour) out.stroke++; return s.apply(ctx, arguments); };
+      ctx.fill = function () { if (String(ctx.fillStyle).toLowerCase() === colour) out.fill++; return f.apply(ctx, arguments); };
+      requestAnimationFrame(() => { ctx.stroke = s; ctx.fill = f; requestAnimationFrame(() => { ctx.stroke = function () { if (String(ctx.strokeStyle).toLowerCase() === colour) out.stroke++; return s.apply(ctx, arguments); }; ctx.fill = function () { if (String(ctx.fillStyle).toLowerCase() === colour) out.fill++; return f.apply(ctx, arguments); }; out.stroke = out.fill = 0; requestAnimationFrame(() => { ctx.stroke = s; ctx.fill = f; done(out); }); }); });
+    });
+    CK.start = (n) => { LCUI.startRun('night', n); const b = document.getElementById('lo-go'); if (b) b.click(); };
+    CK.sand = (type) => { const G = App.G; for (let r = 0; r < LC.ROWS; r++) for (let c = 0; c < LC.COLS; c++) if (LC.terrain(c, r) === 'S' && LC.canPlace(G, type, c, r).ok) return LC.place(G, type, c, r); return null; };
+    CK.spot = (type, ground) => { const G = App.G; for (let r = 1; r < LC.ROWS - 1; r++) for (let c = 2; c < LC.COLS - 2; c++) if ((!ground || LC.terrain(c, r) === ground) && LC.canPlace(G, type, c, r).ok) return LC.place(G, type, c, r); return null; };
+    CK.clearWave = () => { const G = App.G; G.queue.length = 0; G.spawnQ.length = 0; G.enemies.length = 0; };
+  });
+  return p;
+}
+const close = (p) => p.context().close();
+
+const TESTS = {
+  // 1. every build light carries the ring and plus, placing included
+  async mark() {
+    const p = await open(save(1));
+    await p.evaluate(() => { CK.start(2); CK.quiet(); });
+    check((await p.evaluate(() => CK.painted('#fff1cc'))).stroke === 0, 'no build marks on the board at rest');
+    await p.evaluate(() => { App.ui.padFlash = 1e12; App.ui.padAt = { x: -9, y: -9 }; }); await sleep(500);
+    const want = await p.evaluate(() => { const G = App.G; let n = 0; for (let r = 0; r < LC.ROWS; r++) for (let c = 0; c < LC.COLS; c++) if (!G.grid[r][c] && G.towerSet.some((t) => LC.cellAllows(G, t, c, r))) n++; return n; });
+    const got = (await p.evaluate(() => CK.painted('#fff1cc'))).stroke;
+    check(got === want && want > 0, 'every lit spot has the ring-and-plus mark', { marks: got, spots: want });
+    await p.evaluate(() => { App.ui.padFlash = 0; App.ui.placing = 'harpoon'; }); await sleep(500);
+    check((await p.evaluate(() => CK.painted('#fff1cc'))).stroke > 0, 'the same mark while a tower is being placed');
+    await close(p);
+  },
+  // 2. the coming route and the drops on the towers it will slow
+  async tide() {
+    const p = await open(save(3));
+    // every night's own schedule: shown exactly in the prep before, and during, the wave that ends with a turn
+    const bad = await p.evaluate(() => {
+      const bad = [];
+      for (let n = 1; n <= 12; n++) {
+        CK.start(n); CK.quiet();
+        const G = App.G;
+        for (let w = 1; w <= G.total; w++) {
+          G.wave = w - 1; G.phase = 'prep'; G.tide = LC.tideFor(G, w); G.tideAnim = G.tide === 'high' ? 1 : 0;
+          let turns = 0; for (let k = 2; k <= w; k++) if (LC.tideFor(G, k) !== LC.tideFor(G, k - 1)) turns++; G.tideTurns = turns;
+          const next = w < G.total ? LC.tideFor(G, w + 1) : G.tide, expect = next !== G.tide && !(n === 1 && turns === 0) ? next : null;
+          const prep = LCR.comingTide ? LCR.comingTide(G) : 'no rule';
+          G.wave = w; G.phase = 'wave';
+          const wave = LCR.comingTide ? LCR.comingTide(G) : 'no rule';
+          if (prep !== expect || wave !== expect) bad.push('Night ' + n + ' wave ' + w + ' expected ' + expect + ' prep ' + prep + ' wave ' + wave);
+        }
+      }
+      return bad;
+    });
+    check(!bad.length, 'the coming tide is shown before and through the wave that ends with a turn, and never otherwise', bad.slice(0, 4).join('; ') + (bad.length > 4 ? ' +' + (bad.length - 4) : ''));
+    for (const speed of [1, 2]) {
+      await p.evaluate((speed) => { CK.start(3); CK.quiet(); App.ui.speed = speed; const G = App.G; G.wave = 2; }, speed); await sleep(400);
+      check((await p.evaluate(() => CK.painted('#5fe6ff'))).stroke >= 3, 'Night 3 before wave 3: the coming route is painted at ' + speed + 'x');
+      await p.evaluate(() => { document.getElementById('b-next').click(); }); await sleep(600);
+      check((await p.evaluate(() => App.G.phase === 'wave' && App.G.wave)) === 3 && (await p.evaluate(() => CK.painted('#5fe6ff'))).stroke >= 3, 'Night 3 during wave 3: still painted at ' + speed + 'x');
+    }
+    // the drops: exactly on the towers the sim will slow, measured by stepping it
+    const r = await p.evaluate(async () => {
+      const out = [];
+      for (const n of [3, 5, 13]) {
+        CK.start(n); CK.quiet(); const G = App.G; G.shells = 1e5;
+        const built = [];
+        for (const t of G.towerSet) { const x = CK.sand(t); if (x) built.push(x); }
+        const dry = CK.spot('harpoon', 'G');
+        // the rate the game itself uses, read off the cooldowns at high and low water
+        const rate = (tw, tide) => { const keep = G.tide; G.tide = tide; tw.cd = 10; tw.buff = 0; const a = tw.cd; const ph = G.phase; LC.step(G, 0.05); const d = a - tw.cd; G.tide = keep; G.phase = ph; return d; };
+        const slowed = built.filter((tw) => tw.type !== 'lamppost' && tw.type !== 'tidemill' && rate(tw, 'high') < rate(tw, 'low') - 1e-6).map((tw) => tw.type);
+        const marked = built.filter((tw) => LCR.willSlow && LCR.willSlow(G, tw)).map((tw) => tw.type);
+        out.push({ n, slowed: slowed.join(), marked: marked.join(), dry: !!(dry && LCR.willSlow && LCR.willSlow(G, dry)) });
+      }
+      return out;
+    });
+    r.forEach((q) => check(q.slowed === q.marked && q.slowed && !q.dry, 'Night ' + q.n + ': the water mark is on exactly the sand towers the tide slows', q));
+    await p.evaluate(() => { CK.start(3); CK.quiet(); App.G.wave = 2; App.G.shells = 1e4; }); await sleep(300);
+    check((await p.evaluate(() => CK.painted('#5fe6ff'))).fill === 0, 'no water mark when nothing would be slowed');
+    await p.evaluate(() => { CK.sand('harpoon'); }); await sleep(300);
+    check((await p.evaluate(() => CK.painted('#5fe6ff'))).fill === 1, 'one water mark for one tower on the sand');
+    const sl = await p.evaluate(() => { LCUI.startRun('uncharted', 0, { seed: 12345 }); const b = document.getElementById('lo-go'); if (b) b.click(); const G = App.G; G.shells = 1e4; const t = CK.sand('harpoon'); if (!t || !LCR.willSlow) return null; const a = LCR.willSlow(G, t); G.un.cards.stilts = 1; const b2 = LCR.willSlow(G, t); G.un.cards.sealegs = 1; return [a, b2, LCR.willSlow(G, t)]; });
+    check(sl && sl[0] && sl[1] && !sl[2], 'Uncharted: Sea legs takes the water mark away, Stilts alone does not', sl);
+    // Night 1: nothing before the first flood; after it the wave waits for Start
+    await p.evaluate(() => { CK.start(1); CK.quiet(); CK.spot('harpoon'); App.G.wave = 2; }); await sleep(600);
+    check((await p.evaluate(() => CK.painted('#5fe6ff'))).stroke === 0, 'Night 1: no preview before the first flood');
+    await p.click('#b-next'); await sleep(400);
+    check((await p.evaluate(() => CK.painted('#5fe6ff'))).stroke === 0 && !(await p.evaluate(() => CK.said.some((t) => /tide|arrows/i.test(t)))), 'Night 1: no hint during wave 3', await p.evaluate(() => CK.said));
+    await p.evaluate(() => CK.clearWave()); await sleep(5000);
+    const after = await p.evaluate(() => ({ tide: App.G.tide, phase: App.G.phase, on: App.G.countdownOn, wave: App.G.wave }));
+    check(after.tide === 'high' && after.phase === 'prep' && !after.on && after.wave === 3, 'Night 1: after the flood the next wave waits for Start', after);
+    // Nights 1-3 grant no free move, so nothing says so
+    for (const n of [2, 3]) {
+      await p.evaluate((n) => { CK.start(n); CK.quiet(); CK.spot('harpoon'); App.G.wave = n === 2 ? 2 : 2; App.G.tide = LC.tideFor(App.G, 3); }, n);
+      await p.click('#b-next'); await sleep(300); await p.evaluate(() => CK.clearWave()); await sleep(4500);
+      const said = await p.evaluate(() => CK.said);
+      check(!said.some((t) => /for free|move a tower|then Move/i.test(t)) && (await p.evaluate(() => App.G.haul)) === 0, 'Night ' + n + ': nothing offers a free move', said);
+    }
+    await close(p);
+  },
+  // 2f. the Old Fog says it first
+  async oldfog() {
+    const p = await open(save(11));
+    const setup = () => p.evaluate(() => { CK.start(12); CK.quiet(); const G = App.G; G.wave = G.total - 1; G.tide = LC.tideFor(G, G.total); G.tideAnim = G.tide === 'high' ? 1 : 0; G.lives = 999; LCS.data.campaign.log.enemies = { wisp: 1, puff: 1, crawler: 1, snuffer: 1, drifter: 1, shellback: 1 }; });
+    for (const speed of [1, 2]) {
+      await setup(); await p.evaluate((s) => { App.ui.speed = s; }, speed);
+      await p.click('#b-next');
+      await p.waitForFunction(() => App.G.enemies.length || App.G.queue.length, null, { timeout: 20000 });
+      await p.evaluate(() => { const G = App.G; G.queue = [{ t: 0, type: 'oldfog' }]; G.waveT = 0; });
+      await p.waitForFunction(() => App.G.enemies.some((e) => e.type === 'oldfog'), null, { timeout: 20000 });
+      const r = await p.evaluate(() => new Promise((done) => {
+        const G = App.G, e = G.enemies.find((q) => q.type === 'oldfog'), tide = G.tide; CK.quiet(); e.hp = e.maxhp * 0.49; const t0 = G.t; let said = null, warned = false;
+        const step = () => {
+          if (!warned && e.turnAt !== undefined) { warned = true; CK.painted(tide === 'high' ? '#ff9e57' : '#5fe6ff').then((x) => { said = { arrows: x.stroke, early: G.tide !== tide, text: CK.said_() }; }); }
+          if (G.tide !== tide && said) return done(Object.assign(said, { after: G.t - t0 }));
+          if (G.t - t0 > 8) return done(said || { after: null, early: G.tide !== tide, text: CK.said_() });
+          requestAnimationFrame(step);
+        }; step();
+      }));
+      check(r.after >= 2.9 && r.after < 3.6 && !r.early, 'Old Fog at ' + speed + 'x: the tide turns 3 game seconds after half health', r);
+      check(r.arrows >= 3 && r.text.some((t) => /Old Fog is (pulling|pushing)/.test(t)), 'Old Fog at ' + speed + 'x: the coming route and a message are up first', r);
+    }
+    const gone = await p.evaluate(() => {
+      const out = [];
+      for (const un of [false, true]) {
+        if (un) { LCUI.startRun('uncharted', 0, { seed: 12345 }); const b = document.getElementById('lo-go'); if (b) b.click(); } else CK.start(12);
+        const G = App.G; G.lives = 999; G.phase = 'wave'; G.wave = 3; G.queue = [{ t: 0, type: 'oldfog' }, { t: 1e9, type: 'wisp' }]; G.waveT = 0;
+        const tide = G.tide; for (let i = 0; i < 4; i++) LC.step(G, 0.05); const e = G.enemies.find((q) => q.type === 'oldfog'); e.hp = e.maxhp * 0.49; LC.step(G, 0.05);
+        const pending = e.turnAt !== undefined; e.dead = true; for (let i = 0; i < 100; i++) LC.step(G, 0.05);
+        out.push({ un, pending, turned: G.tide !== tide });
+      }
+      return out;
+    });
+    gone.forEach((q) => check(q.pending && !q.turned, (q.un ? 'Uncharted' : 'Night 12') + ': no turn once the Old Fog is gone', q));
+    // a reload and a rewind go back to the wave's start: nothing is left pending
+    await setup(); await p.click('#b-next');
+    const tide = await p.evaluate(() => { const G = App.G; G.queue = [{ t: 0, type: 'oldfog' }]; G.waveT = 0; return G.tide; });
+    await p.waitForFunction(() => App.G.enemies.some((e) => e.type === 'oldfog'));
+    await p.evaluate(() => { const e = App.G.enemies.find((q) => q.type === 'oldfog'); e.hp = e.maxhp * 0.49; }); await sleep(500);
+    await p.reload(); await p.waitForFunction(() => window.App && window.App.G && !document.getElementById('boot'), null, { timeout: 30000 }); await sleep(3500);
+    const back = await p.evaluate(() => ({ tide: App.G.tide, phase: App.G.phase, night: App.G.night }));
+    check(back.night === 12 && back.phase === 'prep' && back.tide === tide, 'a reload after the warning starts the wave again with the tide unturned', back);
+    const rw = await p.evaluate(() => { const G = App.G, tide = G.tide; LC.startWave(G); G.queue = [{ t: 0, type: 'oldfog' }]; G.waveT = 0; for (let i = 0; i < 4; i++) LC.step(G, 0.05); const e = G.enemies.find((q) => q.type === 'oldfog'); e.hp = e.maxhp * 0.49; LC.step(G, 0.05); G.phase = 'defeat'; LC.rewind(G); for (let i = 0; i < 100; i++) LC.step(G, 0.05); return { was: tide, now: G.tide, want: LC.tideFor(G, G.wave + 1) }; });
+    check(rw.now === rw.want, 'a rewind after the warning leaves the tide as that wave has it', rw);
+    await close(p);
+  },
+  // 3. a new fog is told in the prep before it, once
+  async tips() {
+    const PUFF = /Puffs are coming/;
+    let p = await open(save(1, { campaign: { won: { 1: 2 }, log: { enemies: { wisp: true }, towers: {} }, v: 1 } }));
+    await p.evaluate(() => CK.start(2)); await sleep(1200);
+    check(!(await p.evaluate(() => LCS.data.seen['tip-puff'])), 'the tip is not counted while another message is still up');
+    check(!(await p.evaluate(() => CK.said.some((t) => /Puffs are coming/.test(t)))), 'the fog tip waits behind the new-tower tip (nothing stacked)');
+    await p.evaluate(() => LCUI.hideBubble());
+    await p.waitForFunction(() => CK.said.some((t) => /Puffs are coming/.test(t)), null, { timeout: 15000, polling: 30 });
+    check(!(await p.evaluate(() => LCS.data.seen['tip-puff'])), 'the tip is not counted the moment it appears');
+    await sleep(2500);
+    const prep = await p.evaluate(() => ({ said: CK.said, seen: LCS.data.seen['tip-puff'], log: !!LCS.data.campaign.log.enemies.puff, phase: App.G.phase }));
+    check(prep.phase === 'prep' && prep.said.some((t) => /^Puffs are coming next\./.test(t)) && prep.seen, 'a new fog is told in the prep before its wave', prep);
+    check(!prep.log, 'the Keeper\'s Log does not list it before it is met', prep);
+    await p.evaluate(() => { CK.start(2); LCUI.hideBubble(); CK.quiet(); }); await sleep(3500);
+    check(!(await p.evaluate(() => CK.said.some((t) => /Puffs are coming/.test(t)))), 'a later run, before the fog was ever met, does not say it again', await p.evaluate(() => CK.said));
+    await p.evaluate(() => { CK.quiet(); CK.spot('harpoon'); }); await p.click('#b-next'); await p.waitForFunction(() => App.G.enemies.some((e) => e.type === 'puff'), null, { timeout: 40000 }); await sleep(1500);
+    const met = await p.evaluate(() => ({ said: CK.said, log: !!LCS.data.campaign.log.enemies.puff }));
+    check(met.log && !met.said.some((t) => /These are Puffs|Puffs are coming/.test(t)), 'it is not said again when the fog appears, and the Log draws it then', met);
+    await close(p);
+    // Start pressed before the tip was up: said at the call
+    p = await open(save(1, { campaign: { won: { 1: 2 }, log: { enemies: { wisp: true }, towers: {} }, v: 1 } }));
+    await p.evaluate(() => { CK.start(2); CK.spot('harpoon'); }); await p.click('#b-next'); await sleep(2500);
+    const call = await p.evaluate(() => ({ said: CK.said, seen: LCS.data.seen['tip-puff'] }));
+    check(call.said.filter((t) => PUFF.test(t)).length === 1 && call.seen, 'called before the tip was shown: said at the call, once', call);
+    await close(p);
+    // two new kinds, one after the other; bosses keep their own announcement; a save that met them hears nothing
+    for (const met of [false, true]) {
+      p = await open(save(6, met ? { campaign: { won: { 1: 2, 2: 2, 3: 2, 4: 2, 5: 2, 6: 2 }, log: { enemies: { wisp: true, puff: true, crawler: true, fogwhale: true }, towers: {} }, v: 1 } } : {}));
+      await p.evaluate(() => { CK.start(3); LCUI.hideBubble(); CK.quiet(); App.G.waves[1] = [['puff', 2, 1], ['crawler', 2, 1], ['fogwhale', 1, 1]]; }); await sleep(10500);
+      const said = await p.evaluate(() => CK.said);
+      if (met) check(!said.some((t) => /are coming/.test(t)), 'a save that has met a fog is not told about it', said);
+      else check(said.some((t) => PUFF.test(t)) && said.some((t) => /Crawlers are coming/.test(t)) && !said.some((t) => /Fog ?Whale/i.test(t)), 'two new kinds are both said, and no boss is doubled', said);
+      await close(p);
+    }
+    // the Storm Bell: before its first use, and not after
+    for (const rung of [false, true]) {
+      p = await open(save(4, { seen: rung ? { rung: true } : {} }));
+      await p.evaluate(() => CK.start(5)); await sleep(1000);
+      await p.evaluate(() => LCUI.hideBubble()); await sleep(6000);
+      const said = await p.evaluate(() => CK.said);
+      check(said.some((t) => /Storm Bell is ready/.test(t)) === !rung, rung ? 'the bell tip is skipped once the bell has been rung' : 'the bell tip comes before the first use', said);
+      if (!rung) { await p.evaluate(() => { CK.start(5); LCUI.showBubble('Your Storm Bell is ready. Tap it to stun the fog and relight dark towers.', 'bellhint'); App.G.st.bells = 1; }); await sleep(600); check(!(await p.evaluate(() => CK.said_().some((t) => /Storm Bell/.test(t)))), 'the bell tip leaves once the bell is rung'); }
+      await close(p);
+    }
+    p = await open(save(4));
+    await p.evaluate(() => { LCUI.startRun('uncharted', 0, { seed: 12345 }); const b = document.getElementById('lo-go'); if (b) b.click(); });
+    await sleep(14000);
+    const un = await p.evaluate(() => ({ said: CK.said, phase: App.G.phase, wave: App.G.wave }));
+    check(un.phase === 'prep' && un.wave === 0 && un.said.some((t) => /are coming next/.test(t)), 'Uncharted: the first wave\'s new fog is told in the prep', un);
+    check(un.said.some((t) => /Storm Bell is on the left/.test(t)), 'Uncharted: the Storm Bell is explained in the first prep, not mid-wave', un);
+    await close(p);
+  },
+  // 4. Night 3's Mortar tip leaves Start alone
+  async prompt() {
+    for (const [W, H] of SIZES) {
+      const p = await open(save(2), W, H, { hasTouch: true });
+      await p.evaluate(() => CK.start(3)); await sleep(900);
+      const r = await p.evaluate(() => { const b = document.getElementById('bubble').getBoundingClientRect(), s = document.getElementById('b-next').getBoundingClientRect(); const hits = [[0.5, 0.5], [0.15, 0.5], [0.85, 0.5], [0.5, 0.15], [0.5, 0.85]].every(([x, y]) => { const h = document.elementFromPoint(s.x + s.width * x, s.y + s.height * y); return h && !!h.closest('#b-next'); }); return { tip: document.getElementById('bubble-t').textContent, up: b.width > 0, over: b.width > 0 && b.right > s.x && b.x < s.right && b.bottom > s.y && b.y < s.bottom, hits }; });
+      check(r.up && /Mortar/.test(r.tip) && !r.over && r.hits, W + 'x' + H + ': the Mortar tip does not cover Start or take its tap', r);
+      await close(p);
+    }
+  },
+  // 5a, 5b. the two cards
+  async cards() {
+    const p = await open(save(4));
+    const r = await p.evaluate(async () => {
+      const c = LC.UN.CARDS.cold, t = LC.UN.CARDS.twin;
+      const img = new Image(); img.src = LCArt.src(t.art); await img.decode().catch(() => {});
+      const cv = document.createElement('canvas'); cv.width = cv.height = 40; const x = cv.getContext('2d'); x.drawImage(img, 0, 0, 40, 40);
+      const d = x.getImageData(0, 0, 40, 40).data; let bright = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200 && d[i] + d[i + 1] + d[i + 2] > 380) bright++;
+      return { fam: c.fam, desc: c.desc, art: t.art, same: t.art === LC.UN.CARDS.biglens.art, bright: bright / 1600 };
+    });
+    check(r.fam === 'nets' && /Counts as a Nets find/.test(r.desc), 'Cold water keeps the Nets family and says so', r);
+    check(r.bright > 0.2 && !r.same, 'Twin beam has its own icon that shows on the dark card', r);
+    await close(p);
+  },
+  // 5c. the wave number, on the HUD and on the cards, also for waves called early and then rewound
+  async wave() {
+    const p = await open(save(4));
+    for (const mode of ['night', 'uncharted']) {
+      await p.evaluate((mode) => { if (mode === 'night') CK.start(5); else { LCUI.startRun('uncharted', 0, { seed: 12345 }); const b = document.getElementById('lo-go'); if (b) b.click(); } CK.quiet(); CK.spot('harpoon'); App.G.lives = 20; }, mode);
+      // the first wave that can be called early (the tide must hold), then lose on it
+      await p.evaluate(() => {
+        const G = App.G;
+        for (let i = 0; i < 8; i++) {
+          G.offer = null; LC.startWave(G); G.queue.length = 0; G.spawnQ.length = 0;
+          if (LC.canCallEarly(G)) { LC.startWave(G); break; }
+          CK.clearWave(); LC.step(G, 0.05);
+        }
+        G.lives = 0; G.phase = 'defeat'; LCUI.onEvent({ k: 'defeat' });
+      });
+      await sleep(1600);
+      const r = await p.evaluate(() => ({ hud: document.getElementById('v-wave').textContent.split('/')[0], wave: App.G.wave, card: (document.querySelector('.rw') || {}).textContent || '' }));
+      const w = r.wave, back = w - 1;
+      check(w >= 2 && r.hud === String(w) && r.card.includes('Wave ' + w + ' got the better of you') && r.card.includes('Rewind to wave ' + back), mode + ': HUD, defeat card and rewind agree after an early call', r);
+      await p.click('#o-rw'); await sleep(900);
+      const b = await p.evaluate(() => ({ hud: document.getElementById('v-wave').textContent.split('/')[0], dot: (document.querySelector('#pvd i.n') || { getAttribute: () => null }).getAttribute('data-w'), said: CK.said.filter((t) => /turned back/.test(t)) }));
+      check(b.hud === String(back) && b.dot === String(back) && (b.said[0] || '').includes('Wave ' + back + ' waits'), mode + ': after the rewind the HUD, the dots and the message all say the same wave', b);
+    }
+    await close(p);
+  },
+  // 5d. "Wave N cleared!" covers nothing, and goes
+  async cleared() {
+    for (const [W, H] of SIZES) {
+      const p = await open(save(4), W, H);
+      for (const n of [1, 2, 3, 4, 0]) {
+        await p.evaluate((n) => { if (n) CK.start(n); else { LCUI.startRun('uncharted', 0, { seed: 12345 }); const b = document.getElementById('lo-go'); if (b) b.click(); } CK.quiet(); CK.spot('harpoon'); App.G.wave = 1; App.G.shells = 999; }, n);
+        await p.click('#b-next'); await sleep(200);
+        await p.evaluate(() => { CK.clearWave(); }); await sleep(250);
+        // with a toast or tip up as well, and every light on the board
+        await p.evaluate(() => { LCUI.toast('The tide comes in after the next wave. Blue arrows show where the fog will come.', 'tide', 3000); App.ui.padFlash = 1e12; App.ui.padAt = { x: -9, y: -9 }; }); await sleep(200);
+        const r = await p.evaluate(() => {
+          const el = document.getElementById('cleared');
+          if (!el || !el.classList.contains('on')) return { text: null };
+          const a = el.getBoundingClientRect(), hit = (q) => q.width > 0 && q.right > a.x + 1 && q.x < a.right - 1 && q.bottom > a.y + 1 && q.y < a.bottom - 1;
+          const over = [...document.querySelectorAll('button, .pill, #bubble.show, #stats, #bonus, #pvd, #pvg, #pvc, #held > *')].filter((e) => getComputedStyle(e).visibility !== 'hidden' && hit(e.getBoundingClientRect())).map((e) => e.id || e.className);
+          const st = document.getElementById('stage').getBoundingClientRect(), T = LCR.L.T, G = App.G, marks = [];
+          for (let r = 0; r < LC.ROWS; r++) for (let c = 0; c < LC.COLS; c++) if (G.grid[r][c] || G.towerSet.some((t) => LC.cellAllows(G, t, c, r))) { const x = st.left + (c + 0.5) * T, y = st.top + (r + 0.5) * T - (LCR.L.cy || 0), m = Math.max(5.5, T * 0.15); if (hit({ x: x - m, right: x + m, y: y - m, bottom: y + m, width: 2 * m })) marks.push(c + ',' + r); }
+          return { text: el.textContent, over, marks, inside: a.x >= 0 && a.right <= innerWidth && a.bottom <= innerHeight, px: parseFloat(getComputedStyle(el).fontSize) };
+        });
+        check(r.text && /cleared! \+\d+ shells/.test(r.text) && !r.over.length && !r.marks.length && r.inside && r.px >= 11, W + 'x' + H + ' ' + (n ? 'Night ' + n : 'Uncharted') + ': "cleared" is shown and covers no text, control or build mark', r);
+        await p.evaluate(() => { App.ui.padFlash = 0; });
+        if (n === 1) {
+          await sleep(3200);
+          check(await p.evaluate(() => { const el = document.getElementById('cleared'); return !!el && getComputedStyle(el).visibility === 'hidden'; }), W + 'x' + H + ': "cleared" goes away by itself');
+        }
+      }
+      await close(p);
+    }
+  },
+  // 6. small things
+  async small() {
+    for (const [W, H] of [[800, 450], [667, 375]]) {
+      const p = await open(save(8), W, H);
+      await p.evaluate(() => CK.start(8));
+      const r = await p.evaluate(() => { for (let n = 7; n <= 12; n++) { LCUI.showLoadout(LC.TOWER_ORDER, null, null, () => {}, n); const got = [...document.querySelectorAll('.lo .brb .cnt')]; if (got.length) return got.map((e) => ({ night: n, px: parseFloat(getComputedStyle(e).fontSize), over: e.scrollWidth > e.clientWidth + 1 })); } return []; });
+      check(r.length && r.every((q) => q.px >= 11 && !q.over), W + 'x' + H + ': "Good against" is at least 11 px', r);
+      await close(p);
+    }
+    if (SABOTAGE) return;
+    for (const [tool, dir, id] of [['cg-pack', 'dist-cg', 'LC-cg0.2'], ['poki-pack', 'dist-poki', 'LC-pk0.2']]) {
+      execFileSync(process.execPath, [path.join(ROOT, 'tools', tool + '.mjs')], { stdio: 'pipe' });
+      const html = fs.readFileSync(path.join(ROOT, dir, 'pack', 'index.html'), 'utf8');
+      const links = (html.match(/<link rel="(?:manifest|icon|apple-touch-icon)"[^>]*>/g) || []).filter((l) => !/href="data:/.test(l));
+      check(!links.length, tool + ': no link to a file that is not in the pack', links);
+      check(html.includes('"version":"' + id + '-'), tool + ': the build says it is ' + id);
+    }
+  }
+};
+
+for (const name of SECTIONS) {
+  if (!want.includes(name)) continue;
+  try { await TESTS[name](); } catch (e) { check(false, name + ': could not run', String(e.message).split('\n')[0]); }
+}
+check(!errors.length, 'no page errors', errors.slice(0, 3));
+await browser.close();
+console.log('clarity check: ' + (fails ? fails + ' FAIL(S)' : 'clean') + ' (' + checks + ' checks)');
+process.exit(fails ? 1 : 0);

@@ -460,7 +460,7 @@ export function makeTests(env) {
   T.oldFog = (R) => {
     const G = mk({ night: 12 }); G.noOffers = true;
     const lastWave = G.waves.findIndex((w) => w && w.some((g) => g[0] === 'oldfog'));
-    G.wave = G.total; const e = foe(G, 'oldfog', 8, 4, 0); const tide = G.tide; e.hp = e.maxhp * 0.49; run(G, 0.1);
+    G.wave = G.total; const e = foe(G, 'oldfog', 8, 4, 0); const tide = G.tide; e.hp = e.maxhp * 0.49; run(G, 3.2);
     if (G.tide === tide) R('mismatch', 'The Old Fog tip', 'the tide turns at half health', 'it did not');
     const can = LC.haulReady(G);
     LC.hit(G, e, 1e12); for (const q of G.enemies) LC.hit(G, q, 1e12); G.queue = []; run(G, 0.5);
@@ -909,8 +909,19 @@ export function makeTests(env) {
     if (!(high > low * 2) || !G) R('mismatch', 'new Crab Pot tip', 'mostly at high tide', 'water on the lane: ' + low + ' low, ' + high + ' high');
   };
   T.oldFogTurn = (R) => {
-    const G = mk({ night: 12 }); G.wave = G.total; const tide = G.tide; const e = foe(G, 'oldfog', 8, 4, 0); e.hp = e.maxhp * 0.6; run(G, 0.1); const early = G.tide !== tide; e.hp = e.maxhp * 0.49; run(G, 0.1);
+    const G = mk({ night: 12 }); G.wave = G.total; const tide = G.tide; const e = foe(G, 'oldfog', 8, 4, 0); e.hp = e.maxhp * 0.6; run(G, 0.1); const early = G.tide !== tide; e.hp = e.maxhp * 0.49; run(G, 3.2);
     if (early || G.tide === tide) R('mismatch', 'Old Fog advice', 'the tide turns at half health', early ? 'it turned early' : 'it did not turn');
+  };
+  // "pulling the tide in ... in a moment": said at half health, the sea has not moved yet, and it has a few seconds later
+  T.oldFogWarn = (R) => {
+    const G = mk({ night: 12 }); G.wave = G.total; const tide = G.tide; const e = foe(G, 'oldfog', 8, 4, 0); e.hp = e.maxhp * 0.49; run(G, 0.5); const now = G.tide !== tide; run(G, 3); const later = G.tide !== tide;
+    if (now || !later) R('mismatch', 'Old Fog warning', 'the sand floods in a moment', now ? 'it had already turned' : 'it never turned');
+    const H = mk({ night: 12 }); H.wave = H.total; const t2 = H.tide; const f = foe(H, 'oldfog', 8, 4, 0); f.hp = f.maxhp * 0.49; run(H, 0.5); LC.hit(H, f, 1e12); run(H, 4);
+    if (H.tide !== t2) R('mismatch', 'Old Fog warning', 'no turn once the Old Fog is gone', 'it turned');
+  };
+  // "Wave N cleared! +S shells" quotes what was really added: the event's bonus times the night's share
+  T.clearPaid = (R) => {
+    for (const n of range(1, 28)) { const G = mk({ night: n }); G.noEvents = false; G.ev.length = 0; G.wave = 1; G.phase = 'wave'; const had = G.shells; run(G, 0.05); const e = G.ev.filter((q) => q.k === 'clear')[0]; const said = e && Math.round(e.bonus * G.nightDef.bonus); if (!e || G.shells - had !== said) R('mismatch', 'wave cleared, Night ' + n, '+' + said + ' shells', '+' + (G.shells - had)); }
   };
   T.towerCost = (R) => { const G = mk({ night: 8 }); const low = Math.min(...LC.TOWER_ORDER.filter((k) => LC.hasTower(G, k)).map((k) => LC.towerCost(G, k))); G.shells = low - 1; for (const k of LC.TOWER_ORDER) if (cells(G, k).length) R('mismatch', 'a tower costs ' + low + ' shells', 'nothing can be bought with less', k + ' can'); };
   T.upgradeSays = (R) => { const G = mk({ night: 8 }); const t = put(G, 'harpoon'); G.shells = LC.upgradeCost(G, t) - 1; if (LC.upgrade(G, t)) R('mismatch', 'upgrade pill', 'you need more shells', 'bought anyway'); G.shells = 1e5; while (LC.upgrade(G, t, 0)); if (LC.upgradeCost(G, t) !== null) R('mismatch', 'upgrade pill', 'fully upgraded', 'there is more'); };
@@ -1812,7 +1823,13 @@ export const REGISTER = {
     "Tap a tower, then Move, to shift it for free. You get ": "moveTwo haulFree",
     " each time the tide turns.": "moveTwo haulFree",
     "Towers on wet sand fire slower until the water goes out. Grass stays dry.": "waterlog",
-    "The tide comes in after the next wave. The dotted line shows the new route the fog will take.": "tideWarn",
+    "The tide comes in after the next wave. Blue arrows show where the fog will come.": "tideWarn",
+    "s are coming": "flavour: the names are the game's own, and the advice after them is checked line by line as the fog advice",
+    "warn fogtip": "flavour: code string (CSS class or media query), never shown",
+    " shells for wave ": "clearPaid",
+    "The Old Fog is pulling the tide in! The sand floods in a moment.": "oldFogWarn",
+    "The Old Fog is pushing the tide out! The sand dries in a moment.": "oldFogWarn",
+    ", and your finds paid ": "clearPaid",
     "A fog bank rolls in": "flavour: button label, heading or unit word, states no rule",
     "Here comes the Old Fog!": "flavour: button label, heading or unit word, states no rule",
     "Here comes a Fog Whale!": "flavour: button label, heading or unit word, states no rule",
@@ -1949,7 +1966,7 @@ export const REGISTER = {
     "tide bywave": "flavour: a style name, not shown",
     "The tide washed in shells! The fog comes a new way now": "night1Gift",
     ", so build by the lights.": "night1Gift towerCost",
-    "The tide goes out after the next wave. The dotted line shows the new route the fog will take.": "tideWarn",
+    "The tide goes out after the next wave. Orange arrows show where the fog will come.": "tideWarn",
     "A Snuffer put out a tower! Use a Burst to relight it": "snuffer",
     "A Snuffer put out a tower! Ring the bell to relight it": "snuffer",
     "A Snuffer put out a tower! It'll light up again in a few seconds": "douseEnds",

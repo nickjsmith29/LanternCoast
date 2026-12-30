@@ -69,6 +69,7 @@ for (const [W, H] of SIZES) {
     check(!stuck.towers && stuck.light > 0.99, tag + ': Night ' + n + ' shows a player who builds nothing where to (lights ' + stuck.light.toFixed(2) + ')');
     await shot('n' + n + '-stuck');
     await page.evaluate(() => { for (let r = 3; r < LC.ROWS; r++) for (let c = 5; c < LC.COLS; c++) if (LC.place(App.G, 'harpoon', c, r)) return; });
+    await page.keyboard.press('Shift'); // the build was made through the sim: this is the touch that goes with building
     await page.waitForTimeout(900);
     check((await page.evaluate(() => LCR.lightLevel())) < 0.05, tag + ': Night ' + n + ' puts the lights away once a tower is built');
     const lines = await page.evaluate(() => document.getElementById('bubble-t').textContent);

@@ -74,7 +74,7 @@ f('night-easier', 'a night quietly made easier', 'src/sim.js', 'return (G.thickU
 f('forecast-no-bank', 'the last-wave forecast leaves out the fog bank', 'src/ui.js', "waveList(G, nx).forEach(function (g) { // one chip", "(nx === G.total ? G.waves[nx] : waveList(G, nx)).forEach(function (g) { // one chip", ['shown:hud'], /wave preview/i);
 f('gift-with-perk', 'a gift that makes things worse once a perk is owned', 'src/sim.js', "case 'bellmetal': G.ab.bellCd = Math.min(G.ab.bellCd, Math.max(10, G.ab.bellCd - 15));", "case 'bellmetal': G.ab.bellCd = 35;", [], /Bell metal/i);
 f('tip-cant-afford', 'a tip shown to someone who cannot afford it', 'src/ui.js', 'if (need === null || G.shells < need || G.st.upgrades) return;', 'if (need === null || G.st.upgrades) return;', ['first', 'free:spender-clean'], /upgrade/i);
-f('light-one-missing', 'one build light missing', 'src/render.js', 'return !G.grid[q.r][q.c] && !(tip', 'return q !== s.list[3] && !G.grid[q.r][q.c] && !(tip', ['shown:lights'], /no light/i);
+f('light-one-missing', 'one build light missing', 'src/render.js', 'return !G.grid[q.r][q.c] && !flooded', 'return q !== s.list[3] && !G.grid[q.r][q.c] && !flooded', ['shown:lights'], /no light/i);
 f('light-off-centre', 'one build light off-centre', 'src/render.js', 'q.x = q.c * T + T / 2;', 'q.x = q.c * T + T * (i === 3 ? 0.8 : 0.5);', ['shown:lights'], /off-centre/i);
 f('capstone-worse', 'a final upgrade that is strictly worse', 'src/sim.js', 'alt: { dmg: 26, rate: 2.6,', 'alt: { dmg: 26, rate: 1.6,', ['state:capstone'], /Rapid Reel/);
 f('dead-end', 'a dead end', 'src/screens.js', "UI.on('#lg-back', function () {", "UI.on('#lg-back-gone', function () {", ['state:buttons@log'], /lg-back|does nothing|dead end/i);

@@ -3,6 +3,10 @@
     {
       "date": "2026-12-27",
       "reason": "First baseline: the game as merged, after the Village retune"
+    },
+    {
+      "date": "2026-12-30",
+      "reason": "Old Fog warns for 3 seconds before it turns the tide (LC-cg0.2), so the fog spawned in those seconds still takes the old way. Night 12 and Coasts 3 and 4 moved; no hp, cost, shell or wave number changed."
     }
   ],
   "results": {
@@ -17,7 +21,7 @@
     "Night 9": {"games":9,"wins":9,"lives":14.556,"waves":9,"closest":0.505,"seconds":161.974},
     "Night 10": {"games":9,"wins":9,"lives":14,"waves":9,"closest":0.638,"seconds":286.009},
     "Night 11": {"games":9,"wins":8,"lives":10.778,"waves":9.889,"closest":0.542,"seconds":236.819},
-    "Night 12": {"games":9,"wins":8,"lives":12.667,"waves":14.889,"closest":0.439,"seconds":345.054},
+    "Night 12": {"games":9,"wins":8,"lives":12.556,"waves":14.889,"closest":0.442,"seconds":331.167},
     "Night 13": {"games":9,"wins":9,"lives":17,"waves":7,"closest":0.499,"seconds":213.004},
     "Night 14": {"games":9,"wins":9,"lives":16.889,"waves":8,"closest":0.506,"seconds":177.715},
     "Night 15": {"games":9,"wins":9,"lives":16.444,"waves":8,"closest":0.481,"seconds":188.926},
@@ -34,9 +38,9 @@
     "Night 26": {"games":9,"wins":8,"lives":12.222,"waves":8.889,"closest":0.513,"seconds":212.98},
     "Night 27": {"games":9,"wins":6,"lives":8.889,"waves":9.222,"closest":0.714,"seconds":222.009},
     "Night 28": {"games":9,"wins":9,"lives":13.778,"waves":12,"closest":0.569,"seconds":245.985},
-    "Coast 1": {"games":3,"wins":1,"lives":6.333,"waves":13.667,"closest":0,"seconds":419.194},
-    "Coast 2": {"games":3,"wins":2,"lives":10.667,"waves":12.667,"closest":0,"seconds":452.167},
-    "Coast 3": {"games":3,"wins":3,"lives":13.667,"waves":15,"closest":0,"seconds":424.561},
-    "Coast 4": {"games":3,"wins":2,"lives":9,"waves":14,"closest":0,"seconds":467.489}
+    "Coast 1": {"games":3,"wins":1,"lives":6.333,"waves":13.667,"closest":0,"seconds":419.422},
+    "Coast 2": {"games":3,"wins":2,"lives":10.667,"waves":12.667,"closest":0,"seconds":451.95},
+    "Coast 3": {"games":3,"wins":3,"lives":13.333,"waves":15,"closest":0,"seconds":424.744},
+    "Coast 4": {"games":3,"wins":1,"lives":5.667,"waves":13.667,"closest":0,"seconds":474.322}
   }
 }

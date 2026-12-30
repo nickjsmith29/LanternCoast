@@ -56,6 +56,7 @@ function corpus() {
   bub('Tap a tower, then Move, to shift it for free. You get 2 moves each time the tide turns.', 'movetip');
   bub('Towers on wet sand fire slower until the water goes out. Grass stays dry.', 'tide');
   bub('The Lamp Post is yours to use out here. The towers right beside it fire faster.');
+  bub('The Bell Buoy is yours to use out here. It shows Snuffers near it and relights dark towers.');
   bub('Snuffers are coming. A Bell Buoy shows the ones near it and relights any tower they put out.');
   bub('Your Storm Bell is on the left. It stuns every fog at once, so save it for a crowd.');
   // messages
@@ -63,8 +64,9 @@ function corpus() {
   ['High tide! Your tower on the sand is waterlogged and fires slower until the water goes out.', 'High tide! Your 19 towers on the sand are waterlogged and fire slower until the water goes out.',
     'High tide! Your Tide Mill is flooded and earns less until the water goes out.', 'High tide! Your Tide Mills are flooded and earn less until the water goes out.',
     'High tide! The fog is coming in by sea.', 'Low tide! The fog is back on the beach.', 'Low tide! The fog is back on its low-tide path.'].forEach((t) => pill(t, 'tide bywave'));
-  pill('The tide comes in after the next wave. The dotted line shows the new route the fog will take.', 'tide bywave');
-  pill('The tide goes out after the next wave. The dotted line shows the new route the fog will take.', 'tide bywave');
+  pill('The tide comes in after the next wave. Blue arrows show where the fog will come.', 'tide bywave');
+  pill('The tide goes out after the next wave. Orange arrows show where the fog will come.', 'tide bywave');
+  ['The Old Fog is pulling the tide in! The sand floods in a moment.', 'The Old Fog is pushing the tide out! The sand dries in a moment.'].forEach((t) => pill(t, 'tide bywave'));
   pill('Tap a free spot to move this tower for free, or tap the tower again to leave it there.', 'tide mv');
   // advice about each kind of fog, with every tower and with the fewest
   const advice = {
