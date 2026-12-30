@@ -43,9 +43,11 @@ let css = rd('src/style.css').replace(/url\('\.\.\/assets\/fonts\/([\w-]+\.woff2
 const licences = fs.readdirSync(fontDir).filter((f) => /^LICENSE/.test(f)).sort().map((f) => f.replace(/^LICENSE-|\.txt$/g, '') + '\n\n' + fs.readFileSync(path.join(fontDir, f), 'utf8')).join('\n\n').replace(/--+>/g, '--');
 // CrazyGames wants every text at least 11 px at 800x450: in that edition the few smaller sizes are raised to 11
 if (TARGET === 'crazygames') css = css.replace(/(font-size:\s*|font:\s*\d+\s+)(9|10|10\.5)px/g, '$111px');
+if (TARGET === 'crazygames') css += '\n#tp #tinfo .ts,#tp #tinfo .tu{line-height:1.36}\n'; // the raised text needs its own height, or the tower panel's lines touch
 html = html.replace(/<!--STYLE-->[\s\S]*?<!--\/STYLE-->/, () => '<!-- Fonts inside this file and their licences.\n\n' + licences + '\n-->\n<style>\n' + css + '\n</style>');
 
-const scriptSrcs = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
+const scriptSrcs = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1])
+  .filter((s) => TARGET !== 'crazygames' || !/\/(fullscreen|gate)\.js$/.test(s)); // CrazyGames bans our own full screen button and any call to buy: neither travels in that file
 const buildId = crypto.createHash('sha1').update(html).update(JSON.stringify(assets)).update(scriptSrcs.map(rd).join('')).update(css).digest('hex').slice(0, 10);
 let inline = '<script>window.LC_CONFIG=' + JSON.stringify({ analyticsUrl: ANALYTICS, siteUrl: SITE, version: buildId, sw: TARGET !== 'itch' && TARGET !== 'crazygames', edition: EDITION, target: TARGET, freeNights: Number(process.env.LC_FREE_NIGHTS || 4), price: process.env.LC_PRICE || '$4.99', buyUrl: process.env.LC_BUY_URL || '', salt: EDITION === 'demo' ? process.env.LC_CODE_SALT : '', unchartedFree: process.env.LC_UNCHARTED_FREE !== '0', homeUrl: process.env.LC_HOME_URL || '' }) + ';</script>\n';
 inline += '<script>window.LC_ASSETS=' + JSON.stringify(assets) + ';</script>\n';

@@ -4,5 +4,7 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), out 
 fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(tmp, { recursive: true });
 execFileSync('node', [path.join(root, 'tools/build.mjs')], { env: { ...process.env, LC_TARGET: 'crazygames', LC_EDITION: 'full', LC_OUT: tmp, LC_ANALYTICS_URL: '', SITE_URL: '' }, stdio: 'inherit' });
 for (const f of fs.readdirSync(tmp)) if (f !== 'index.html') fs.rmSync(path.join(tmp, f)); // the portal needs no icons, manifest or service worker
+const page = fs.readFileSync(path.join(tmp, 'index.html'), 'utf8');
+for (const [bad, why] of [['equestFullscreen', 'a full screen button'], ['UI.showGate = function', 'the full-game offer'], ['"edition":"demo"', 'the free edition'], ['"analyticsUrl":"http', 'play data sent to our own counter']]) if (page.includes(bad)) throw new Error('CrazyGames edition: ' + why + ' is in the file (' + bad + ')');
 execFileSync('zip', ['-q', '-j', path.join(out, 'lantern-coast-crazygames.zip'), path.join(tmp, 'index.html')]);
 console.log('dist-cg/lantern-coast-crazygames.zip', (fs.statSync(path.join(out, 'lantern-coast-crazygames.zip')).size / 1024).toFixed(0) + ' KB');
