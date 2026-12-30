@@ -539,6 +539,7 @@
   var SPLASH_FALLOFF = 0.4; // mortar blasts hit the edge of the circle at 60% damage
   var MAP_SPEED = { harbor: 1.25, kelp: 1.25, ice: 1 }; // the landscape lanes are about twice as long as the old portrait ones, so fog on Harbor and Kelp walks a bit faster to keep waves about as long
   var FOG_SPEED = 1.1; // all fog moves 10% faster than the ENEMY_DEFS speeds (shorter waves, less dead time)
+  var OLDFOG_WARN = 3; // seconds between the Old Fog saying it will turn the tide and the turn
   var DOUSE = 5, BANK_T = 5, HIDDEN_REVEAL = 3, FOGBANK = 1.5; // the last wave of a night is a fog bank: 1.5x the fog
   // Keeper's abilities: Beam Flash (tap) and Storm Bell (button)
   // Lantern Burst: tap a spot, 0.3 s later a pool of light lands there. Damage grows with the fog it catches, so clumps are the target.
@@ -1401,8 +1402,11 @@
       ev(G, { k: 'sound', type: e.type, x: e.x, y: e.y });
     }
     if (f < 0.2) e.speedMul = 1.3;
-    if (e.type === 'oldfog' && f <= 0.5 && !e.turned) { // the tide turns mid-fight
-      e.turned = true; G.tideTurns++; G.tide = G.tide === 'high' ? 'low' : 'high'; G.haul = G.meta.netloftB ? 2 : 1; if (G.un) LC.UN.turned(G); ev(G, { k: 'tide', tide: G.tide });
+    if (e.type === 'oldfog' && f <= 0.5 && !e.turned) { // the tide turns mid-fight, a few seconds after it says so
+      e.turned = true; e.turnAt = G.t + OLDFOG_WARN; ev(G, { k: 'turnwarn', tide: G.tide === 'high' ? 'low' : 'high' });
+    }
+    if (e.turnAt !== undefined && G.t >= e.turnAt) { // only reached while the Old Fog is still out there
+      e.turnAt = undefined; G.tideTurns++; G.tide = G.tide === 'high' ? 'low' : 'high'; G.haul = G.meta.netloftB ? 2 : 1; if (G.un) LC.UN.turned(G); ev(G, { k: 'tide', tide: G.tide });
     }
   }
   function inBank(G, e) {

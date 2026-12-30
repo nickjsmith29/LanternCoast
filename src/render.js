@@ -10,7 +10,7 @@
     'tower-lamppost', 'tower-foghorn', 'tower-tidemill', 'tower-kelp', 'tower-crabpot',
     'enemy-wisp', 'enemy-puff', 'enemy-crawler', 'enemy-snuffer', 'enemy-fogwhale', 'enemy-oldfog', 'enemy-oldfog-far', 'fx-oldfog-lamps', 'enemy-drifter', 'enemy-shellback',
     'fx-harpoon', 'fx-net', 'fx-burst', 'fx-bell-ring', 'fx-flare', 'fx-beam',
-    'ui-beam', 'ui-daily', 'ui-fast', 'ui-lives', 'ui-pause', 'ui-play', 'ui-rewind', 'ui-sell', 'ui-shell', 'ui-tide-high', 'ui-tide-low', 'ui-upgrade', 'ui-wave',
+    'ui-beam', 'ui-twin', 'ui-daily', 'ui-fast', 'ui-lives', 'ui-pause', 'ui-play', 'ui-rewind', 'ui-sell', 'ui-shell', 'ui-tide-high', 'ui-tide-low', 'ui-upgrade', 'ui-wave',
     'ui-pearl', 'ui-stormbell', 'ui-haul', 'ui-storm', 'ui-weekly', 'ui-endless', 'ui-compass', 'ui-book', 'ui-moonlamp',
     'flot-salvage', 'flot-driftwood', 'flot-whetstone', 'flot-lampoil', 'flot-slack', 'flot-tar', 'flot-fuse', 'flot-lamps',
     'flot-bellmetal', 'flot-thick', 'flot-swift', 'flot-wrecker', 'bld-chapel', 'bld-netloft', 'bld-lamp', 'bld-seawall',
@@ -464,8 +464,6 @@
       case 'boom': R.addFx('burst', e.x, e.y, e.r, 0.45); addZone(e.x, e.y, e.r + 0.3, '#FF9A55'); addLight(e.x, e.y, e.r * 1.8, 0.3, 0.7); break;
       case 'surf': R.addFx('ring', e.x, e.y, 0.7, 0.5); for (i = 0; i < cnt(4); i++) addBlob('water', e.x + rnd(-0.2, 0.2), e.y, rnd(-0.4, 0.4), -rnd(0.5, 1), 0.5, 0.12, 0.3, 0.7, true); break;
       case 'pay': R.addText(e.x, e.y - 0.3, '+' + e.v, '#FFC1A8', 16); break;
-      case 'finds': R.addText(COLS / 2, ROWS * 0.5 + 0.6, 'Your finds paid ' + e.v + ' shells', '#E9B8FF', 15); break;
-      case 'clear': R.addText(COLS / 2, ROWS * 0.5, 'Wave ' + e.w + ' cleared!  +' + e.bonus, '#FFE9B0', 18); break;
       case 'snuff': break;
     }
   };
@@ -673,9 +671,7 @@
   }
 
   function drawRoutes(G, now) {
-    var T = L.T, which, R2, A, s, p = {}, ghost, i;
-    var turns = LC.tideTurnsIn(G);
-    var cur = G.tide;
+    var T = L.T, R2, A, s, p = {}, i;
     ['low', 'high'].forEach(function (name) {
       A = routeAlpha(G, name);
       var lit = 1e9; // how far along the route is showing
@@ -683,9 +679,8 @@
         if (name === sweep.to) { A = 1; lit = LC.ROUTE[name].len * Math.max(0, Math.min(1, (sweep.p - 0.12) / 0.83)); }
         else A = Math.max(0, 1 - sweep.p * 2.2);
       }
-      ghost = !sweep && (name !== cur) && turns === 1 && G.tideAnim === (cur === 'high' ? 1 : 0) && !(G.night === 1 && G.tideTurns === 0); // Night 1's first flood is a surprise
-      if (far) { A *= Math.max(0, 1 - far.t * 2); ghost = false; }
-      if (A < 0.02 && !ghost) return;
+      if (far) A *= Math.max(0, 1 - far.t * 2);
+      if (A < 0.02) return;
       R2 = LC.ROUTE[name];
       // water flow shimmer on water route cells
       if (A > 0.02) {
@@ -703,7 +698,6 @@
           ctx.restore();
         }
       }
-      if (ghost) { drawComing(name, now); return; }
       var alpha = A * 0.75;
       var gap = 0.55, off = (now * 0.9) % gap;
       if (sweep && name === sweep.to && lit > 0.05) { // a warm trail runs along the new way, brightest at its head
@@ -739,27 +733,73 @@
     });
   }
 
-  // the way the fog takes after the next turn: a faint dotted line where it will differ, and a ring where it comes in
+  // the tide the fog's way is about to change to, when the player should be shown it: in the whole prep before the wave that ends
+  // with a turn, during that whole wave, and while the Old Fog is pulling the tide. Night 1's first flood is a surprise.
+  function comingTide(G) {
+    if (sweep || far || G.tideAnim !== (G.tide === 'high' ? 1 : 0) || (G.phase !== 'prep' && G.phase !== 'wave')) return null;
+    if (G.enemies.some(function (e) { return !e.dead && e.turnAt !== undefined; })) return G.tide === 'high' ? 'low' : 'high';
+    if (LC.tideTurnsIn(G) !== 1 || (G.night === 1 && G.tideTurns === 0)) return null;
+    var after = LC.tideFor(G, (G.phase === 'wave' ? G.wave : G.wave + 1) + 1);
+    return after !== G.tide ? after : null;
+  }
+  R.comingTide = comingTide;
+  // the game's own rule for who fires slower at high tide (sim.js towersUpdate): a tower on sand, unless a find makes wet towers
+  // faster. Lamp Posts and Tide Mills don't fire at all.
+  function willSlow(G, t) {
+    return LC.terrain(t.c, t.r) === 'S' && t.type !== 'lamppost' && t.type !== 'tidemill' && (G.un && LC.UN ? LC.UN.wetRate(G) : 0.6) < 1;
+  }
+  R.willSlow = willSlow;
+
+  // the way the fog will come: broad moving dashes with arrowheads where it differs from today's, and a ring where it comes in.
+  // Blue for the sea coming in, orange for it going out; each has a dark edge so it reads on water, sand and ice.
   function drawComing(name, now) {
-    var T = L.T, R2 = LC.ROUTE[name], other = LC.ROUTE[name === 'high' ? 'low' : 'high'], p = {}, s, first = null;
-    var col = name === 'high' ? '150,232,255' : '255,214,140', flow = reduced() ? 0 : (now * 0.5) % 0.5;
-    ctx.lineCap = 'round';
-    for (s = flow; s < R2.len; s += 0.5) {
+    var T = L.T, R2 = LC.ROUTE[name], other = LC.ROUTE[name === 'high' ? 'low' : 'high'], p = {}, s, i, runs = [], run = null;
+    var col = name === 'high' ? '#5FE6FF' : '#FF9E57', edge = 'rgba(6,12,34,0.72)';
+    for (s = 0; s < R2.len; s += 0.2) {
       LC.pointAt(R2, s, p);
-      if (p.x < 0.1 || p.x > COLS - 0.1 || p.y < 0.15 || p.y > ROWS - 0.15) continue;
-      var k = Math.floor(p.y) * COLS + Math.floor(p.x);
-      if (other.cells[k]) continue;
-      if (!first) first = { x: p.x, y: p.y };
-      var dx = p.dx * T * 0.11, dy = p.dy * T * 0.11;
-      ctx.strokeStyle = 'rgba(8,16,40,0.45)'; ctx.lineWidth = T * 0.13; ctx.beginPath(); ctx.moveTo(p.x * T - dx, p.y * T - dy); ctx.lineTo(p.x * T + dx, p.y * T + dy); ctx.stroke();
-      ctx.strokeStyle = 'rgba(' + col + ',0.72)'; ctx.lineWidth = T * 0.07; ctx.stroke();
+      if (p.x < 0.1 || p.x > COLS - 0.1 || p.y < 0.15 || p.y > ROWS - 0.15 || other.cells[Math.floor(p.y) * COLS + Math.floor(p.x)]) { run = null; continue; }
+      if (!run) runs.push(run = []);
+      run.push({ x: p.x * T, y: p.y * T, s: s });
     }
-    if (first) {
-      var beat = reduced() ? 0.5 : (now * 0.7) % 1;
-      ctx.strokeStyle = 'rgba(' + col + ',' + (0.8 * (1 - beat)).toFixed(3) + ')'; ctx.lineWidth = T * 0.06;
-      ctx.beginPath(); ctx.arc(first.x * T, first.y * T, T * (0.14 + 0.34 * beat), 0, 6.283); ctx.stroke();
+    if (!runs.length) return;
+    function lines() { ctx.beginPath(); runs.forEach(function (q) { ctx.moveTo(q[0].x, q[0].y); for (var j = 1; j < q.length; j++) ctx.lineTo(q[j].x, q[j].y); }); }
+    ctx.save();
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.setLineDash([T * 0.26, T * 0.3]); ctx.lineDashOffset = reduced() ? 0 : -(now * T * 0.5) % (T * 0.56);
+    lines(); ctx.strokeStyle = edge; ctx.lineWidth = T * 0.23; ctx.stroke();
+    ctx.strokeStyle = col; ctx.lineWidth = T * 0.12; ctx.stroke();
+    ctx.setLineDash([]);
+    var ar = reduced() ? 0.6 : (now * 0.9) % 1.5;
+    for (s = ar; s < R2.len; s += 1.5) {
+      if (!runs.some(function (q) { return s >= q[0].s && s <= q[q.length - 1].s; })) continue;
+      LC.pointAt(R2, s, p);
+      ctx.save(); ctx.translate(p.x * T, p.y * T); ctx.rotate(Math.atan2(p.dy, p.dx));
+      ctx.beginPath(); ctx.moveTo(-T * 0.1, -T * 0.21); ctx.lineTo(T * 0.14, 0); ctx.lineTo(-T * 0.1, T * 0.21);
+      ctx.strokeStyle = edge; ctx.lineWidth = T * 0.2; ctx.stroke();
+      ctx.strokeStyle = col; ctx.lineWidth = T * 0.1; ctx.stroke();
+      ctx.restore();
     }
-    ctx.lineCap = 'butt';
+    var first = runs[0][0], beat = reduced() ? 0.4 : (now * 0.8) % 1;
+    ctx.globalAlpha = reduced() ? 0.9 : 1 - beat;
+    ctx.beginPath(); ctx.arc(first.x, first.y, T * (0.18 + 0.42 * beat), 0, 6.283);
+    ctx.strokeStyle = edge; ctx.lineWidth = T * 0.14; ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = T * 0.07; ctx.stroke();
+    ctx.restore();
+  }
+  // a drop of water on each tower the coming tide will slow
+  function drawDrops(G, now) {
+    var T = L.T, h = Math.max(15, T * 0.4), w = h * 0.7;
+    G.towers.forEach(function (t) {
+      if (!willSlow(G, t)) return;
+      var x = (t.c + 0.8) * T, y = (t.r + 0.24) * T + (reduced() ? 0 : Math.sin(now * 2.4 + t.c) * h * 0.05);
+      ctx.beginPath(); ctx.moveTo(x, y - h * 0.55);
+      ctx.bezierCurveTo(x + w * 0.2, y - h * 0.25, x + w * 0.5, y - h * 0.02, x + w * 0.5, y + h * 0.17);
+      ctx.arc(x, y + h * 0.17, w * 0.5, 0, Math.PI);
+      ctx.bezierCurveTo(x - w * 0.5, y - h * 0.02, x - w * 0.2, y - h * 0.25, x, y - h * 0.55);
+      ctx.closePath();
+      ctx.strokeStyle = '#06102A'; ctx.lineWidth = Math.max(3, T * 0.08); ctx.lineJoin = 'round'; ctx.stroke();
+      ctx.fillStyle = '#5FE6FF'; ctx.fill();
+      ctx.beginPath(); ctx.arc(x - w * 0.16, y + h * 0.14, w * 0.14, 0, 6.283); ctx.fillStyle = '#FFFFFF'; ctx.fill();
+    });
   }
 
   function drawTowerSprite(G, t, now, alpha, x, y, landSq) {
@@ -1518,13 +1558,26 @@
       ctx.globalAlpha = A * Math.min(1, ((q.kind === 'land' || q.asked ? 0.76 : 0.6 + 0.2 * hs(q.v + 3)) + 0.4 * q.lv) * (0.25 + 0.75 * q.dim));
       ctx.drawImage(cores[q.v % cores.length], q.x - cw / 2, q.y - cw / 2, cw, cw);
     }
-    ctx.globalAlpha = 1;
+    // the mark that says "build here", which no street lamp or firefly has: a thin ring with a small plus in it. Quiet, and a
+    // little different in size and strength on each spot, so the set doesn't read as a printed grid
+    ctx.lineCap = 'round';
+    for (i = 0; i < list.length; i++) {
+      q = list[i];
+      var mr = Math.max(5.2, T * 0.135) * (0.9 + 0.2 * hs(q.v + 21)), arm = mr * 0.48;
+      ctx.globalAlpha = A * Math.min(1, 0.2 + 0.8 * q.dim) * (0.72 + 0.2 * q.lv);
+      ctx.beginPath(); ctx.arc(q.x, q.y, mr, 0, 6.283);
+      ctx.moveTo(q.x - arm, q.y); ctx.lineTo(q.x + arm, q.y); ctx.moveTo(q.x, q.y - arm); ctx.lineTo(q.x, q.y + arm);
+      ctx.strokeStyle = 'rgba(58,32,8,0.55)'; ctx.lineWidth = 2.2 * z; ctx.stroke(); // its own dark edge, so it reads on the bright middle, on sand and on ice
+      ctx.strokeStyle = '#FFF1CC'; ctx.lineWidth = 0.9 * z; ctx.stroke();
+    }
+    ctx.lineCap = 'butt'; ctx.globalAlpha = 1;
   }
   // may a tower of this type stand (or be moved to) here
   function legalSpot(G, ui, type, c, r) {
     if (ui.hauling && LC.canMove) return !!LC.canMove(G, ui.hauling, c, r);
     return LC.cellAllows(G, type, c, r);
   }
+  function flooded(G, c, r) { return G.tide === 'high' && LC.terrain(c, r) === 'S' && !(G.un && G.un.cards.stilts); }
   function spotKind(G, c, r) { if (LC.isRouteCell(c, r)) return 'path'; return LC.terrain(c, r) === 'W' ? 'water' : 'land'; }
   // the spots that carry a light: every one where a tap opens the build ring (hint), or where the tower in hand can go
   function spotList(G, ui, type, hint, at) {
@@ -1660,11 +1713,11 @@
 
   // ---------- when the lights are up ----------
   // Nothing lies on the board at rest. The lights fade in when they can help: after a tap that can't build (with shells for a tower),
-  // with the build ring, while a tower is being moved, while a message asks for a tower (ui.ask), and on Nights 1-3 not yet won once
-  // as the night's first prep starts and then once a prep if the player waits. On Nights 2-4 not yet won, a player who has built
-  // nothing before wave 1 and does nothing for a few seconds gets them to stay. Until the first tower of a first run only the tip's one
-  // bright light shows, apart from the answer to a tap or to Start.
-  var BREATH = 2.6, IDLE = 8, IDLE_SHOW = 3, STUCK = 6, pulse = { id: '', at: 0, G: null };
+  // with the build ring, while a tower is being moved, while a message asks for a tower (ui.ask), and on Nights 1-3 not yet won as
+  // each prep starts, and again whenever the player has been quiet for a few seconds, until the next touch. On Night 4 not yet won,
+  // a player who has built nothing before wave 1 and does nothing for a few seconds gets them to stay. Until the first tower of a
+  // first run only the tip's one bright light shows, apart from the answer to a tap or to Start.
+  var BREATH = 4, IDLE = 4, STUCK = 6, pulse = { id: '', at: 0, G: null };
   var lit = { a: 0, key: '', list: [] }, was = { a: 0, list: [] }, spot = { list: null }, litAt = 0, litFor = null, lightA = 1, calledAt = 0; // calledAt: last up for a tap, the ring or a message
   function canPayAny(G) { return G.towerSet.some(function (q) { return G.shells >= LC.towerCost(G, q); }); }
   R.forgetBreath = function () { pulse = { id: '', at: 0, G: null }; }; // the checks ask for the breath again
@@ -1676,27 +1729,29 @@
     return u >= 0 && u < len ? (reduced() ? 1 : soft(u / 0.7) * (1 - soft((u - len + 0.8) / 0.8))) : 0;
   }
   function nudge(G, ui, t) {
-    var stuck = G.night >= 2 && G.night <= 4 && G.wave === 0 && !G.towers.length; // nothing built yet on an early night
-    if (G.un || !((G.night >= 1 && G.night <= 3) || stuck) || wonNight(G) || firstRun(G) || G.phase !== 'prep' || ui.overlayOpen || ui.paused || ui.selected || ui.ring || ui.placing || sweep || !canPayAny(G)) return 0;
+    var early = G.night >= 1 && G.night <= 3;
+    var stuck = G.night === 4 && G.wave === 0 && !G.towers.length; // nothing built yet on the last of the first nights
+    // a card that lands on top of the breath doesn't use it up: it comes again once the card is gone
+    if (ui.overlayOpen && pulse.G === G && t < pulse.at + BREATH) pulse.id = '';
+    if (G.un || !(early || stuck) || wonNight(G) || firstRun(G) || G.phase !== 'prep' || ui.overlayOpen || ui.paused || ui.selected || ui.ring || ui.placing || sweep || !canPayAny(G)) return 0;
     var id = G.night + '|' + G.wave;
-    if (pulse.id !== id || pulse.G !== G) pulse = { id: id, G: G, at: t + 0.4, idle: null };
+    if (pulse.id !== id || pulse.G !== G) pulse = { id: id, G: G, at: t + 0.4 };
     if (R.holdBreath) return 1; // checks only
-    var len = G.wave === 0 && !(G.tutorial && G.night === 1) ? BREATH : 0; // the breath is once a night, as its first prep starts (a first run's comes with "build one more")
-    if (stuck) { // Night 4 has no breath of its own
-      if (G.night > 3) len = 0;
-      if (pulse.stay || t - Math.max(lastTouch, calledAt, pulse.at + len) > STUCK) { pulse.stay = true; return 1; }
-    } else if (pulse.stay) return 0; // they were stuck and have built: the lights go, and don't come back by themselves this prep
+    if (stuck) {
+      if (pulse.stay || t - Math.max(lastTouch, calledAt, pulse.at) > STUCK) pulse.stay = true;
+      return pulse.stay ? 1 : 0;
+    }
+    var len = G.wave === 0 && G.tutorial && G.night === 1 ? 0 : BREATH; // a first run's first prep has its own: "build one more"
     if (t < pulse.at + len) return swell(t - pulse.at, len);
-    if (G.night > 3) return 0;
-    if (pulse.idle === null && t - Math.max(lastTouch, calledAt, pulse.at + len) > IDLE) pulse.idle = t; // and it comes back once a prep
-    return pulse.idle === null ? 0 : swell(t - pulse.idle, IDLE_SHOW);
+    return t - Math.max(lastTouch, calledAt, pulse.at + len) > IDLE ? 1 : 0;
   }
   function drawBuildLights(G, ui, now) {
     var t = performance.now() / 1000, dt = Math.max(0, Math.min(0.05, t - litAt)), snap = reduced() || R.snapLights; litAt = t;
     if (litFor !== G) { litFor = G; lit.a = was.a = 0; }
     var want = 0, key = '', list = null;
     if (R.noLights) { spot.list = null; return; } // test hook: the board with no lights at all, to measure them against
-    var whole = G.phase === 'prep' && G.night >= 1 && G.night <= 4 && !ui.selected && !ui.overlayOpen; // early nights: the answer to a tap is every light at full
+    // early nights: the answer to a tap is every light at full, mid-wave too on Nights 1-3
+    var whole = (G.phase === 'prep' ? G.night >= 1 && G.night <= 4 : G.night >= 1 && G.night <= 3) && !ui.selected && !ui.overlayOpen;
     if (ui.placing) { key = 'move'; want = 1; list = spotList(G, ui, ui.placing, false, null); }
     else {
       var money = canPayAny(G), nope = ui.padFlash > now && money; // too few shells: the message says what a tower costs, and no light offers a spot
@@ -1719,7 +1774,8 @@
     [was, lit].forEach(function (s) {
       if (s.a <= 0.005) return;
       lightA = s.a * s.a * (3 - 2 * s.a);
-      drawLights(s.list.filter(function (q) { return !G.grid[q.r][q.c] && !(tip && tip.c === q.c && tip.r === q.r); }), now);
+      // a set that is fading out drops a spot the moment it is taken, or the sea has covered it
+      drawLights(s.list.filter(function (q) { return !G.grid[q.r][q.c] && !flooded(G, q.c, q.r) && !(tip && tip.c === q.c && tip.r === q.r); }), now);
     });
     lightA = 1;
   }
@@ -1756,6 +1812,8 @@
     drawGlowAdds(G, now); if (PF) PF('drawGlowAdds');
     drawSeaBeam(); drawFar(now);
     drawFireflies(G, ui, now); if (PF) PF('drawFireflies');
+    var next = comingTide(G); // drawn over the night's shade, so it is as bright as a warning should be
+    if (next) { drawComing(next, now); if (next === 'high') drawDrops(G, now); }
     drawBuildLights(G, ui, now);
     if (ui.placing) drawPlacing(G, ui);
     else if (ui.ring) drawRing(G, ui, now);

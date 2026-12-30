@@ -78,8 +78,33 @@
     if (said[key] <= 2) { sayNow(text, cls, ms); return; }
     el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
   }
-  UI.messagesReset = function () { msgQ.length = 0; clearPill(); };
+  UI.messagesReset = function () { msgQ.length = 0; clearPill(); unclear(); };
   UI.pumpMessages = pump;
+  // "Wave 4 cleared!" has its own place, at the foot of the board: under the last row, clear of the messages above and the
+  // buttons beside it. It goes away by itself.
+  var clearT = 0, clearSaid = '';
+  function sayCleared(text) {
+    var el = $('cleared'); clearSaid = text; el.textContent = text; el.classList.add('on'); placeCleared(el);
+    clearTimeout(clearT); clearT = setTimeout(unclear, 2600, true);
+  }
+  function unclear() { clearTimeout(clearT); clearSaid = ''; $('cleared').classList.remove('on'); }
+  // where the board fills the screen's height the chip lies over the last row: it takes the stretch of it with no tower and no spot
+  function placeCleared(el) {
+    el.style.transform = '';
+    var G = App.G, st = $('stage').getBoundingClientRect(), r = el.getBoundingClientRect(), T = LCR.L.T, last = LC.ROWS - 1;
+    var foot = st.top + last * T - (LCR.L.cy || 0) + T * 0.72; // the lower edge of a mark on the last row
+    if (!r.width || r.top >= foot) return;
+    var taken = [];
+    for (var c = 0; c < LC.COLS; c++) if (G.grid[last][c] || ringFits(G, c, last).length) taken.push([st.left + (c + 0.3) * T, st.left + (c + 0.7) * T]);
+    var best = 0, score = 1e9;
+    for (var dx = st.left - r.left + 4; dx <= st.right - r.right - 4; dx += 8) {
+      var over = 0; taken.forEach(function (q) { over += Math.max(0, Math.min(r.right + dx, q[1]) - Math.max(r.left + dx, q[0])); });
+      var sc = over * 100 + Math.abs(dx);
+      if (sc < score) { score = sc; best = dx; }
+    }
+    el.style.transform = 'translateX(' + Math.round(best / uiZ()) + 'px)';
+  }
+
   var bigT = 0;
   UI.big = function (text) {
     var b = $('big'); b.textContent = text; b.classList.remove('go'); b.style.paddingLeft = ''; clearOfChips(b); void b.offsetWidth; b.classList.add('go');
@@ -288,6 +313,43 @@
     return (type === 'oldfog' ? 'This is the Old Fog. ' : type === 'fogwhale' ? 'This is the ' + n + '. ' : 'These are ' + n + 's. ') + fogAdvice(type, G);
   }
 
+  // ---------- a kind of fog never met before: told in the prep before its wave ----------
+  // A tip is remembered ('tip-' in the save) only once it has really been on screen for a moment. Until then it waits its turn
+  // behind whatever else is being said, and if the wave is started first it is said at the call. The Keeper's Log still draws a
+  // fog only once it is met, and a save that has met one is not told about it.
+  var TIP_SEEN = 1500, fogPill = null; // fogPill: { type, el, up: ms on screen, last }
+  function fogDue(G, type) {
+    if (LC.ENEMY_DEFS[type].boss || LCS.data.seen['tip-' + type]) return; // the giants announce themselves
+    (G._due || (G._due = {}))[type] = 1;
+  }
+  function fogsComing(G, w) { waveList(G, w).forEach(function (g) { if (!LCS.data.campaign.log.enemies[g[0]]) fogDue(G, g[0]); }); }
+  function dueNow(G) {
+    if (!G._due || (G.phase !== 'prep' && G.phase !== 'wave')) return null;
+    var list = waveList(G, G.phase === 'wave' ? G.wave : G.wave + 1).map(function (g) { return g[0]; });
+    if (G.phase === 'wave') G.enemies.forEach(function (e) { list.push(e.type); });
+    for (var i = 0; i < list.length; i++) if (G._due[list[i]] && !LCS.data.seen['tip-' + list[i]]) return list[i];
+    return null;
+  }
+  function told(type) { LCS.data.seen['tip-' + type] = true; LCS.save(); }
+  function fogTips(G) {
+    var ui = App.ui, now = performance.now(), hidden = ui.overlayOpen || ui.paused || !!ui.ring;
+    if (G.phase === 'prep' && G.wave < G.total) fogsComing(G, G.wave + 1);
+    if (fogPill && (fogPill.G !== G || pillEl !== fogPill.el)) fogPill = null; // gone, or cut short: still owed unless it was counted
+    if (fogPill) {
+      if (!hidden) fogPill.up += Math.min(100, now - fogPill.last);
+      fogPill.last = now;
+      if (fogPill.up >= TIP_SEEN && !LCS.data.seen['tip-' + fogPill.type]) told(fogPill.type);
+      return;
+    }
+    var type = dueNow(G);
+    // after the first flood its own message comes first
+    if (!type || hidden || msgBusy() || msgQ.length || LCR.sweeping() || afterSweep) return;
+    showPill(LC.ENEMY_DEFS[type].name + 's are coming' + (G.phase === 'prep' ? ' next. ' : '. ') + fogAdvice(type, G), 'warn fogtip', 4600);
+    fogPill = { G: G, type: type, el: pillEl, up: 0, last: now };
+  }
+  // is a new fog still to be told about? other new things wait for it
+  UI.fogTipWaiting = function (G) { return !!(fogPill || dueNow(G)); };
+
   // The tower panel sits as high as the screen allows, between the left buttons and the stats plaque, and slides sideways to
   // hide the least. It only drops to the bottom when there is no room up top that leaves the chosen tower and the lighthouse clear.
   function box(id) { return $(id).getBoundingClientRect(); }
@@ -406,6 +468,7 @@
   // ---------- HUD ----------
   UI.updateHud = function (G) {
     checkTips(G);
+    fogTips(G);
     UI.checkUpgradeTip(G);
     placeBubble(); // the chips change under a tip that is up, and so does the screen
     Keep.tick(G);
@@ -417,7 +480,7 @@
     var sh = G.shells;
     if (cache.shells !== undefined && sh > cache.shells + 0 && G.phase !== 'prep') { /* quiet */ }
     setText($('v-shells'), sh, 'shells'); cache.shells = sh; setCls($('c-shells'), 'long', sh > 999, 'shlong');
-    var nw = G.phase === 'wave' ? G.wave : Math.min(G.total, G.wave + 1);
+    var nw = G.phase === 'prep' ? Math.min(G.total, G.wave + 1) : G.wave; // once the night is over it is the wave it ended on
     setHtml($('v-wave'), nw + (G.endless || (G.un && G.un.keep) ? '' : '<span>/' + G.total + '</span>'), 'wave');
     var high = G.tide === 'high';
     setText($('v-tide'), high ? 'High' : 'Low', 'tide');
@@ -639,6 +702,7 @@
       var t = el.getAttribute('data-e'), ed = LC.ENEMY_DEFS[t];
       LCS.data.seen['pv-' + t] = true; LCS.save(); cache.pvk = null;
       sayNow(fogIntro(t, App.G), 'warn', 4600);
+      if (!LC.ENEMY_DEFS[t].boss) told(t);
     });
   }
 
@@ -785,6 +849,7 @@
   function stillTrue(key) {
     var G = App.G; if (!G) return true;
     if (key === 'beam') return burstNews(G);
+    if (key === 'bellhint') return !G.st.bells && !LCS.data.seen.rung;
     if (key === 'upgrade') { var n = cheapestUpgrade(G); return n !== null && G.shells >= n && !G.st.upgrades; }
     if (key === 'upwait') return cheapestUpgrade(G) !== null && !G.st.upgrades;
     if (key === 'tidespot') return canPay(G);
@@ -793,13 +858,15 @@
   }
   function checkTips(G) {
     if (G.st && G.st.casts && !LCS.data.seen.cast) { LCS.data.seen.cast = true; LCS.save(); }
+    if (G.st && G.st.bells && !LCS.data.seen.rung) { LCS.data.seen.rung = true; LCS.save(); }
     if (bubbleOn() && tut.key && !stillTrue(tut.key)) UI.hideBubble();
   }
   UI.showBubble = function (text, key) {
-    var pri = key === 'tide' || key === 'movetip' || key === 'hint' ? 2 : 3;
+    var pri = key === 'tide' || key === 'movetip' || key === 'hint' || key === 'bellhint' ? 2 : 3;
+    var keep = key === 'bellhint'; // said once in a player's life, so it waits its turn however long that is
     // a 'hold' toast (Night 1's story line) is read out in full first; the bubble follows it
     if (pillEl && / hold/.test(pillEl.className)) { msgQ.push({ bubble: true, text: text, key: key, pri: pri, t: performance.now(), keep: true }); return; }
-    if (pri >= 2) { clearPill(); if (bubbleOn() && pri < 3) { msgQ.push({ bubble: true, text: text, key: key, pri: pri, t: performance.now() }); return; } }
+    if (pri >= 2) { clearPill(); if (bubbleOn() && pri < 3) { msgQ.push({ bubble: true, text: text, key: key, pri: pri, t: performance.now(), keep: keep }); return; } }
     else if (msgBusy()) { msgQ.push({ bubble: true, text: text, key: key, pri: pri, t: performance.now() }); return; }
     showBubbleNow(text, key);
   };
@@ -844,6 +911,7 @@
   }
   function showBubbleNow(text, key) {
     endTideAsk();
+    if (key === 'bellhint') { LCS.data.seen.bellHint = true; LCS.save(); }
     if (key === 'tidespot') askLights(Infinity, false, true);
     else if (key === 'play' && text !== READY) askLights(3, true); // "build one more"
     var b = $('bubble'); $('bubble-t').textContent = text; b.classList.add('show'); tut.key = key; document.body.classList.add('bub');
@@ -907,11 +975,7 @@
       var def = LC.TOWER_DEFS[d.newTower];
       UI.showBubble('Your new ' + def.name + ' is ready to build. ' + NEW_TIP[d.newTower], 'hint');
     }
-    if (d.newFeature === 'lens' && !seen.bellHint) {
-      seen.bellHint = true; LCS.save();
-      var bt = 'Your Storm Bell is ready. Tap it to stun the fog and relight dark towers.';
-      UI.showBubble(bt, 'hint');
-    }
+    if (d.newFeature === 'lens' && !seen.bellHint && !seen.rung) UI.showBubble('Your Storm Bell is ready. Tap it to stun the fog and relight dark towers.', 'bellhint');
   }
 
   // ---------- the tide turns ----------
@@ -968,7 +1032,7 @@
 
   // ---------- events ----------
   function tideWarning(G) {
-    if (LC.tideTurnsIn(G) === 1 && !surprise(G)) UI.toast(G.tide === 'low' ? 'The tide comes in after the next wave. The dotted line shows the new route the fog will take.' : 'The tide goes out after the next wave. The dotted line shows the new route the fog will take.', 'tide bywave', 4200);
+    if (LC.tideTurnsIn(G) === 1 && !surprise(G)) UI.toast(G.tide === 'low' ? 'The tide comes in after the next wave. Blue arrows show where the fog will come.' : 'The tide goes out after the next wave. Orange arrows show where the fog will come.', 'tide bywave', 4200);
   }
   // the rewind and tide messages are about the wave to come: they go once it starts
   function dropWaiting() {
@@ -991,6 +1055,8 @@
         if ($('big').textContent === LAST_ONE) unbig(); // it's popped: the words go with the wave
         track('wave_end', { mode: runMode(G), night: G.night || 0, wave: e.w, lives_lost: Math.max(0, (G._wl == null ? G.lives : G._wl) - G.lives), lives: G.lives, shells: G.shells });
         LCA.play('clear');
+        var paid = Math.round(e.bonus * (G.nightDef ? G.nightDef.bonus : 1)); // what payClear really added
+        sayCleared(e.early ? '+' + paid + ' shells for wave ' + e.w : 'Wave ' + e.w + ' cleared! +' + paid + ' shells'); // called early, its fog is still out
         // the record is kept as the waves fall, so leaving an Endless run never loses it
         if (G.endless && G.wavesCleared > (LCS.data.endlessBest || 0)) { LCS.data.endlessBest = G.wavesCleared; LCS.save(); }
         if (G.phase === 'prep') {
@@ -1000,17 +1066,19 @@
         }
         break;
       case 'tide': onTide(e.tide); break;
+      case 'turnwarn': // the Old Fog, at half health: the arrows are up, and the tide turns in a moment
+        sayNow(e.tide === 'high' ? 'The Old Fog is pulling the tide in! The sand floods in a moment.' : 'The Old Fog is pushing the tide out! The sand dries in a moment.', 'tide bywave', 3000);
+        LCA.play('deep'); break;
       case 'gift': LCA.play('mill'); break;
+      case 'finds': if (clearSaid) sayCleared(clearSaid + ', and your finds paid ' + e.v); break;
       case 'place': if (tut.key === 'tidespot') UI.hideBubble(); break;
       case 'first':
-        var ed = LC.ENEMY_DEFS[e.type], lg = LCS.data.campaign.log.enemies;
-        if (!lg[e.type]) {
-          lg[e.type] = true; LCS.save();
-          if (!ed.boss) UI.toast(fogIntro(e.type, G), 'warn', 4600);
-        }
+        var lg = LCS.data.campaign.log.enemies;
+        if (!lg[e.type]) { fogDue(G, e.type); lg[e.type] = true; LCS.save(); } // one that slipped in unannounced is still told
         break;
       case 'wave':
         dropWaiting();
+        fogsComing(G, e.w); // before any of them shows up and goes into the Log
         if (App.ui.hauling) App.ui.hauling = App.ui.placing = null; // a move not made before the wave is over with
         if (e.bank) { UI.big('A fog bank rolls in'); LCA.play('boss'); }
         break;
@@ -1684,7 +1752,9 @@
     return Math.atan2(dy, dx);
   }
   function flashAt(p) {
-    if (LC.castSpot(App.G, p.tx, p.ty) && tut.key === 'beam') UI.hideBubble();
+    var cast = LC.castSpot(App.G, p.tx, p.ty);
+    if (cast && tut.key === 'beam') UI.hideBubble();
+    return cast;
   }
   // a tap that can't build and isn't a Burst: say so, and light up every spot that works
   var lastNope = -1e9;
@@ -1801,8 +1871,9 @@
         if (ui.burstArmed) { ui.burstArmed = false; flashAt(p); return; }
         if (!d.tower && !closing) {
           if (ringBuildable(G, p.c, p.r)) UI.openRing(p.c, p.r); // a tap on a build spot always opens the ring; Burst only fires from the sea or when armed
-          else if (G.enemies.length) flashAt(p);
-          else nopeTap(p);
+          else if (G.enemies.length && flashAt(p)) { /* the tap was a Burst */ }
+          else if (G.enemies.length && G.ab.charges < 1 && fogNear(p)) nag(G, 'recharge', 'Your Burst is still recharging', 'warn', 1200, $('beamwrap'));
+          else if (!G.enemies.length || G.ab.charges < 1) nopeTap(p); // nothing to Burst with: the tap was for building
         }
       }
     }
@@ -1931,12 +2002,12 @@ html += '<div class="brs" id="lo">';
 
     // Night 1: show the signature verb in wave 1, as soon as the sturdy Wisp is on the board
     var G0 = App.G;
-    if (G0 && G0.tutorial && G0.night === 1 && G0.wave === 1 && G0.phase === 'wave' && G0.waveT > 2 && !LCS.data.seen.beam1 && !App.ui.overlayOpen) {
+    if (G0 && G0.tutorial && G0.night === 1 && G0.wave === 1 && G0.phase === 'wave' && G0.waveT > 2 && !LCS.data.seen.beam1 && !App.ui.overlayOpen && !(fogPill && fogPill.up < 2200)) {
       LCS.data.seen.beam1 = true; LCS.save();
       if (burstNews(G0)) UI.showBubble('Tap the fog to hit it with a burst of light.', 'beam');
     }
     // and in wave 3, for someone who still hasn't tried it: that there are two
-    if (G0 && G0.tutorial && G0.night === 1 && G0.wave === 3 && G0.waveT > 2 && !LCS.data.seen[3] && !bubbleOn() && !App.ui.overlayOpen && burstNews(G0) && G0.ab.charges === 2 && G0.ab.max === 2) {
+    if (G0 && G0.tutorial && G0.night === 1 && G0.wave === 3 && G0.waveT > 2 && !LCS.data.seen[3] && !bubbleOn() && !App.ui.overlayOpen && !(fogPill && fogPill.up < 2200) && burstNews(G0) && G0.ab.charges === 2 && G0.ab.max === 2) {
       LCS.data.seen[3] = true; LCS.save();
       UI.showBubble(TUT[3][0], 'beam');
     }

@@ -2,7 +2,7 @@
 import fs from 'fs'; import path from 'path'; import { execFileSync } from 'child_process'; import { fileURLToPath } from 'url';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), out = path.join(root, 'dist-poki'), tmp = path.join(out, 'pack');
 fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(tmp, { recursive: true });
-execFileSync('node', [path.join(root, 'tools/build.mjs')], { env: { ...process.env, LC_TARGET: 'crazygames', LC_EDITION: 'full', LC_OUT: tmp, LC_ANALYTICS_URL: '', SITE_URL: '', LC_PLAYLOG: '1' }, stdio: 'inherit' });
+execFileSync('node', [path.join(root, 'tools/build.mjs')], { env: { ...process.env, LC_TARGET: 'crazygames', LC_EDITION: 'full', LC_OUT: tmp, LC_ANALYTICS_URL: '', SITE_URL: '', LC_PLAYLOG: '1', LC_BUILD: 'LC-pk0.2' }, stdio: 'inherit' });
 for (const f of fs.readdirSync(tmp)) if (f !== 'index.html') fs.rmSync(path.join(tmp, f)); // the portal needs no icons, manifest or service worker
 const file = path.join(tmp, 'index.html');
 // the manifest and icons are not packed, so their tags would only give 404s; an empty icon stops the browser asking for /favicon.ico

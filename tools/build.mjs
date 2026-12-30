@@ -32,6 +32,7 @@ const ANALYTICS = process.env.LC_ANALYTICS_URL || '';
 //   LC_UNCHARTED_FREE=0             make Uncharted Coast part of the unlock too (default: free in the demo)
 //   LC_HOME_URL=https://...         the address of the game on its own page (offered to iPhone players on itch, who can't go full screen)
 //   LC_TARGET=itch                  no service worker and no home screen tips (itch.io plays the game in a frame)
+//   LC_BUILD=LC-cg0.2               a portal build's name, kept in the file's version and so in the play log
 //   LC_PLAYLOG=1                    adds the on-device play log for private playtests (src/playlog.js, see tools/poki-pack.mjs)
 const EDITION = process.env.LC_EDITION === 'demo' ? 'demo' : 'full';
 const TARGET = process.env.LC_TARGET || 'web';
@@ -43,7 +44,7 @@ const fontDir = path.join(root, 'assets', 'fonts');
 let css = rd('src/style.css').replace(/url\('\.\.\/assets\/fonts\/([\w-]+\.woff2)'\)/g, (m, f) => "url('data:font/woff2;base64," + fs.readFileSync(path.join(fontDir, f)).toString('base64') + "')");
 const licences = fs.readdirSync(fontDir).filter((f) => /^LICENSE/.test(f)).sort().map((f) => f.replace(/^LICENSE-|\.txt$/g, '') + '\n\n' + fs.readFileSync(path.join(fontDir, f), 'utf8')).join('\n\n').replace(/--+>/g, '--');
 // CrazyGames wants every text at least 11 px at 800x450: in that edition the few smaller sizes are raised to 11
-if (TARGET === 'crazygames') css = css.replace(/(font-size:\s*|font:\s*\d+\s+)(9|10|10\.5)px/g, '$111px');
+if (TARGET === 'crazygames') css = css.replace(/(font-size:\s*|font:\s*\d+\s+)(9|9\.5|10|10\.5)px/g, '$111px');
 if (TARGET === 'crazygames') css += '\n#tp #tinfo .ts,#tp #tinfo .tu{line-height:1.36}\n'; // the raised text needs its own height, or the tower panel's lines touch
 html = html.replace(/<!--STYLE-->[\s\S]*?<!--\/STYLE-->/, () => '<!-- Fonts inside this file and their licences.\n\n' + licences + '\n-->\n<style>\n' + css + '\n</style>');
 
@@ -51,7 +52,7 @@ const scriptSrcs = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((
   .filter((s) => TARGET !== 'crazygames' || !/\/(fullscreen|gate)\.js$/.test(s)); // CrazyGames bans our own full screen button and any call to buy: neither travels in that file
 if (process.env.LC_PLAYLOG === '1') scriptSrcs.splice(scriptSrcs.indexOf('src/analytics.js') + 1, 0, 'src/playlog.js'); // it wraps LCAn.track, so it follows it
 const buildId = crypto.createHash('sha1').update(html).update(JSON.stringify(assets)).update(scriptSrcs.map(rd).join('')).update(css).digest('hex').slice(0, 10);
-let inline = '<script>window.LC_CONFIG=' + JSON.stringify({ analyticsUrl: ANALYTICS, siteUrl: SITE, version: buildId, sw: TARGET !== 'itch' && TARGET !== 'crazygames', edition: EDITION, target: TARGET, freeNights: Number(process.env.LC_FREE_NIGHTS || 4), price: process.env.LC_PRICE || '$4.99', buyUrl: process.env.LC_BUY_URL || '', salt: EDITION === 'demo' ? process.env.LC_CODE_SALT : '', unchartedFree: process.env.LC_UNCHARTED_FREE !== '0', homeUrl: process.env.LC_HOME_URL || '' }) + ';</script>\n';
+let inline = '<script>window.LC_CONFIG=' + JSON.stringify({ analyticsUrl: ANALYTICS, siteUrl: SITE, version: process.env.LC_BUILD ? process.env.LC_BUILD + '-' + buildId : buildId, sw: TARGET !== 'itch' && TARGET !== 'crazygames', edition: EDITION, target: TARGET, freeNights: Number(process.env.LC_FREE_NIGHTS || 4), price: process.env.LC_PRICE || '$4.99', buyUrl: process.env.LC_BUY_URL || '', salt: EDITION === 'demo' ? process.env.LC_CODE_SALT : '', unchartedFree: process.env.LC_UNCHARTED_FREE !== '0', homeUrl: process.env.LC_HOME_URL || '' }) + ';</script>\n';
 inline += '<script>window.LC_ASSETS=' + JSON.stringify(assets) + ';</script>\n';
 for (const s of scriptSrcs) inline += '<script>\n' + rd(s).replace(/<\/script/gi, '<\\/script') + '\n</script>\n';
 html = html.replace(/<!--SCRIPTS-->[\s\S]*?<!--\/SCRIPTS-->/, () => inline);

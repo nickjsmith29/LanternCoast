@@ -393,7 +393,7 @@
     CARDS[id] = c;
   }
   card('tar', 'nets', 'start', 'Tarred twine', 'flot-tar', 'Your towers hit slowed or held fog 30% harder.', { need: 'net' });
-  card('cold', 'nets', 'start', 'Cold water', 'fx-harpoon', 'Every Harpoon hit slows the fog by 30% for a second and a half.', { need: 'harpoon' });
+  card('cold', 'nets', 'start', 'Cold water', 'fx-harpoon', 'Every Harpoon hit slows the fog by 30% for a second and a half. Counts as a Nets find.', { need: 'harpoon' });
   card('spear', 'nets', 'start', 'Spear and net', 'cap-harpoon-1', 'A Harpoon right beside a Net hits slowed fog 70% harder.', { need: 'net' });
   card('haul', 'nets', 'combo', 'Full haul', 'fx-net', 'Each time one net catches 4 or more fog at once, you get 8 shells.', { need: 'net' });
   card('drag', 'nets', 'combo', 'Snag and drag', 'ui-haul', 'When slowed fog pops, all the fog within two tiles is slowed by half for 3 seconds.', { need: 'net' });
@@ -419,7 +419,7 @@
   card('stilts', 'tide', 'rare', 'Stilts', 'tower-crabpot', 'At high tide you can build on flooded sand, except Tide Mills. Towers standing on it hit twice as hard.', {});
   card('breakers', 'tide', 'rare', 'Breakers', 'ui-storm', 'At high tide the surf crashes every 4 seconds, taking a quarter of the health of all fog on water. Giants lose much less.', {});
 
-  card('twin', 'light', 'start', 'Twin beam', 'fx-beam', 'After your Burst lands, it jumps to a second bunch of fog.', {});
+  card('twin', 'light', 'start', 'Twin beam', 'ui-twin', 'After your Burst lands, it jumps to a second bunch of fog.', {});
   card('glue', 'light', 'start', 'Sticky light', 'flot-lampoil', 'Lit fog moves half as fast, unless it\'s a Shellback still in its shell.', {});
   card('biglens', 'light', 'start', 'Big lens', 'ui-beam', 'Your Burst covers a much wider pool, and it comes back 3 seconds sooner.', {});
   card('network', 'light', 'combo', 'Lamp network', 'cap-lamppost-0', 'Lamp Posts within 4 tiles of each other share their light. For each partner, towers beside them fire 25% faster.', { need: 'lamppost' });
