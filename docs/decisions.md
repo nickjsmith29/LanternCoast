@@ -648,3 +648,13 @@ and two Uncharted finds ran in WebKit; the differences seen were line wrapping, 
 only: the Keeper's Log title and page count are reported as overlapping, because WebKit's text boxes are a little taller;
 in the picture they do not touch. Seen to fail: a rule only WebKit applies (`@supports (hanging-punctuation: first)`)
 pushing the stats off screen was caught in WebKit and passed in Chromium.
+
+## Fourth pass for strangers (2026-12-30): old prices, cut tips and what a card leaves out
+
+No balance, mechanics, reward, price or save-format changes.
+
+- **The tower panel is rebuilt whenever any number on it changes.** A free upgrade reads "Free".
+- **No tip is cut.** The bubble takes the widest clear space between the fog chips and the stats, and keeps off the fog's way in. Big words move off the chips.
+- **A card says when taking it ends a star** that can still be won, and only then. Storm Tide's card names the night and the half pearls, and its rewind says it gives up the third star.
+- **The final-upgrade choice gives both sides the same kinds of number.** Cards that had no amount now give one.
+- **Village perks say that switching is free**, which is true at any time, a held night included.

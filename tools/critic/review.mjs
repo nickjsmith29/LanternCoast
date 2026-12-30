@@ -25,6 +25,7 @@ const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', maxB
 const TOOLS = {
   text: () => ['text-check.mjs'], claims: () => ['claims-check.mjs'], 'claims-uncharted': () => ['claims-uncharted.mjs', '--port', String(PORT + 1)], gift: () => ['gift-check.mjs'], balance: () => ['balance-check.mjs'],
   perk: (u) => ['perk-check.mjs', u], 'first-time': (u, o) => ['first-time.mjs', u, o], 'free-play': (u, o) => ['free-play.mjs', u, o], shown: (u, o) => ['shown-check.mjs', u, o],
+  price: (u) => ['price-check.mjs', u], tips: (u, o) => ['tip-check.mjs', u, o],
   pattern: (u, o) => ['pattern-check.mjs', u, o], entry: (u, o) => ['entry-check.mjs', u, o],
   state: (u, o, only) => ['state-check.mjs', u, ...(only ? ['--only', only] : [])], layout: (u, o) => ['layout-check.mjs', u, o],
   demo: (u, o) => ['demo-check.mjs', u.replace(/[^/]*$/, 'demo/lantern-coast.html'), o, '--full', u.replace(/[^/]*$/, 'paid/lantern-coast.html'), '--salt', SALT], // the free itch.io edition
@@ -40,18 +41,18 @@ const WEBKIT = {
 // which tools a changed file calls for; a file not listed here calls for all of them
 const STATE_ALL = 'tips,rewards,reload,kept,oldsave,settings,sound,double,buttons,pause,tab,rotate,keyboard,motion,offline,capstone,balance';
 const MAP = [
-  [/^src\/sim\.js$/, ['claims', 'gift', 'balance', 'perk', 'first-time', 'free-play', 'shown', 'demo'], 'tips,rewards,double,pause,capstone,balance'],
-  [/^src\/ui\.js$/, ['text', 'claims', 'first-time', 'free-play', 'shown', 'layout', 'perk', 'entry', 'demo'], STATE_ALL.replace(',balance,', ',')],
-  [/^src\/(screens|village|gate)\.js$/, ['text', 'claims', 'perk', 'layout', 'shown', 'free-play', 'demo'], 'rewards,reload,double,buttons,pause,motion'],
+  [/^src\/sim\.js$/, ['claims', 'gift', 'balance', 'perk', 'first-time', 'free-play', 'shown', 'demo', 'price', 'tips'], 'tips,rewards,double,pause,capstone,balance'],
+  [/^src\/ui\.js$/, ['text', 'claims', 'first-time', 'free-play', 'shown', 'layout', 'perk', 'entry', 'demo', 'price', 'tips'], STATE_ALL.replace(',balance,', ',')],
+  [/^src\/(screens|village|gate)\.js$/, ['text', 'claims', 'perk', 'layout', 'shown', 'free-play', 'demo', 'price', 'tips'], 'rewards,reload,double,buttons,pause,motion'],
   [/^src\/(story|edition)\.js$/, ['text', 'claims', 'layout', 'demo'], ''],
   [/^tools\/itch-pack\.mjs$/, ['claims', 'demo'], ''],
   [/^src\/(render|gl|terrain)\.js$/, ['shown', 'pattern', 'first-time'], 'motion,rotate'],
   [/^src\/mapscene\.js$/, ['layout'], 'motion,buttons'],
-  [/^src\/(style\.css)$|^index\.html$/, ['layout', 'first-time', 'entry', 'demo'], 'buttons,keyboard,motion,rotate'],
+  [/^src\/(style\.css)$|^index\.html$/, ['layout', 'first-time', 'entry', 'demo', 'tips'], 'buttons,keyboard,motion,rotate'],
   [/^src\/audio\.js$/, [], 'sound,settings,tab'],
   [/^src\/(main|hold)\.js$/, ['entry'], 'reload,kept,oldsave,settings,pause,tab,rotate,offline'],
   [/^src\/(store|analytics|keep)\.js$/, [], 'reload,kept,oldsave,settings,pause,tab,rotate,offline'],
-  [/^src\/uncharted.*\.js$/, ['text', 'claims-uncharted', 'balance', 'free-play', 'shown'], 'buttons'],
+  [/^src\/uncharted.*\.js$/, ['text', 'claims-uncharted', 'balance', 'free-play', 'shown', 'price', 'tips'], 'buttons'],
   [/^(tools\/critic\/|docs\/)|\.md$/, [], '']
 ];
 

@@ -144,7 +144,7 @@ if (want('menus')) {
   await tap(a, '#m-endless'); await sleep(350); await shot(a, 'nights-locked-mode');
   await tap(a, '.ns-arrow.nxt'); await sleep(600); await shot(a, 'nights-kelp-fog');
   await tap(a, '.ns-arrow.nxt'); await sleep(600); await shot(a, 'nights-ice-fog');
-  await a.evaluate(() => LCUI.showVillage(() => {})); await sleep(500); await shot(a, 'village-early');
+  await a.evaluate(() => LCUI.showVillage(() => {})); await a.waitForSelector('.vg[data-painted]'); await sleep(500); await shot(a, 'village-early');
   await a.evaluate(() => LCUI.showLog(() => {})); await sleep(500); await shot(a, 'log-early'); await a.context().close();
   let p = await open(camp(27, { pearls: 140, upgrades: { seawall: 1, netloft: 1, lamp: 1 }, endlessBest: 23, stormStars: 2, tree: { k_bell: 1 } })); await sleep(700); await shot(p, 'nights-late');
   const tap2 = (page, sel) => page.evaluate((s) => document.querySelector(s).click(), sel);

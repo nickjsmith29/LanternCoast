@@ -724,7 +724,7 @@ await page.evaluate(() => { LCUI.startRun('night', 1); });
 // ---- loadout: six towers from the harbor, the night's new tower locked in
 {
   await page.evaluate(() => { LCS.data.campaign.won = { 1: 3, 2: 3, 3: 3, 4: 3, 5: 3, 6: 3, 7: 3 }; LCS.data.loadout = null; window.__sr.call(LCUI, 'night', 8); });
-  const lo = await page.evaluate(() => ({ n: document.querySelectorAll('#lo button[data-t]').length, go: !document.getElementById('lo-go').disabled, locked: document.querySelector('#lo button[data-t="tidemill"]').style.opacity }));
+  const lo = await page.evaluate(() => ({ n: document.querySelectorAll('#lo button[data-t]').length, go: !document.getElementById('lo-go').disabled }));
   check(lo.n === 7 && lo.go, 'Night 8 asks for a six-tower pick out of seven, six already chosen');
   await page.evaluate(() => { document.querySelector('#lo button[data-t="net"]').click(); document.querySelector('#lo button[data-t="tidemill"]').click(); });
   const lo2 = await page.evaluate(() => ({ go: document.getElementById('lo-go').disabled }));
