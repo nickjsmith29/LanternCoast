@@ -32,6 +32,7 @@ const ANALYTICS = process.env.LC_ANALYTICS_URL || '';
 //   LC_UNCHARTED_FREE=0             make Uncharted Coast part of the unlock too (default: free in the demo)
 //   LC_HOME_URL=https://...         the address of the game on its own page (offered to iPhone players on itch, who can't go full screen)
 //   LC_TARGET=itch                  no service worker and no home screen tips (itch.io plays the game in a frame)
+//   LC_PLAYLOG=1                    adds the on-device play log for private playtests (src/playlog.js, see tools/poki-pack.mjs)
 const EDITION = process.env.LC_EDITION === 'demo' ? 'demo' : 'full';
 const TARGET = process.env.LC_TARGET || 'web';
 if (EDITION === 'demo' && !process.env.LC_CODE_SALT) throw new Error('A demo build needs LC_CODE_SALT, or no unlock code could ever match.');
@@ -48,6 +49,7 @@ html = html.replace(/<!--STYLE-->[\s\S]*?<!--\/STYLE-->/, () => '<!-- Fonts insi
 
 const scriptSrcs = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1])
   .filter((s) => TARGET !== 'crazygames' || !/\/(fullscreen|gate)\.js$/.test(s)); // CrazyGames bans our own full screen button and any call to buy: neither travels in that file
+if (process.env.LC_PLAYLOG === '1') scriptSrcs.splice(scriptSrcs.indexOf('src/analytics.js') + 1, 0, 'src/playlog.js'); // it wraps LCAn.track, so it follows it
 const buildId = crypto.createHash('sha1').update(html).update(JSON.stringify(assets)).update(scriptSrcs.map(rd).join('')).update(css).digest('hex').slice(0, 10);
 let inline = '<script>window.LC_CONFIG=' + JSON.stringify({ analyticsUrl: ANALYTICS, siteUrl: SITE, version: buildId, sw: TARGET !== 'itch' && TARGET !== 'crazygames', edition: EDITION, target: TARGET, freeNights: Number(process.env.LC_FREE_NIGHTS || 4), price: process.env.LC_PRICE || '$4.99', buyUrl: process.env.LC_BUY_URL || '', salt: EDITION === 'demo' ? process.env.LC_CODE_SALT : '', unchartedFree: process.env.LC_UNCHARTED_FREE !== '0', homeUrl: process.env.LC_HOME_URL || '' }) + ';</script>\n';
 inline += '<script>window.LC_ASSETS=' + JSON.stringify(assets) + ';</script>\n';
