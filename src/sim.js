@@ -810,12 +810,12 @@
     whetstone: { name: 'Whetstone', kind: 'gift', desc: 'Your next upgrade is free, whatever it is' },
     lampoil: { name: 'Lamp oil', kind: 'gift', desc: 'One extra Burst charge tonight' },
     slack: { name: 'Slack water', kind: 'gift', desc: 'The tide turns 2 waves later' },
-    tar: { name: 'Tarred nets', kind: 'boost', desc: 'Nets slow fog 15% more tonight' },
-    fuse: { name: 'Long fuses', kind: 'boost', desc: 'Mortar blasts are wider tonight' },
-    lamps: { name: 'Bright lamps', kind: 'boost', desc: 'Lamp Posts speed up towers from farther off tonight' },
+    tar: { name: 'Tarred nets', kind: 'boost', desc: 'Nets slow fog harder tonight. A 45% slow becomes 60%.' },
+    fuse: { name: 'Long fuses', kind: 'boost', desc: 'Mortar blasts reach 0.4 tiles farther tonight' },
+    lamps: { name: 'Bright lamps', kind: 'boost', desc: 'Tonight Lamp Posts speed up towers up to 3 tiles away, not just 2' },
     bellmetal: { name: 'Bell metal', kind: 'boost', desc: 'Storm Bell recharges 15 seconds faster tonight' },
     thick: { name: 'Thick fog', kind: 'bargain', desc: '100 shells now, but the fog is 30% tougher for 2 waves' },
-    swift: { name: 'Swift fog', kind: 'bargain', desc: 'Fog moves 15% faster tonight, but popping it pays more' },
+    swift: { name: 'Swift fog', kind: 'bargain', desc: 'Fog moves 15% faster tonight, but pays about a quarter more shells' },
     wrecker: { name: 'Wrecker\'s lantern', kind: 'bargain', desc: 'Get 150 shells, but lose 3 lives' }
   };
   var EASY_GIFTS = ['salvage', 'driftwood', 'whetstone', 'lampoil'];

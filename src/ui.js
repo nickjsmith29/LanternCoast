@@ -82,10 +82,20 @@
   UI.pumpMessages = pump;
   var bigT = 0;
   UI.big = function (text) {
-    var b = $('big'); b.textContent = text; b.classList.remove('go'); void b.offsetWidth; b.classList.add('go');
+    var b = $('big'); b.textContent = text; b.classList.remove('go'); b.style.paddingLeft = ''; clearOfChips(b); void b.offsetWidth; b.classList.add('go');
     document.body.classList.add('bigon'); LCR.banner = b; clearTimeout(bigT); bigT = setTimeout(function () { document.body.classList.remove('bigon'); LCR.banner = null; }, 1600, true); // toasts step down while it shows
   };
 
+  function unbig() { clearTimeout(bigT); $('big').classList.remove('go'); document.body.classList.remove('bigon'); LCR.banner = null; }
+
+  // where the fog chips and their dots end, in screen px (0 when they're away)
+  function chipsRight() { return Math.max($('pvc').getBoundingClientRect().right, $('pvd').getBoundingClientRect().right, $('pvstar').getBoundingClientRect().right); } // the third-star button too
+  function clearOfChips(b) {
+    var chips = chipsRight(); if (!chips) return;
+    var r = document.createRange(); r.selectNodeContents(b);
+    var short = chips + 8 - r.getBoundingClientRect().left;
+    if (short > 0) b.style.paddingLeft = (parseFloat(getComputedStyle(b).paddingLeft) || 0) + 2 * short / uiZ() + 'px';
+  }
   // behind "turn your phone" (or in another tab) a finger on the board is forgotten at once, so lifting it there does nothing;
   // back again, what was on screen starts over
   root.LCHold.on(function (held) {
@@ -188,7 +198,7 @@
   }
   function ringPreview(type) { if (App.ui.ring) App.ui.ring.pv = type; }
 
-  function num(x) { return String(+(+x).toFixed(1)); }
+  function num(x) { return String(+(+x).toFixed(2)); } // 0.45 shots a second is not 0.5
   function tiles(x) { return num(x) + (num(x) === '1' ? ' tile' : ' tiles'); }
   function secs(x) { return num(x) + (num(x) === '1' ? ' second' : ' seconds'); }
   function pct(x) { return Math.round(x * 100) + '%'; }
@@ -214,6 +224,17 @@
       case 'crabpot': return 'Every ' + secs(L.period) + ' it crushes one fog in the water for ' + Math.round(L.dmg * 1.25) + ' damage.';
     }
     return '';
+  }
+  // the final upgrade's two cards: the same, and whatever else differs between the two or from the tower as it is
+  function choiceText(G, t, branch) {
+    var q = { type: t.type, level: 2, branch: branch, c: t.c, r: t.r }, L = LC.lvl(q), s = tstats(G, q);
+    var was = LC.towerRange(G, t), now = LC.towerRange(G, q);
+    if (t.type === 'mortar') s = s.replace(/\.$/, ', and it fires ' + num(L.rate) + ' times a second.');
+    if (L.stun) s = s.replace('stuns it.', 'stuns it for ' + secs(L.stun) + '.');
+    if (L.push) s = s.replace('pushes the fog back.', 'pushes the fog back ' + tiles(L.push) + '.');
+    if (L.sting) s = s.replace(/\.$/, ', and can grab again after ' + num(L.recharge) + '.');
+    if (was && num(now) !== num(was)) s += ' It reaches ' + tiles(now) + ', up from ' + num(was) + '.';
+    return s;
   }
   // the tower panel: what it does, then what tonight does to it
   function panelLine(G, t) {
@@ -326,18 +347,19 @@
     document.body.classList.toggle('tpo', mode !== 's'); // a tower or lens panel is open: the star-goal pill steps aside
     if (showL) { updateLens(G); return; }
     if (!showT) { updateRing(G); return; }
-    var key = t.id + ':' + t.level + ':' + (t.wet ? 1 : 0) + ':' + Math.round((t.buff || 0) * 100) + ':' + (G.boost && G.boost.tar || 0);
+    // keyed on what the panel shows, not on what it is worked out from: a card or a find can change a price with the tower as it was
+    var line = panelLine(G, t), next = nextDesc(t, G), sell = LC.sellValue(t), uc = LC.upgradeCost(G, t);
+    var key = [t.id, t.level, t.branch, line, next, sell, uc].join('|');
     if (cache.tkey !== key) {
       cache.tkey = key;
       var def = LC.TOWER_DEFS[t.type];
       $('tp-ic').src = LCArt.src('tower-' + t.type);
       var capEl = $('tp-cap'); capEl.hidden = t.level < 2; if (t.level >= 2) capEl.src = LCArt.src('cap-' + t.type + '-' + (t.branch === 1 ? 1 : 0));
       $('tp-n').innerHTML = def.name + '<em>Level ' + (t.level + 1) + '</em>';
-      $('tp-s').textContent = panelLine(G, t);
-      $('tp-u').textContent = nextDesc(t, G);
-      $('sell-c').textContent = '+' + LC.sellValue(t);
-      var uc = LC.upgradeCost(G, t);
-      $('up-c').textContent = uc === null ? '' : uc;
+      $('tp-s').textContent = line;
+      $('tp-u').textContent = next;
+      $('sell-c').textContent = '+' + sell;
+      $('up-c').textContent = uc === null ? '' : uc || 'Free';
       $('up-l').textContent = uc === null ? 'Maxed' : t.level === 1 && def.alt ? 'Choose' : 'Upgrade';
       $('b-up').querySelector('.co').style.display = uc === null ? 'none' : 'flex';
     }
@@ -359,12 +381,12 @@
     return 'The beam does ' + bs.dps + ' damage a second' + (bs.auto ? ' and can aim itself' : '');
   }
   function updateLens(G) {
-    var cost = LC.lensCost(G), n = G.lens, key = n + ':' + (cost === null ? 'x' : cost);
+    var cost = LC.lensCost(G), n = G.lens, now = lensNowText(G), key = n + ':' + (cost === null ? 'x' : cost) + ':' + now;
     if (cache.lkey !== key) {
       cache.lkey = key;
       var nx = cost === null ? null : LC.LENS[n];
       $('lp-n').innerHTML = 'Lighthouse Lens<em>' + (n ? 'Tier ' + n + ' of 3' : 'Plain glass') + '</em>';
-      $('lp-s').textContent = lensNowText(G);
+      $('lp-s').textContent = now;
       $('lp-u').textContent = nx ? 'Next is ' + nx.name + '. ' + nx.desc : 'It\'s fully upgraded, and the beam aims itself when you let go';
       $('lp-c').textContent = cost === null ? '' : cost;
       $('lp-l').textContent = cost === null ? 'Maxed' : 'Buy';
@@ -385,6 +407,7 @@
   UI.updateHud = function (G) {
     checkTips(G);
     UI.checkUpgradeTip(G);
+    placeBubble(); // the chips change under a tip that is up, and so does the screen
     Keep.tick(G);
     var ui = App.ui;
     var lives = G.lives;
@@ -525,11 +548,11 @@
   }
   // Storm Tide: tonight's rules on a small card until it is tapped or the first wave is called
   function ruleDef(id) { return LC.RULES.filter(function (q) { return q.id === id; })[0]; }
-  function showRules(title, rows, note) {
+  function showRules(title, rows, note, pays) {
     var el = $('rules'), three = rows.length > 2;
     if (three) note = '';
     el.classList.toggle('three', three);
-    el.innerHTML = '<b class="rh">' + title + '</b><div class="rcols">' + rows.map(function (x) { return '<span class="rr1"><b>' + x[0] + '</b>' + x[1] + '</span>'; }).join('') + '</div>' + (note ? '<i>' + note + '</i>' : '') + '<small>Tap to close</small>';
+    el.innerHTML = '<b class="rh">' + title + '</b><div class="rcols">' + rows.map(function (x) { return '<span class="rr1"><b>' + x[0] + '</b>' + x[1] + '</span>'; }).join('') + '</div>' + (note ? '<i>' + note + '</i>' : '') + (pays ? '<em>' + pays + '</em>' : '') + '<small>Tap to close</small>';
     el.hidden = false; cache.atrules = null;
   }
   function hideRules() { $('rules').hidden = true; }
@@ -560,6 +583,7 @@
     // the last fog of the final wave: a beat of slow motion
     if (G.wave === G.total && !G.queue.length && !(G.spawnQ && G.spawnQ.length) && G.enemies.filter(function (q) { return !q.dead && q !== e; }).length === 1) { if (!App.ui.slow) App.ui.slow = { at: now, dur: 1.5 }; }
   }
+  var LAST_ONE = 'Only one fog left!';
   // one fog left and nothing more on the way: not a giant, and not one that splits when it pops
   function lastOne(G) {
     var a = G.enemies.filter(function (q) { return !q.dead; });
@@ -573,7 +597,7 @@
     $('bossbar').classList.toggle('on', !!boss); document.body.classList.toggle('boss', !!boss);
     if (boss) setText($('bbn'), boss.d.name, 'bbn');
     if (boss) $('bbf').style.width = Math.max(0, Math.round(100 * boss.hp / boss.maxhp)) + '%';
-    if (lastOne(G) && !G._last && G.wave < G.total + 1 && G.waveN > 3) { G._last = G.wave; if (!bubbleOn()) UI.big('Only one left!'); } // never over a tip
+    if (lastOne(G) && !G._last && G.wave < G.total + 1 && G.waveN > 3) { G._last = G.wave; if (!bubbleOn()) UI.big(LAST_ONE); } // never over a tip
     if (G._last && G._last !== G.wave) G._last = 0;
   }
   // small chips for the Flotsam cards still working this night
@@ -783,6 +807,41 @@
   function askLights(secs, soft, tide) { var t = performance.now() / 1000; App.ui.ask = { G: App.G, at: t, until: t + secs, soft: !!soft, tide: !!tide }; }
   // the lights by the flood's message stay as long as it does, and a few seconds more
   function endTideAsk() { var a = App.ui.ask; if (a && a.tide && a.until === Infinity) a.until = performance.now() / 1000 + 3; }
+  // where the fog comes onto the screen: the first tile and a half of this tide's road that can be seen
+  function wayIn() {
+    var R = LC.ROUTE[App.G.tide], st = $('stage').getBoundingClientRect(), T = LCR.L.T, p = {}, out = [], s, got = 0;
+    for (s = 0; s < R.len && got < 1.5; s += 0.25) {
+      LC.pointAt(R, s, p); var x = st.left + p.x * T, y = st.top + p.y * T - (LCR.L.cy || 0);
+      if (x < 0 || x > root.innerWidth || y < 0 || y > root.innerHeight) continue;
+      got += 0.25;
+      if (y < 130 * uiZ()) out.push([x - T * 0.45, x + T * 0.45]); // only the top of the screen is the tip's business
+    }
+    return out;
+  }
+  // The tip takes the widest clear stretch of the top row: right of the fog chips, left of the stats, off the fog's way in.
+  // Where that is narrow the words take more lines; they are never cut.
+  function placeBubble(force) {
+    if (!bubbleOn() || !App.G) return;
+    var key = [cache.pvk, root.innerWidth, root.innerHeight, LCR.L.T, $('bubble-t').textContent].join();
+    if (!force && cache.bubAt === key) return;
+    var b = $('bubble'), Z = uiZ();
+    b.style.width = b.style.maxWidth = b.style.marginRight = '';
+    var r = b.getBoundingClientRect(); if (!r.width) return; // hidden behind a card: placed when it shows
+    cache.bubAt = key;
+    var lo = Math.max(chipsRight(), $('b-fast').getBoundingClientRect().right) + 4, hi = Math.min(r.right, $('stats').getBoundingClientRect().left - 4);
+    var free = [], from = lo, best = null;
+    wayIn().sort(function (a, c) { return a[0] - c[0]; }).forEach(function (w) {
+      if (w[1] <= from || w[0] >= hi) return;
+      if (w[0] > from) free.push([from, w[0]]);
+      from = w[1];
+    });
+    if (hi > from) free.push([from, hi]);
+    free.forEach(function (f) { if (!best || Math.min(f[1] - f[0], r.width) >= Math.min(best[1] - best[0], r.width)) best = f; }); // the right-hand one, unless it's narrower
+    if (!best || (best[0] <= r.left + 0.5 && best[1] >= r.right - 0.5)) return; // fine where it is
+    var w = Math.min(r.width, best[1] - best[0]), right = Math.min(best[1], r.right);
+    b.style.width = b.style.maxWidth = w / Z + 'px';
+    b.style.marginRight = Math.max(0, (b.parentNode.getBoundingClientRect().right - right) / Z) + 'px';
+  }
   function showBubbleNow(text, key) {
     endTideAsk();
     if (key === 'tidespot') askLights(Infinity, false, true);
@@ -792,6 +851,7 @@
     App.ui.hint = key === 'upgrade' ? 'tower' : key === 'beam' ? 'beam' : key === 'build' ? 'build' : null;
     App.ui.suggest = key === 'build' && App.G && App.G.night === 1 && !App.G.towers.length ? firstPad(App.G) : null;
     if (App.G) App.G.countdownHold = true;
+    placeBubble(true);
   }
   UI.hideBubble = function () {
     $('bubble').classList.remove('show'); document.body.classList.remove('bub');
@@ -928,6 +988,7 @@
     if (G.un) { UI.unchartedEvent(e, G); if (e.k === 'offer') return; }
     switch (e.k) {
       case 'clear':
+        if ($('big').textContent === LAST_ONE) unbig(); // it's popped: the words go with the wave
         track('wave_end', { mode: runMode(G), night: G.night || 0, wave: e.w, lives_lost: Math.max(0, (G._wl == null ? G.lives : G._wl) - G.lives), lives: G.lives, shells: G.shells });
         LCA.play('clear');
         // the record is kept as the waves fall, so leaving an Endless run never loses it
@@ -1256,7 +1317,7 @@
   function showRewind() {
     var G = App.G, w = LC.rewindTarget(G), at = performance.now();
     LCA.play('lose');
-    overlay('<div class="modal rw"><div class="rw-top">' + ic('who-pip-worried', 'face') + '<div><h2 class="bad">The fog reached the village</h2><p class="sub">Wave ' + G.wave + ' got the better of you. Once a ' + (G.un ? 'run' : 'night') + ', you can turn back the tide and try again from wave ' + w + ' with ' + LC.rewindShells(G) + ' extra shells.</p></div></div>' +
+    overlay('<div class="modal rw"><div class="rw-top">' + ic('who-pip-worried', 'face') + '<div><h2 class="bad">The fog reached the village</h2><p class="sub">Wave ' + G.wave + ' got the better of you. Once a ' + (G.un ? 'run' : 'night') + ', you can turn back the tide and try again from wave ' + w + ' with ' + LC.rewindShells(G) + ' extra shells.' + (G.storm ? ' Rewinding gives up your third star.' : '') + '</p></div></div>' +
       '<div class="rw-row"><button class="btn dim" id="o-end">Give up</button><button class="btn" id="o-rw">' + ic('ui-rewind') + 'Rewind to wave ' + w + '</button></div></div>');
     // the card can land under a finger that is still tapping the board: it takes no taps for the first moment
     function early() { return performance.now() - at < ARM_DEAF; }
@@ -1572,7 +1633,7 @@
     track('night_start', { mode: mode, night: night, tutorial: !!tutorial });
     if (storm) {
       var sr = LC.stormRule(night), sd = sr && ruleDef(sr);
-      showRules('Storm Tide rules', [['Rough sea', 'The fog is faster and gets tougher as the night goes on.'], ['Fewer lives', 'You start with ' + G.lives + ' lives instead of ' + (G.lives + 5) + '.']].concat(sd ? [[sd.name, sd.desc + '.']] : []), Story.MODES.storm);
+      showRules('Storm Tide rules for Night ' + night, [['Rough sea', 'The fog is faster and gets tougher as the night goes on.'], ['Fewer lives', 'You start with ' + G.lives + ' lives instead of ' + (G.lives + 5) + '.']].concat(sd ? [[sd.name, sd.desc + '.']] : []), Story.MODES.storm, 'Storm Tide pays half pearls.');
     }
     else startHints(G, opts.sailed, opts.told);
     if (tutorial) tutorialFor(1);
@@ -1635,7 +1696,10 @@
     App.ui.padAt = { x: p.tx, y: p.ty }; // the lights answer where the finger was
     var now = performance.now(); if (now - lastNope < 3000) return; lastNope = now;
     var why = LC.canPlace(G, 'harpoon', p.c, p.r).reason, msg, pay = canPay(G), cost = ' A tower costs ' + cheapestTower(G) + ' shells.';
-    if (why === 'route') msg = 'That\'s the fog\'s road.' + (pay ? ' Tap one of the glowing lights to build.' : cost);
+    if (why === 'route') { // at high tide the fog comes another way, and the sand road is only its road when the water is out
+      var road = LC.ROUTE[G.tide].cells[p.r * LC.COLS + p.c] ? 'road' : (G.tide === 'high' ? 'low' : 'high') + '-tide road';
+      msg = 'That\'s the fog\'s ' + road + '.' + (pay ? ' Tap one of the glowing lights to build.' : cost);
+    }
     else {
       msg = why === 'decor' ? 'That spot is taken by a lamp post.' : why === 'flooded' ? 'The sea covers that spot right now.' : why === 'terrain' ? 'Towers can\'t stand there.' : 'You can\'t build there.';
       msg += pay ? ' Tap one of the glowing lights.' : cost;
@@ -1803,9 +1867,9 @@ html += '<div class="brs" id="lo">';
   };
   UI.showBranch = function (t) {
     var G = App.G, def = LC.TOWER_DEFS[t.type], cost = LC.upgradeCost(G, t), opts = [def.levels[2], def.alt];
-    var html = '<div class="modal br"><h2>Choose your final upgrade</h2><p class="sub">Your ' + def.name + ' can go one of two ways. ' + (cost ? 'Either one costs ' + cost + ' shells.' : 'This one\'s free.') + '</p><div class="brs">';
+    var html = '<div class="modal br"><h2>Choose your final upgrade</h2><p class="sub">Your ' + def.name + ' can go one of two ways. ' + (cost ? 'Either one costs ' + cost + ' shells.' : 'Either one is free.') + '</p><div class="brs">';
     opts.forEach(function (o, i) {
-      var what = tstats(G, { type: t.type, level: 2, branch: i, c: t.c, r: t.r });
+      var what = choiceText(G, t, i);
       html += '<button class="brb pick" data-i="' + i + '"' + (G.shells < cost ? ' disabled' : '') + '>' + '<span class="tw">' + ic('tower-' + t.type, 'ti') + ic('cap-' + t.type + '-' + i, 'cap') + '</span><b>' + o.name + '</b><span>' + o.bd + '</span><small>' + what + '</small></button>';
     });
     html += '</div><button class="btn dim" id="br-x">Not now</button></div>';
@@ -1817,13 +1881,25 @@ html += '<div class="brs" id="lo">';
     });
     on('#br-x', function () { UI.closeOverlay(); });
   };
+  // what a card costs tonight that its own words leave out: a star that can still be won
+  function starCost(G, id) {
+    if (!G.night || G.endless) return '';
+    if (id === 'wrecker') { // three lives
+      if (G.storm) return G.lives >= 15 && G.lives - 3 < 15 ? '. That also ends your second star tonight.' : '';
+      if (LC.goalAlive(G)) return '. That also ends your third star tonight.';
+      var lost = G.st.lives0 - G.lives;
+      return lost <= 5 && lost + 3 > 5 ? '. That also ends your second star tonight.' : '';
+    }
+    var c = !G.storm && G.nightDef.challenge; // a free tower still counts towards "N towers or fewer"
+    return id === 'driftwood' && c && c.kind === 'maxTowers' && LC.goalAlive(G) && G.st.built >= c.n ? ' Building it would end your third star tonight.' : '';
+  }
   // Flotsam: three cards washed up at each tide turn, keep one
   UI.showOffer = function () {
     var G = App.G, o = G.offer; if (!o) return;
     if (o.un) { UI.unchartedFinds(); return; } // Uncharted Coast has its own cards
     var html = '<div class="modal br"><h2>Something washed ashore</h2><p class="sub">' + (G.tide === 'high' ? 'The rising tide carried these in.' : 'The going tide left these on the sand.') + ' Choose one to keep.</p><div class="brs">';
     o.cards.forEach(function (c, i) {
-      var d = LC.FLOTSAM[c.id], dw = false, tn = '', desc = d.desc;
+      var d = LC.FLOTSAM[c.id], desc = d.desc + starCost(G, c.id);
       html += '<button class="brb pick ' + d.kind + '" data-i="' + i + '">' + ic('flot-' + c.id, 'ti') + '<b>' + d.name + '</b><span>' + desc + '</span><small>' + (d.kind === 'gift' ? 'Gift' : d.kind === 'boost' ? 'All night' : 'Bargain') + '</small></button>';
     });
     html += '</div></div>';
