@@ -555,6 +555,7 @@ check(kt.charges === 3 && kt.burn === 3.5 && kt.lives === 20 && kt.pearls === 40
   const s3 = await saved();
   check(s3.pearls === purse && !Object.keys(s3.tree).length, 'reset gives the pearls back');
   await click('#o-back'); await sleep(100);
+  await page.waitForFunction(() => !document.querySelector('.vg'), null, { timeout: 2000 }).catch(() => {}); // the veil takes longer than 100 ms in WebKit here
   check(await page.evaluate(() => !document.querySelector('.vg')), 'back leaves the Village');
 }
 await page.evaluate(() => { LCUI.closeOverlay(); LCS.data.campaign.won = { 1: 3, 2: 3, 3: 3, 4: 3, 5: 3, 6: 3, 7: 3, 8: 3 }; LCUI.startRun('endless'); });
@@ -854,6 +855,7 @@ await click('#rules'); await sleep(100);
   await win(4); await toMap();
   check(await playing() && await page.evaluate(() => document.querySelector('.ns-top .boats').textContent === '3 of 28 boats are home' && LCUI.mapScene.duration === 3200), 'the scene opens on the old boat count');
   await page.waitForFunction(() => !LCUI.mapScene.active, null, { timeout: 9000 }); await sleep(500);
+  await page.waitForFunction(() => !document.querySelector('.mx-layer, .mx-catch, .mx-flash, .ns.mx'), null, { timeout: 3000 }).catch(() => {});
   check(await page.evaluate(() => !document.querySelector('.mx-layer, .mx-catch, .mx-flash, .ns.mx') && document.querySelector('.ns-top .boats').textContent === '4 of 28 boats are home'), 'it plays to the end and clears itself away');
   check(await same(), 'the played scene ends in the same map as opening it plainly, and does not play a second time');
   // the Uncharted line follows the scene, on the first map view after Night 4

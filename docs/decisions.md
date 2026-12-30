@@ -634,3 +634,17 @@ No price, wave, timing, reward or save-format changes.
 - **2x speed still carries into the next night.** The player chose it, and the badge shows it.
 - **Before shipping:** the lighthouse panel says "Changes start next night." while a night is held; the move hint says tapping the tower again leaves it; Lit fuses is reworded; "Tap to skip" has a dark pill; towers not chosen in the tower pick are at full strength and the chosen ones are gold-edged and ticked; the Keeper's Log uses smaller pictures on narrow pages so the longest entry ends above the page arrows.
 
+
+## WebKit runs of the checks (2026-12-30)
+
+The owner plays in Safari on an iPhone, and every check ran in Chromium only. `tools/critic/webkit.mjs` runs the existing
+tools in WebKitGTK through WebDriver, standing in for the parts of Playwright they use, so a tool needs no change to run in
+either engine. Init scripts and page errors go through a local proxy. `WEBKIT_DISABLE_DMABUF_RENDERER=1` is needed here:
+without it the first picture took 14 s and frames took twice as long, which failed timed checks for no fault of the game's.
+
+No fault in the game was found, so the game is unchanged. Layout, tour, first-time, smoke, entry, fonts, the state sections
+and two Uncharted finds ran in WebKit; the differences seen were line wrapping, no Vibration switch (WebKit has no
+`navigator.vibrate`, as on iPhone), and no backdrop blur in this build. One layout finding remains in WebKit at 1280x800
+only: the Keeper's Log title and page count are reported as overlapping, because WebKit's text boxes are a little taller;
+in the picture they do not touch. Seen to fail: a rule only WebKit applies (`@supports (hanging-punctuation: first)`)
+pushing the stats off screen was caught in WebKit and passed in Chromium.

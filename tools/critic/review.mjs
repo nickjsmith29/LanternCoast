@@ -30,6 +30,13 @@ const TOOLS = {
   demo: (u, o) => ['demo-check.mjs', u.replace(/[^/]*$/, 'demo/lantern-coast.html'), o, '--full', u.replace(/[^/]*$/, 'paid/lantern-coast.html'), '--salt', SALT], // the free itch.io edition
   tour: (u, o) => ['tour.mjs', '--url', u, '--out', o, '--w', '640', '--h', '360']
 };
+// the daily run's second engine: a few minutes of the checks above in WebKit, which is what an iPhone's Safari is built on
+// (WebKitGTK here, with a mouse: see webkit.mjs for what that leaves out). Exit 2, never a pass, when it is not installed.
+const WEBKIT = {
+  'webkit-layout': (u, o) => ['webkit.mjs', 'tools/critic/layout-check.mjs', u, o, '--sizes', '640x360,852x393', '--screens', 'battle,battle with a tip and a message,tower panel harpoon,build ring,washed ashore,tower pick,pause menu,settings,map,village,log,victory,defeat'],
+  'webkit-entry': (u, o) => ['webkit.mjs', 'tools/critic/entry-check.mjs', u, o],
+  'webkit-state': (u) => ['webkit.mjs', 'tools/critic/state-check.mjs', u, '--only', 'keyboard,pause']
+};
 // which tools a changed file calls for; a file not listed here calls for all of them
 const STATE_ALL = 'tips,rewards,reload,kept,oldsave,settings,sound,double,buttons,pause,tab,rotate,keyboard,motion,offline,capstone,balance';
 const MAP = [
@@ -60,7 +67,7 @@ if (BASE) {
   if (changed.some((f) => /^src\//.test(f))) set.add('text');
   if (sec.size) { set.add('state'); stateOnly = [...sec].join(','); }
   names = Object.keys(TOOLS).filter((t) => set.has(t) && t !== 'tour');
-} else names = Object.keys(TOOLS);
+} else names = [...Object.keys(TOOLS), ...Object.keys(WEBKIT)];
 
 // ---------- what a person has to read and answer ----------
 function readAloud() {
@@ -106,8 +113,9 @@ if (argv.includes('--dry')) process.exit(0);
 const sh = (cmd, args, cwd, env, limit = 900000) => new Promise((res) => {
   const p = spawn(cmd, args, { cwd, env: { ...process.env, ...env } }); let out = '';
   p.stdout.on('data', (d) => (out += d)); p.stderr.on('data', (d) => (out += d));
-  const t = setTimeout(() => { out += '\nTIMEOUT'; p.kill('SIGKILL'); }, limit);
-  p.on('close', (code) => { clearTimeout(t); res({ code, out }); });
+  let hard = 0;
+  const t = setTimeout(() => { out += '\nTIMEOUT'; p.kill('SIGTERM'); hard = setTimeout(() => p.kill('SIGKILL'), 5000); }, limit); // SIGTERM first: webkit.mjs ends the browsers it started
+  p.on('close', (code) => { clearTimeout(t); clearTimeout(hard); res({ code, out }); });
 });
 async function server(dir, port) {
   const types = { html: 'text/html; charset=utf-8', js: 'text/javascript', png: 'image/png', webmanifest: 'application/manifest+json' };
@@ -124,9 +132,9 @@ const build = async (dir) => {
 const FINDING = /^(FAIL|MISLEADING|MISMATCH|UNVERIFIED|STALE|BROKEN|TEST ERROR|Night \d+:|[\w-]+\.js:\d+ )|\| says:/;
 const norm = (l) => l.replace(/\s*\{[^}]*\.png\}/g, '').replace(/ \(\d+ s\)/g, '').replace(/(\.js):\d+/g, '$1');
 async function run(dir, url, name, tag) {
-  const args = TOOLS[name](url + 'lantern-coast.html', OUT + '/' + tag + '-' + name, stateOnly);
+  const args = (TOOLS[name] || WEBKIT[name])(url + 'lantern-coast.html', OUT + '/' + tag + '-' + name, stateOnly);
   args[0] = 'tools/critic/' + args[0];
-  const s = Date.now(), r = await sh(process.execPath, args, dir);
+  const s = Date.now(), r = await sh(process.execPath, args, dir, name === 'webkit-entry' ? { LC_WK_JOBS: '1' } : {}); // its timed checks need the machine to themselves
   fs.writeFileSync(OUT + '/' + tag + '-' + name + '.log', r.out);
   const lines = r.out.split('\n').filter((l) => FINDING.test(l));
   const broke = /\nTIMEOUT/.test(r.out) || (r.code !== 0 && r.code !== 1) || (r.code === 1 && !lines.length);
