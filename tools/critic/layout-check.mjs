@@ -54,6 +54,8 @@ const S = [
   ...['tidemill', 'kelp', 'crabpot'].map((t) => ['tower panel ' + t, async (p) => { await start(p, 12); await p.evaluate((t) => { App.G.towerSet.push(t); }, t); await put(p, t, 1); }]),
   ['upgrade choice', async (p) => { await start(p, 12); await put(p, 'foghorn', 1); await p.evaluate(() => { const t = App.ui.selected; App.ui.selected = null; LCUI.showBranch(t); }); }],
   ['washed ashore', async (p) => { await start(p, 12); await p.evaluate(() => { App.G.offer = { cards: [{ id: 'driftwood' }, { id: 'bellmetal' }, { id: 'thick' }] }; LCUI.showOffer(); }); }],
+  ['washed ashore long', async (p) => { await start(p, 12); await p.evaluate(() => { App.G.offer = { cards: [{ id: 'fuse' }, { id: 'lamps' }, { id: 'swift' }] }; LCUI.showOffer(); }); }],
+  ['final upgrade', async (p) => { await start(p, 12); await put(p, 'foghorn', 1); await p.evaluate(() => { const t = App.ui.selected; App.ui.selected = null; App.G.shells = 999; LCUI.showBranch(t); }); }],
   ['tower pick', async (p) => { await p.evaluate(() => LCUI.startRun('night', 24)); }],
   ['uncharted tower pick', async (p) => { await p.evaluate(() => { App.coast = 1234; LCUI.startRun('uncharted', 0); }); }],
   // a night kept waiting: the map card says Resume, and the Village says when its changes start

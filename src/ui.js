@@ -231,9 +231,9 @@
     var was = LC.towerRange(G, t), now = LC.towerRange(G, q);
     if (t.type === 'mortar') s = s.replace(/\.$/, ', and it fires ' + num(L.rate) + ' times a second.');
     if (L.stun) s = s.replace('stuns it.', 'stuns it for ' + secs(L.stun) + '.');
-    if (L.push) s = s.replace('pushes the fog back.', 'pushes the fog back ' + tiles(L.push) + '.');
+    if (L.push) s = s.replace('pushes the fog back.', 'pushes the fog back ' + pct(L.push / LC.lvl(t).push - 1) + ' farther.');
     if (L.sting) s = s.replace(/\.$/, ', and can grab again after ' + num(L.recharge) + '.');
-    if (was && num(now) !== num(was)) s += ' It reaches ' + tiles(now) + ', up from ' + num(was) + '.';
+    if (was && num(now) !== num(was)) s += ' It reaches ' + pct(now / was - 1) + ' farther.'; // as a comparison: the board shows no tiles
     return s;
   }
   // the tower panel: what it does, then what tonight does to it

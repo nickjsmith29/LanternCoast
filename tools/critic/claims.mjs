@@ -197,7 +197,12 @@ export function makeTests(env) {
     if (Math.abs(s / dr - 2) > 0.1) R('mismatch', 'Mortar / Shellback tips', 'double damage to shells', f1(s / dr) + ' times');
   };
   T.cardFuse = (R) => {
-    for (const [l, b] of variants('mortar')) { const a = blastReach(l, b), c = blastReach(l, b, true); const said = +((/reach ([\d.]+) tiles farther/.exec(LC.FLOTSAM.fuse.desc) || [])[1]); if (!(Math.abs(c - a - said) <= 0.11)) R('mismatch', 'Flotsam card Long fuses', LC.FLOTSAM.fuse.desc, 'level ' + (l + 1) + ': ' + f1(a) + ' -> ' + f1(c) + ' tiles'); }
+    const G = mk(); card(G, 'fuse'); const add = G.boost.fuse, desc = LC.FLOTSAM.fuse.desc;
+    const part = { third: 1 / 3, fifth: 1 / 5 }, said = /about a (third|fifth) wider, and Big Shell's about a (third|fifth)/.exec(desc);
+    for (const [l, b] of variants('mortar')) {
+      const r = LC.lvl({ type: 'mortar', level: l, branch: b }).splash, a = blastReach(l, b), c = blastReach(l, b, true), want = said && part[said[l === 2 && b === 0 ? 2 : 1]];
+      if (!(said && Math.abs(add / r - want) <= 0.04 && Math.abs(c - a - add) <= 0.11)) R('mismatch', 'Flotsam card Long fuses', desc, 'level ' + (l + 1) + ': a ' + r + ' blast gets ' + add + ' wider; fog is hit from ' + f1(a) + ' -> ' + f1(c));
+    }
   };
   T.bell = (R) => {
     const G = mk(); const t = put(G, 'bell');
@@ -297,7 +302,7 @@ export function makeTests(env) {
     const light = (boost) => { let d = 0.5; while (d < 4) { const s = lampSetup(0, 0, {}, boost); const e = foe(s.G, 'snuffer', s.lamp.x + d + 0.1, s.lamp.y); run(s.G, 0.1); if (!LC.isTargetable(s.G, e)) break; d += 0.1; } return d; };
     const ring = (boost) => { const s = lampSetup(0, 0, {}, boost); return LC.towerRange(s.G, s.lamp); };
     const [a, b] = [reach(false), reach(true)];
-    const said = /up to (\d+) tiles away, not just (\d+)/.exec(LC.FLOTSAM.lamps.desc); if (!said || Math.round(b) !== +said[1] || Math.round(a) !== +said[2]) R('mismatch', 'Flotsam card Bright lamps', LC.FLOTSAM.lamps.desc, 'speed-up reach ' + f1(a) + ' -> ' + f1(b));
+    if (!/half again as far/.test(LC.FLOTSAM.lamps.desc) || Math.abs(Math.round(b) / Math.round(a) - 1.5) > 0.01) R('mismatch', 'Flotsam card Bright lamps', LC.FLOTSAM.lamps.desc, 'speed-up reach ' + f1(a) + ' -> ' + f1(b));
     if (!(b > a)) R('mismatch', 'Flotsam card Bright lamps', 'Lamp Posts reach farther', 'speed-up reach ' + f1(a) + ' -> ' + f1(b));
     if (!/speed up towers/.test(LC.FLOTSAM.lamps.desc) && (light(true) <= light(false) + 0.05 || ring(true) <= ring(false))) R('misleading', 'Flotsam card Bright lamps', 'Lamp Posts reach farther tonight', 'only the speed-up reaches farther (' + f1(a) + ' -> ' + f1(b) + ' tiles); the circle drawn on the board (' + f1(ring(true)) + ') and the light that reveals Snuffers (' + f1(light(true)) + ') do not change');
   };
@@ -653,9 +658,15 @@ export function makeTests(env) {
     for (const k of LC.TOWER_ORDER) for (const br of [0, 1]) {
       const G = mk({ night: 13 }); const t = placeKind(G, k, 1, 0), said = ui.choiceText(G, t, br), was = LC.towerRange(G, t); LC.upgrade(G, t, br); const L = LC.lvl(t), now = LC.towerRange(G, t);
       const num = (re) => { const m = re.exec(said); return m ? +m[1] : null; }, is = (re, v, what) => { const x = num(re); if (x !== null && Math.abs(x - v) > 0.006) R('mismatch', 'final upgrade card: ' + LC.TOWER_DEFS[k].name, said, what + ' is ' + v); };
-      is(/reaches ([\d.]+) tiles/, now, 'the range'); is(/up from ([\d.]+)/, was, 'the range now'); is(/stuns it for ([\d.]+)/, L.stun, 'the stun'); is(/back ([\d.]+) tiles/, L.push, 'the push');
+      is(/stuns it for ([\d.]+)/, L.stun, 'the stun');
+      is(/reaches (\d+)% farther/, was ? Math.round((now / was - 1) * 100) : 0, 'the percent the range grows');
+      if (/pushes the fog back/.test(said)) { // one push of the level it is, against one push of the choice, as the game does them
+        const shove = (level, b) => { const g = mk(); const u = put(g, k, level, b); const e = foe(g, 'drifter', u.x + 1, u.y); let last = e.s, most = 0; run(g, 0.5, () => { most = Math.max(most, last - e.s); last = e.s; }); return most; };
+        const x = num(/back (\d+)% farther/), grew = (shove(2, br) / shove(1, 0) - 1) * 100;
+        if (x === null || Math.abs(x - grew) > 2) R('mismatch', 'final upgrade card: ' + LC.TOWER_DEFS[k].name, said, 'a push goes ' + f1(grew) + '% farther');
+      }
       if (k === 'mortar') { const g = mk(); const u = put(g, k, 2, br); const hz = measureHits(g, foe(g, 'drifter', u.x + 2, u.y), 60).rate; const x = num(/fires ([\d.]+) times/); if (x === null || Math.abs(x - hz) > 0.05) R('mismatch', 'final upgrade card: Mortar', said, 'it fires ' + f1(hz) + ' times a second'); }
-      if (was && now !== was && !/up from/.test(said)) R('misleading', 'final upgrade card: ' + LC.TOWER_DEFS[k].name, said, 'the range changes from ' + was + ' to ' + now + ' and the card leaves it out');
+      if (was && now !== was && !/reaches \d+% farther/.test(said)) R('misleading', 'final upgrade card: ' + LC.TOWER_DEFS[k].name, said, 'the range changes from ' + was + ' to ' + now + ' and the card leaves it out');
     }
   };
   T.perkSwap = (R) => {
@@ -1324,10 +1335,10 @@ export const REGISTER = {
     "Nets slow fog harder tonight. A 45% slow becomes 60%.": "cardTar",
   },
   "sim:FLOTSAM.fuse.desc": {
-    "Mortar blasts reach 0.4 tiles farther tonight": "cardFuse",
+    "Tonight Mortar blasts are about a third wider, and Big Shell's about a fifth": "cardFuse",
   },
   "sim:FLOTSAM.lamps.desc": {
-    "Tonight Lamp Posts speed up towers up to 3 tiles away, not just 2": "cardLamps",
+    "Tonight Lamp Posts speed up towers from half again as far away": "cardLamps",
   },
   "sim:FLOTSAM.bellmetal.desc": {
     "Storm Bell recharges 15 seconds faster tonight": "bellMetal"
@@ -1753,7 +1764,6 @@ export const REGISTER = {
     "stuns it for ": "choice",
     "pushes the fog back ": "choice",
     " It reaches ": "choice",
-    ", up from ": "choice",
     " Rewinding gives up your third star.": "stormRewind",
     "Storm Tide pays half pearls.": "stormHalf",
     "-tide road": "roads",
