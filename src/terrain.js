@@ -1264,7 +1264,10 @@
   T_.draw = function (ctx, G, now, env) {
     var L = env.L, anim = G.tideAnim || 0, pad = L.pad;
     var key = env.LC.curMap() + '|' + L.T + '|' + L.dpr + '|' + (env.spr['tile-path'] ? 1 : 0) + (env.spr['tile-rock'] ? 1 : 0) + '|' + pad.l + ',' + pad.r + ',' + pad.t + ',' + pad.b;
-    if (!cache || cache.key !== key) { var ext = extend(env, pad); ext.key = key; cache = build(ext); cache.view = { MAP: ext.LC.MAP, X: ext.X, Y: ext.Y, cols: ext.COLS, T: L.T }; cache.age = 0; cache.cobbles = cobbles(ext); }
+    if (!cache || cache.key !== key) { var ext = extend(env, pad); ext.key = key; cache = build(ext); cache.view = { MAP: ext.LC.MAP, X: ext.X, Y: ext.Y, cols: ext.COLS, T: L.T }; cache.age = 0;
+      cache.view.lanes = {}; ['low', 'high'].forEach(function (n) { // each tide's road as it is drawn, round corners and all, carried off the board: in board pixels
+        cache.view.lanes[n] = routeSamples(ext.LC.ROUTE[n].pts, L.T).map(function (q) { return { x: q.x - ext.X * L.T, y: q.y - ext.Y * L.T, s: q.s }; });
+      }); cache.cobbles = cobbles(ext); }
     var sw0 = env.sweep; // the tide is sweeping across: render.js gives the waterline
     if (!cache.high) { if (anim > 0 || G.tide === 'high' || sw0) cache.addHigh(); else if (++cache.age > 24) cache.stepHigh(1); } // the high-tide painting comes in pieces once the board has been up a while
     if (sw0) anim = 0;

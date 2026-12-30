@@ -388,7 +388,7 @@
     function tip(key, text) { seen[key] = true; LCS.save(); UI.showBubble(text, 'hint'); }
     var next = G.waves[G.wave + 1] || [], coming = function (t) { return next.some(function (g) { return g[0] === t; }); };
     if (!seen['t-lamppost'] && !UI.camp.tower('lamppost') && G.phase === 'prep' && G.wave >= 2 && G.towers.length >= 3) tip('t-lamppost', 'The Lamp Post is yours to use out here. The towers right beside it fire faster.');
-    else if (!seen['t-bell'] && !UI.camp.tower('bell') && G.phase === 'prep' && coming('snuffer')) tip('t-bell', 'The Bell Buoy is yours to use out here. It shows Snuffers near it and relights dark towers.');
+    else if (!seen['t-bell'] && !UI.camp.tower('bell') && G.phase === 'prep' && coming('snuffer')) tip('t-bell', 'The Bell Buoy is yours out here. It shows nearby Snuffers and relights dark towers.');
     else if (!seen.bellHint && !seen.rung && !G.st.bells && !UI.camp.won(5) && G.ab.bellOK && (G.phase === 'prep' || G.phase === 'wave')) UI.showBubble('Your Storm Bell is on the left. It stuns every fog at once, so save it for a crowd.', 'bellhint');
   }
   // called every frame while a run is up

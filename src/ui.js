@@ -298,13 +298,13 @@
     var h;
     switch (type) {
       case 'wisp': h = have([['harpoon', 'Harpoons'], ['net', 'Nets']]); return 'They\'re quick, so ' + (h.length ? listOr(h, true) + ' work best.' : 'catch them with a Burst.');
-      case 'puff': h = have([['net', 'Nets'], ['mortar', 'Mortars']]).concat('a Burst'); return (LC.hasTower(G, 'harpoon') ? 'Harpoons lose some punch on them, so ' : 'They\'re tough, so ') + 'try ' + listOr(h) + '.';
-      case 'crawler': h = have([['mortar', 'Mortars']]).concat('a Burst'); return 'Their armor shrugs off small hits, so try ' + listOr(h) + '.';
-      case 'snuffer': h = ['a Burst'].concat(have([['bell', 'a Bell Buoy'], ['lamppost', 'a Lamp Post']])); return 'They hide in the dark, so light them up with ' + listOr(h) + '.';
-      case 'drifter': h = have([['net', 'Nets'], ['bell', 'Bell Buoys']]); return 'Each one splits into two Wisps, so have ' + (h.length ? listOr(h) : 'a Burst') + ' ready.';
-      case 'shellback': h = have([['mortar', 'Mortars'], ['crabpot', 'Crab Pots']]); return h.length ? listOr(h, true) + ' break their shells twice as fast.' : 'You can\'t slow them until their shell breaks, so keep hitting.';
-      case 'fogwhale': h = have([['net', 'Nets'], ['foghorn', 'Foghorns'], ['kelp', 'Kelp Snares']]); return 'Hit it with every Burst you have' + (h.length ? ', and slow it with ' + listOr(h) : '') + '.';
-      case 'oldfog': return 'Burst its fog banks, and keep towers on grass, since the tide turns at half health.';
+      case 'puff': h = have([['net', 'Nets'], ['mortar', 'Mortars']]).concat('a Burst'); return (LC.hasTower(G, 'harpoon') ? 'Harpoons are weak on them, so ' : 'They\'re tough, so ') + 'try ' + listOr(h) + '.';
+      case 'crawler': h = have([['mortar', 'Mortars']]).concat('a Burst'); return 'Small hits bounce off, so try ' + listOr(h) + '.';
+      case 'snuffer': h = ['Burst'].concat(have([['bell', 'Bell Buoy'], ['lamppost', 'Lamp Post']])); return 'A ' + listOr(h) + ' lights them up.';
+      case 'drifter': h = have([['net', 'Nets'], ['bell', 'Bell Buoys']]); return 'They split into Wisps, so have ' + (h.length ? listOr(h) : 'a Burst') + ' ready.';
+      case 'shellback': h = have([['mortar', 'Mortars'], ['crabpot', 'Crab Pots']]); return h.length ? listOr(h, true) + ' break their shells twice as fast.' : 'No slowing them till the shell breaks, so keep hitting.';
+      case 'fogwhale': h = have([['net', 'Nets'], ['foghorn', 'Foghorns'], ['kelp', 'Kelp Snares']]); return 'Burst it all you can.' + (h.length ? ' ' + listOr(h, true) + ' slow it.' : '');
+      case 'oldfog': return 'Burst its fog banks. It turns the tide, so build on grass.';
     }
     return LC.ENEMY_DEFS[type].tip;
   }
@@ -817,14 +817,14 @@
   };
   // what each new tower is for, shown in the tip bubble. Keep it short: with the line before it, two lines on a small phone
   var NEW_TIP = {
-    net: 'It slows a group, and a netted Puff can\'t shrug off Harpoons.',
-    mortar: 'Its big blasts hit crowds and split armor for good.',
-    bell: 'It floats on the water, hits nearby fog and finds Snuffers.',
-    lamppost: 'It speeds up nearby towers and is good against Snuffers.',
+    net: 'It slows a group, and helps Harpoons bite on Puffs.',
+    mortar: 'Big blasts hit crowds and split armor for good.',
+    bell: 'It floats, hits fog nearby and finds Snuffers.',
+    lamppost: 'It boosts towers nearby and reveals Snuffers.',
     foghorn: 'It pushes fog back, so your towers get more time.',
-    tidemill: 'It earns shells each wave, but less while flooded.',
-    kelp: 'Build it on the path to hold a group of fog in place.',
-    crabpot: 'It crushes fog in the water, mostly at high tide.'
+    tidemill: 'It earns shells each wave, less when flooded.',
+    kelp: 'Put it on the path to hold fog in place.',
+    crabpot: 'It crushes fog in water, mostly at high tide.'
   };
   // Night 1: the one pad that covers most of the lane, so the first tower goes somewhere good
   function firstPad(G) {
@@ -998,7 +998,7 @@
     if (to !== 'high') return onBeach() ? 'Low tide! The fog is back on the beach.' : 'Low tide! The fog is back on its low-tide path.';
     var slow = 0, mills = 0;
     G.towers.forEach(function (q) { if (LC.terrain(q.c, q.r) !== 'S') return; if (q.type === 'tidemill') mills++; else if (q.type !== 'lamppost') slow++; });
-    if (slow && wetRate(G) < 1) return 'High tide! ' + (slow === 1 ? 'Your tower on the sand is waterlogged and fires slower' : 'Your ' + slow + ' towers on the sand are waterlogged and fire slower') + ' until the water goes out.';
+    if (slow && wetRate(G) < 1) return 'High tide! ' + (slow === 1 ? 'Your tower on wet sand fires slower' : 'Your ' + slow + ' towers on wet sand fire slower') + ' until the water goes out.';
     if (mills) return 'High tide! ' + (mills === 1 ? 'Your Tide Mill is flooded and earns less' : 'Your Tide Mills are flooded and earn less') + ' until the water goes out.';
     return 'High tide! The fog is coming in by sea.';
   }
@@ -1024,7 +1024,7 @@
     } else if (G.night) {
       afterSweep = function () {
         if (G.haul > 0 && G.night >= 4) {
-          if (!seen.haultip && stillTrue('movetip')) { seen.haultip = true; LCS.save(); UI.showBubble('Tap a tower, then Move, to shift it for free. You get ' + (G.haul > 1 ? G.haul + ' moves' : 'a move') + ' each time the tide turns.', 'movetip'); }
+          if (!seen.haultip && stillTrue('movetip')) { seen.haultip = true; LCS.save(); UI.showBubble('Tap a tower, then Move, to shift it free. You get ' + (G.haul > 1 ? G.haul + ' moves' : 'a move') + ' each time the tide turns.', 'movetip'); }
         } else if (to === 'high' && !seen.tidehint && wetRate(G) < 1) { seen.tidehint = true; LCS.save(); UI.showBubble('Towers on wet sand fire slower until the water goes out. Grass stays dry.', 'tide'); }
       };
     }
@@ -2061,7 +2061,7 @@ html += '<div class="brs" id="lo">';
       var t = App.ui.selected; if (!t || !LC.haulReady(App.G)) return;
       App.ui.hauling = t; App.ui.placing = t.type; App.ui.selected = null; App.ui.hover = null;
       LCS.data.seen.haultip = true; LCS.save(); if (tut.key === 'movetip') UI.hideBubble(); // they've found Move: that tip has nothing left to say
-      UI.toast('Tap a free spot to move this tower for free, or tap the tower again to leave it there.', 'tide mv', 4500);
+      UI.toast('Tap a free spot to move this tower free, or tap the tower again to leave it there.', 'tide mv', 4500);
     });
     $('b-sell').addEventListener('click', function () {
       var G = App.G, t = App.ui.selected;
