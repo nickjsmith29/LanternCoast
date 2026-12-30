@@ -946,7 +946,8 @@ async function panel() {
     if (!extra || !extra.noWords) { await words(type, level, branch, p, where, extra && extra.stats); await nextLine(type, level, branch, p, where, extra && extra.stats); }
     // Upgrade button against a real click
     if (level < 2) {
-      const cost = +p.up;
+      const cost = p.up === 'Free' ? 0 : +p.up; // the panel says "Free" for an upgrade that takes nothing
+      if (!(cost >= 0)) await fail('Upgrade shows "' + p.up + '", which is no price', where, page);
       if (cost > 0) {
         await page.evaluate((s) => { App.G.shells = s; }, cost - 1); await frame(page); await frame(page);
         const off = (await read()).upOff; checks++;
