@@ -571,7 +571,7 @@ The owner was not sure about the rows of lights ("is there a better visual way t
   - with the build ring (under it, with no dimming) and while a tower is moved;
   - while a message asks for a tower: "Build a tower first" after Start with no tower (every night and Uncharted), and one slow breath with "Build it/them, then tap Start";
   - after Night 1's first flood, with "build by the lights", for as long as that message is up and 3 seconds more, never under an open tower panel;
-  - on Nights 1-3 not yet won: one breath as the night's first prep starts, and once in a prep, after 8 quiet seconds, about 3 seconds more. The 8 seconds count from the last touch or from when the lights last went down.
+  - on Nights 1-3 not yet won: one breath of about 4 s as each prep starts, and after 4 quiet seconds they come back and stay until something is touched or the wave starts (changed 2026-12-30; it was one short breath a night and 3 seconds after 8 quiet ones). The 4 seconds count from the last touch or from when the breath ended.
   - on Nights 2-4 not yet won, before wave 1 with no tower built, after 6 quiet seconds, and they stay until something is built or the wave starts (added 2026-12-29).
 - Until the first tower on Night 1 (every try until it is won) only the tip's one bright light shows: no breath, no idle return, no lights under the ring. A wrong tap and Start still light every spot, and Start no longer takes that tip, its light or its arrow away. That first night has no opening breath; "build one more" is its breath.
 - Rows of lights are on screen only at those times, by the owner's choice. The quality bar against a tiled look still holds for the board at rest, and `tools/critic/pattern-check.mjs` judges that.
@@ -658,3 +658,14 @@ No balance, mechanics, reward, price or save-format changes.
 - **A card says when taking it ends a star** that can still be won, and only then. Storm Tide's card names the night and the half pearls, and its rewind says it gives up the third star.
 - **The final-upgrade choice gives both sides the same kinds of number.** Cards that had no amount now give one.
 - **Village perks say that switching is free**, which is true at any time, a held night included.
+
+## Clarity fixes, LC-cg0.2 (2026-12-30)
+Presentation only, except the Old Fog's three seconds.
+- A build light carries a small ring and plus, so it does not read as scenery. The board at rest still has none. Nights 1-4 in prep and Nights 1-3 during a wave light every legal spot whenever lights are up.
+- The coming route is drawn in the prep before, and all through, the wave that ends with a tide change (blue for high, orange for low), and towers on the sand that the coming high tide will slow carry a water drop. Night 1's first flood stays a surprise. Nights 1-3 are never told of a free move, having none.
+- The Old Fog at half health shows the route and a message, and turns the tide 3 game seconds later; not at all if it is gone by then. `balance-baseline.json` was updated for this (Night 12 and Coasts 3 and 4 moved; with a 0 s wait all 32 play as recorded).
+- A fog never met is named, with what beats it, in the prep before its wave (at the call if the wave is started first). `seen['tip-<fog>']` is set once it has been on screen 1.5 s; the Keeper's Log still fills only on meeting it. Bosses announce themselves.
+- The Storm Bell is explained before its first use and never after it; in Uncharted from the first prep.
+- "Wave N cleared!" is a plaque below the board rather than words over it.
+- Old saves that met a fog are not told about it.
+- Checks: `tools/critic/clarity-check.mjs` (`--prove` breaks each thing in turn and expects a FAIL).
