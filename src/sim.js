@@ -815,7 +815,7 @@
     lamps: { name: 'Bright lamps', kind: 'boost', desc: 'Tonight Lamp Posts speed up towers up to 3 tiles away, not just 2' },
     bellmetal: { name: 'Bell metal', kind: 'boost', desc: 'Storm Bell recharges 15 seconds faster tonight' },
     thick: { name: 'Thick fog', kind: 'bargain', desc: '100 shells now, but the fog is 30% tougher for 2 waves' },
-    swift: { name: 'Swift fog', kind: 'bargain', desc: 'Fog moves 15% faster tonight, but pays about a quarter more shells' },
+    swift: { name: 'Swift fog', kind: 'bargain', desc: 'Fog moves 15% faster tonight, but popping it pays about a quarter more' },
     wrecker: { name: 'Wrecker\'s lantern', kind: 'bargain', desc: 'Get 150 shells, but lose 3 lives' }
   };
   var EASY_GIFTS = ['salvage', 'driftwood', 'whetstone', 'lampoil'];

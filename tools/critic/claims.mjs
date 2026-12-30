@@ -167,9 +167,11 @@ export function makeTests(env) {
     if (/less than your net does now/.test(bd) && !(bar > l2)) R('mismatch', 'Barbed Net card', bd, 'netted speed ' + pc(bar) + ' against ' + pc(l2) + ' now');
   };
   T.cardTar = (R) => {
+    const said = /A (\d+)% slow becomes (\d+)%/.exec(LC.FLOTSAM.tar.desc), now = 1 - nettedSpeed(0, 0), with_ = 1 - nettedSpeed(0, 0, true);
+    if (!said || Math.round(now * 100) !== +said[1] || Math.round(with_ * 100) !== +said[2]) R('mismatch', 'Flotsam card Tarred nets', LC.FLOTSAM.tar.desc, pc(now) + ' -> ' + pc(with_));
     for (const [l, b] of variants('net')) {
       const free = nettedSpeed(l, b), tar = nettedSpeed(l, b, true), gain = free - tar;
-      if (gain < 0.145) R('mismatch', 'Flotsam card Tarred nets', 'Nets slow fog 15% more tonight', 'net level ' + (l + 1) + (l === 2 ? (b ? ' (Barbed)' : ' (Weighted)') : '') + ': netted speed ' + pc(free) + ' -> ' + pc(tar) + ', only ' + Math.round(gain * 100) + ' points more slow');
+      if (gain < 0.145) R('mismatch', 'Flotsam card Tarred nets', LC.FLOTSAM.tar.desc, 'net level ' + (l + 1) + (l === 2 ? (b ? ' (Barbed)' : ' (Weighted)') : '') + ': netted speed ' + pc(free) + ' -> ' + pc(tar) + ', only ' + Math.round(gain * 100) + ' points more slow');
     }
   };
   function blastHits(level, branch, dist, fuse, type = 'drifter') {
@@ -195,7 +197,7 @@ export function makeTests(env) {
     if (Math.abs(s / dr - 2) > 0.1) R('mismatch', 'Mortar / Shellback tips', 'double damage to shells', f1(s / dr) + ' times');
   };
   T.cardFuse = (R) => {
-    for (const [l, b] of variants('mortar')) { const a = blastReach(l, b), c = blastReach(l, b, true); if (!(c > a + 0.15)) R('mismatch', 'Flotsam card Long fuses', 'Mortar blasts are wider', 'level ' + (l + 1) + ': ' + f1(a) + ' -> ' + f1(c) + ' tiles'); }
+    for (const [l, b] of variants('mortar')) { const a = blastReach(l, b), c = blastReach(l, b, true); const said = +((/reach ([\d.]+) tiles farther/.exec(LC.FLOTSAM.fuse.desc) || [])[1]); if (!(Math.abs(c - a - said) <= 0.11)) R('mismatch', 'Flotsam card Long fuses', LC.FLOTSAM.fuse.desc, 'level ' + (l + 1) + ': ' + f1(a) + ' -> ' + f1(c) + ' tiles'); }
   };
   T.bell = (R) => {
     const G = mk(); const t = put(G, 'bell');
@@ -295,6 +297,7 @@ export function makeTests(env) {
     const light = (boost) => { let d = 0.5; while (d < 4) { const s = lampSetup(0, 0, {}, boost); const e = foe(s.G, 'snuffer', s.lamp.x + d + 0.1, s.lamp.y); run(s.G, 0.1); if (!LC.isTargetable(s.G, e)) break; d += 0.1; } return d; };
     const ring = (boost) => { const s = lampSetup(0, 0, {}, boost); return LC.towerRange(s.G, s.lamp); };
     const [a, b] = [reach(false), reach(true)];
+    const said = /up to (\d+) tiles away, not just (\d+)/.exec(LC.FLOTSAM.lamps.desc); if (!said || Math.round(b) !== +said[1] || Math.round(a) !== +said[2]) R('mismatch', 'Flotsam card Bright lamps', LC.FLOTSAM.lamps.desc, 'speed-up reach ' + f1(a) + ' -> ' + f1(b));
     if (!(b > a)) R('mismatch', 'Flotsam card Bright lamps', 'Lamp Posts reach farther', 'speed-up reach ' + f1(a) + ' -> ' + f1(b));
     if (!/speed up towers/.test(LC.FLOTSAM.lamps.desc) && (light(true) <= light(false) + 0.05 || ring(true) <= ring(false))) R('misleading', 'Flotsam card Bright lamps', 'Lamp Posts reach farther tonight', 'only the speed-up reaches farther (' + f1(a) + ' -> ' + f1(b) + ' tiles); the circle drawn on the board (' + f1(ring(true)) + ') and the light that reveals Snuffers (' + f1(light(true)) + ') do not change');
   };
@@ -416,9 +419,9 @@ export function makeTests(env) {
     const G = mk(); const e = foe(G, 'drifter', 8, 4); e.R = LC.ROUTE.low; e.s = 4; LC.hit(G, e, 1e12); LC.step(G, DT);
     // the game's own condition for the banner, asked about a lone Drifter, a lone Wisp and a Wisp with more on the way
     const lastOne = new Function(/  function lastOne\(G\) \{[\s\S]*?\n  \}/.exec(srcText.ui)[0] + '; return lastOne;')();
-    const D = mk(); foe(D, 'drifter', 8, 4); if (lastOne(D)) R('misleading', 'big banner during a wave', 'Only one left!', 'it shows when the last fog alive is a Drifter, which then pops into ' + G.enemies.length + ' Wisps');
-    const W = mk(); foe(W, 'wisp', 8, 4); W.queue = []; if (!lastOne(W)) R('mismatch', 'big banner during a wave', 'Only one left!', 'it does not show for a last Wisp');
-    W.queue = [{ t: 1e12, type: 'wisp' }]; if (lastOne(W)) R('mismatch', 'big banner during a wave', 'Only one left!', 'it shows while fog is still to come');
+    const D = mk(); foe(D, 'drifter', 8, 4); if (lastOne(D)) R('misleading', 'big banner during a wave', 'Only one fog left!', 'it shows when the last fog alive is a Drifter, which then pops into ' + G.enemies.length + ' Wisps');
+    const W = mk(); foe(W, 'wisp', 8, 4); W.queue = []; if (!lastOne(W)) R('mismatch', 'big banner during a wave', 'Only one fog left!', 'it does not show for a last Wisp');
+    W.queue = [{ t: 1e12, type: 'wisp' }]; if (lastOne(W)) R('mismatch', 'big banner during a wave', 'Only one fog left!', 'it shows while fog is still to come');
   };
   T.shellPool = (R) => {
     let lo = 1e9, hi = 0, at = '', atLo = '', off = 0, total = 0;
@@ -617,7 +620,47 @@ export function makeTests(env) {
     const kill = (type, wave, s) => { const G = mk({ night: 13 }); if (s) card(G, 'swift'); G.wave = wave; const e = foe(G, type, 8, 4, 0); const h = G.shells; LC.hit(G, e, 1e12); return G.shells - h; };
     const a = nightIncome({ night: 8 }), b = nightIncome({ night: 8 }, 'swift');
     if (!(b > a)) R('mismatch', 'Flotsam card Swift fog', LC.FLOTSAM.swift.desc, 'Night 8 earns ' + a + ' -> ' + b);
-    if (/pays 25% more/.test(LC.FLOTSAM.swift.desc) && b / a - 1 < 0.2) R('mismatch', 'Flotsam card Swift fog', 'but pays 25% more', 'only kill pay is raised, then rounded: Night 8 earns ' + a + ' -> ' + b + ' shells (' + pc(b / a - 1) + ' more); a Wisp on wave 8+ pays ' + kill('wisp', 8, false) + ' -> ' + kill('wisp', 8, true));
+    // a quarter more for popping: every fog of every night that can draw the card, at the pay its wave really gives
+    const paid = {}, pop = (type, wave, s) => paid[type + wave + s] || (paid[type + wave + s] = kill(type, wave, s));
+    for (const n of range(6, 28)) { const G = mk({ night: n }); let was = 0, now = 0; for (let w = 1; w <= G.total; w++) for (const g of G.waves[w]) { was += g[1] * pop(g[0], w >= 8 ? 8 : 1, false); now += g[1] * pop(g[0], w >= 8 ? 8 : 1, true); }
+      if (/about a quarter more/.test(LC.FLOTSAM.swift.desc) && !(now / was > 1.2 && now / was < 1.3)) R('mismatch', 'Flotsam card Swift fog', LC.FLOTSAM.swift.desc, 'Night ' + n + ' pops pay ' + pc(now / was - 1) + ' more'); }
+  };
+  // what a card says it costs on top: asked of the game's own words and the sim's own stars
+  T.starCost = (R) => {
+    const stars = (G, lost) => { const H = Object.assign({}, G, { lives: G.lives - lost, wave: G.total, phase: 'victory' }); return LC.result(H); };
+    for (const o of [{ night: 8 }, { night: 12 }, { night: 8, storm: true }, { night: 5, storm: true, meta: { seawall: 1 } }]) for (let lost = 0; lost <= 8; lost++) {
+      const G = mk(o); G.lives -= lost; if (G.lives <= 12 && o.storm) continue;
+      const a = stars(G, 0), b = stars(G, 3), said = ui.starCost(G, 'wrecker');
+      const third = !!a.challengeMet && !b.challengeMet, second = b.stars < a.stars - (third ? 1 : 0);
+      const want = third ? 'third' : second ? 'second' : '';
+      if ((/(second|third) star/.exec(said) || [, ''])[1] !== want) R('mismatch', 'Wrecker\'s lantern on Night ' + o.night + (o.storm ? ' Storm Tide' : ''), said || '(nothing about stars)', 'with ' + lost + ' lives already lost it ends the ' + (want || 'no') + ' star');
+    }
+    for (const n of range(3, 12)) { const c = NIGHT(n).challenge; if (!c || c.kind !== 'maxTowers') continue;
+      for (const built of [c.n - 1, c.n]) { const G = mk({ night: n }); G.st.built = built; const said = !!ui.starCost(G, 'driftwood'); G.st.built = built + 1; const ends = !LC.goalAlive(G);
+        if (said !== ends) R('mismatch', 'Free tower card on Night ' + n, 'Building it would end your third star tonight.', built + ' built of ' + c.n + ', one more ends it: ' + ends); } }
+  };
+  T.stormRewind = (R) => { const G = mk({ night: 8, storm: true }); G.wave = G.total; G.phase = 'victory'; const a = LC.result(G).stars; G.rewound = true; if (LC.result(G).stars !== a - 1) R('mismatch', 'Storm Tide rewind card', 'Rewinding gives up your third star.', a + ' -> ' + LC.result(G).stars + ' stars'); };
+  T.stormHalf = (R) => {
+    for (const [won, pearls] of [[true, 11], [false, 7]]) { const d = { pearls: 0, campaign: { won: {} }, tree: {} }; ui.pay({ night: 5, storm: true }, { won, stars: won ? 1 : 0, pearls }, d); if (d.pearls !== Math.ceil(pearls / 2)) R('mismatch', 'Storm Tide rules card', 'Storm Tide pays half pearls.', 'paid ' + d.pearls + ' of ' + pearls); }
+  };
+  // "the fog's low-tide road" at high tide (and the other way round): no wave of this tide comes along the other road
+  T.roads = (R) => {
+    for (const n of range(1, 28)) { const G = mk({ night: n }); for (let w = 1; w <= G.total; w++) { G.phase = 'prep'; G.wave = w - 1; G.tide = LC.tideFor(G, w); G.queue = []; LC.startWave(G);
+      const off = G.queue.filter((q) => q.route && q.route !== G.tide); if (off.length) R('mismatch', 'tap on the other road, Night ' + n, 'That\'s the fog\'s ' + off[0].route + '-tide road.', off.length + ' fog of wave ' + w + ' walk it at ' + G.tide + ' tide'); } }
+  };
+  // the final-upgrade cards: the numbers on them are the ones the upgraded tower really has
+  T.choice = (R) => {
+    for (const k of LC.TOWER_ORDER) for (const br of [0, 1]) {
+      const G = mk({ night: 13 }); const t = placeKind(G, k, 1, 0), said = ui.choiceText(G, t, br), was = LC.towerRange(G, t); LC.upgrade(G, t, br); const L = LC.lvl(t), now = LC.towerRange(G, t);
+      const num = (re) => { const m = re.exec(said); return m ? +m[1] : null; }, is = (re, v, what) => { const x = num(re); if (x !== null && Math.abs(x - v) > 0.006) R('mismatch', 'final upgrade card: ' + LC.TOWER_DEFS[k].name, said, what + ' is ' + v); };
+      is(/reaches ([\d.]+) tiles/, now, 'the range'); is(/up from ([\d.]+)/, was, 'the range now'); is(/stuns it for ([\d.]+)/, L.stun, 'the stun'); is(/back ([\d.]+) tiles/, L.push, 'the push');
+      if (k === 'mortar') { const g = mk(); const u = put(g, k, 2, br); const hz = measureHits(g, foe(g, 'drifter', u.x + 2, u.y), 60).rate; const x = num(/fires ([\d.]+) times/); if (x === null || Math.abs(x - hz) > 0.05) R('mismatch', 'final upgrade card: Mortar', said, 'it fires ' + f1(hz) + ' times a second'); }
+      if (was && now !== was && !/up from/.test(said)) R('misleading', 'final upgrade card: ' + LC.TOWER_DEFS[k].name, said, 'the range changes from ' + was + ' to ' + now + ' and the card leaves it out');
+    }
+  };
+  T.perkSwap = (R) => {
+    const line = /getAttribute\('data-p'\)\) \{[^\n]*/.exec(srcText.village);
+    if (!line || /pearls/.test(line[0])) R('mismatch', 'Village perk choice', 'Switching is free.', 'switching a perk ' + (line ? 'touches pearls' : 'is no longer where this looks'));
   };
   T.cardWrecker = (R) => {
     const G = mk({ night: 8 }); const l = G.lives, s = G.shells; card(G, 'wrecker');
@@ -1276,13 +1319,13 @@ export const REGISTER = {
     "The tide turns 2 waves later": "cardSlack"
   },
   "sim:FLOTSAM.tar.desc": {
-    "Nets slow fog 15% more tonight": "cardTar"
+    "Nets slow fog harder tonight. A 45% slow becomes 60%.": "cardTar",
   },
   "sim:FLOTSAM.fuse.desc": {
-    "Mortar blasts are wider tonight": "cardFuse"
+    "Mortar blasts reach 0.4 tiles farther tonight": "cardFuse",
   },
   "sim:FLOTSAM.lamps.desc": {
-    "Lamp Posts speed up towers from farther off tonight": "cardLamps"
+    "Tonight Lamp Posts speed up towers up to 3 tiles away, not just 2": "cardLamps",
   },
   "sim:FLOTSAM.bellmetal.desc": {
     "Storm Bell recharges 15 seconds faster tonight": "bellMetal"
@@ -1291,7 +1334,7 @@ export const REGISTER = {
     "100 shells now, but the fog is 30% tougher for 2 waves": "cardThick"
   },
   "sim:FLOTSAM.swift.desc": {
-    "Fog moves 15% faster tonight, but popping it pays more": "cardSwift"
+    "Fog moves 15% faster tonight, but popping it pays about a quarter more": "cardSwift",
   },
   "sim:FLOTSAM.wrecker.desc": {
     "Get 150 shells, but lose 3 lives": "cardWrecker"
@@ -1702,7 +1745,19 @@ export const REGISTER = {
     "For your third star: ": "goals",
     "You've missed the third star tonight. You can try again any time.": "goals",
     "Tap to close": "flavour: button label, heading or unit word, states no rule",
-    "Only one left!": "onlyOne",
+    "Only one fog left!": "onlyOne",
+    ", and it fires ": "choice",
+    "stuns it.": "choice",
+    "stuns it for ": "choice",
+    "pushes the fog back ": "choice",
+    " It reaches ": "choice",
+    ", up from ": "choice",
+    " Rewinding gives up your third star.": "stormRewind",
+    "Storm Tide pays half pearls.": "stormHalf",
+    "-tide road": "roads",
+    "That also ends your second star tonight.": "starCost",
+    "That also ends your third star tonight.": "starCost",
+    "Building it would end your third star tonight.": "starCost",
     "Build a tower first. Tap an open spot on the coast.": "flavour: button label, heading or unit word, states no rule",
     "You need ": "reasons",
     " for the ": "reasons",
@@ -1826,7 +1881,7 @@ export const REGISTER = {
     "Play without the browser bars": "unchecked: needs a browser (share, install and save screens)",
     "The waves never stop. How long can you last?\n": "flavour: button label, heading or unit word, states no rule",
     "tide two": "flavour: code string (CSS class or media query), never shown",
-    "Storm Tide rules": "flavour: button label, heading or unit word, states no rule",
+    "Storm Tide rules for Night ": "flavour: heading, states no rule",
     "Rough sea": "flavour: button label, heading or unit word, states no rule",
     "The fog is faster and gets tougher as the night goes on.": "stormRules",
     "Fewer lives": "flavour: button label, heading or unit word, states no rule",
@@ -1848,7 +1903,7 @@ export const REGISTER = {
     "Choose your final upgrade": "flavour: button label, heading or unit word, states no rule",
     " can go one of two ways. ": "flavour: button label, heading or unit word, states no rule",
     "Either one costs ": "branchCost cardWhetstone",
-    "This one's free.": "branchCost cardWhetstone",
+    "Either one is free.": "branchCost cardWhetstone",
     "Not now": "flavour: button label, heading or unit word, states no rule",
     "Something washed ashore": "flavour: button label, heading or unit word, states no rule",
     "The rising tide carried these in.": "tideWarn",
@@ -1888,7 +1943,7 @@ export const REGISTER = {
     "A Snuffer put out a tower! It'll light up again in a few seconds": "douseEnds",
     "One star for winning, one for keeping 15 lives or more, and one if you never rewind": "starsStorm",
     " A tower costs ": "towerCost",
-    "That's the fog's road.": "reasons",
+    "That's the fog's ": "reasons roads",
     " Tap one of the glowing lights to build.": "towerCost",
     "That spot is taken by a lamp post.": "reasons",
     "The sea covers that spot right now.": "reasons",
@@ -2008,6 +2063,7 @@ export const REGISTER = {
     "That's a start on your first house.": "village30"
   },
   "village": {
+    "Switching is free.": "perkSwap",
     "Both of these only help in the full game.": "freeIdle",
     " one only helps in the full game.": "freeIdle",
     "Helps in the full game.": "freeIdle",
@@ -2018,8 +2074,8 @@ export const REGISTER = {
     ", except on the Uncharted Coast.": "keeperReach",
     " is already yours, and it helps on every night and in Endless.": "keeperReach",
     "These upgrades don't reach the Uncharted Coast.": "keeperReach",
-    "Rebuild it and pick one: your Bell Buoys cost 20% less, or your Storm Bell recharges 8 seconds faster.": "chapelCost chapelBell",
-    "Rebuild it and pick one: your Burst recharges 1 second faster, or your Lamp Posts speed towers up a little more: 22%, not 20%.": "lampA lampB",
+    "Rebuild it and pick one (you can switch for free): your Bell Buoys cost 20% less, or your Storm Bell recharges 8 seconds faster.": "chapelCost chapelBell perkSwap",
+    "Rebuild it and pick one (you can switch for free): your Burst recharges 1 second faster, or your Lamp Posts speed towers up a little more: 22%, not 20%.": "lampA lampB perkSwap",
     "All five buildings are rebuilt": "flavour: button label, heading or unit word, states no rule",
     " of 5 buildings ": "flavour: button label, heading or unit word, states no rule",
     "(prefers-reduced-motion: reduce)": "flavour: code string (CSS class or media query), never shown",
@@ -2044,9 +2100,9 @@ export const REGISTER = {
     "Your pearls are back. Pick again whenever you like.": "flavour: button label, heading or unit word, states no rule",
     "Lantern Village": "flavour: button label, heading or unit word, states no rule",
     "full village": "flavour: code string (CSS class or media query), never shown",
-    "Rebuild it and pick one: you start with 30 extra shells on most nights, or you can move two towers each tide.": "netMost moveTwo",
-    "Rebuild it and pick one: you start each night with 5 extra lives, or rewinding outside Storm Tide gives you 100 shells, not 50.": "seawallLives rewindOutside",
-    "Rebuild it and pick one: your towers on docks and rocks shoot 15% farther, or you sell towers for 80% of their cost.": "dockShot shipSell",
+    "Rebuild it and pick one (you can switch for free): you start with 30 extra shells on most nights, or you can move two towers each tide.": "netMost moveTwo perkSwap",
+    "Rebuild it and pick one (you can switch for free): you start each night with 5 extra lives, or rewinding outside Storm Tide gives you 100 shells, not 50.": "seawallLives rewindOutside perkSwap",
+    "Rebuild it and pick one (you can switch for free): your towers on docks and rocks shoot 15% farther, or you sell towers for 80% of their cost.": "dockShot shipSell perkSwap",
     "Changes start next night, except Move two towers.": "applyLive",
     "Changes start next night.": "keeperLater"
   },

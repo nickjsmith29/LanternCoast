@@ -1885,13 +1885,13 @@ html += '<div class="brs" id="lo">';
   function starCost(G, id) {
     if (!G.night || G.endless) return '';
     if (id === 'wrecker') { // three lives
-      if (G.storm) return G.lives >= 15 && G.lives - 3 < 15 ? '. That also ends your second star tonight.' : '';
-      if (LC.goalAlive(G)) return '. That also ends your third star tonight.';
+      if (G.storm) return G.lives >= 15 && G.lives - 3 < 15 ? 'That also ends your second star tonight.' : '';
+      if (LC.goalAlive(G)) return 'That also ends your third star tonight.';
       var lost = G.st.lives0 - G.lives;
-      return lost <= 5 && lost + 3 > 5 ? '. That also ends your second star tonight.' : '';
+      return lost <= 5 && lost + 3 > 5 ? 'That also ends your second star tonight.' : '';
     }
     var c = !G.storm && G.nightDef.challenge; // a free tower still counts towards "N towers or fewer"
-    return id === 'driftwood' && c && c.kind === 'maxTowers' && LC.goalAlive(G) && G.st.built >= c.n ? ' Building it would end your third star tonight.' : '';
+    return id === 'driftwood' && c && c.kind === 'maxTowers' && LC.goalAlive(G) && G.st.built >= c.n ? 'Building it would end your third star tonight.' : '';
   }
   // Flotsam: three cards washed up at each tide turn, keep one
   UI.showOffer = function () {
@@ -1899,7 +1899,7 @@ html += '<div class="brs" id="lo">';
     if (o.un) { UI.unchartedFinds(); return; } // Uncharted Coast has its own cards
     var html = '<div class="modal br"><h2>Something washed ashore</h2><p class="sub">' + (G.tide === 'high' ? 'The rising tide carried these in.' : 'The going tide left these on the sand.') + ' Choose one to keep.</p><div class="brs">';
     o.cards.forEach(function (c, i) {
-      var d = LC.FLOTSAM[c.id], desc = d.desc + starCost(G, c.id);
+      var d = LC.FLOTSAM[c.id], more = starCost(G, c.id), desc = d.desc + (more ? (/\.$/.test(d.desc) ? ' ' : '. ') + more : '');
       html += '<button class="brb pick ' + d.kind + '" data-i="' + i + '">' + ic('flot-' + c.id, 'ti') + '<b>' + d.name + '</b><span>' + desc + '</span><small>' + (d.kind === 'gift' ? 'Gift' : d.kind === 'boost' ? 'All night' : 'Bargain') + '</small></button>';
     });
     html += '</div></div>';
