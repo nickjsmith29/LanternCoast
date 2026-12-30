@@ -10,7 +10,7 @@
 //           When they come and go is checked too: Start with no tower, the first run's opening, a tap with too few shells, a tower
 //           panel after the flood, and, on an untouched page with real fades, the light level over time
 //           Lights are up only when they can help, so each of those times is checked (after a wrong tap, under the open build ring,
-//           in the breath as each prep starts on Nights 1-3 and after 4 quiet seconds, for a player who builds nothing before wave 1 of Night 4, after Night 1's first flood, while a tower is moved), and at rest there
+//           in the breath as each prep starts on Nights 1-3 and once more after 8 quiet seconds, after 4 quiet seconds for a player with no tower on Nights 1-4, after Night 1's first flood, while a tower is moved), and at rest there
 //           must be none
 //   ring    towers offered, price shown against shells taken, greyed look against what a tap does, the message on a greyed one
 //   range   drawn range circles against the distance at which the tower really acts in the sim
@@ -50,18 +50,19 @@ const S = {
   'light-invisible': { sec: 'lights', add: /changes no pixels/, rep: [['function drawLights(list, now) {', 'function drawLights(list, now) {\n    ctx.save(); try { ctx.beginPath(); ctx.rect(0, 0, 1, 1); ctx.clip(); drawLights2(list, now); } finally { ctx.restore(); }\n  }\n  function drawLights2(list, now) {']] },
   'light-faint': { sec: 'lights', add: /too faint/, rep: [['q.lv = low + (1 - low) * q.lv;', 'q.lv = 0; q.dim = 0.3;']] },
   'light-rest': { sec: 'lights', add: /lights on the board at rest/, rep: [['else want = nudge(G, ui, t);', 'else want = G.night <= 4 ? 1 : nudge(G, ui, t);']] },
-  'light-nobreath': { sec: 'lights', add: /no breath/, rep: [['var len = G.wave === 0 && G.tutorial && G.night === 1 ? 0 : BREATH;', 'var len = 0;']] },
+  'light-nobreath': { sec: 'lights', add: /no breath/, rep: [['var len = early && !(G.wave === 0 && G.tutorial && G.night === 1) ? BREATH : 0;', 'var len = 0;']] },
   'light-noring': { sec: 'lights', add: /under the open build ring.*no light/, rep: [['if ((ui.ring && !firstRun(G)) || nope)', 'if (nope)']] },
-  'light-nostuck': { sec: 'lights', add: /builds nothing is not shown/, rep: [['STUCK = 6', 'STUCK = 600']] },
+  'light-nostuck': { sec: 'lights', add: /builds nothing is not shown/, rep: [['BARE = 4', 'BARE = 600']] },
   'light-nostart': { sec: 'lights', add: /Start with no tower/, rep: [['askLights(2.2);', '']] },
   'light-losetip': { sec: 'lights', add: /takes the first tip away/, rep: [["if (bubbleOn() && tut.key !== 'build') {", 'if (bubbleOn()) {']] },
   'light-opening': { sec: 'lights', add: /first run/, rep: [['|| firstRun(G) || G.phase', '|| G.phase']] },
   'light-broke': { sec: 'lights', add: /too few shells/, rep: [['nope = ui.padFlash > now && money', 'nope = ui.padFlash > now']] },
   'light-panel': { sec: 'lights', add: /under an open tower panel/, rep: [['!ui.selected ? ui.ask : null', 'true ? ui.ask : null']] },
   'light-won': { sec: 'lights', add: /night already won/, rep: [['wonNight(G) || firstRun(G)', 'firstRun(G)']] },
-  'light-firstonly': { sec: 'lights', add: /before a later wave/, rep: [['var len = G.wave === 0 && G.tutorial && G.night === 1 ? 0 : BREATH;', 'var len = G.wave ? 0 : BREATH;']] },
-  'light-deaf': { sec: 'lights', add: /after a touch/, rep: [['return t - Math.max(lastTouch, calledAt, pulse.at + len) > IDLE ? 1 : 0;', 'return t - Math.max(calledAt, pulse.at + len) > IDLE ? 1 : 0;']] },
-  'light-leaves': { sec: 'lights', add: /do not stay/, rep: [['return t - Math.max(lastTouch, calledAt, pulse.at + len) > IDLE ? 1 : 0;', 'var q = t - Math.max(lastTouch, calledAt, pulse.at + len); return q > IDLE && q < IDLE + 3 ? 1 : 0;']] },
+  'light-firstonly': { sec: 'lights', add: /before a later wave/, rep: [['var len = early && !(G.wave === 0 && G.tutorial && G.night === 1) ? BREATH : 0;', 'var len = early && !G.wave && !(G.tutorial && G.night === 1) ? BREATH : 0;']] },
+  'light-deaf': { sec: 'lights', add: /after a touch/, rep: [['var quiet = t - Math.max(lastTouch, calledAt, pulse.at + len);', 'var quiet = t - Math.max(calledAt, pulse.at + len);']] },
+  'light-leaves': { sec: 'lights', add: /do not stay/, rep: [['if (bare) return quiet > BARE ? 1 : 0;', 'if (bare) return quiet > BARE && quiet < BARE + 3 ? 1 : 0;']] },
+  'light-again': { sec: 'lights', add: /more than once/, rep: [['return lastTouch > pulse.again ? 0 : swell(t - pulse.again, BREATH);', 'return lastTouch > pulse.again ? 0 : 1;']] },
   'light-snaps': { sec: 'lights', add: /without fading/, rep: [['lit.a = snap ? want :', 'lit.a = true ? want :']] },
   'light-nonice': { sec: 'lights', add: /build one more/, rep: [["else if (key === 'play' && text !== READY) askLights(3, true);", '']] },
   'light-tideforever': { sec: 'lights', add: /after the flood's message has gone/, rep: [['a.until = performance.now() / 1000 + 3;', 'a.until = 1e12;']] },
@@ -567,18 +568,15 @@ async function lights() {
     {
       const p = await open(852, 393, open2, true);
       await night(p, 2);
-      await p.evaluate(() => LC.place(App.G, 'harpoon', 11, 5)); // with a tower down: a breath of about 4 s, then after about 4 quiet seconds they come back and stay
+      await p.evaluate(() => LC.place(App.G, 'harpoon', 11, 5)); // with a tower down: a breath of about 4 s, one more after about 8 quiet seconds, and no third
       const breathed = read(await level(p, 6));
-      checks += 2;
+      checks += 3;
       if (breathed.ups !== 1 || breathed.end > 0.05 || breathed.longest < 3 || breathed.longest > 4.4) await fail('no breath of light of about 4 s as a night starts', 'Night 2: ' + say(breathed), p);
-      const idle = read(await level(p, 9));
-      if (idle.ups !== 1 || idle.end < 0.99 || idle.longest < 5) await fail('the lights do not come back after about 4 quiet seconds and do not stay', 'Night 2: ' + say(idle), p);
-      await p.keyboard.press('Shift'); // a touch that does nothing else
-      const touched = read(await level(p, 2.5));
-      checks += 2;
-      if (touched.end > 0.05) await fail('the lights do not leave after a touch', 'Night 2: ' + say(touched), p);
-      const quiet = read(await level(p, 3.5));
-      if (quiet.end < 0.99) await fail('the lights do not stay away and come back after a touch and 4 quiet seconds', 'Night 2: ' + say(quiet), p);
+      const soon = read(await level(p, 5)), idle = read(await level(p, 8));
+      if (soon.max > 0.05 || idle.ups !== 1 || idle.end > 0.05 || idle.longest < 3 || idle.longest > 4.4) await fail('the lights do not come back once, about 4 s long, after about 8 quiet seconds', 'Night 2: 6-11 s ' + say(soon) + ', 11-19 s ' + say(idle), p);
+      await p.keyboard.press('Shift');
+      const again = read(await level(p, 14));
+      if (again.max > 0.05) await fail('the lights come back more than once in a prep', 'Night 2: ' + say(again), p);
       await p.evaluate(() => { App.G.wave = 1; });
       const later = read(await level(p, 3));
       checks++;
@@ -589,17 +587,22 @@ async function lights() {
       if (fought.end > 0.05) await fail('the lights stay on the board when the wave starts', 'Night 2: ' + say(fought), p);
       await p.context().close();
     }
-    // a player stuck before wave 1: on Night 4 the lights come after about 6 quiet seconds and stay until a tower is built (Nights 2-3 follow their own rule above)
+    // a player with no tower at all: the lights come back after about 4 quiet seconds and stay until something is touched or built
     for (const n of [2, 4]) {
       const open3 = save(); delete open3.campaign.won[n];
       const p = await open(852, 393, open3, true);
       await night(p, n);
-      const early = read(await level(p, n === 4 ? 5 : 2)), after = read(await level(p, 9)), still = read(await level(p, 4));
+      const early = read(await level(p, n === 4 ? 3.5 : 6)), after = read(await level(p, n === 4 ? 6 : 5)), still = read(await level(p, 5));
       checks += 2;
-      if (n === 4 && early.max > 0.05) await fail('lights on the board at rest', 'Night 4 in the first 5 s: ' + say(early), p);
-      if (after.end < 0.99 || still.end < 0.99 || still.longest < 3.9) await fail('a player who builds nothing is not shown where to', 'Night ' + n + ': after 11 s ' + after.end.toFixed(2) + ', after 15 s ' + still.end.toFixed(2), p);
+      if (n === 4 && early.max > 0.05) await fail('lights on the board at rest', 'Night 4 in the first 3.5 s: ' + say(early), p);
+      if (after.end < 0.99 || still.end < 0.99 || still.longest < 4.9) await fail('a player who builds nothing is not shown where to, or they do not stay', 'Night ' + n + ': ' + say(after) + ', then ' + say(still), p);
+      await p.keyboard.press('Shift'); // a touch that does nothing else
+      const touched = read(await level(p, 2.5)), quiet = read(await level(p, 3.5));
+      checks += 2;
+      if (touched.end > 0.05) await fail('the lights do not leave after a touch', 'Night ' + n + ': ' + say(touched), p);
+      if (quiet.end < 0.99) await fail('the lights do not come back after a touch and 4 quiet seconds', 'Night ' + n + ': ' + say(quiet), p);
       await p.evaluate(() => LC.place(App.G, 'harpoon', 11, 5));
-      if (n < 4) await p.keyboard.press('Shift'); // building is a touch
+      await p.keyboard.press('Shift'); // building is a touch
       const built = read(await level(p, 1.5));
       checks++;
       if (built.end > 0.05) await fail('the lights for a stuck player stay after a tower is built', 'Night ' + n + ': ' + say(built), p);

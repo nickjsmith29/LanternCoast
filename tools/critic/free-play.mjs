@@ -114,7 +114,7 @@ function watcher() {
     if ((m = /\bNaN\b|undefined|\bnull\b|\[object|(^|[\s+])-\d/.exec(t))) flag('bad value on screen', l.where, t, 'contains "' + m[0].trim() + '"');
     if ((m = /(^|[^\d.,])1 (waves|lives|shells|pearls|moves|stars|towers|seconds|tiles|boats|Bursts)\b/.exec(t))) flag('grammar', l.where, t, '"1 ' + m[2] + '"');
     if (/\bNight 0\b/.test(t)) flag('there is no Night 0', l.where, t, 'mode ' + s.mode);
-    if (/towers? on the sand (is|are) waterlogged and fires? /.test(t) && /\btower on the sand is\b.*and fire /.test(t)) flag('grammar', l.where, t, '"tower ... is waterlogged and fire" (should be "fires")');
+    if (/\ba? ?tower on wet sand fire /.test(t)) flag('grammar', l.where, t, '"tower ... fire" (should be "fires")');
     if (l.where === 'tower panel' && (m = /^Nearby towers fire (\d+)% faster/.exec(t)) && App.ui.selected) {
       const L = App.ui.selected, got = Math.max(0, ...G.towers.filter((u) => u !== L && u.type !== 'lamppost' && (u.c - L.c) ** 2 + (u.r - L.r) ** 2 <= 4).map((u) => u.buff || 0));
       if (got && Math.round(got * 100) !== +m[1]) flag('quoted number is wrong', l.where, t, 'the tower beside it actually fires ' + Math.round(got * 100) + '% faster');

@@ -39,47 +39,47 @@ function corpus() {
   bub('Nice! Your 100 shells left are enough for one more Harpoon. Build it, then tap Start.', 'play');
   bub('Ready? Tap Start and the fog will come.', 'play');
   const NEW = {
-    net: 'It slows a group, and a netted Puff can\'t shrug off Harpoons.',
-    mortar: 'Its big blasts hit crowds and split armor for good.',
-    bell: 'It floats on the water, hits nearby fog and finds Snuffers.',
-    lamppost: 'It speeds up nearby towers and is good against Snuffers.',
+    net: 'It slows a group, and helps Harpoons bite on Puffs.',
+    mortar: 'Big blasts hit crowds and split armor for good.',
+    bell: 'It floats, hits fog nearby and finds Snuffers.',
+    lamppost: 'It boosts towers nearby and reveals Snuffers.',
     foghorn: 'It pushes fog back, so your towers get more time.',
-    tidemill: 'It earns shells each wave, but less while flooded.',
-    kelp: 'Build it on the path to hold a group of fog in place.',
-    crabpot: 'It crushes fog in the water, mostly at high tide.'
+    tidemill: 'It earns shells each wave, less when flooded.',
+    kelp: 'Put it on the path to hold fog in place.',
+    crabpot: 'It crushes fog in water, mostly at high tide.'
   };
   Object.keys(NEW).forEach((t) => bub('Your new ' + LC.TOWER_DEFS[t].name + ' is ready to build. ' + NEW[t]));
   bub('Your Storm Bell is ready. Tap it to stun the fog and relight dark towers.');
   bub('The tide washed in shells! The fog comes a new way now, so build by the lights.', 'tidespot');
   bub('The tide washed in shells! The fog comes a new way now. A tower costs 120 shells.', 'tide');
-  bub('Tap a tower, then Move, to shift it for free. You get a move each time the tide turns.', 'movetip');
-  bub('Tap a tower, then Move, to shift it for free. You get 2 moves each time the tide turns.', 'movetip');
+  bub('Tap a tower, then Move, to shift it free. You get a move each time the tide turns.', 'movetip');
+  bub('Tap a tower, then Move, to shift it free. You get 2 moves each time the tide turns.', 'movetip');
   bub('Towers on wet sand fire slower until the water goes out. Grass stays dry.', 'tide');
   bub('The Lamp Post is yours to use out here. The towers right beside it fire faster.');
-  bub('The Bell Buoy is yours to use out here. It shows Snuffers near it and relights dark towers.');
-  bub('Snuffers are coming. A Bell Buoy shows the ones near it and relights any tower they put out.');
+  bub('The Bell Buoy is yours out here. It shows nearby Snuffers and relights dark towers.');
+  bub('Snuffers are coming. A Bell Buoy shows any nearby and relights towers they put out.');
   bub('Your Storm Bell is on the left. It stuns every fog at once, so save it for a crowd.');
   // messages
   for (let n = 1; n < LC.NIGHTS.length; n++) { pill(S.before(n), 'tide hold'); pill('Night ' + n + ' \u00B7 ' + LC.NIGHTS[n].name); }
-  ['High tide! Your tower on the sand is waterlogged and fires slower until the water goes out.', 'High tide! Your 19 towers on the sand are waterlogged and fire slower until the water goes out.',
+  ['High tide! Your tower on wet sand fires slower until the water goes out.', 'High tide! Your 19 towers on wet sand fire slower until the water goes out.',
     'High tide! Your Tide Mill is flooded and earns less until the water goes out.', 'High tide! Your Tide Mills are flooded and earn less until the water goes out.',
     'High tide! The fog is coming in by sea.', 'Low tide! The fog is back on the beach.', 'Low tide! The fog is back on its low-tide path.'].forEach((t) => pill(t, 'tide bywave'));
   pill('The tide comes in after the next wave. Blue arrows show where the fog will come.', 'tide bywave');
   pill('The tide goes out after the next wave. Orange arrows show where the fog will come.', 'tide bywave');
   ['The Old Fog is pulling the tide in! The sand floods in a moment.', 'The Old Fog is pushing the tide out! The sand dries in a moment.'].forEach((t) => pill(t, 'tide bywave'));
-  pill('Tap a free spot to move this tower for free, or tap the tower again to leave it there.', 'tide mv');
+  pill('Tap a free spot to move this tower free, or tap the tower again to leave it there.', 'tide mv');
   // advice about each kind of fog, with every tower and with the fewest
   const advice = {
     wisp: ['Harpoons and Nets work best.', 'catch them with a Burst.'],
-    puff: ['Harpoons lose some punch on them, so try Nets, Mortars or a Burst.', 'They\'re tough, so try a Burst.'],
-    crawler: ['try Mortars or a Burst.', 'try a Burst.'],
-    snuffer: ['light them up with a Burst, a Bell Buoy or a Lamp Post.', 'light them up with a Burst.'],
+    puff: ['Harpoons are weak on them, so try Nets, Mortars or a Burst.', 'They\'re tough, so try a Burst.'],
+    crawler: ['try Mortars or a Burst.', 'try a Burst.'], // (the lead below)
+    snuffer: ['A Burst, Bell Buoy or Lamp Post lights them up.', 'A Burst lights them up.'],
     drifter: ['have Nets or Bell Buoys ready.', 'have a Burst ready.'],
-    shellback: ['Mortars and Crab Pots break their shells twice as fast.', 'You can\'t slow them until their shell breaks, so keep hitting.'],
-    fogwhale: ['Hit it with every Burst you have, and slow it with Nets, Foghorns or Kelp Snares.', 'Hit it with every Burst you have.'],
-    oldfog: ['Burst its fog banks, and keep towers on grass, since the tide turns at half health.']
+    shellback: ['Mortars and Crab Pots break their shells twice as fast.', 'No slowing them till the shell breaks, so keep hitting.'],
+    fogwhale: ['Burst it all you can. Nets, Foghorns and Kelp Snares slow it.', 'Burst it all you can.'],
+    oldfog: ['Burst its fog banks. It turns the tide, so build on grass.']
   };
-  const lead = { wisp: 'They\'re quick, so ', crawler: 'Their armor shrugs off small hits, so ', snuffer: 'They hide in the dark, so ', drifter: 'Each one splits into two Wisps, so ' };
+  const lead = { wisp: 'They\'re quick, so ', crawler: 'Small hits bounce off, so ', drifter: 'They split into Wisps, so ' };
   Object.keys(advice).forEach((t) => advice[t].forEach((a) => {
     const name = LC.ENEMY_DEFS[t].name, intro = t === 'oldfog' ? 'This is the Old Fog. ' : t === 'fogwhale' ? 'This is the ' + name + '. ' : 'These are ' + name + 's. ';
     pill(intro + (lead[t] || '') + a, 'warn');
@@ -232,7 +232,7 @@ async function oneSize(size) {
     if (!lines) lines = await page.evaluate(corpus);
     for (const [why, where, text] of await page.evaluate(measureAll, [lines, notch])) add(why, where, text, size + ' ' + place);
     if (OUT && place === 'night 28') {
-      await page.evaluate(() => { LCUI.messagesReset(); LCUI.hideBubble(); document.querySelectorAll('.pill').forEach((e) => e.remove()); document.getElementById('big').textContent = ''; LCUI.showBubble('Snuffers are coming. A Bell Buoy shows the ones near it and relights any tower they put out.', 'hint'); });
+      await page.evaluate(() => { LCUI.messagesReset(); LCUI.hideBubble(); document.querySelectorAll('.pill').forEach((e) => e.remove()); document.getElementById('big').textContent = ''; LCUI.showBubble('Snuffers are coming. A Bell Buoy shows any nearby and relights towers they put out.', 'hint'); });
       await page.screenshot({ path: OUT + '/tip-' + size + '.png' });
     }
   }
