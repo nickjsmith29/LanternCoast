@@ -82,8 +82,18 @@ check(['load', 'first_input', 'night_start', 'first_tower', 'wave_start'].every(
 check(s.far.night === 1 && s.far.wave === 1, 'furthest is Night 1, wave 1');
 check(!log.some((l) => /platform|Mozilla|installId/.test(l)), 'no platform, user agent or install id in the lines');
 
-await page.clock.fastForward(61000 - s.vis * 1000);
-await page.waitForTimeout(1500);
+// play on for a while: a touch every 25 s on the sea, where nothing is
+const play = async (page, seconds) => {
+  for (;;) {
+    const t = await sum(page), left = seconds - (t.active === undefined ? t.board : t.active);
+    if (left <= 0) return;
+    await page.touchscreen.tap(400, 60);
+    await page.clock.fastForward(Math.min(25000, left * 1000 + 500));
+    await page.waitForTimeout(1200);
+  }
+};
+await play(page, 61);
+await page.waitForTimeout(500);
 s = await sum(page);
 check(s.p60 && !s.p180 && ofType('summary').filter((o) => o.why === 'mark').length === 1, 'summary line at 60 s visible');
 
@@ -99,8 +109,8 @@ await page.waitForTimeout(1200);
 const h = await sum(page);
 check(Math.abs(h.vis - s.vis) < 0.5 && !h.p180, 'hidden time is not counted (' + s.vis + ' -> ' + h.vis + ')');
 await setHidden(page, false);
-await page.clock.fastForward(181000 - h.vis * 1000);
-await page.waitForTimeout(1500);
+await play(page, 181);
+await page.waitForTimeout(500);
 check((await sum(page)).p180 && ofType('summary').filter((o) => o.why === 'mark').length === 2, 'summary line at 180 s visible');
 
 // a lost night started again is a retry (fed straight to LCAn.track, as the game does)
@@ -161,6 +171,8 @@ const keepSample = () => sample.push(...log.filter((l) => /"e":"(night_resumed|d
   check(ofType('night_resumed').length === 1 && ofType('defeat').length === 0 && s.defeats === 0 && s.resumed, 'back at the card after a reload, the same defeat is not counted again');
   await tapOn(page, '#o-rw'); await page.waitForTimeout(1500);
   check(ofType('rewind').length === 1 && ofType('night_end').length === 0, 'a rewind is logged');
+  const coming = await page.evaluate(() => App.G.wave + 1);
+  check(ofType('rewind')[0] && ofType('rewind')[0].wave === coming, 'a rewind is logged with the wave now coming (' + (ofType('rewind')[0] || {}).wave + ', ' + coming + ' is next)');
   await startWave(page);
   await lose(page);
   await page.waitForSelector('#o-again'); await page.waitForTimeout(1200);
@@ -191,8 +203,7 @@ const keepSample = () => sample.push(...log.filter((l) => /"e":"(night_resumed|d
   await page.waitForTimeout(1500);
   await page.touchscreen.tap(400, 60);
   const a = await sum(page);
-  await page.clock.fastForward(61000 - a.board * 1000);
-  await page.waitForTimeout(1500);
+  await play(page, 61);
   s = await sum(page);
   check(a.input > 100 && s.p60 && Math.abs(s.rot - a.rot) < 0.2 && ofType('summary').length === 1, 'turned: the tap counts, and the 60 s mark is board time');
   await page.setViewportSize({ width: 390, height: 844 });
@@ -200,6 +211,75 @@ const keepSample = () => sample.push(...log.filter((l) => /"e":"(night_resumed|d
   await page.setViewportSize({ width: 844, height: 390 });
   await page.waitForTimeout(500);
   check(ofType('rotate_shown').length === 1, 'rotate_shown is logged once');
+  await ctx.close();
+}
+
+// a page nobody touches is idle, not a 3-minute player
+{
+  keepSample(); log.length = 0;
+  const { ctx, page } = await open();
+  await booted(page);
+  await page.clock.fastForward(200000);
+  await page.waitForTimeout(1500);
+  let s = await sum(page);
+  check(s.board >= 200 && s.idle >= 199 && s.active < 1 && !s.p60 && !s.p180 && ofType('summary').length === 0, 'untouched for 200 s: all idle, no 60 s or 180 s mark (board ' + s.board + ', idle ' + s.idle + ', active ' + s.active + ')');
+  await page.touchscreen.tap(400, 60);
+  await page.clock.fastForward(100000);
+  await page.waitForTimeout(1500);
+  s = await sum(page);
+  check(s.active >= 30 && s.active < 34, 'one touch counts for 30 s, then it is idle again (active ' + s.active + ')');
+  await ctx.close();
+}
+
+// a checkpoint every 15 s while the page shows, which is not another visit
+{
+  keepSample(); log.length = 0;
+  const { ctx, page } = await open();
+  await booted(page);
+  for (let i = 0; i < 3; i++) { await page.clock.fastForward(15500); await page.waitForTimeout(1200); }
+  const c = ofType('checkpoint');
+  check(c.length >= 3 && c.length <= 4 && c.every((o) => o.checkpoint === true && o.s && 'idle' in o && 'active' in o), 'a checkpoint line every 15 s (' + c.length + ')');
+  check(ofType('summary').length === 0 && ofType('load').length === 1 && (await page.evaluate(() => JSON.parse(localStorage.getItem('studio.log')).length)) === 1, 'a checkpoint is no summary and no new visit');
+  await setHidden(page, true);
+  const n = ofType('checkpoint').length;
+  await page.clock.fastForward(60000);
+  await page.waitForTimeout(1500);
+  check(n > 0 && ofType('checkpoint').length === n, 'none while the page is hidden');
+  await ctx.close();
+}
+
+// tide turns, towers built and moved, and the losses mark
+{
+  keepSample(); log.length = 0;
+  const { ctx, page } = await open();
+  await booted(page);
+  await buildTower(page);
+  const b = ofType('tower_built')[0];
+  check(!!b && b.type === 'harpoon' && b.c === 11 && b.r === 5 && b.night === 1 && b.wave === 0 && b.into > 0 && b.sinceTide === null, 'a tower built is logged with its cell, night, wave and time: ' + JSON.stringify(b));
+  // Night 1's tide comes in as wave 3 ends
+  await page.evaluate(() => { App.G.wave = 2; LC.startWave(App.G); App.G.queue = []; App.G.enemies = []; App.G.spawnQ = []; });
+  await page.waitForFunction(() => App.G.tide === 'high' && App.G.phase === 'prep', null, { timeout: 30000 });
+  await page.waitForTimeout(2000);
+  const t = ofType('tide');
+  check(t.length === 1 && t[0].from === 'low' && t[0].to === 'high' && t[0].night === 1 && t[0].wave === 3 && t[0].into > 0, 'a tide turn is logged: ' + JSON.stringify(t));
+  await page.evaluate(() => { const G = App.G, tw = G.towers[0]; G.haul = 1; G.shells = 999; for (let r = 7; r > 0; r--) for (let c = LC.COLS - 1; c > 0; c--) if (LC.haul(G, tw, c, r)) return; });
+  const m = ofType('tower_moved')[0];
+  check(!!m && m.type === 'harpoon' && m.sinceTide >= 1 && m.wave === 3 && (m.c !== 11 || m.r !== 5), 'a tower moved is logged, with the time since the tide turned: ' + JSON.stringify(m));
+  // the Old Fog's turn
+  log.length = 0;
+  await page.evaluate(() => { LCUI.startRun('night', 12); const go = document.getElementById('lo-go'); if (go) go.click(); LCUI.messagesReset(); const G = App.G; G.lives = 99; LC.startWave(G); G.queue = [{ t: 0, type: 'oldfog' }, { t: 1e9, type: 'wisp' }]; G.waveT = 0; });
+  await page.waitForFunction(() => App.G.enemies.some((e) => e.type === 'oldfog'), null, { timeout: 20000 });
+  const was = await page.evaluate(() => { const G = App.G; G.enemies.find((e) => e.type === 'oldfog').hp *= 0.4; return G.tide; });
+  await page.waitForFunction((was) => App.G.tide !== was, was, { timeout: 30000 });
+  await page.waitForTimeout(500);
+  const o = ofType('tide');
+  check(o.length === 1 && o[0].from === was && o[0].to !== was && o[0].night === 12, 'the Old Fog\'s turn is logged: ' + JSON.stringify(o));
+  // a night lost and then won: the next start is no retry, in this load or the next
+  const r = await page.evaluate(() => { const at = LCPlayLog.summary().retries; LCAn.track('night_end', { mode: 'night', night: 5, won: false, waves: 1 }); LCAn.track('night_end', { mode: 'night', night: 5, won: true, waves: 6 }); LCAn.track('night_start', { mode: 'night', night: 5 }); return LCPlayLog.summary().retries - at; });
+  const marks = () => page.evaluate(() => { const a = JSON.parse(localStorage.getItem('studio.log')); return Object.keys(a[a.length - 1].marks.lost); });
+  check(r === 0 && !(await marks()).includes('night 5'), 'winning a night clears its losses mark');
+  await page.reload(); await booted(page);
+  check(!(await marks()).includes('night 5'), 'and it stays cleared after a reload');
   await ctx.close();
 }
 
