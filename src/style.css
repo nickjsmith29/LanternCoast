@@ -811,6 +811,7 @@ body.ovl #rules,body.tpo #rules{visibility:hidden}
 body.boss #big{top:38px}
 body.tpo #big{visibility:hidden}
 body.boss #bossbar{top:calc(8px - var(--oy))}
+@media (prefers-reduced-motion:no-preference){body.bub #tops{transition:top .22s ease-out}body.bub #bubble{transition:margin-top .22s ease-out}} /* a tip under the wave title slides up when the title goes, it does not jump */
 body.bigon #tops{top:calc(48px - var(--oy))}
 body.boss.bigon #tops{top:calc(74px - var(--oy))}
 body.boss #pv,body.boss #pvg,body.tpo #pv{visibility:hidden}

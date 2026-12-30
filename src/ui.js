@@ -1891,7 +1891,7 @@ html += '<div class="brs" id="lo">';
       return lost <= 5 && lost + 3 > 5 ? 'That also ends your second star tonight.' : '';
     }
     var c = !G.storm && G.nightDef.challenge; // a free tower still counts towards "N towers or fewer"
-    return id === 'driftwood' && c && c.kind === 'maxTowers' && LC.goalAlive(G) && G.st.built >= c.n ? 'Building it would end your third star tonight.' : '';
+    return id === 'driftwood' && c && c.kind === 'maxTowers' && LC.goalAlive(G) && G.st.built >= c.n ? 'Any tower you build now ends your third star tonight.' : '';
   }
   // Flotsam: three cards washed up at each tide turn, keep one
   UI.showOffer = function () {

@@ -642,7 +642,7 @@ export function makeTests(env) {
     }
     for (const n of range(3, 12)) { const c = NIGHT(n).challenge; if (!c || c.kind !== 'maxTowers') continue;
       for (const built of [c.n - 1, c.n]) { const G = mk({ night: n }); G.st.built = built; const said = !!ui.starCost(G, 'driftwood'); G.st.built = built + 1; const ends = !LC.goalAlive(G);
-        if (said !== ends) R('mismatch', 'Free tower card on Night ' + n, 'Building it would end your third star tonight.', built + ' built of ' + c.n + ', one more ends it: ' + ends); } }
+        if (said !== ends) R('mismatch', 'Free tower card on Night ' + n, 'Any tower you build now ends your third star tonight.', built + ' built of ' + c.n + ', one more ends it: ' + ends); } }
   };
   T.stormRewind = (R) => { const G = mk({ night: 8, storm: true }); G.wave = G.total; G.phase = 'victory'; const a = LC.result(G).stars; G.rewound = true; if (LC.result(G).stars !== a - 1) R('mismatch', 'Storm Tide rewind card', 'Rewinding gives up your third star.', a + ' -> ' + LC.result(G).stars + ' stars'); };
   T.stormHalf = (R) => {
@@ -1769,7 +1769,7 @@ export const REGISTER = {
     "-tide road": "roads",
     "That also ends your second star tonight.": "starCost",
     "That also ends your third star tonight.": "starCost",
-    "Building it would end your third star tonight.": "starCost",
+    "Any tower you build now ends your third star tonight.": "starCost",
     "Build a tower first. Tap an open spot on the coast.": "flavour: button label, heading or unit word, states no rule",
     "You need ": "reasons",
     " for the ": "reasons",
