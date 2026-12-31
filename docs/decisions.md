@@ -689,3 +689,15 @@ No balance, mechanics, reward, price or save-format changes.
 - **All washed-ashore card texts end with a full stop.**
 - **The Keeper's Log page number changes as the new page comes into view**, and the old leaf starts lifting at once.
 
+
+## CrazyGames, LC-cg0.3 (2026-12-31)
+
+No balance, mechanics, reward, price or save-format changes.
+
+- **The CrazyGames file describes itself in the store text's own sentences** (description, og:, twitter: and claude:search), has no og:url and no share-picture tags, and never says "Free to start" or "no ads": `tools/cg-pack.mjs` refuses the file if it does. Other editions are unchanged.
+- **That edition takes no `?gl=`, `?fx=` or `?coast=`.** `?fps=1` and the Settings switches stay.
+- **Settings shows the build id**, small, in every edition, so a bug report can name its build.
+- **Sound wakes from any state but running or closed**, as iOS says "interrupted" after a call or an alarm.
+- **Night 2's "Your new Net" line is the Puffs tip.** It already names them and what helps, so "Puffs are coming" is not said after it. It counts as soon as it is up, also when Start is pressed at once. Where it was not said, the Puffs tip still comes. Only the Net line counts this way: the Lamp Post and Bell Buoy lines name Snuffers, and their tips are as before.
+- **The coming tide's line, arrows and water drop are a clear blue** (`#55b4ff`), with a pale blue light running down the line. The old colour read as white, and the tip says "Blue arrows".
+- **The reply to a tap that built nothing follows the shells**: once nothing can be paid for it gives the price, not the glowing lights.
