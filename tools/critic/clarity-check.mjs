@@ -30,6 +30,9 @@ const S = {
   'oldfog-at-once': { sec: 'oldfog', rep: [['var OLDFOG_WARN = 3;', 'var OLDFOG_WARN = 0;']] },
   'tip-flag-early': { sec: 'tips', rep: [["fogPill = { G: G, type: type, el: pillEl, up: 0, last: now };", "fogPill = { G: G, type: type, el: pillEl, up: 0, last: now }; told(type);"]] },
   'tip-again': { sec: 'tips', rep: [["if (LC.ENEMY_DEFS[type].boss || LCS.data.seen['tip-' + type]) return;", 'if (LC.ENEMY_DEFS[type].boss) return;'], ["if (G._due[list[i]] && !LCS.data.seen['tip-' + list[i]]) return list[i];", 'if (G._due[list[i]]) return list[i];']] },
+  'puff-said-again': { sec: 'tips', rep: [["told(NEW_TIP_TELLS[t]); });", "0; });"]] },
+  'puff-said-again-prep': { sec: 'fogwait', rep: [["told(NEW_TIP_TELLS[t]); });", "0; });"]] },
+  'puff-told-unshown': { sec: 'tips', rep: [["function fogsComing(G, w) { ", "function fogsComing(G, w) { if (G.night === 2) told('puff'); "]] },
   'bell-after-rung': { sec: 'tips', rep: [["if (d.newFeature === 'lens' && !seen.bellHint && !seen.rung)", "if (d.newFeature === 'lens' && !seen.bellHint)"], ["if (key === 'bellhint') return !G.st.bells && !LCS.data.seen.rung;", "if (key === 'bellhint') return true;"]] },
   'prompt-on-start': { sec: 'prompt', rep: [['#tops{align-items:flex-end}', '#tops{align-items:flex-end}#bubble{position:fixed;right:0;bottom:0;width:340px}']] },
   'wave-plus-one': { sec: 'wave', rep: [["var nw = G.phase === 'prep' ?", "var nw = G.phase !== 'wave' ?"]] },
@@ -234,10 +237,28 @@ const TESTS = {
   // 3. a new fog is told in the prep before it, once
   async tips() {
     const PUFF = /Puffs are coming/;
-    let p = await open(save(1, { campaign: { won: { 1: 2 }, log: { enemies: { wisp: true }, towers: {} }, v: 1 } }));
+    const n2 = (seen) => save(1, { seen: seen || {}, campaign: { won: { 1: 2 }, log: { enemies: { wisp: true }, towers: {} }, v: 1 } });
+    let p;
+    // Night 2's new-tower line already names Puffs and what works on them: no Puffs tip after it, however soon Start is pressed,
+    // also when that line was still waiting behind the night's story and came up at the call
+    for (const [speed, sailed] of [[1, false], [2, false], [1, true], [2, true]]) {
+      p = await open(n2());
+      const how = 'Night 2 at ' + speed + 'x, Start at once' + (sailed ? ' behind the story line' : '');
+      await p.evaluate(([speed, sailed]) => { LCUI.startRun('night', 2, { sailed }); const b = document.getElementById('lo-go'); if (b) b.click(); App.ui.speed = speed; CK.spot('harpoon'); CK.said_().forEach((t) => CK.said.push(t)); document.getElementById('b-next').click(); CK.said_().forEach((t) => CK.said.push(t)); App.G.lives = 999; }, [speed, sailed]); // what is up is read at once: Start comes before the next look
+      await p.waitForFunction(() => App.G.enemies.some((e) => e.type === 'puff'), null, { timeout: 40000 }); await sleep(7000);
+      const r = await p.evaluate(() => ({ phase: App.G.phase, mine: CK.said.some((t) => /Your new Net/.test(t)), puffs: CK.said.filter((t) => /Puffs/.test(t) && !/Your new|Night 2/.test(t)), told: !!LCS.data.seen['tip-puff'] }));
+      check(r.mine && r.told && !r.puffs.length, how + ': the Net line was said and no Puffs tip follows it', r);
+      if (!sailed && speed === 1) { // nor on a later run
+        await p.evaluate(() => { CK.start(2); LCUI.hideBubble(); CK.quiet(); }); await sleep(4500);
+        check(!(await p.evaluate(() => CK.said.some((t) => /Puffs are coming/.test(t)))), 'Night 2 again after the Net line: no Puffs tip', await p.evaluate(() => CK.said));
+      }
+      await close(p);
+    }
+    // where the Net line was not said this time, the fog still gets its own tip
+    p = await open(n2({ 't-net': true }));
     await p.evaluate(() => CK.start(2)); await sleep(1200);
     check(!(await p.evaluate(() => LCS.data.seen['tip-puff'])), 'the tip is not counted while another message is still up');
-    check(!(await p.evaluate(() => CK.said.some((t) => /Puffs are coming/.test(t)))), 'the fog tip waits behind the new-tower tip (nothing stacked)');
+    check(!(await p.evaluate(() => CK.said.some((t) => /Puffs are coming/.test(t)))), 'the fog tip waits behind the night\'s own line (nothing stacked)');
     await p.evaluate(() => LCUI.hideBubble());
     await p.waitForFunction(() => CK.said.some((t) => /Puffs are coming/.test(t)), null, { timeout: 15000, polling: 30 });
     check(!(await p.evaluate(() => LCS.data.seen['tip-puff'])), 'the tip is not counted the moment it appears');
@@ -252,8 +273,8 @@ const TESTS = {
     check(met.log && !met.said.some((t) => /These are Puffs|Puffs are coming/.test(t)), 'it is not said again when the fog appears, and the Log draws it then', met);
     await close(p);
     // Start pressed before the tip was up: said at the call
-    p = await open(save(1, { campaign: { won: { 1: 2 }, log: { enemies: { wisp: true }, towers: {} }, v: 1 } }));
-    await p.evaluate(() => { CK.start(2); CK.spot('harpoon'); }); await p.click('#b-next'); await sleep(2500);
+    p = await open(n2({ 't-net': true }));
+    await p.evaluate(() => { CK.start(2); CK.spot('harpoon'); }); await p.click('#b-next'); await sleep(5000); // the night's own line has its 3 s first
     const call = await p.evaluate(() => ({ said: CK.said, seen: LCS.data.seen['tip-puff'] }));
     check(call.said.filter((t) => PUFF.test(t)).length === 1 && call.seen, 'called before the tip was shown: said at the call, once', call);
     await close(p);
@@ -369,7 +390,8 @@ const TESTS = {
       await p.evaluate((n) => { CK.start(n); CK.spot('harpoon'); CK.t0 = performance.now(); CK.at = null; CK.stack = false; setInterval(() => { const t = CK.said_(); if (t.some((x) => /are coming/.test(x))) { if (CK.at === null) CK.at = performance.now() - CK.t0; if (t.some((x) => /Your new/.test(x))) CK.stack = true; } }, 30); }, n);
       await sleep(13000);
       const r = await p.evaluate((fog) => ({ at: CK.at, stack: CK.stack, phase: App.G.phase, told: CK.said.filter((t) => t.startsWith(fog + ' are coming next.')).length, mine: CK.said.some((t) => /Your new/.test(t)) }), fog);
-      check(r.phase === 'prep' && r.mine && r.told === 1 && r.at > 5500 && r.at < 10000 && !r.stack, 'Night ' + n + ', ' + tower + ' not built: the ' + fog + ' tip still comes in that prep, after the tower tip has had ~6 s', r);
+      if (n === 2) check(r.phase === 'prep' && r.mine && r.told === 0 && r.at === null, 'Night 2, Net not built: the Net line has told of Puffs, so no Puffs tip in that prep', r);
+      else check(r.phase === 'prep' && r.mine && r.told === 1 && r.at > 5500 && r.at < 10000 && !r.stack, 'Night ' + n + ', ' + tower + ' not built: the ' + fog + ' tip still comes in that prep, after the tower tip has had ~6 s', r);
       await close(p);
     }
   },
