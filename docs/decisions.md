@@ -658,3 +658,22 @@ No balance, mechanics, reward, price or save-format changes.
 - **A card says when taking it ends a star** that can still be won, and only then. Storm Tide's card names the night and the half pearls, and its rewind says it gives up the third star.
 - **The final-upgrade choice gives both sides the same kinds of number.** Cards that had no amount now give one.
 - **Village perks say that switching is free**, which is true at any time, a held night included.
+
+## Phone speakers and long sessions (2026-12-31)
+
+No balance, mechanics, reward, price or save-format changes; no new sound, and the music is as it was.
+
+- **Heavy sounds carry a short, quiet upper layer.** A phone plays little below 450 Hz. The life-lost warning, the Old Fog, the boss, a tower going dark, the mortar and the burst keep their low body and add a soft voice or puff above it. The two quiet map sounds gained a soft whoosh, and are the only ones noticeably louder on full speakers.
+- **The life-lost warning plays at most once in 450 ms.** The buzz still comes for each.
+- **Three names in `audio.js` are played by nothing** (`flash`, `overheat`, `stormbell`). They are left in place and listed in `sound-check.mjs`.
+- **The Keeper's Log has one resize listener for good, and a map that leaves the screen gives up its cached pictures.**
+
+## The second tap (2026-12-31)
+
+No balance, mechanics, reward, price or save-format changes.
+
+- **A tap that closed, built or opened something is used up.** For 300 ms another tap within 16 px of it does nothing, on the board or on a button. A tap anywhere else works at once and ends the wait. It is timed by when the finger landed, because a phone busy painting the next screen delivers the tap late. (Tried at 40 px and 350 ms first: that swallowed the next build spot, which can be 26 px from the button just tapped.) It replaces the Uncharted cards' 350 ms of a wholly deaf board. The gear is left quick.
+- **A tip or reply that counts shells follows the counter**, or goes when there is nothing true left to say.
+- **All washed-ashore card texts end with a full stop.**
+- **The Keeper's Log page number changes as the new page comes into view**, and the old leaf starts lifting at once.
+
