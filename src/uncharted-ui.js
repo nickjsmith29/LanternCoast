@@ -52,8 +52,6 @@
   function sail(seed, ev) { UI.go(ev, function () { UI.startRun('uncharted', 0, { seed: seed }); }, chart(seed)); }
   function newSeed() { var a = new Uint32Array(1); try { root.crypto.getRandomValues(a); } catch (e) { a[0] = (Math.random() * 4294967296) >>> 0; } return (a[0] ^ (Date.now() & 0xffff)) >>> 2; }
 
-  // a second tap on the button that just closed a card isn't meant for the board under it
-  function hush(ev) { if (ev && ev.isTrusted) UI.hushBoard(350); }
 
   // ---------- the sea chart: a coast drawn in ink and wash on parchment ----------
   var chartN = 0; // each drawing needs its own ids
@@ -243,8 +241,8 @@
       return UI.confirmTap(b, coast && night ? 'Tap again to end both runs' : coast ? 'Tap again to leave your coast' : night.endless ? 'Tap again to end Endless' : 'Tap again to end Night ' + night.night);
     }
     function typing(on) { calmAll(); card.classList.toggle('coding', on); rowA.hidden = on; rowB.hidden = !on; }
-    function toKept(ev) { UI.go(ev, function () { resume(kept); hush(ev); }, chart(kept.seed)); }
-    function toMid(ev) { App.ui.paused = false; UI.closeOverlay(); hush(ev); }
+    function toKept(ev) { UI.go(ev, function () { resume(kept); }, chart(kept.seed)); }
+    function toMid(ev) { App.ui.paused = false; UI.closeOverlay(); }
     UI.on('#un-back', function (ev) { UI.go(ev, function () { UI.showNights(UI.heldRun() ? UI.showMenu : undefined); }); });
     UI.on('#un-res', toMid);
     armed('#un-kept', function (ev) { if (leave('un-kept', true)) toKept(ev); });
@@ -320,7 +318,7 @@
         var i = +b.getAttribute('data-i'), id = UN.pickCard(G, i);
         if (!id) return;
         UI.track('flotsam', { id: 'un_' + id, night: 0 });
-        UI.closeOverlay(); hush(ev);
+        UI.closeOverlay();
         if (!UN.comboWith(G.un.cards, id)) UI.toast(UN.CARDS[id].name + ' is yours. ' + UN.CARDS[id].desc, 'tide', 3200);
       });
     });
@@ -356,7 +354,7 @@
     }).join('') + '</div><button class="btn" id="un-close">' + (then ? 'Back to your choice' : 'Back to the coast') + '</button></div>';
     UI.overlay(html);
     var row = $('overlay').querySelector('.un-row.on'); if (row && row.scrollIntoView) row.scrollIntoView({ block: 'nearest' });
-    UI.on('#un-close', function (ev) { App.ui.paused = was; if (then) { then(); return; } UI.closeOverlay(); hush(ev); });
+    UI.on('#un-close', function (ev) { App.ui.paused = was; if (then) { then(); return; } UI.closeOverlay(); });
   }
 
   // ---------- on the board ----------

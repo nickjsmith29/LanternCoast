@@ -50,17 +50,18 @@
     if (m.key === 'build' && App.G && App.G.towers.length) { m.text = READY; m.key = 'play'; } // built while the opening story line was up
     if (m.bubble) showBubbleNow(m.text, m.key); else { showPill(m.text, m.cls, m.ms); if (m.keep) { pillMust = m; pillAt = performance.now(); } }
   }
-  function showPill(text, cls, ms) {
+  // live: for a message with a number in it, what it should say now, or null once there is nothing true left to say
+  function showPill(text, cls, ms, live) {
     clearPill();
     var el = document.createElement('div');
-    el.className = 'pill ' + (cls || ''); el.textContent = text;
+    el.className = 'pill ' + (cls || ''); el.textContent = text; el.live = live;
     $('tops').insertBefore(el, $('tops').firstChild);
     pillEl = el;
     pillT = setTimeout(function () { if (pillEl === el) { clearPill(); pump(); } }, ms || 2200, true); // true: its whole time again after a hold
   }
-  UI.toast = function (text, cls, ms) {
+  UI.toast = function (text, cls, ms, live) { // live: only for a short reply, which is never queued
     ms = ms || 2200;
-    if (ms <= 1600) { showPill(text, cls, ms); return; }
+    if (ms <= 1600) { showPill(text, cls, ms, live); return; }
     var pri = /^tide( mv)?$/.test(cls) ? 2 : 1;
     if (pillEl && pri > 1 && pillEl.className.indexOf('tide') < 0) clearPill();
     var must = / must\b/.test(cls || ''), arrows = / arrows\b/.test(cls || ''); // said only once, so it waits its turn however long the queue is
@@ -69,9 +70,9 @@
     pump();
   };
   // the answer to a tap is shown at once, tip or no tip; a message that is only said once waits for another turn
-  function sayNow(text, cls, ms) {
+  function sayNow(text, cls, ms, live) {
     if (pillMust && performance.now() - pillAt < pillMust.ms * 0.7) msgQ.push(pillMust);
-    showPill(text, cls, ms);
+    showPill(text, cls, ms, live);
   }
   // a reply to a tap that keeps being repeated: said twice a night, after that the button just shakes
   function nag(G, key, text, cls, ms, el) {
@@ -183,6 +184,7 @@
     var ui = App.ui; ringClasses(false); if (!ui.ring && !cache.ringOn) return;
     ui.ring = null; cache.ringOn = false; cache.ringKey = null;
     var el = $('ring'); el.className = ''; el.innerHTML = '';
+    UI.spend();
   };
   UI.openRing = function (c, r, again) {
     var G = App.G, ui = App.ui, types = ringFits(G, c, r), T = LCR.L.T, cv = $('cv');
@@ -744,7 +746,7 @@
   };
   function reasonMsg(res, type) {
     switch (res.reason) {
-      case 'shells': var short = LC.towerCost(App.G, type) - App.G.shells; return 'You need ' + short + ' more ' + (short === 1 ? 'shell' : 'shells') + ' for the ' + LC.TOWER_DEFS[type].name + '.';
+      case 'shells': return needMore(LC.towerCost(App.G, type) - App.G.shells, ' for the ' + LC.TOWER_DEFS[type].name + '.');
       case 'flooded': return 'That spot is underwater right now';
       case 'route': return 'You can\'t block the fog\'s path';
       case 'needwater': return 'This one goes in shallow water';
@@ -774,13 +776,12 @@
       ui.placing = null;
       if ($('bubble').classList.contains('show') && tut.key === 'hint' && G.nightDef && G.nightDef.newTower === type) UI.hideBubble(); // the tip about this tower has done its job
       if (tut.on && (tut.key === 'build' || tut.key === 'play') && G.night === 1) {
-        var more = Math.floor(G.shells / LC.towerCost(G, type));
-        UI.showBubble(more > 0 ? 'Nice! Your ' + G.shells + ' shells left are enough for ' + (more === 1 ? 'one more Harpoon' : more + ' more') + '. Build ' + (more === 1 ? 'it' : 'them') + ', then tap Start.' : READY, 'play');
+        UI.showBubble(playTip(G), 'play');
       }
     } else if (res.reason === 'occupied') {
       ui.placing = null; ui.selected = G.grid[r][c]; LCA.play('tap');
     } else if (res.reason !== 'off') {
-      UI.toast(reasonMsg(res, type), 'warn', 1400); LCA.play('tap');
+      UI.toast(reasonMsg(res, type), 'warn', 1400, res.reason === 'shells' ? function () { return App.G === G ? reasonMsg(res, type) : null; } : null); LCA.play('tap');
     }
   };
   // ---------- campaign progress ----------
@@ -870,6 +871,30 @@
     if (G.st && G.st.casts && !LCS.data.seen.cast) { LCS.data.seen.cast = true; LCS.save(); }
     if (G.st && G.st.bells && !LCS.data.seen.rung) { LCS.data.seen.rung = true; LCS.save(); }
     if (bubbleOn() && tut.key && !stillTrue(tut.key)) UI.hideBubble();
+    followNumbers(G);
+  }
+  // A tip or a reply that counts shells says what the counter says, or goes.
+  function playTip(G) {
+    var more = Math.floor(G.shells / LC.towerCost(G, 'harpoon'));
+    return more > 0 ? 'Nice! Your ' + G.shells + ' shells left are enough for ' + (more === 1 ? 'one more Harpoon' : more + ' more') + '. Build ' + (more === 1 ? 'it' : 'them') + ', then tap Start.' : READY;
+  }
+  function upwaitTip(need) { return 'An upgrade costs ' + need + ' shells. You\'ll have enough soon.'; }
+  function tideTip(G) { return 'The tide washed in shells! The fog comes a new way now' + (canPay(G) ? ', so build by the lights.' : '. A tower costs ' + cheapestTower(G) + ' shells.'); }
+  function needMore(short, what) { return short > 0 ? 'You need ' + short + ' more ' + (short === 1 ? 'shell' : 'shells') + what : null; }
+  function followNumbers(G) {
+    if (pillEl && pillEl.live) {
+      var say = pillEl.live();
+      if (say === null) { clearPill(); pump(); } else if (say !== pillEl.textContent) pillEl.textContent = say;
+    }
+    if (!bubbleOn()) return;
+    var was = $('bubble-t').textContent, now = was, key = tut.key;
+    if (key === 'play' && was !== READY) now = playTip(G);
+    else if (key === 'upwait') {
+      var need = cheapestUpgrade(G);
+      if (need !== null && G.shells >= need) { UI.hideBubble(); return; } // checkUpgradeTip raises the real one
+      if (need !== null) now = upwaitTip(need);
+    } else if ((key === 'tide' || key === 'tidespot') && /^The tide washed in shells!/.test(was)) { now = tideTip(G); key = canPay(G) ? 'tidespot' : 'tide'; }
+    if (now !== was) showBubbleNow(now, key);
   }
   UI.showBubble = function (text, key) {
     var pri = key === 'tide' || key === 'movetip' || key === 'hint' || key === 'bellhint' ? 2 : 3;
@@ -951,7 +976,7 @@
     if (d[1] === 'upgrade') { // never ask for an upgrade the player can't pay for: say what it costs and wait until they can
       var need = cheapestUpgrade(G);
       if (need === null || G.st.upgrades) return;
-      if (G.shells < need) { UI.showBubble('An upgrade costs ' + need + ' shells. You\'ll have enough soon.', 'upwait'); return; }
+      if (G.shells < need) { UI.showBubble(upwaitTip(need), 'upwait'); return; }
     }
     LCS.data.seen[n] = true; LCS.save();
     UI.showBubble(d[0], d[1]);
@@ -1030,7 +1055,7 @@
       afterSweep = function () {
         if (seen.tideSpots) return;
         seen.tideSpots = true; LCS.save();
-        UI.showBubble('The tide washed in shells! The fog comes a new way now' + (canPay(G) ? ', so build by the lights.' : '. A tower costs ' + cheapestTower(G) + ' shells.'), canPay(G) ? 'tidespot' : 'tide');
+        UI.showBubble(tideTip(G), canPay(G) ? 'tidespot' : 'tide');
       };
     } else if (G.night) {
       afterSweep = function () {
@@ -1097,7 +1122,7 @@
       case 'picked': LCA.play('upgrade'); break;
       case 'flash': LCA.play('tap'); break;
       case 'lburst': LCA.play('lburst'); LCA.haptic('medium'); break;
-      case 'stormbell': LCA.play('boss'); LCA.haptic('medium'); break;
+      case 'stormbell': LCA.play('stormbell'); LCA.haptic('medium'); break;
       case 'charge': LCA.play('tap'); break;
       case 'boss': LCA.play('boss'); UI.toast(e.type === 'oldfog' ? 'Here comes the Old Fog!' : 'Here comes a Fog Whale!', 'warn', 3000); break;
       case 'defeat': UI.messagesReset(); LCA.play('lose'); LCA.haptic('lose'); document.body.classList.add('dusk'); queueEnd(1000); break;
@@ -1190,31 +1215,37 @@
     // a card over a 'must' message that hasn't been read yet: it is said again once the card is gone
     if (pillMust) { if (performance.now() - pillAt < pillMust.ms * 0.7) msgQ.push(pillMust); clearPill(); }
     var o = $('overlay'); clearTimeout(leaveT); UI.closeRing(); App.ui.burstArmed = false; o.innerHTML = html; o.classList.add('show'); o.className = 'show' + (cls ? ' ' + cls : '');
+    if (UI.looseMap) UI.looseMap();
     App.ui.overlayOpen = true; App.ui.covered = /\bfull\b/.test(cls || ''); document.body.classList.add('ovl'); // the hint bubble waits behind overlays
+    UI.spend();
   }
   var leaveT = 0, LEAVE = 110; // ms a card takes to fade away
   UI.closeOverlay = function () {
     clearTimeout(leaveT);
     var o = $('overlay'); o.classList.remove('show'); o.className = ''; o.innerHTML = ''; App.ui.overlayOpen = App.ui.covered = false; document.body.classList.remove('ovl');
+    if (UI.looseMap) UI.looseMap();
+    UI.spend();
   };
   // the same, seen: the game and its taps are back at once, while the card and the dimming fade out over the top
   function fadeOverlay() {
     var o = $('overlay'); clearTimeout(leaveT); o.classList.add('leaving');
     App.ui.overlayOpen = App.ui.covered = false; document.body.classList.remove('ovl');
-    leaveT = setTimeout(UI.closeOverlay, LEAVE);
+    leaveT = setTimeout(UI.closeOverlay, LEAVE); UI.spend();
   }
   // the screen on show, set aside whole (buttons, state and all); returns how to put it back
   function keepOverlay() {
     var o = $('overlay'); if (!o.classList.contains('show')) return null;
     var cls = o.className.replace(/^show ?/, ''), kids = Array.prototype.slice.call(o.childNodes), size = root.innerWidth + 'x' + root.innerHeight;
+    var art = Array.prototype.map.call(o.querySelectorAll('canvas.ns-art'), function (c) { return [c, c.parentNode]; }); // looseMap takes these out meanwhile
     return function () {
       overlay('', cls); kids.forEach(function (k) { o.appendChild(k); });
+      art.forEach(function (a) { if (a[0].parentNode !== a[1]) a[1].insertBefore(a[0], a[1].firstChild); });
       menuAt = performance.now();
       if (size !== root.innerWidth + 'x' + root.innerHeight) root.dispatchEvent(new Event('resize')); // the map repaints for the new size
     };
   }
   // a card: in the sheet over the map when one is open, else as the overlay itself
-  function card(html) { var s = $('sheet'); if (s) s.innerHTML = html; else overlay(html); }
+  function card(html) { var s = $('sheet'); if (s) { s.innerHTML = html; UI.spend(); } else overlay(html); }
   // ---------- the change-of-place veil: the old screen dims into soft navy, the new one is painted beneath, then it lifts ----------
   // Only a player's own tap (a trusted event) gets it; tests and tools that call a screen directly, or click() a button, stay synchronous.
   var veil = null, veilBusy = false;
@@ -1235,6 +1266,7 @@
     if (!ev || !ev.isTrusted) return change();
     if (veilBusy) return; // a second tap on the old button never fires twice
     veilBusy = true;
+    var tappedAt = performance.now();
     if (veil) veil.remove();
     var v = veil = document.createElement('div');
     v.className = 'vl'; document.body.appendChild(v);
@@ -1243,7 +1275,7 @@
     function remove() { clearTimeout(safety); free(); v.remove(); if (veil === v) veil = null; }
     var safety = setTimeout(remove, 2500); // whatever happens, the veil never stays up
     function lift() {
-      UI.settle(); v.classList.add('gone');
+      UI.settle(); v.classList.add('gone'); UI.spend(ev, tappedAt);
       setTimeout(free, VEIL_DEAF); setTimeout(remove, 230);
     }
     setTimeout(function prep() {
@@ -1293,6 +1325,30 @@
   }
   document.addEventListener('click', function (ev) {
     if (hushed && performance.now() < hushed.until && Math.hypot(ev.clientX - hushed.x, ev.clientY - hushed.y) <= HUSH_R && hushed.hit(ev.target)) ev.stopPropagation();
+  }, true);
+  // Whatever a tap closes, builds or opens, the second half of a double tap lands on what is now under the finger. So for a
+  // moment a tap on that same spot does nothing at all, on the board or on a button; a tap anywhere else works as ever.
+  // UI.spend() marks the player's last tap as used up: call it wherever a tap has just changed what is under it.
+  var SPENT = 300, SPENT_R = 16, lastTap = null, spent = null, eat = false;
+  // where the finger was: a browser may shift a touch's click by many px, onto the nearest button, so the pointer's own spot is kept
+  function tapped(ev) { if (ev.clientX || ev.clientY) lastTap = { x: ev.clientX, y: ev.clientY, at: performance.now() }; }
+  // ev, at: for a change made later than its tap (behind the veil). The moment is counted from the tap, with a little after
+  // the new screen shows for a finger already on its way down.
+  UI.spend = function (ev, at) {
+    var now = performance.now(), p = lastTap && now - lastTap.at < (ev ? 2500 : 150) ? lastTap : null;
+    if (p) spent = { x: p.x, y: p.y, until: ev ? Math.max(at + SPENT, now + 120) : now + SPENT };
+  };
+  document.addEventListener('pointerdown', function (ev) {
+    // timed by when the finger landed (ev.timeStamp): while a phone is busy painting the next screen, the tap itself arrives late
+    // a double tap lands within a few px of itself. Anything farther is meant: the nearest other spot or tower can be 26 px from a ring's button
+    eat = !!spent && LCHold.at(ev.timeStamp) < spent.until && Math.hypot(ev.clientX - spent.x, ev.clientY - spent.y) <= SPENT_R &&
+      !(ev.target.closest && ev.target.closest('.ns-gear')); // the gear stays quick to tap again
+    if (eat) ev.stopPropagation(); else spent = null; // a tap anywhere else ends the wait: what comes next is no double tap
+  }, true);
+  document.addEventListener('pointerup', tapped, true);
+  document.addEventListener('click', function (ev) {
+    if (eat && ev.detail > 0) { eat = false; ev.stopPropagation(); ev.preventDefault(); return; }
+    if (!lastTap || performance.now() - lastTap.at > 150) tapped(ev);
   }, true);
   function onMap(t) { return !!t.closest('.ns') && !t.closest('.ns-gear'); } // the gear stays quick to tap again
   function besidePause(t) { return t === $('overlay') && !!t.querySelector('.modal.mn'); }
@@ -1593,7 +1649,7 @@
   }
   function closeSheet(ev) {
     var s = $('sheet'); if (!s) return;
-    hushSpot(ev, 350, onMap);
+    hushSpot(ev, 350, onMap); UI.spend();
     s.id = ''; s.classList.add('leaving');
     setTimeout(function () { s.remove(); }, LEAVE);
     if (sheetSize !== root.innerWidth + 'x' + root.innerHeight) root.dispatchEvent(new Event('resize'));
@@ -1846,7 +1902,7 @@
     cv = $('cv');
     cv.addEventListener('pointermove', function (ev) { mouse = ev.pointerType === 'mouse' ? { clientX: ev.clientX, clientY: ev.clientY } : null; showShape(); });
     cv.addEventListener('pointerdown', function (ev) {
-      if (App.ui.overlayOpen || App.ui.paused || performance.now() < boardFrom) return;
+      if (App.ui.overlayOpen || App.ui.paused) return;
       LCA.unlock();
       try { cv.setPointerCapture(ev.pointerId); } catch (e) { /* ignore */ }
       var G = App.G, ui = App.ui, p = ptr(ev);
@@ -1868,7 +1924,7 @@
       if (!down || down.id !== ev.pointerId) return;
       var G = App.G, ui = App.ui, p = ptr(ev), d = down; down = null; ui.aim = null;
       if (cancel) return;
-      if (ui.placing) { UI.tryPlace(p.c, p.r); return; }
+      if (ui.placing) { UI.tryPlace(p.c, p.r); if (!ui.placing) UI.spend(); return; }
       // a tap on a doused tower mid-wave is a Flash over it (that is how it relights), not a tower panel
       if (d.tower && G.towers.indexOf(d.tower) >= 0 && d.tower.doused > G.t && G.phase === 'wave' && G.ab.charges >= 1) { ui.selected = null; flashAt({ tx: d.tower.x, ty: d.tower.y }); return; }
       if (d.tower && G.towers.indexOf(d.tower) >= 0) {
@@ -1880,6 +1936,7 @@
         // unless the Burst is armed
         var closing = !!ui.selected || ui.lensOpen || !!ui.ring; ui.selected = null;
         if (ui.ring && p.c === ui.ring.c && p.r === ui.ring.r && performance.now() - ringTapAt < 350) return; // the second half of a double tap on a build spot
+        if (closing) UI.spend();
         if (ui.ring) { UI.closeRing(); LCA.play('tap'); return; }
         if (ui.burstArmed) { ui.burstArmed = false; flashAt(p); return; }
         if (!d.tower && !closing) {
@@ -2000,8 +2057,6 @@ html += '<div class="brs" id="lo">';
     });
   };
   // cards wait while a tower is picked, moved or placed, the ring is open, a finger is down or a tip is up
-  var boardFrom = 0; // board taps before this are the tail of a tap on a card that has just closed
-  UI.hushBoard = function (ms) { boardFrom = performance.now() + ms; };
   UI.handsBusy = function () { var U = App.ui; return !!(U.selected || U.placing || U.hauling || U.ring || U.lensOpen || U.burstArmed || down || bubbleOn()); };
   UI.tick = function () {
     if (mouse) showShape(); // the fog, the tide and the Burst change under a still mouse
@@ -2055,51 +2110,52 @@ html += '<div class="brs" id="lo">';
       UI.closeRing(); ui.selected = null; ui.burstArmed = !ui.burstArmed; LCA.play('tap');
       if (ui.burstArmed) nag(G, 'aim', 'Now tap the fog you want to hit.', null, 1400, $('beamwrap'));
     });
-    $('b-next').addEventListener('click', function () { LCA.unlock(); UI.callWave(); });
-    $('paused').addEventListener('click', function () { LCA.unlock(); LCA.play('tap'); resume(); }); // one tap back after a tab switch
+    $('b-next').addEventListener('click', function () { LCA.unlock(); UI.callWave(); UI.spend(); });
+    $('paused').addEventListener('click', function () { LCA.unlock(); LCA.play('tap'); resume(); UI.spend(); }); // one tap back after a tab switch
     $('b-up').addEventListener('click', function () {
       var G = App.G, t = App.ui.selected;
       if (t && t.level === 1 && LC.TOWER_DEFS[t.type].alt) { UI.showBranch(t); return; } // the last upgrade is a choice of two
-      if (t && LC.upgrade(G, t)) { cache.tkey = null; }
+      if (t && LC.upgrade(G, t)) { cache.tkey = null; UI.spend(); }
     });
     // a greyed Upgrade button lets the tap through to the panel (style.css), which says why
     $('tp').addEventListener('click', function (ev) {
       var G = App.G, t = App.ui.selected, b = $('b-up'), q = b.getBoundingClientRect();
       if (!t || !b.disabled || ev.clientX < q.left || ev.clientX > q.right || ev.clientY < q.top || ev.clientY > q.bottom) return;
-      var cost = LC.upgradeCost(G, t), short = cost === null ? 0 : cost - G.shells;
-      sayNow(cost === null ? 'This tower is already fully upgraded.' : 'You need ' + short + ' more ' + (short === 1 ? 'shell' : 'shells') + ' to upgrade it.', 'warn', 1400);
+      var cost = LC.upgradeCost(G, t);
+      var say = function () { return App.G === G && G.towers.indexOf(t) >= 0 && LC.upgradeCost(G, t) === cost ? needMore(cost - G.shells, ' to upgrade it.') : null; };
+      sayNow(cost === null ? 'This tower is already fully upgraded.' : say(), 'warn', 1400, cost === null ? null : say);
       LCA.play('tap');
     });
     $('b-haul').addEventListener('click', function () {
       var t = App.ui.selected; if (!t || !LC.haulReady(App.G)) return;
-      App.ui.hauling = t; App.ui.placing = t.type; App.ui.selected = null; App.ui.hover = null;
+      App.ui.hauling = t; App.ui.placing = t.type; App.ui.selected = null; App.ui.hover = null; UI.spend();
       LCS.data.seen.haultip = true; LCS.save(); if (tut.key === 'movetip') UI.hideBubble(); // they've found Move: that tip has nothing left to say
       UI.toast('Tap a free spot to move this tower free, or tap the tower again to leave it there.', 'tide mv', 4500);
     });
     $('b-sell').addEventListener('click', function () {
       var G = App.G, t = App.ui.selected;
-      if (t) { LC.sell(G, t); App.ui.selected = null; }
+      if (t) { LC.sell(G, t); App.ui.selected = null; UI.spend(); }
     });
     document.addEventListener('keydown', onKey);
     // a button pressed with the mouse or a finger lets go of the focus, so a later Space doesn't press it again
     document.addEventListener('click', function (ev) { var el = ev.detail > 0 && ev.target.closest ? ev.target.closest('button') : null; if (el) el.blur(); });
     bindPreview();
     $('pvstar').addEventListener('click', tapStar);
-    $('rules').addEventListener('click', function () { LCA.unlock(); LCA.play('tap'); hideRules(); });
+    $('rules').addEventListener('click', function () { LCA.unlock(); LCA.play('tap'); hideRules(); UI.spend(); });
     $('b-bell').addEventListener('click', function () {
       var G = App.G; LCA.unlock();
       if (!G.ab.bellOK || LC.bellReady(G) || (G.phase !== 'wave' && G.phase !== 'prep')) { LC.castBell(G); return; }
-      var left = Math.ceil(G.ab.bell);
-      sayNow('Your Storm Bell is ready again in ' + left + (left === 1 ? ' second.' : ' seconds.'), 'warn', 1400);
+      var say = function () { var left = Math.ceil(G.ab.bell); return App.G === G && left > 0 ? 'Your Storm Bell is ready again in ' + left + (left === 1 ? ' second.' : ' seconds.') : null; };
+      sayNow(say(), 'warn', 1400, say);
     });
-    $('b-lens').addEventListener('click', function () { if (LC.buyLens(App.G)) cache.lkey = null; });
-    $('b-lx').addEventListener('click', function () { openLens(false); });
-    $('b-x').addEventListener('click', function () { App.ui.selected = null; LCA.play('tap'); });
+    $('b-lens').addEventListener('click', function () { if (LC.buyLens(App.G)) { cache.lkey = null; UI.spend(); } });
+    $('b-lx').addEventListener('click', function () { openLens(false); UI.spend(); });
+    $('b-x').addEventListener('click', function () { App.ui.selected = null; LCA.play('tap'); UI.spend(); });
     $('b-pause').addEventListener('click', function () { LCA.unlock(); LCA.play('tap'); showMenu(); });
     $('b-fast').addEventListener('click', function () { LCA.unlock(); App.ui.speed = App.ui.speed === 1 ? 2 : 1; LCA.play('tap'); });
     $('bubble').addEventListener('click', function () {
       if (tut.key === 'play') return;
-      UI.hideBubble();
+      UI.hideBubble(); UI.spend();
     });
     $('bubble').addEventListener('pointerdown', function (e) { e.stopPropagation(); });
     $('overlay').addEventListener('pointerdown', function (e) { LCA.unlock(); });

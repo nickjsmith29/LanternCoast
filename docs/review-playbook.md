@@ -7,7 +7,8 @@ Read this with docs/review-lessons.md. The tools compare what the game says with
 | When | Command | Time |
 |---|---|---|
 | Before shipping a change | `node tools/critic/review.mjs --preship <base branch>` | depends on the diff |
-| Daily | `node tools/critic/review.mjs --daily` | about 24 min |
+| Daily | `node tools/critic/review.mjs --daily` | about 30 min |
+| After a sound changes, or anything a screen makes and keeps | `node tools/critic/sound-check.mjs` (no build needed); `node tools/critic/soak-check.mjs URL` | 15 s; 2 min |
 | Any check in WebKit, the engine Safari is built on | `node tools/critic/webkit.mjs tools/critic/layout-check.mjs URL` (any tool in place of layout-check) | 2 to 6 times the Chromium run |
 | After changing the review itself, or weekly | `node tools/critic/fault-drill.mjs` | about 11 min |
 
@@ -62,7 +63,9 @@ pictures (`node tools/critic/tour.mjs --w 640 --h 360 --out DIR`).
 **Impatient tapper**
 > You tap before things finish and never read. Do not open any source file first. Double tap every button, tap during every
 > animation, tap the road, water and scenery, pause mid-wave, switch tabs, turn the phone, hit Back twice. Report anything
-> bought or started twice, skipped by accident, stuck, silent, or running while you could not see it.
+> bought or started twice, skipped by accident, stuck, silent, or running while you could not see it. Press every button each
+> panel and card has, its close button included, and write what happened after each. Switch Music and Sound off and check with
+> the page's audio state (`LCA.musicState()`, `LCA.muted`, a count of sources started) that they stopped.
 
 **Bargain hunter**
 > You compare what everything is worth. Play, and write down every offer (cards, gifts, perks, upgrades, rewards, prices) as
@@ -72,7 +75,9 @@ pictures (`node tools/critic/tour.mjs --w 640 --h 360 --out DIR`).
 **Completionist**
 > You want every star, page and building. Play late saves with everything unlocked: last night, every mode, every page of the
 > log, the village finished, the Uncharted Coast. Report dead ends, counts that don't add up, progress that did not stick, and
-> anything that stops making sense once you own everything. Look and play before reading code.
+> anything that stops making sense once you own everything. Look and play before reading code. Press every button each panel
+> and card has, its close button included, and write what happened after each. Switch Music and Sound off and check with the
+> page's audio state (`LCA.musicState()`, `LCA.muted`, a count of sources started) that they stopped.
 
 **Proofreader**
 > Do not open the code yet. Collect every sentence the game shows, with a screenshot of the moment it shows. For each one ask:
@@ -99,6 +104,6 @@ has been seen to fail.
 
 ## What no tool here sees
 
-Whether it looks good or feels fun; anything painted on the canvas except the build light, rows of marks at rest and range circles; how loud or pleasant a
-sound is; real phones (frame rate, iOS Safari beyond what WebKit above shares with it, touch feel); how hard a night feels; itch.io's own pages, checkout and frame, and how a downloaded file
+Whether it looks good or feels fun; anything painted on the canvas except the build light, rows of marks at rest and range circles; how pleasant a
+sound is (`sound-check.mjs` measures how loud, through a stand-in for a phone's speaker); real phones (frame rate, iOS Safari beyond what WebKit above shares with it, touch feel); how hard a night feels; itch.io's own pages, checkout and frame, and how a downloaded file
 opens on a real computer in Safari, Edge or Firefox.

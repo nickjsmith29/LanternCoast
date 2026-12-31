@@ -1105,7 +1105,7 @@ body.boss #pv *,body.tpo #pv *{pointer-events:none}
 .log-leaf{z-index:2;pointer-events:none}
 .log-leaf.under{z-index:0}
 .lg-sheet.log-detail{z-index:1}
-.log-leaf.turn-out{animation:lgout .3s ease-in both}
+.log-leaf.turn-out{animation:lgout .3s ease-out both}
 .lg-sheet.turn-in{animation:lgin .3s ease-out both}
 @keyframes lgout{from{transform:rotateY(0)}70%{opacity:1}to{transform:rotateY(-88deg);opacity:0}}
 @keyframes lgin{from{transform:rotateY(-88deg);opacity:0}30%{opacity:1}to{transform:rotateY(0)}}

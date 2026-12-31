@@ -336,6 +336,16 @@ async function open(W, H, data, raw) {
   }
   await ctx.addInitScript((d) => { localStorage.setItem('lantern-coast-v1', JSON.stringify(d)); }, data || save());
   const page = await ctx.newPage(); page.on('pageerror', (e) => errors.push(e.message + ' @ ' + String(e.stack).split('\n').slice(1, 3).join(' ').trim()));
+  // This tool closes rings and panels by script between taps, which the game takes for the end of the tap before. A second tap on
+  // that same spot within 300 ms would count as half of a double tap, so wait as long as a player would.
+  let last = { x: 0, y: 0, at: 0 };
+  const rest = async (x, y) => { const left = x === undefined || Math.hypot(x - last.x, y - last.y) <= 17 ? 480 - (Date.now() - last.at) : 0; if (left > 0) await new Promise((r) => setTimeout(r, left)); };
+  const click = page.mouse.click.bind(page.mouse), press = page.click.bind(page), move = page.mouse.move.bind(page.mouse), down = page.mouse.down.bind(page.mouse), up = page.mouse.up.bind(page.mouse), hand = { x: 0, y: 0 };
+  page.mouse.click = async (x, y, o) => { await rest(x, y); await click(x, y, o); last = { x, y, at: Date.now() }; };
+  page.click = async (q, o) => { await rest(); await press(q, o); last.at = Date.now(); };
+  page.mouse.move = async (x, y, o) => { Object.assign(hand, { x, y }); await move(x, y, o); };
+  page.mouse.up = async (o) => { await up(o); last = { x: hand.x, y: hand.y, at: Date.now() }; };
+  page.mouse.down = async (o) => { await rest(hand.x, hand.y); await down(o); last = { x: hand.x, y: hand.y, at: Date.now() }; };
   await page.goto(URL_); await page.waitForFunction(() => window.App && window.App.G && !document.getElementById('boot'), null, { timeout: 30000 });
   if (!raw) await page.evaluate(helpers); // raw: the game as it runs, its own loop, clock and fades
   return page;
@@ -1187,7 +1197,7 @@ async function hud() {
   });
   // the words on screen: a reworded card or rule fails until the measurement below is matched to the new words
   const words = await page.evaluate(() => ({ thick: LC.FLOTSAM.thick.desc }));
-  const said = /^(\d+) shells now, but the fog is (\d+)% tougher for (\d+) waves$/.exec(words.thick);
+  const said = /^(\d+) shells now, but the fog is (\d+)% tougher for (\d+) waves\.?$/.exec(words.thick);
   checks += 6;
   if (!said) await fail('card "Thick fog: ' + words.thick + '" was reworded and is no longer measured: update this check', 'Flotsam card', page);
   else {
