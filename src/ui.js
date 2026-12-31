@@ -1798,7 +1798,7 @@
     if (kept && !(root.LCE && LCE.demo && (kept.mode === 'night' ? LCE.gated(kept.night) : !LCE.owned()))) {
       try { UI.startRun(kept.mode, kept.night, { kept: kept }); return; } catch (e) { root.console.warn(e); Keep.drop(); }
     }
-    if (!Camp.started()) { if (/[?&]coast=/.test(root.location.search || '')) { UI.startRun('night', 1, { quiet: true }); if (UI.unchartedBoot()) return; } UI.startRun('night', 1); return; }
+    if (!Camp.started()) { if (/[?&]coast=/.test(root.location.search || '') && !(root.LC_CONFIG && root.LC_CONFIG.target === 'crazygames')) { UI.startRun('night', 1, { quiet: true }); if (UI.unchartedBoot()) return; } UI.startRun('night', 1); return; }
     var n = Camp.next();
     if (root.LCE && LCE.gated(n)) n = LCE.freeNights; // the free version's board behind the map is its last free night
     UI.startRun('night', n, { quiet: true });

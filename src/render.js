@@ -203,8 +203,10 @@
     // the same picture can be painted with WebGL (Settings > Smooth drawing, or ?gl=1 / ?gl=0); classic canvas drawing stays the default
     var want = R.wantedBackend(); if (want === 'gl') R.setBackend('gl'); };
   var scene2, night2, nctx2, sceneGL = null, backend = '2d', lastDraw = null;
+  // the switches in the address (?gl=, ?fx=) are for testing: the CrazyGames edition takes none of them (?fps=1 stays; Settings has the switches)
+  function addr(re) { return root.LC_CONFIG && root.LC_CONFIG.target === 'crazygames' ? null : re.exec(root.location.search || ''); }
   R.wantedBackend = function () {
-    var q = /[?&]gl=([01])/.exec(root.location.search || ''); if (q) return q[1] === '1' ? 'gl' : '2d';
+    var q = addr(/[?&]gl=([01])/); if (q) return q[1] === '1' ? 'gl' : '2d';
     try { return root.localStorage.getItem('lc-drawing') === 'gl' ? 'gl' : '2d'; } catch (e) { return '2d'; }
   };
   R.backend = function () { return backend; };
@@ -214,8 +216,8 @@
   R.fpsOn = function () { return fpsOn; };
   R.showFps = function (on) { fpsOn = !!on; try { root.localStorage.setItem('lc-fps', on ? '1' : '0'); } catch (e) { /* optional */ } if (fpsEl) fpsEl.style.display = on ? '' : 'none'; };
   // the glow and mist are extras: on a phone that cannot hold about 30 frames a second with them, they switch themselves off
-  var gDt = [], gLast = 0, gDone = /[?&]fx=[01]/.test(root.location.search || ''), gStage = 0;
-  function fxWanted() { var q = /[?&]fx=([01])/.exec(root.location.search || ''); if (q) return q[1] === '1'; try { return root.localStorage.getItem('lc-fx') === '1'; } catch (e) { return false; } }
+  var gDt = [], gLast = 0, gDone = !!addr(/[?&]fx=[01]/), gStage = 0;
+  function fxWanted() { var q = addr(/[?&]fx=([01])/); if (q) return q[1] === '1'; try { return root.localStorage.getItem('lc-fx') === '1'; } catch (e) { return false; } }
   R.fxOn = function () { return fxWanted(); };
   R.setFx = function (on) { try { root.localStorage.setItem('lc-fx', on ? '1' : '0'); } catch (e) { /* optional */ } gDt.length = 0; gStage = 0; if (backend === 'gl') LCGL.useFx(on); };
   // a phone that cannot hold about 30 frames a second: first the glow and mist go, then the whole Smooth drawing

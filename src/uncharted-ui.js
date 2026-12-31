@@ -281,7 +281,7 @@
   }
   // after a page load: a friend's link (?coast=CODE), or a run that was under way. True when it has put a card up.
   UI.unchartedBoot = function () {
-    var m = /[?&]coast=([A-Za-z0-9]{6})\b/.exec(root.location.search || ''), u = save(), linked = m && UN.seedOf(m[1]) !== null;
+    var m = root.LC_CONFIG && root.LC_CONFIG.target === 'crazygames' ? null : /[?&]coast=([A-Za-z0-9]{6})\b/.exec(root.location.search || ''), u = save(), linked = m && UN.seedOf(m[1]) !== null;
     if (linked) { u.friend = UN.codeOf(UN.seedOf(m[1])); LCS.save(); }
     if (!open()) { if (linked) { friendWaits(u.friend); return true; } return false; }
     if (linked || u.run || u.friend) { UI.showUncharted(); return true; }
