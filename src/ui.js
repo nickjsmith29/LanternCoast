@@ -43,7 +43,9 @@
     msgQ = msgQ.filter(function (m) { return m.keep || now - m.t < 9000; });
     if (msgBusy() || !msgQ.length || (App.ui && App.ui.overlayOpen) || (firstTide && LCR.sweeping())) return;
     msgQ.sort(function (a, b) { return b.pri - a.pri || a.t - b.t; });
-    var m = msgQ.shift();
+    var i = 0; while (i < msgQ.length && msgQ[i].arrows && !LCR.comingTide(App.G)) i++; // the water is still moving: no arrows yet
+    if (i === msgQ.length) return;
+    var m = msgQ.splice(i, 1)[0];
     if (m.bubble && !stillTrue(m.key)) { pump(); return; } // the thing it asks for can't be done any more
     if (m.key === 'build' && App.G && App.G.towers.length) { m.text = READY; m.key = 'play'; } // built while the opening story line was up
     if (m.bubble) showBubbleNow(m.text, m.key); else { showPill(m.text, m.cls, m.ms); if (m.keep) { pillMust = m; pillAt = performance.now(); } }
@@ -61,8 +63,8 @@
     if (ms <= 1600) { showPill(text, cls, ms); return; }
     var pri = /^tide( mv)?$/.test(cls) ? 2 : 1;
     if (pillEl && pri > 1 && pillEl.className.indexOf('tide') < 0) clearPill();
-    var must = / must\b/.test(cls || ''); // said only once, so it waits its turn however long the queue is
-    msgQ.push({ text: text, cls: cls, ms: ms, pri: pri, t: performance.now(), keep: must });
+    var must = / must\b/.test(cls || ''), arrows = / arrows\b/.test(cls || ''); // said only once, so it waits its turn however long the queue is
+    msgQ.push({ text: text, cls: cls, ms: ms, pri: arrows ? 2.5 : pri, t: performance.now(), keep: must || arrows, arrows: arrows }); // goes ahead of a tip
     msgQ = msgQ.filter(function (m, i) { return m.keep || i >= msgQ.length - 4; });
     pump();
   };
@@ -80,6 +82,9 @@
   }
   UI.messagesReset = function () { msgQ.length = 0; clearPill(); unclear(); };
   UI.pumpMessages = pump;
+  // the arrows come up with the line that names them: not while it is still waiting its turn
+  function arrowsQueued() { return msgQ.some(function (m) { return m.arrows; }); }
+  UI.holdArrows = function () { return !bubbleOn() && arrowsQueued(); }; // a tip that stays up never hides them for long
   // "Wave 4 cleared!" has its own place, at the foot of the board: under the last row, clear of the messages above and the
   // buttons beside it. It goes away by itself.
   var clearT = 0, clearSaid = '';
@@ -108,7 +113,7 @@
   var bigT = 0;
   UI.big = function (text) {
     var b = $('big'); b.textContent = text; b.classList.remove('go'); b.style.paddingLeft = ''; clearOfChips(b); void b.offsetWidth; b.classList.add('go');
-    document.body.classList.add('bigon'); LCR.banner = b; clearTimeout(bigT); bigT = setTimeout(function () { document.body.classList.remove('bigon'); LCR.banner = null; }, 1600, true); // toasts step down while it shows
+    document.body.classList.add('bigon'); LCR.banner = b; clearTimeout(bigT); bigT = setTimeout(unbig, 1600, true); // toasts step down while it shows: the words and the step end together, so they never lie on each other
   };
 
   function unbig() { clearTimeout(bigT); $('big').classList.remove('go'); document.body.classList.remove('bigon'); LCR.banner = null; }
@@ -317,7 +322,7 @@
   // A tip is remembered ('tip-' in the save) only once it has really been on screen for a moment. Until then it waits its turn
   // behind whatever else is being said, and if the wave is started first it is said at the call. The Keeper's Log still draws a
   // fog only once it is met, and a save that has met one is not told about it.
-  var TIP_SEEN = 1500, fogPill = null; // fogPill: { type, el, up: ms on screen, last }
+  var TIP_SEEN = 1500, HINT_READ = 6000, hintUp = 0, hintLast = 0, fogPill = null; // fogPill: { type, el, up: ms on screen, last }
   function fogDue(G, type) {
     if (LC.ENEMY_DEFS[type].boss || LCS.data.seen['tip-' + type]) return; // the giants announce themselves
     (G._due || (G._due = {}))[type] = 1;
@@ -341,9 +346,14 @@
       if (fogPill.up >= TIP_SEEN && !LCS.data.seen['tip-' + fogPill.type]) told(fogPill.type);
       return;
     }
-    var type = dueNow(G);
+    var type = dueNow(G), hint = bubbleOn() && (tut.key === 'hint' || tut.key === 'bellhint');
+    if (hint && !hidden && !pillEl && !document.body.classList.contains('tpo')) hintUp += Math.min(100, now - hintLast);
+    hintLast = now;
     // after the first flood its own message comes first
-    if (!type || hidden || msgBusy() || msgQ.length || LCR.sweeping() || afterSweep) return;
+    if (!type || hidden || LCR.sweeping() || afterSweep) return;
+    // "your new tower" and the like stay up until acted on; the fog tip can't wait for that, or the prep passes without it
+    if (hint && !pillEl && hintUp >= HINT_READ) UI.hideBubble();
+    if (msgBusy() || msgQ.length) return;
     showPill(LC.ENEMY_DEFS[type].name + 's are coming' + (G.phase === 'prep' ? ' next. ' : '. ') + fogAdvice(type, G), 'warn fogtip', 4600);
     fogPill = { G: G, type: type, el: pillEl, up: 0, last: now };
   }
@@ -866,6 +876,7 @@
     var keep = key === 'bellhint'; // said once in a player's life, so it waits its turn however long that is
     // a 'hold' toast (Night 1's story line) is read out in full first; the bubble follows it
     if (pillEl && / hold/.test(pillEl.className)) { msgQ.push({ bubble: true, text: text, key: key, pri: pri, t: performance.now(), keep: true }); return; }
+    if (pri === 2 && arrowsQueued()) { msgQ.push({ bubble: true, text: text, key: key, pri: pri, t: performance.now(), keep: true }); pump(); return; } // the tide warning and its arrows first
     if (pri >= 2) { clearPill(); if (bubbleOn() && pri < 3) { msgQ.push({ bubble: true, text: text, key: key, pri: pri, t: performance.now(), keep: keep }); return; } }
     else if (msgBusy()) { msgQ.push({ bubble: true, text: text, key: key, pri: pri, t: performance.now() }); return; }
     showBubbleNow(text, key);
@@ -914,7 +925,7 @@
     if (key === 'bellhint') { LCS.data.seen.bellHint = true; LCS.save(); }
     if (key === 'tidespot') askLights(Infinity, false, true);
     else if (key === 'play' && text !== READY) askLights(3, true); // "build one more"
-    var b = $('bubble'); $('bubble-t').textContent = text; b.classList.add('show'); tut.key = key; document.body.classList.add('bub');
+    var b = $('bubble'); hintUp = 0; $('bubble-t').textContent = text; b.classList.add('show'); tut.key = key; document.body.classList.add('bub');
     b.classList.toggle('low', key === 'upwait' || key === 'build' || key === 'play' || key === 'upgrade' || key === 'tidespot'); // keep the top rows free while building
     App.ui.hint = key === 'upgrade' ? 'tower' : key === 'beam' ? 'beam' : key === 'build' ? 'build' : null;
     App.ui.suggest = key === 'build' && App.G && App.G.night === 1 && !App.G.towers.length ? firstPad(App.G) : null;
@@ -1032,7 +1043,7 @@
 
   // ---------- events ----------
   function tideWarning(G) {
-    if (LC.tideTurnsIn(G) === 1 && !surprise(G)) UI.toast(G.tide === 'low' ? 'The tide comes in after the next wave. Blue arrows show where the fog will come.' : 'The tide goes out after the next wave. Orange arrows show where the fog will come.', 'tide bywave', 4200);
+    if (LC.tideTurnsIn(G) === 1 && !surprise(G)) UI.toast(G.tide === 'low' ? 'The tide comes in after the next wave. Blue arrows show the fog\'s new way.' : 'The tide goes out after the next wave. Gold arrows show the fog\'s new way.', 'tide bywave arrows', 4200);
   }
   // the rewind and tide messages are about the wave to come: they go once it starts
   function dropWaiting() {
@@ -1391,7 +1402,7 @@
     function early() { return performance.now() - at < ARM_DEAF; }
     on('#o-rw', function () {
       if (early()) return;
-      if (LC.rewind(G)) { document.body.classList.remove('dusk'); afterSweep = null; UI.closeOverlay(); App.ui.selected = null; App.ui.placing = null; LCR.clearFx();
+      if (LC.rewind(G)) { LCR.forgetBreath(); document.body.classList.remove('dusk'); afterSweep = null; UI.closeOverlay(); App.ui.selected = null; App.ui.placing = null; LCR.clearFx();
         UI.messagesReset(); // what was still waiting to be said belongs to the lost wave
         UI.toast('The tide turned back and you got ' + LC.rewindShells(G) + ' extra shells. Wave ' + (G.wave + 1) + ' waits for you.', 'tide rw', 3400); tideWarning(G); UI.fillAfter(); }
     });
@@ -1852,6 +1863,7 @@
       if (ui.aim) ui.aim = { tx: p.tx, ty: p.ty };
       if (ui.placing) return;
     });
+    var ringTapAt = -1e9;
     function up(ev, cancel) {
       if (!down || down.id !== ev.pointerId) return;
       var G = App.G, ui = App.ui, p = ptr(ev), d = down; down = null; ui.aim = null;
@@ -1867,10 +1879,11 @@
         // a tap that only closes a panel or the build ring never fires; a tap on an empty buildable tile opens the ring,
         // unless the Burst is armed
         var closing = !!ui.selected || ui.lensOpen || !!ui.ring; ui.selected = null;
+        if (ui.ring && p.c === ui.ring.c && p.r === ui.ring.r && performance.now() - ringTapAt < 350) return; // the second half of a double tap on a build spot
         if (ui.ring) { UI.closeRing(); LCA.play('tap'); return; }
         if (ui.burstArmed) { ui.burstArmed = false; flashAt(p); return; }
         if (!d.tower && !closing) {
-          if (ringBuildable(G, p.c, p.r)) UI.openRing(p.c, p.r); // a tap on a build spot always opens the ring; Burst only fires from the sea or when armed
+          if (ringBuildable(G, p.c, p.r)) { ringTapAt = performance.now(); UI.openRing(p.c, p.r); } // a tap on a build spot always opens the ring; Burst only fires from the sea or when armed
           else if (G.enemies.length && flashAt(p)) { /* the tap was a Burst */ }
           else if (G.enemies.length && G.ab.charges < 1 && fogNear(p)) nag(G, 'recharge', 'Your Burst is still recharging', 'warn', 1200, $('beamwrap'));
           else if (!G.enemies.length || G.ab.charges < 1) nopeTap(p); // nothing to Burst with: the tap was for building

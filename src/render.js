@@ -1836,7 +1836,7 @@
     drawSeaBeam(); drawFar(now);
     drawFireflies(G, ui, now); if (PF) PF('drawFireflies');
     var next = comingTide(G); // drawn over the night's shade, so it is as bright as a warning should be
-    if (next) { drawComing(next, now); if (next === 'high') drawDrops(G, now); }
+    if (next && !(root.LCUI && root.LCUI.holdArrows && root.LCUI.holdArrows())) { drawComing(next, now); if (next === 'high') drawDrops(G, now); }
     drawBuildLights(G, ui, now);
     if (ui.placing) drawPlacing(G, ui);
     else if (ui.ring) drawRing(G, ui, now);
