@@ -1018,7 +1018,7 @@
       case 'picked': LCA.play('upgrade'); break;
       case 'flash': LCA.play('tap'); break;
       case 'lburst': LCA.play('lburst'); LCA.haptic('medium'); break;
-      case 'stormbell': LCA.play('boss'); LCA.haptic('medium'); break;
+      case 'stormbell': LCA.play('stormbell'); LCA.haptic('medium'); break;
       case 'charge': LCA.play('tap'); break;
       case 'boss': LCA.play('boss'); UI.toast(e.type === 'oldfog' ? 'Here comes the Old Fog!' : 'Here comes a Fog Whale!', 'warn', 3000); break;
       case 'defeat': UI.messagesReset(); LCA.play('lose'); LCA.haptic('lose'); document.body.classList.add('dusk'); queueEnd(1000); break;

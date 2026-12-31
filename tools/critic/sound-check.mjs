@@ -24,7 +24,7 @@ const names = [...body.matchAll(/case '([\w-]+)':/g)].map((m) => m[1]);
 // ---------- the names the game plays ----------
 // Literal names are read from every LCA.play(...). Calls that build the name are listed here with where their names come
 // from, so a new kind of call fails until this check is taught it.
-const UNPLAYED = ['flash', 'overheat', 'stormbell']; // in audio.js and nothing plays them today; take one off when it is used or removed
+const UNPLAYED = ['flash', 'overheat']; // in audio.js and nothing plays them today; take one off when it is used or removed
 const used = new Map(), add = (n, f) => used.set(n, f);
 const DYNAMIC = {
   'ui.js|e.type': () => [...read('sim.js').matchAll(/k: 'shoot', type: '([\w-]+)'/g)].map((m) => m[1]),
