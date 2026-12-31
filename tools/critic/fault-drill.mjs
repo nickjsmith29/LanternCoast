@@ -48,6 +48,7 @@ f('old-save', 'an old save from an earlier version', 'src/store.js', 'if (!had &
 f('setting-forgotten', 'a setting that does not stick', 'src/ui.js', 'LCA.setMusic(!LCS.data.musicOff);', 'LCA.setMusic(true);', ['state:settings'], /Music/i);
 f('mute-forgotten', 'a sound plays when muted', 'src/ui.js', 'LCA.setMuted(!!LCS.data.muted);', 'LCA.setMuted(false);', ['state:sound+settings'], /Sound off|Sound/i);
 f('sound-quiet-phone', 'the warning for a life lost cannot be heard on a phone speaker', 'src/audio.js', "tone(659, 0.2, 'triangle', 0.23, 0.09); tone(523, 0.34, 'triangle', 0.23, 0.23); ", '', ['sound'], /leak.*phone/i);
+f('memory-kept', 'every opening of the Keeper\'s Log is kept for good', 'src/screens.js', 'fit(); logFit = fit;', "fit(); root.addEventListener('resize', fit);", ['soak'], /keep growing/);
 f('sound-never', 'a sound that never plays', 'src/audio.js', "case 'upgrade': tone(", "case 'upgrade_': tone(", ['state:sound'], /upgrad/i);
 f('time-under-card', 'time runs while a card is open', 'src/main.js', 'if (!ui.paused && !ui.overlayOpen) {', 'if (!ui.paused) {', ['state:pause'], /keeps running/i);
 f('pause-no-pause', 'pausing does not pause', 'src/main.js', 'if (!ui.paused && !ui.overlayOpen) {', 'if (!ui.overlayOpen) {', ['state:tab'], /pause|keeps running/i);
@@ -121,6 +122,7 @@ function command(tool, url, out) {
   const [name, arg = ''] = tool.split(':'), at = (t) => 'tools/critic/' + t;
   if (name === 'claims') return [at('claims-check.mjs')];
   if (name === 'sound') return [at('sound-check.mjs')];
+  if (name === 'soak') return [at('soak-check.mjs'), url + 'lantern-coast.html'];
   if (name === 'gift') return [at('gift-check.mjs')];
   if (name === 'balance') return [at('balance-check.mjs')];
   if (name === 'text') return [at('text-check.mjs')];

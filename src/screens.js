@@ -886,6 +886,10 @@
     Object.keys(lands).forEach(function (k) { if (+k !== ci) { lands[k].cv.width = lands[k].cv.height = 0; delete lands[k]; } });
     if (UI.mapScene) UI.mapScene.drop();
   };
+  // a finished picture still sitting in a map that has left the screen holds that whole map (buttons and all): take it out
+  UI.looseMap = function () {
+    Object.keys(shots).forEach(function (k) { shots[k].forEach(function (q) { if (q.cv.parentNode && !q.cv.isConnected) q.cv.parentNode.removeChild(q.cv); }); });
+  };
   // forget one finished picture (a scene's "before")
   function dropPicture(cv) {
     Object.keys(shots).forEach(function (k) { shots[k] = shots[k].filter(function (q) { return q.cv !== cv; }); });
@@ -1274,6 +1278,9 @@
   // ---------- Keeper's Log: a logbook lying open on a dark desk ----------
   var LAMP = '<svg class="lg-lamp" viewBox="0 0 48 56" aria-hidden="true"><g stroke="#0A1226" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"><path d="M17 12C17 1 31 1 31 12" fill="none" stroke="#C48A32"/><path d="M13 19L17 11H31L35 19Z" fill="#C48A32"/><path d="M14 19H34L37 41H11Z" fill="#FFE9A8"/><path d="M24 24C31 31 28 36 24 36C20 36 17 31 24 24Z" fill="#FF9A3D" stroke-width="1.5"/><path d="M19 19L17 41M29 19L31 41" fill="none" stroke-width="2"/><path d="M9 41H39L36 50H12Z" fill="#C48A32"/></g></svg>';
   var PAGES_W = 940, PAGES_H = 480; // the book is designed for a phone; bigger screens get it scaled up whole
+  // one listener for every time the log opens: one added each time, and left by any way out but Back, kept that whole log for good
+  var logFit = null;
+  root.addEventListener('resize', function () { if (logFit) logFit(); });
   UI.showLog = function (back) {
     var all = [], cur = 0, swiped = false;
     LC.TOWER_ORDER.forEach(function (t) {
@@ -1310,11 +1317,11 @@
     var root_ = document.querySelector('#overlay .log'), book = root_.querySelector('.log-book'), sheet = root_.querySelector('.log-detail'), stack = sheet.parentNode;
     var lcs = root_.querySelectorAll('.lc'), prev = root_.querySelector('.lg-turn.prev'), next = root_.querySelector('.lg-turn.next');
     function fit() {
-      if (!root_.isConnected) { root.removeEventListener('resize', fit); return; }
+      if (!root_.isConnected) { logFit = null; return; }
       var z = Math.max(1, Math.min(2, root.innerWidth / PAGES_W, root.innerHeight / PAGES_H));
       root_.style.width = root_.style.height = (100 / z) + '%'; root_.style.transform = z > 1 ? 'scale(' + z + ')' : '';
     }
-    fit(); root.addEventListener('resize', fit);
+    fit(); logFit = fit;
     function mark() {
       prev.disabled = cur === 0; next.disabled = cur === all.length - 1;
       root_.querySelector('.lg-num').textContent = 'Page ' + (cur + 1) + ' of ' + all.length;
@@ -1351,7 +1358,7 @@
       if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.3) { go(cur + (dx < 0 ? 1 : -1)); swiped = true; setTimeout(function () { swiped = false; }, 60); }
     });
     book.addEventListener('pointercancel', function () { from = null; });
-    UI.on('#lg-back', function () { root.removeEventListener('resize', fit); if (back) back(); else UI.closeOverlay(); });
+    UI.on('#lg-back', function () { logFit = null; if (back) back(); else UI.closeOverlay(); });
   };
 
 })(window);

@@ -1111,12 +1111,14 @@
     // a card over a 'must' message that hasn't been read yet: it is said again once the card is gone
     if (pillMust) { if (performance.now() - pillAt < pillMust.ms * 0.7) msgQ.push(pillMust); clearPill(); }
     var o = $('overlay'); clearTimeout(leaveT); UI.closeRing(); App.ui.burstArmed = false; o.innerHTML = html; o.classList.add('show'); o.className = 'show' + (cls ? ' ' + cls : '');
+    if (UI.looseMap) UI.looseMap();
     App.ui.overlayOpen = true; App.ui.covered = /\bfull\b/.test(cls || ''); document.body.classList.add('ovl'); // the hint bubble waits behind overlays
   }
   var leaveT = 0, LEAVE = 110; // ms a card takes to fade away
   UI.closeOverlay = function () {
     clearTimeout(leaveT);
     var o = $('overlay'); o.classList.remove('show'); o.className = ''; o.innerHTML = ''; App.ui.overlayOpen = App.ui.covered = false; document.body.classList.remove('ovl');
+    if (UI.looseMap) UI.looseMap();
   };
   // the same, seen: the game and its taps are back at once, while the card and the dimming fade out over the top
   function fadeOverlay() {
@@ -1128,8 +1130,10 @@
   function keepOverlay() {
     var o = $('overlay'); if (!o.classList.contains('show')) return null;
     var cls = o.className.replace(/^show ?/, ''), kids = Array.prototype.slice.call(o.childNodes), size = root.innerWidth + 'x' + root.innerHeight;
+    var art = Array.prototype.map.call(o.querySelectorAll('canvas.ns-art'), function (c) { return [c, c.parentNode]; }); // looseMap takes these out meanwhile
     return function () {
       overlay('', cls); kids.forEach(function (k) { o.appendChild(k); });
+      art.forEach(function (a) { if (a[0].parentNode !== a[1]) a[1].insertBefore(a[0], a[1].firstChild); });
       menuAt = performance.now();
       if (size !== root.innerWidth + 'x' + root.innerHeight) root.dispatchEvent(new Event('resize')); // the map repaints for the new size
     };
