@@ -23,7 +23,7 @@ const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', maxB
 
 // ---------- every tool: [arguments, needs a browser] ----------
 const TOOLS = {
-  text: () => ['text-check.mjs'], claims: () => ['claims-check.mjs'], 'claims-uncharted': () => ['claims-uncharted.mjs', '--port', String(PORT + 1)], gift: () => ['gift-check.mjs'], balance: () => ['balance-check.mjs'],
+  text: () => ['text-check.mjs'], claims: () => ['claims-check.mjs'], 'claims-uncharted': () => ['claims-uncharted.mjs', '--port', String(PORT + 1)], gift: () => ['gift-check.mjs'], sound: () => ['sound-check.mjs'], balance: () => ['balance-check.mjs'],
   perk: (u) => ['perk-check.mjs', u], 'first-time': (u, o) => ['first-time.mjs', u, o], 'free-play': (u, o) => ['free-play.mjs', u, o], shown: (u, o) => ['shown-check.mjs', u, o],
   price: (u) => ['price-check.mjs', u], tips: (u, o) => ['tip-check.mjs', u, o],
   pattern: (u, o) => ['pattern-check.mjs', u, o], entry: (u, o) => ['entry-check.mjs', u, o],
@@ -49,7 +49,7 @@ const MAP = [
   [/^src\/(render|gl|terrain)\.js$/, ['shown', 'pattern', 'first-time'], 'motion,rotate'],
   [/^src\/mapscene\.js$/, ['layout'], 'motion,buttons'],
   [/^src\/(style\.css)$|^index\.html$/, ['layout', 'first-time', 'entry', 'demo', 'tips'], 'buttons,keyboard,motion,rotate'],
-  [/^src\/audio\.js$/, [], 'sound,settings,tab'],
+  [/^src\/audio\.js$/, ['sound'], 'sound,settings,tab'],
   [/^src\/(main|hold)\.js$/, ['entry'], 'reload,kept,oldsave,settings,pause,tab,rotate,offline'],
   [/^src\/(store|analytics|keep)\.js$/, [], 'reload,kept,oldsave,settings,pause,tab,rotate,offline'],
   [/^src\/uncharted.*\.js$/, ['text', 'claims-uncharted', 'balance', 'free-play', 'shown', 'price', 'tips'], 'buttons'],
