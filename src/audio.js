@@ -6,6 +6,8 @@
   var musicGain = null, mTimer = 0, mNext = 0, mStep = 0, mLevel = 0, mTarget = 0;
 
   var hushed = false;
+  // wake it from any state but 'running' and 'closed': iOS says 'interrupted' after a call or an alarm. A refusal is ignored.
+  function wake() { if (ctx.state === 'running' || ctx.state === 'closed') return; try { var p = ctx.resume(); if (p && p.catch) p.catch(function () { /* the next sound or tap asks again */ }); } catch (e) { /* ignore */ } }
   function ensure() {
     if (!unlocked) return null;
     if (!ctx) {
@@ -15,7 +17,7 @@
         ctx = new C(); master = ctx.createGain(); master.gain.value = 0.5; master.connect(ctx.destination);
       } catch (e) { return null; }
     }
-    if (ctx.state === 'suspended' && !hushed) { try { ctx.resume(); } catch (e) { /* ignore */ } }
+    if (!hushed) wake();
     return ctx;
   }
   A.unlock = function () { unlocked = true; ensure(); A.startMusic(); };
@@ -103,7 +105,7 @@
   // quiet while the game can't be seen (hold.js), and back when it can
   A.hush = function (on) { hushed = !!on; if (on) A.suspend(); else A.resume(); };
   A.suspend = function () { try { if (ctx && ctx.state === 'running') ctx.suspend(); } catch (e) { /* ignore */ } };
-  A.resume = function () { try { if (unlocked && !hushed && ctx && ctx.state === 'suspended') ctx.resume(); } catch (e) { /* ignore */ } };
+  A.resume = function () { if (unlocked && !hushed && ctx) wake(); };
 
   // ---- haptics: Capacitor Haptics in the apps, the Vibration API on the web. Off by default on the web, on in the apps. ----
   var PAT = { build: 12, upgrade: [10, 40, 10], medium: 25, life: 70, lose: [40, 60, 40], win: [20, 50, 20, 50, 70], tap: 6 };
