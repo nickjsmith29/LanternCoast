@@ -64,8 +64,8 @@ function corpus() {
   ['High tide! Your tower on wet sand fires slower until the water goes out.', 'High tide! Your 19 towers on wet sand fire slower until the water goes out.',
     'High tide! Your Tide Mill is flooded and earns less until the water goes out.', 'High tide! Your Tide Mills are flooded and earn less until the water goes out.',
     'High tide! The fog is coming in by sea.', 'Low tide! The fog is back on the beach.', 'Low tide! The fog is back on its low-tide path.'].forEach((t) => pill(t, 'tide bywave'));
-  pill('The tide comes in after the next wave. Blue arrows show where the fog will come.', 'tide bywave');
-  pill('The tide goes out after the next wave. Orange arrows show where the fog will come.', 'tide bywave');
+  pill('The tide comes in after the next wave. Blue arrows show the fog\'s new way.', 'tide bywave');
+  pill('The tide goes out after the next wave. Gold arrows show the fog\'s new way.', 'tide bywave');
   ['The Old Fog is pulling the tide in! The sand floods in a moment.', 'The Old Fog is pushing the tide out! The sand dries in a moment.'].forEach((t) => pill(t, 'tide bywave'));
   pill('Tap a free spot to move this tower free, or tap the tower again to leave it there.', 'tide mv');
   // advice about each kind of fog, with every tower and with the fewest

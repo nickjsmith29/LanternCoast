@@ -1,6 +1,6 @@
 // The clarity fixes of LC-cg0.2, each held against the running game.
 //   LC_OUT=/tmp/b node tools/build.mjs ; serve /tmp/b over http ; node tools/critic/clarity-check.mjs URL OUTDIR
-//   --only mark,tide,oldfog,tips,prompt,cards,wave,cleared,small   run some sections only
+//   --only mark,tide,oldfog,tips,prompt,cards,wave,cleared,fogwait,relight,title,tideline,double,small   run some sections only
 //   --root DIR          the repo whose packs the "small" section builds (default: this one)
 //   --sabotage NAME     break one thing in the served page (in memory) to see its check fail
 //   --prove             run every sabotage and confirm each one adds a FAIL
@@ -35,9 +35,14 @@ const S = {
   'wave-plus-one': { sec: 'wave', rep: [["var nw = G.phase === 'prep' ?", "var nw = G.phase !== 'wave' ?"]] },
   'cleared-on-spots': { sec: 'cleared', rep: [['margin:0 auto;padding:3px 12px', 'margin:0 8px;padding:3px 12px']] },
   'cleared-stays': { sec: 'cleared', rep: [['clearT = setTimeout(unclear, 2600, true);', '']] },
+  'fog-waits': { sec: 'fogwait', rep: [["if (hint && !pillEl && hintUp >= HINT_READ) UI.hideBubble();", '']] },
+  'breath-kept': { sec: 'relight', rep: [["LCR.forgetBreath(); document.body", "document.body"]] },
+  'title-over-toast': { sec: 'title', rep: [["bigT = setTimeout(unbig, 1600, true);", "bigT = setTimeout(function () { document.body.classList.remove('bigon'); }, 1600, true);"]] },
+  'line-before-arrows': { sec: 'tideline', rep: [["msgQ[i].arrows && !LCR.comingTide(App.G)", "false"]] },
+  'ring-shut': { sec: 'double', rep: [["performance.now() - ringTapAt < 350", "false"]] },
   'small-count': { sec: 'small', rep: [["color:#ffd98a;font:800 11px/1.1", "color:#ffd98a;font:800 10px/1.1"], [".modal.lo .brb .cnt{font-size:11px}", ".modal.lo .brb .cnt{font-size:9.5px}"]] }
 };
-const SECTIONS = ['mark', 'tide', 'oldfog', 'tips', 'prompt', 'cards', 'wave', 'cleared', 'small'];
+const SECTIONS = ['mark', 'tide', 'oldfog', 'tips', 'prompt', 'cards', 'wave', 'cleared', 'fogwait', 'relight', 'title', 'tideline', 'double', 'small'];
 const want = ONLY ? String(ONLY).split(',') : SECTIONS;
 
 if (PROVE) {
@@ -337,7 +342,7 @@ const TESTS = {
         await p.click('#b-next'); await sleep(200);
         await p.evaluate(() => { CK.clearWave(); }); await sleep(250);
         // with a toast or tip up as well, and every light on the board
-        await p.evaluate(() => { LCUI.toast('The tide comes in after the next wave. Blue arrows show where the fog will come.', 'tide', 3000); App.ui.padFlash = 1e12; App.ui.padAt = { x: -9, y: -9 }; }); await sleep(200);
+        await p.evaluate(() => { LCUI.toast('The tide comes in after the next wave. Blue arrows show the fog\'s new way.', 'tide', 3000); App.ui.padFlash = 1e12; App.ui.padAt = { x: -9, y: -9 }; }); await sleep(200);
         const r = await p.evaluate(() => {
           const el = document.getElementById('cleared');
           if (!el || !el.classList.contains('on')) return { text: null };
@@ -356,6 +361,94 @@ const TESTS = {
       }
       await close(p);
     }
+  },
+  // the fog tip doesn't wait for the new tower to be built: the tower's tip gives way once it has been readable
+  async fogwait() {
+    for (const [n, fog, tower] of [[2, 'Puffs', 'Net'], [3, 'Crawlers', 'Mortar']]) {
+      const p = await open(save(n - 1, { campaign: { won: n === 2 ? { 1: 2 } : { 1: 2, 2: 2 }, log: { enemies: n === 2 ? { wisp: true } : { wisp: true, puff: true }, towers: {} }, v: 1 } }), 667, 375);
+      await p.evaluate((n) => { CK.start(n); CK.spot('harpoon'); CK.t0 = performance.now(); CK.at = null; CK.stack = false; setInterval(() => { const t = CK.said_(); if (t.some((x) => /are coming/.test(x))) { if (CK.at === null) CK.at = performance.now() - CK.t0; if (t.some((x) => /Your new/.test(x))) CK.stack = true; } }, 30); }, n);
+      await sleep(13000);
+      const r = await p.evaluate((fog) => ({ at: CK.at, stack: CK.stack, phase: App.G.phase, told: CK.said.filter((t) => t.startsWith(fog + ' are coming next.')).length, mine: CK.said.some((t) => /Your new/.test(t)) }), fog);
+      check(r.phase === 'prep' && r.mine && r.told === 1 && r.at > 5500 && r.at < 10000 && !r.stack, 'Night ' + n + ', ' + tower + ' not built: the ' + fog + ' tip still comes in that prep, after the tower tip has had ~6 s', r);
+      await close(p);
+    }
+  },
+  // a rewound wave gets its lights again
+  async relight() {
+    const p = await open(save(1));
+    const level = async (ms) => { let top = 0; for (let t = 0; t < ms; t += 100) { await sleep(100); top = Math.max(top, await p.evaluate(() => LCR.lightLevel())); } return top; };
+    await p.evaluate(() => { CK.start(2); CK.quiet(); CK.spot('harpoon'); CK.quiet(); App.G.wave = 1; });
+    const first = await level(2500); await sleep(3000); // past the breath, as a player is by the time of losing
+    await p.click('#b-next'); await sleep(300);
+    const early = await p.evaluate(() => { const G = App.G; G.queue.length = 0; G.spawnQ.length = 0; if (!LC.canCallEarly(G)) return false; LC.startWave(G); G.lives = 0; G.phase = 'defeat'; LCUI.onEvent({ k: 'defeat' }); return true; });
+    await sleep(1600); await p.click('#o-rw');
+    const again = await level(2500);
+    const at = await p.evaluate(() => ({ wave: App.G.wave, phase: App.G.phase, shells: App.G.shells }));
+    check(early && first > 0.5 && at.wave === 1 && at.phase === 'prep' && again > 0.5, 'the lights come up again after a rewind to a wave that already had them', { early, first, again, at });
+    await close(p);
+  },
+  // the big wave number and a warning never lie on each other, however late the title's animation runs
+  async title() {
+    for (const [W, H] of [[844, 390], [667, 375]]) {
+      const p = await open(save(4), W, H);
+      await p.evaluate(() => { LCUI.startRun('uncharted', 0, { seed: 12345 }); const b = document.getElementById('lo-go'); if (b) b.click(); CK.quiet(); });
+      await sleep(500);
+      const look = () => p.evaluate(() => { const big = document.getElementById('big'), pill = document.querySelector('.pill'), r = document.createRange(); r.selectNodeContents(big); const a = r.getBoundingClientRect(), b = pill && pill.getBoundingClientRect(), o = +getComputedStyle(big).opacity; return { pill: !!pill, opacity: o, over: !!b && o > 0.05 && a.bottom > b.y + 2 && a.y < b.bottom - 2 && a.right > b.x && a.x < b.right }; });
+      await p.evaluate(() => { CK.quiet(); LCUI.big('Wave 5'); LCUI.toast('A Snuffer put out a tower! Use a Burst or ring the bell to relight it', 'warn', 3200); });
+      await sleep(600); const early = await look();
+      // the animation running behind its timer: held where the title is fully up
+      await p.evaluate(() => document.getElementById('big').getAnimations().forEach((q) => { q.pause(); q.currentTime = 800; }));
+      await sleep(1600); const late = await look();
+      check(early.pill && early.opacity > 0.5 && !early.over && late.pill && !late.over, W + 'x' + H + ': the wave title never lies on the Snuffer warning', { early, late });
+      await close(p);
+    }
+  },
+  // the tide warning comes up with its arrows, not before them, and sits on one line
+  async tideline() {
+    for (const [W, H] of [[667, 375], [844, 390]]) {
+      for (const [wave, word] of [[1, 'Blue'], [2, 'Gold']]) { // Night 2: the second warning falls while the water is still moving
+        const p = await open(save(1, { seen: { tideSwept: true }, campaign: { won: { 1: 2 }, log: { enemies: { wisp: true, puff: true, crawler: true }, towers: {} }, v: 1 } }), W, H);
+        await p.evaluate((w) => { CK.start(2); CK.quiet(); CK.spot('harpoon'); CK.quiet(); App.G.wave = w; App.G.tide = LC.tideFor(App.G, w + 1); App.G.tideAnim = 0; }, wave);
+        await p.click('#b-next'); await sleep(400);
+        const r = await p.evaluate((colour) => new Promise((done) => {
+          const ctx = document.getElementById('scene').getContext('2d'), s = ctx.stroke; let n = 0, line = null, arrows = null, rows = 0, text = '';
+          ctx.stroke = function () { const c = String(ctx.strokeStyle).toLowerCase(); if (c === colour) n++; return s.apply(ctx, arguments); };
+          CK.quiet(); CK.clearWave(); const t0 = performance.now();
+          const step = () => {
+            const t = performance.now() - t0, el = [...document.querySelectorAll('.pill')].find((e) => /arrows show/.test(e.textContent));
+            if (el && line === null) { line = t; text = el.textContent; const q = document.createRange(); q.selectNodeContents(el); rows = new Set([...q.getClientRects()].map((x) => Math.round(x.top / 6))).size; }
+            if (n && arrows === null) arrows = t;
+            n = 0;
+            if ((line !== null && arrows !== null) || t > 12000) { ctx.stroke = s; return done({ line, arrows, rows, text, phase: App.G.phase }); }
+            requestAnimationFrame(step);
+          };
+          requestAnimationFrame(step);
+        }), word === 'Gold' ? '#f2c566' : '#bfe0ff');
+        check(r.phase === 'prep' && r.line !== null && r.arrows !== null && Math.abs(r.line - r.arrows) < 150, W + 'x' + H + ' ' + word + ': the tide warning and its arrows come up together', r);
+        check(r.text.indexOf(word + ' arrows') >= 0 && r.rows === 1, W + 'x' + H + ' ' + word + ': the tide warning is one line', r);
+        if (word === 'Gold') { // the first flood of a tower on the sand has its own tip: it follows, it isn't lost
+          await sleep(6000);
+          check(await p.evaluate(() => CK.said.some((t) => /Towers on wet sand fire slower/.test(t))), W + 'x' + H + ': the wet sand tip still follows the tide warning', await p.evaluate(() => CK.said));
+        }
+        await close(p);
+      }
+    }
+  },
+  // a double tap on a build spot leaves the ring open
+  async double() {
+    const p = await open(save(1), 844, 390, { hasTouch: true });
+    await p.evaluate(() => { CK.start(2); CK.quiet(); }); await sleep(1200);
+    const at = await p.evaluate(() => { const G = App.G, st = document.getElementById('stage').getBoundingClientRect(), T = LCR.L.T; for (let r = 3; r < LC.ROWS - 1; r++) for (let c = 4; c < LC.COLS - 3; c++) { const x = st.left + (c + 0.5) * T, y = st.top + (r + 0.5) * T - (LCR.L.cy || 0), h = document.elementFromPoint(x, y); if (h && h.id === 'cv' && LC.canPlace(G, 'harpoon', c, r).ok) return { x, y }; } return null; });
+    const ring = () => p.evaluate(() => !!App.ui.ring);
+    for (const gap of [60, 150, 300]) {
+      await p.evaluate(() => LCUI.closeRing()); await sleep(400);
+      await p.touchscreen.tap(at.x, at.y); await sleep(gap); await p.touchscreen.tap(at.x, at.y); await sleep(100);
+      check(await ring(), 'a double tap ' + gap + ' ms apart leaves the build ring open');
+      await sleep(500); await p.touchscreen.tap(at.x, at.y); await sleep(100);
+      check(!(await ring()), 'a later tap on the same spot still closes it (after ' + gap + ' ms)');
+      await sleep(500);
+    }
+    await close(p);
   },
   // 6. small things
   async small() {
