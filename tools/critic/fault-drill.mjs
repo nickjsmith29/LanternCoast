@@ -143,7 +143,7 @@ async function runTool(dir, port, tool) {
   const out = fs.mkdtempSync(path.join(work, 'shots-'));
   const r = await sh(process.execPath, command(tool, 'http://127.0.0.1:' + port + '/', out), dir);
   const lines = r.out.split('\n').filter((l) => FINDING.test(l)).map((l) => l.replace(/\s*\{[^}]*\.png\}/g, '').replace(/ \(\d+ s\)/g, '').replace(/(\.js):\d+/g, '$1'));
-  const broke = /DRILL TIMEOUT/.test(r.out) || (r.code !== 0 && r.code !== 1) || (r.code === 1 && !lines.length);
+  const broke = /DRILL TIMEOUT/.test(r.out) || (r.code !== 0 && r.code !== 1) || (r.code === 1 && !lines.length) || /could not (check|finish): (page\.goto|the taps kept)/.test(r.out); // a page that never opened, or taps that came too late, prove nothing
   fs.rmSync(out, { recursive: true, force: true });
   return { lines, broke, tail: r.out.trim().split('\n').slice(-3).join(' | ').slice(0, 300) };
 }

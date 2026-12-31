@@ -1260,8 +1260,9 @@
     if (p) spent = { x: p.x, y: p.y, until: ev ? Math.max(at + SPENT, now + 120) : now + SPENT };
   };
   document.addEventListener('pointerdown', function (ev) {
+    // timed by when the finger landed (ev.timeStamp): while a phone is busy painting the next screen, the tap itself arrives late
     // a double tap lands within a few px of itself. Anything farther is meant: the nearest other spot or tower can be 26 px from a ring's button
-    eat = !!spent && performance.now() < spent.until && Math.hypot(ev.clientX - spent.x, ev.clientY - spent.y) <= SPENT_R &&
+    eat = !!spent && LCHold.at(ev.timeStamp) < spent.until && Math.hypot(ev.clientX - spent.x, ev.clientY - spent.y) <= SPENT_R &&
       !(ev.target.closest && ev.target.closest('.ns-gear')); // the gear stays quick to tap again
     if (eat) ev.stopPropagation(); else spent = null; // a tap anywhere else ends the wait: what comes next is no double tap
   }, true);

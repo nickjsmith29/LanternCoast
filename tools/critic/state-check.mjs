@@ -52,7 +52,7 @@ async function open(save, opt = {}) {
   if (save) await ctx.addInitScript((s) => { if (!localStorage.getItem('lantern-coast-v1')) localStorage.setItem('lantern-coast-v1', JSON.stringify(s)); }, save);
   const page = await ctx.newPage();
   page.errs = []; page.on('pageerror', (e) => page.errs.push(e.message));
-  page.setDefaultTimeout(5000);
+  page.setDefaultTimeout(5000); page.setDefaultNavigationTimeout(30000); // a busy computer opens the page slowly; that is no fault of the game
   await page.goto(URL_); await ready(page);
   return page;
 }
@@ -314,7 +314,8 @@ function tapCases(page) {
 const doubleTaps = async () => {
   const touch = { viewport: { width: 852, height: 393 }, hasTouch: true, isMobile: true };
   const table = tapCases(null).cases; // names, buttons and saves; each page builds its own steps
-  const run = async (i, gap) => {
+  const run = async (i, gap, tries = 0) => {
+    let again = false;
     const page = await open(campaign(table[i][3] || 11, { pearls: 500 }), touch);
     try {
       await page.waitForFunction(() => !document.getElementById('boot'), null, { timeout: 30000 });
@@ -322,12 +323,18 @@ const doubleTaps = async () => {
       await way();
       const p = await ev(page, ([sel, y]) => { const e = document.querySelector(sel); if (!e) return null; e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); return r.width ? [r.left + r.width / 2, r.top + r.height * y] : null; }, [sel, table[i][4] || 0.5]);
       if (!p) throw new Error('no ' + sel);
+      await ev(page, () => { const T = window.__taps = []; ['pointerdown', 'pointerup'].forEach((n) => window.addEventListener(n, (e) => T.push(e.timeStamp), true)); });
       await page.touchscreen.tap(...p);
       if (gap) { await sleep(gap); await page.touchscreen.tap(...p); }
       await sleep(1400 - gap);
+      const was = await ev(page, () => Math.round(window.__taps[2] - window.__taps[1]));
+      if (gap && was > 280) { // a busy computer tapped too slowly: that is two separate taps, so try again
+        if (tries < 4) { again = true; return null; }
+        throw new Error('the taps kept coming ' + was + ' ms apart instead of ' + gap);
+      }
       if (page.errs.length) throw new Error('page error: ' + page.errs[0]);
       return await t.seen();
-    } finally { await close(page); }
+    } finally { await close(page); if (again) return run(i, gap, tries + 1); }
   };
   const jobs = table.map((c, i) => i);
   await Promise.all(Array.from({ length: DOUBLE_JOBS }, async () => {
