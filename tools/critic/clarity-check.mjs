@@ -141,9 +141,9 @@ const TESTS = {
     check(!bad.length, 'the coming tide is shown before and through the wave that ends with a turn, and never otherwise', bad.slice(0, 4).join('; ') + (bad.length > 4 ? ' +' + (bad.length - 4) : ''));
     for (const speed of [1, 2]) {
       await p.evaluate((speed) => { CK.start(3); CK.quiet(); App.ui.speed = speed; const G = App.G; G.wave = 2; }, speed); await sleep(400);
-      check((await p.evaluate(() => CK.painted('#bfe0ff'))).stroke >= 3, 'Night 3 before wave 3: the coming route is painted at ' + speed + 'x');
+      check((await p.evaluate(() => CK.painted('#55b4ff'))).stroke >= 3, 'Night 3 before wave 3: the coming route is painted at ' + speed + 'x');
       await p.evaluate(() => { document.getElementById('b-next').click(); }); await sleep(600);
-      check((await p.evaluate(() => App.G.phase === 'wave' && App.G.wave)) === 3 && (await p.evaluate(() => CK.painted('#bfe0ff'))).stroke >= 3, 'Night 3 during wave 3: still painted at ' + speed + 'x');
+      check((await p.evaluate(() => App.G.phase === 'wave' && App.G.wave)) === 3 && (await p.evaluate(() => CK.painted('#55b4ff'))).stroke >= 3, 'Night 3 during wave 3: still painted at ' + speed + 'x');
     }
     // the drops: exactly on the towers the sim will slow, measured by stepping it
     const r = await p.evaluate(async () => {
@@ -163,16 +163,16 @@ const TESTS = {
     });
     r.forEach((q) => check(q.slowed === q.marked && q.slowed && !q.dry, 'Night ' + q.n + ': the water mark is on exactly the sand towers the tide slows', q));
     await p.evaluate(() => { CK.start(3); CK.quiet(); App.G.wave = 2; App.G.shells = 1e4; }); await sleep(300);
-    check((await p.evaluate(() => CK.painted('#bfe0ff'))).fill === 0, 'no water mark when nothing would be slowed');
+    check((await p.evaluate(() => CK.painted('#55b4ff'))).fill === 0, 'no water mark when nothing would be slowed');
     await p.evaluate(() => { CK.sand('harpoon'); }); await sleep(300);
-    check((await p.evaluate(() => CK.painted('#bfe0ff'))).fill === 1, 'one water mark for one tower on the sand');
+    check((await p.evaluate(() => CK.painted('#55b4ff'))).fill === 1, 'one water mark for one tower on the sand');
     const sl = await p.evaluate(() => { LCUI.startRun('uncharted', 0, { seed: 12345 }); const b = document.getElementById('lo-go'); if (b) b.click(); const G = App.G; G.shells = 1e4; const t = CK.sand('harpoon'); if (!t || !LCR.willSlow) return null; const a = LCR.willSlow(G, t); G.un.cards.stilts = 1; const b2 = LCR.willSlow(G, t); G.un.cards.sealegs = 1; return [a, b2, LCR.willSlow(G, t)]; });
     check(sl && sl[0] && sl[1] && !sl[2], 'Uncharted: Sea legs takes the water mark away, Stilts alone does not', sl);
     // Night 1: nothing before the first flood; after it the wave waits for Start
     await p.evaluate(() => { CK.start(1); CK.quiet(); CK.spot('harpoon'); App.G.wave = 2; }); await sleep(600);
-    check((await p.evaluate(() => CK.painted('#bfe0ff'))).stroke === 0, 'Night 1: no preview before the first flood');
+    check((await p.evaluate(() => CK.painted('#55b4ff'))).stroke === 0, 'Night 1: no preview before the first flood');
     await p.click('#b-next'); await sleep(400);
-    check((await p.evaluate(() => CK.painted('#bfe0ff'))).stroke === 0 && !(await p.evaluate(() => CK.said.some((t) => /tide|arrows/i.test(t)))), 'Night 1: no hint during wave 3', await p.evaluate(() => CK.said));
+    check((await p.evaluate(() => CK.painted('#55b4ff'))).stroke === 0 && !(await p.evaluate(() => CK.said.some((t) => /tide|arrows/i.test(t)))), 'Night 1: no hint during wave 3', await p.evaluate(() => CK.said));
     await p.evaluate(() => CK.clearWave()); await sleep(5000);
     const after = await p.evaluate(() => ({ tide: App.G.tide, phase: App.G.phase, on: App.G.countdownOn, wave: App.G.wave }));
     check(after.tide === 'high' && after.phase === 'prep' && !after.on && after.wave === 3, 'Night 1: after the flood the next wave waits for Start', after);
@@ -198,7 +198,7 @@ const TESTS = {
       const r = await p.evaluate(() => new Promise((done) => {
         const G = App.G, e = G.enemies.find((q) => q.type === 'oldfog'), tide = G.tide; CK.quiet(); e.hp = e.maxhp * 0.49; const t0 = G.t; let said = null, warned = false;
         const step = () => {
-          if (!warned && e.turnAt !== undefined) { warned = true; CK.painted(tide === 'high' ? '#f2c566' : '#bfe0ff').then((x) => { said = { arrows: x.stroke, early: G.tide !== tide, text: CK.said_() }; }); }
+          if (!warned && e.turnAt !== undefined) { warned = true; CK.painted(tide === 'high' ? '#f2c566' : '#55b4ff').then((x) => { said = { arrows: x.stroke, early: G.tide !== tide, text: CK.said_() }; }); }
           if (G.tide !== tide && said) return done(Object.assign(said, { after: G.t - t0 }));
           if (G.t - t0 > 8) return done(said || { after: null, early: G.tide !== tide, text: CK.said_() });
           requestAnimationFrame(step);
@@ -423,7 +423,7 @@ const TESTS = {
             requestAnimationFrame(step);
           };
           requestAnimationFrame(step);
-        }), word === 'Gold' ? '#f2c566' : '#bfe0ff');
+        }), word === 'Gold' ? '#f2c566' : '#55b4ff');
         check(r.phase === 'prep' && r.line !== null && r.arrows !== null && Math.abs(r.line - r.arrows) < 150, W + 'x' + H + ' ' + word + ': the tide warning and its arrows come up together', r);
         check(r.text.indexOf(word + ' arrows') >= 0 && r.rows === 1, W + 'x' + H + ' ' + word + ': the tide warning is one line', r);
         if (word === 'Gold') { // the first flood of a tower on the sand has its own tip: it follows, it isn't lost

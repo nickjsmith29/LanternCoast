@@ -772,9 +772,10 @@
   }
   // the way the fog will come: a thin line on a soft dark seat along the coming road, small arrowheads every couple of squares and
   // a light running down it. Moonlit blue for the sea coming in, sand gold for it going out. Today's way is marked with dots.
+  var SEA = '#55b4ff'; // the sea's blue ("Blue arrows"): the coming way in, and the drop on a tower it will slow
   function drawComing(name, now) {
     var v = LCTerrain.view(); if (!v || !v.lanes) return;
-    var T = L.T, runs = comingRuns(v, name), col = name === 'high' ? '#bfe0ff' : '#f2c566', i;
+    var T = L.T, runs = comingRuns(v, name), col = name === 'high' ? SEA : '#f2c566', i;
     if (!runs.length) return;
     function lines() { ctx.beginPath(); runs.forEach(function (q) { ctx.moveTo(q[0].x, q[0].y); for (var j = 1; j < q.length; j++) ctx.lineTo(q[j].x, q[j].y); }); }
     var wide = Math.max(2.2, T * 0.075);
@@ -786,7 +787,7 @@
     ctx.globalAlpha = 0.92; ctx.strokeStyle = col; ctx.lineWidth = wide; ctx.stroke();
     if (!reduced()) { // the flow: a soft brighter stretch every square and a half, moving the way the fog will
       ctx.setLineDash([T * 0.4, T * 1.1]); ctx.lineDashOffset = -(now * T * 0.7) % (T * 1.5);
-      ctx.globalAlpha = 0.75; ctx.strokeStyle = '#fffaf0'; ctx.lineWidth = wide * 0.7; ctx.stroke(); ctx.setLineDash([]);
+      ctx.globalAlpha = 0.75; ctx.strokeStyle = name === 'high' ? '#d4eeff' : '#fffaf0'; ctx.lineWidth = wide * 0.7; ctx.stroke(); ctx.setLineDash([]);
     }
     ctx.globalAlpha = 1;
     var every = 2, at = reduced() ? 1 : (now * 0.7) % every, head = Math.max(4.5, T * 0.15);
@@ -821,7 +822,7 @@
       ctx.bezierCurveTo(x - w * 0.5, y - h * 0.02, x - w * 0.2, y - h * 0.25, x, y - h * 0.55);
       ctx.closePath();
       ctx.strokeStyle = '#06102A'; ctx.lineWidth = Math.max(3, T * 0.08); ctx.lineJoin = 'round'; ctx.stroke();
-      ctx.fillStyle = '#bfe0ff'; ctx.fill();
+      ctx.fillStyle = SEA; ctx.fill();
       ctx.beginPath(); ctx.arc(x - w * 0.16, y + h * 0.14, w * 0.14, 0, 6.283); ctx.fillStyle = '#FFFFFF'; ctx.fill();
     });
   }
