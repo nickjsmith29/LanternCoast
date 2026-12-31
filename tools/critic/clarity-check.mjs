@@ -1,6 +1,6 @@
 // The clarity fixes of LC-cg0.2, each held against the running game.
 //   LC_OUT=/tmp/b node tools/build.mjs ; serve /tmp/b over http ; node tools/critic/clarity-check.mjs URL OUTDIR
-//   --only mark,tide,oldfog,tips,prompt,cards,wave,cleared,fogwait,relight,title,tideline,double,small   run some sections only
+//   --only mark,tide,oldfog,tips,prompt,cards,wave,cleared,fogwait,relight,title,tideline,wet,double,small   run some sections only
 //   --root DIR          the repo whose packs the "small" section builds (default: this one)
 //   --sabotage NAME     break one thing in the served page (in memory) to see its check fail
 //   --prove             run every sabotage and confirm each one adds a FAIL
@@ -42,10 +42,11 @@ const S = {
   'breath-kept': { sec: 'relight', rep: [["LCR.forgetBreath(); document.body", "document.body"]] },
   'title-over-toast': { sec: 'title', rep: [["bigT = setTimeout(unbig, 1600, true);", "bigT = setTimeout(function () { document.body.classList.remove('bigon'); }, 1600, true);"]] },
   'line-before-arrows': { sec: 'tideline', rep: [["msgQ[i].arrows && !LCR.comingTide(App.G)", "false"]] },
+  'wet-tip-stays': { sec: 'wet', rep: [["if (key === 'tide') return G.tide === 'high';", '']] },
   'ring-shut': { sec: 'double', rep: [["performance.now() - ringTapAt < 350", "false"]] },
   'small-count': { sec: 'small', rep: [["color:#ffd98a;font:800 11px/1.1", "color:#ffd98a;font:800 10px/1.1"], [".modal.lo .brb .cnt{font-size:11px}", ".modal.lo .brb .cnt{font-size:9.5px}"]] }
 };
-const SECTIONS = ['mark', 'tide', 'oldfog', 'tips', 'prompt', 'cards', 'wave', 'cleared', 'fogwait', 'relight', 'title', 'tideline', 'double', 'small'];
+const SECTIONS = ['mark', 'tide', 'oldfog', 'tips', 'prompt', 'cards', 'wave', 'cleared', 'fogwait', 'relight', 'title', 'tideline', 'wet', 'double', 'small'];
 const want = ONLY ? String(ONLY).split(',') : SECTIONS;
 
 if (PROVE) {
@@ -455,6 +456,22 @@ const TESTS = {
         await close(p);
       }
     }
+  },
+  // the wet sand tip goes when the water does, and the low tide line is then said (Night 2: high for wave 4 only)
+  async wet() {
+    const p = await open(save(1)), WET = /^Towers on wet sand/;
+    await p.evaluate(() => { CK.start(2); CK.sand('harpoon'); });
+    for (let w = 1; w <= 4; w++) {
+      if (w === 4) { await p.waitForFunction(() => CK.said_().some((t) => /^Towers on wet sand/.test(t)), null, { timeout: 20000 }).catch(() => {}); check((await p.evaluate(() => CK.said_())).some((t) => WET.test(t)), 'the wet sand tip comes with the high tide'); }
+      await p.evaluate(() => { LC.startWave(App.G); CK.clearWave(); }); await p.waitForFunction(() => App.G.phase === 'prep', null, { timeout: 10000 });
+      if (w === 3) await sleep(500);
+    }
+    await sleep(300);
+    const r = await p.evaluate(() => ({ tide: App.G.tide, now: CK.said_() }));
+    check(r.tide === 'low' && !r.now.some((t) => WET.test(t)), 'the wet sand tip is gone once the water is out', r);
+    await p.waitForFunction(() => CK.said.some((t) => /^Low tide/.test(t)), null, { timeout: 8000 }).catch(() => {});
+    check(await p.evaluate(() => CK.said.some((t) => /^Low tide/.test(t))), 'and the low tide line is said', await p.evaluate(() => CK.said));
+    await close(p);
   },
   // a double tap on a build spot leaves the ring open
   async double() {

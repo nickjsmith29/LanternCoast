@@ -701,3 +701,5 @@ No balance, mechanics, reward, price or save-format changes.
 - **Night 2's "Your new Net" line is the Puffs tip.** It already names them and what helps, so "Puffs are coming" is not said after it. It counts as soon as it is up, also when Start is pressed at once. Where it was not said, the Puffs tip still comes. Only the Net line counts this way: the Lamp Post and Bell Buoy lines name Snuffers, and their tips are as before.
 - **The coming tide's line, arrows and water drop are a clear blue** (`#55b4ff`), with a pale blue light running down the line. The old colour read as white, and the tip says "Blue arrows".
 - **The reply to a tap that built nothing follows the shells**: once nothing can be paid for it gives the price, not the glowing lights.
+- **The wet sand tip goes when the water does.** It could stay over dry sand and hold back the low tide line. Check: `clarity-check --only wet`.
+- `free-play.mjs` now times taps by its own virtual clock; before, the double-tap guard could swallow its taps for good and it reported a dead Start button.

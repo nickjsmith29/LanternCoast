@@ -865,6 +865,7 @@
     if (key === 'upgrade') { var n = cheapestUpgrade(G); return n !== null && G.shells >= n && !G.st.upgrades; }
     if (key === 'upwait') return cheapestUpgrade(G) !== null && !G.st.upgrades;
     if (key === 'tidespot') return canPay(G);
+    if (key === 'tide') return G.tide === 'high'; // about the water that is in: it goes when the water does
     if (key === 'movetip') return G.phase === 'prep' && G.haul > 0 && G.towers.length > 0 && !LCS.data.seen.moved && !App.ui.hauling && !App.ui.overlayOpen;
     return true;
   }
