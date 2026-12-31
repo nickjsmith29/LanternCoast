@@ -7,12 +7,16 @@
     {
       "date": "2026-12-30",
       "reason": "Old Fog warns for 3 seconds before it turns the tide (LC-cg0.2), so the fog spawned in those seconds still takes the old way. Night 12 and Coasts 3 and 4 moved; no hp, cost, shell or wave number changed."
+    },
+    {
+      "date": "2026-12-31",
+      "reason": "Nights 1 to 3 pacing: shorter, denser finales, Puffs sooner, gentler Crawlers, Night 3 starts with 205 shells (Grok's spec and patch)"
     }
   ],
   "results": {
-    "Night 1": {"games":9,"wins":9,"lives":20,"waves":5,"closest":0.188,"seconds":91.135},
-    "Night 2": {"games":9,"wins":9,"lives":20,"waves":6,"closest":0.289,"seconds":180.037},
-    "Night 3": {"games":9,"wins":9,"lives":19.778,"waves":6,"closest":0.417,"seconds":174.887},
+    "Night 1": {"games":9,"wins":9,"lives":20,"waves":5,"closest":0.289,"seconds":82.854},
+    "Night 2": {"games":9,"wins":9,"lives":19.444,"waves":6,"closest":0.338,"seconds":166.463},
+    "Night 3": {"games":9,"wins":9,"lives":19.889,"waves":6,"closest":0.348,"seconds":162.763},
     "Night 4": {"games":9,"wins":9,"lives":17.778,"waves":7,"closest":0.492,"seconds":242.4},
     "Night 5": {"games":9,"wins":9,"lives":10.556,"waves":7,"closest":0.76,"seconds":186.502},
     "Night 6": {"games":9,"wins":8,"lives":12.444,"waves":7.889,"closest":0.586,"seconds":176.231},
