@@ -206,4 +206,4 @@ The new notched sizes also showed two older overlaps (Keeper's Log labels, the t
 | Two washed-ashore cards had no full stop (ten, on reading the set). | Claims checks what a line says, not how it ends. | None. All twelve end with one now. | no check |
 | The Keeper's Log changed "Page N of 17" before the page turned. | Stills are taken at rest. | None. Film it. | by the reviewer's film |
 | A dead close button on the tower panel and Music that never turned off went unnoticed by two reviewers. | Neither role said to press every button or to ask the page whether sound had stopped. `state-check` does catch both. | The playbook's Impatient tapper and Completionist roles now say so. | the roles themselves are not a check |
-
+| The first double-tap guard (40 px, 350 ms) swallowed a quick tap on the next build spot. Stopped before it shipped. | The new test for fast play built on spots four tiles apart; `shown-check` and a fresh reviewer caught it. | `state-check --only double` taps the free spot nearest the button at 120, 200 and 300 ms. A guard that ignores taps is tested on the closest thing a player could mean. | the 5d721bd build |

@@ -1250,24 +1250,25 @@
   // Whatever a tap closes, builds or opens, the second half of a double tap lands on what is now under the finger. So for a
   // moment a tap on that same spot does nothing at all, on the board or on a button; a tap anywhere else works as ever.
   // UI.spend() marks the player's last tap as used up: call it wherever a tap has just changed what is under it.
-  var SPENT = 350, lastTap = null, spent = null, eat = false;
+  var SPENT = 300, SPENT_R = 16, lastTap = null, spent = null, eat = false;
+  // where the finger was: a browser may shift a touch's click by many px, onto the nearest button, so the pointer's own spot is kept
   function tapped(ev) { if (ev.clientX || ev.clientY) lastTap = { x: ev.clientX, y: ev.clientY, at: performance.now() }; }
   // ev, at: for a change made later than its tap (behind the veil). The moment is counted from the tap, with a little after
   // the new screen shows for a finger already on its way down.
   UI.spend = function (ev, at) {
-    var now = performance.now(), p = ev || (lastTap && now - lastTap.at < 150 ? lastTap : null);
-    if (p && (p.clientX || p.x)) spent = { x: ev ? ev.clientX : p.x, y: ev ? ev.clientY : p.y, until: ev ? Math.max(at + SPENT, now + 120) : now + SPENT };
+    var now = performance.now(), p = lastTap && now - lastTap.at < (ev ? 2500 : 150) ? lastTap : null;
+    if (p) spent = { x: p.x, y: p.y, until: ev ? Math.max(at + SPENT, now + 120) : now + SPENT };
   };
   document.addEventListener('pointerdown', function (ev) {
-    // within 40 px, but on a small phone a tile is 40 px and the next tile is another spot
-    eat = !!spent && performance.now() < spent.until && Math.hypot(ev.clientX - spent.x, ev.clientY - spent.y) <= Math.min(HUSH_R, LCR.L.T * 0.9) &&
+    // a double tap lands within a few px of itself. Anything farther is meant: the nearest other spot or tower can be 26 px from a ring's button
+    eat = !!spent && performance.now() < spent.until && Math.hypot(ev.clientX - spent.x, ev.clientY - spent.y) <= SPENT_R &&
       !(ev.target.closest && ev.target.closest('.ns-gear')); // the gear stays quick to tap again
-    if (eat) ev.stopPropagation();
+    if (eat) ev.stopPropagation(); else spent = null; // a tap anywhere else ends the wait: what comes next is no double tap
   }, true);
   document.addEventListener('pointerup', tapped, true);
   document.addEventListener('click', function (ev) {
     if (eat && ev.detail > 0) { eat = false; ev.stopPropagation(); ev.preventDefault(); return; }
-    tapped(ev);
+    if (!lastTap || performance.now() - lastTap.at > 150) tapped(ev);
   }, true);
   function onMap(t) { return !!t.closest('.ns') && !t.closest('.ns-gear'); } // the gear stays quick to tap again
   function besidePause(t) { return t === $('overlay') && !!t.querySelector('.modal.mn'); }

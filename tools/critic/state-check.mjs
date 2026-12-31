@@ -344,17 +344,29 @@ const doubleTaps = async () => {
       } catch (e) { fail(name + ', double tap', 'could not check: ' + e.message.split('\n')[0]); }
     }
   }));
-  // and fast play loses nothing: a tap somewhere else a moment later works as ever
+  // and fast play loses nothing: right after building, the free spot nearest to the button just tapped opens its own ring.
+  // (Until 2026-12-31 this built on two spots four tiles apart, so a guard that swallowed the next tile went unseen.)
   const page = await open(campaign(11), touch), t = tapCases(page);
-  await t.board({ towers: 0 });
-  const cells = await t.sim(() => { const out = []; for (let r = 3; r < LC.ROWS - 1 && out.length < 2; r++) for (let c = 6; c < LC.COLS - 4 && out.length < 2; c += 4) if (LC.cellAllows(App.G, 'harpoon', c, r)) out.push([c, r]); return out; });
-  for (const cell of cells) {
-    await page.touchscreen.tap(...(await tileXY(page, ...cell))); await sleep(120);
-    const rb = await t.sim(() => { const r = document.querySelector('#ring .rb[data-type="harpoon"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
-    await page.touchscreen.tap(...rb); await sleep(120);
+  for (const gap of [120, 200, 300]) {
+    await t.board({ towers: 0 });
+    let tried = 0, near = 99;
+    for (const cell of [[6, 4], [9, 4], [11, 5], [2, 3]]) {
+      if (!(await t.sim(([c, r]) => LC.cellAllows(App.G, 'harpoon', c, r) && !App.G.grid[r][c], cell))) continue;
+      await page.touchscreen.tap(...(await tileXY(page, ...cell))); await sleep(500);
+      const rb = await t.sim(() => { const e = document.querySelector('#ring .rb[data-type="harpoon"]'); if (!e) return null; const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+      if (!rb) continue;
+      const free = await t.sim(([c0, r0]) => { const o = []; for (let r = 0; r < LC.ROWS; r++) for (let c = 0; c < LC.COLS; c++) if ((c !== c0 || r !== r0) && !App.G.grid[r][c] && LC.cellAllows(App.G, 'harpoon', c, r)) o.push([c, r]); return o; }, cell);
+      let best = null;
+      for (const f of free) { const at = await tileXY(page, ...f), d = Math.hypot(at[0] - rb[0], at[1] - rb[1]); if (d > 18 && (!best || d < best.d)) best = { at, d, f }; }
+      if (!best) continue;
+      await page.touchscreen.tap(...rb); await sleep(gap); await page.touchscreen.tap(...best.at); await sleep(150);
+      tried++; near = Math.min(near, best.d);
+      const ring = await t.sim(() => App.ui.ring && [App.ui.ring.c, App.ui.ring.r].join());
+      if (ring !== best.f.join()) fail('building fast', 'a tap on the next spot ' + gap + ' ms after building is lost (' + best.d.toFixed(0) + ' px from the button)');
+      await t.sim(() => LCUI.closeRing()); await sleep(450);
+    }
+    if (!tried || near > 45) fail('building fast', 'could not check: ' + tried + ' spots tried, the nearest ' + near.toFixed(0) + ' px away');
   }
-  const n = await t.sim(() => App.G.towers.length);
-  if (n !== 2) fail('building twice in a row on two spots', n + ' tower(s) built from two quick pairs of taps');
   await close(page);
 };
 

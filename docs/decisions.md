@@ -672,7 +672,7 @@ No balance, mechanics, reward, price or save-format changes; no new sound, and t
 
 No balance, mechanics, reward, price or save-format changes.
 
-- **A tap that closed, built or opened something is used up.** For 350 ms another tap within 40 px of it does nothing, on the board or on a button. A tap anywhere else works at once. It replaces the Uncharted cards' 350 ms of a wholly deaf board. The gear is left quick.
+- **A tap that closed, built or opened something is used up.** For 300 ms another tap within 16 px of it does nothing, on the board or on a button. A tap anywhere else works at once. (Tried at 40 px and 350 ms first: that swallowed the next build spot, which can be 26 px from the button just tapped.) It replaces the Uncharted cards' 350 ms of a wholly deaf board. The gear is left quick.
 - **A tip or reply that counts shells follows the counter**, or goes when there is nothing true left to say.
 - **All washed-ashore card texts end with a full stop.**
 - **The Keeper's Log page number changes as the new page comes into view**, and the old leaf starts lifting at once.
