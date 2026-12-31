@@ -837,6 +837,7 @@
     kelp: 'Put it on the path to hold fog in place.',
     crabpot: 'It crushes fog in water, mostly at high tide.'
   };
+  var NEW_TIP_TELLS = { net: 'puff' }; // the new tower's line that already names a fog and its counter: that fog's own tip is not said too
   // Night 1: the one pad that covers most of the lane, so the first tower goes somewhere good
   function firstPad(G) {
     var lo = LC.ROUTE.low, a = {}, range = LC.TOWER_DEFS.harpoon.levels[0].range, best = null, r, c, s, n;
@@ -951,6 +952,8 @@
     if (key === 'tidespot') askLights(Infinity, false, true);
     else if (key === 'play' && text !== READY) askLights(3, true); // "build one more"
     var b = $('bubble'); hintUp = 0; $('bubble-t').textContent = text; b.classList.add('show'); tut.key = key; document.body.classList.add('bub');
+    // counted the moment it is up, so it holds when Start is pressed at once; a line still waiting its turn has told nothing
+    if (key === 'hint') Object.keys(NEW_TIP_TELLS).forEach(function (t) { if (text.indexOf(NEW_TIP[t]) >= 0) told(NEW_TIP_TELLS[t]); });
     b.classList.toggle('low', key === 'upwait' || key === 'build' || key === 'play' || key === 'upgrade' || key === 'tidespot'); // keep the top rows free while building
     App.ui.hint = key === 'upgrade' ? 'tower' : key === 'beam' ? 'beam' : key === 'build' ? 'build' : null;
     App.ui.suggest = key === 'build' && App.G && App.G.night === 1 && !App.G.towers.length ? firstPad(App.G) : null;
@@ -1701,7 +1704,7 @@
       add('o-fps', 'Show frame rate', function () { return LCR.fpsOn(); }, function () { LCR.showFps(!LCR.fpsOn()); });
     }
     // two columns: the backup button takes the last free cell, or a whole row of its own when the switches come out even
-    card('<div class="modal prefs"><div class="pf-top"><button class="pf-back" id="o-sback" aria-label="Back"><i>\u2039</i></button><h2>Settings</h2></div><div class="pf-grid">' +
+    card('<div class="modal prefs"><div class="pf-top"><button class="pf-back" id="o-sback" aria-label="Back"><i>\u2039</i></button><h2>Settings</h2><span class="pf-ver">' + ((root.LC_CONFIG && root.LC_CONFIG.version) || '') + '</span></div><div class="pf-grid">' +
       list.map(function (s) { return '<button class="pf-row" id="' + s.id + '" role="switch" aria-checked="' + s.get() + '"><span>' + s.label + '</span><i></i></button>'; }).join('') +
       '<button class="btn alt' + (list.length % 2 || (root.LCFS && LCFS.iphoneBrowser() && cfgHome()) ? '' : ' wide') + (list.length % 3 ? ' left' + (3 - list.length % 3) : '') + '" id="o-save">Back up your progress</button>' +
       (root.LCFS && LCFS.iphoneBrowser() && cfgHome() ? '<button class="btn alt' + (list.length % 2 ? ' wide' : '') + '" id="o-home">Play without the browser bars</button>' : '') + (root.LCE && LCE.demo ? (LCE.owned() ? '<p class="pf-own">The full game is unlocked. Thank you for playing.</p>' : '<button class="btn alt wide" id="o-full">Get the full game</button>') : '') + '</div></div>');
@@ -1832,16 +1835,21 @@
     App.ui.padFlash = performance.now() / 1000 + 2.2;
     App.ui.padAt = { x: p.tx, y: p.ty }; // the lights answer where the finger was
     var now = performance.now(); if (now - lastNope < 3000) return; lastNope = now;
-    var why = LC.canPlace(G, 'harpoon', p.c, p.r).reason, msg, pay = canPay(G), cost = ' A tower costs ' + cheapestTower(G) + ' shells.';
+    var why = LC.canPlace(G, 'harpoon', p.c, p.r).reason, head, lights;
     if (why === 'route') { // at high tide the fog comes another way, and the sand road is only its road when the water is out
       var road = LC.ROUTE[G.tide].cells[p.r * LC.COLS + p.c] ? 'road' : (G.tide === 'high' ? 'low' : 'high') + '-tide road';
-      msg = 'That\'s the fog\'s ' + road + '.' + (pay ? ' Tap one of the glowing lights to build.' : cost);
+      head = 'That\'s the fog\'s ' + road + '.'; lights = ' Tap one of the glowing lights to build.';
     }
     else {
-      msg = why === 'decor' ? 'That spot is taken by a lamp post.' : why === 'flooded' ? 'The sea covers that spot right now.' : why === 'terrain' ? 'Towers can\'t stand there.' : 'You can\'t build there.';
-      msg += pay ? ' Tap one of the glowing lights.' : cost;
+      head = why === 'decor' ? 'That spot is taken by a lamp post.' : why === 'flooded' ? 'The sea covers that spot right now.' : why === 'terrain' ? 'Towers can\'t stand there.' : 'You can\'t build there.';
+      lights = ' Tap one of the glowing lights.';
     }
-    UI.toast(msg, 'warn', 1600); // a short pill: it shows even while a tip is up
+    // what follows the reason is true only while the shells are there (or not): it follows them, and goes with the night
+    var say = function () {
+      if (App.G !== G || (G.phase !== 'prep' && G.phase !== 'wave')) return null;
+      return head + (canPay(G) ? lights : ' A tower costs ' + cheapestTower(G) + ' shells.');
+    };
+    UI.toast(say(), 'warn', 1600, say); // a short pill: it shows even while a tip is up
   }
   // The mouse's shape over the board says what a click would do there.
   var mouse = null, shape = '';
