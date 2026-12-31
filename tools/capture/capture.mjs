@@ -80,6 +80,7 @@ async function main() {
           if (r.errors.length || r.external.length) throw new Error(`${name}: ${[...r.errors, ...r.external].join(' | ')}`);
           made.push(file); console.log(`${file}  (frame ${frame}, ${r.seconds.toFixed(1)} s)`);
         }
+        if (!made.length) continue;
         const s = path.join(out, `contact-${format}.png`); sheet(made, s, format); console.log(`contact sheet: ${s} (in order: ${made.map((f) => path.basename(f, '.png')).join(', ')})`);
       }
     }
