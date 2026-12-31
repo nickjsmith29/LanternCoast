@@ -23,18 +23,20 @@ const build = (dir, extra) => execFileSync('node', [path.join(root, 'tools/build
 const codes = execFileSync('node', [path.join(root, 'tools/make-codes.mjs'), '10'], { env: { ...process.env, LC_CODE_SALT: salt } }).toString().trim().split('\n');
 fs.writeFileSync(path.join(out, 'codes.txt'), codes.join('\n') + '\n');
 
+// only the html is packed, so the manifest and icon tags would point at files that aren't there; an empty icon stops the browser asking for /favicon.ico
+const alone = (file) => fs.readFileSync(file, 'utf8')
+  .replace(/<link rel="(?:manifest|icon|apple-touch-icon)"[^>]*>\n/g, '')
+  .replace('<meta name="viewport"', '<link rel="icon" href="data:,">\n<meta name="viewport"');
+
 // free page
 const a = path.join(tmp, 'free'); build(a, { LC_EDITION: 'demo' });
-// only index.html is packed, so the manifest and icon tags would give 404s; an empty icon stops the browser asking for /favicon.ico
-fs.writeFileSync(path.join(a, 'index.html'), fs.readFileSync(path.join(a, 'lantern-coast.html'), 'utf8')
-  .replace(/<link rel="(?:manifest|icon|apple-touch-icon)"[^>]*>\n/g, '')
-  .replace('<meta name="viewport"', '<link rel="icon" href="data:,">\n<meta name="viewport"'));
+fs.writeFileSync(path.join(a, 'index.html'), alone(path.join(a, 'lantern-coast.html')));
 execFileSync('zip', ['-q', '-j', path.join(out, 'lantern-coast-free-web.zip'), path.join(a, 'index.html')]);
 
 // paid page download
 const b = path.join(tmp, 'full'); build(b, { LC_EDITION: 'full' });
 const pack = path.join(tmp, 'pack'); fs.mkdirSync(pack);
-fs.copyFileSync(path.join(b, 'lantern-coast.html'), path.join(pack, 'Lantern Coast.html'));
+fs.writeFileSync(path.join(pack, 'Lantern Coast.html'), alone(path.join(b, 'lantern-coast.html')));
 fs.writeFileSync(path.join(pack, 'READ ME FIRST.txt'), [
   'Thank you for buying Lantern Coast!', '',
   'PLAY: open "Lantern Coast.html" in any up-to-date browser (Chrome, Edge, Firefox, Safari). It works offline.',
