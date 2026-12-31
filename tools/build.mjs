@@ -32,13 +32,23 @@ const ANALYTICS = process.env.LC_ANALYTICS_URL || '';
 //   LC_UNCHARTED_FREE=0             make Uncharted Coast part of the unlock too (default: free in the demo)
 //   LC_HOME_URL=https://...         the address of the game on its own page (offered to iPhone players on itch, who can't go full screen)
 //   LC_TARGET=itch                  no service worker and no home screen tips (itch.io plays the game in a frame)
-//   LC_BUILD=LC-cg0.2               a portal build's name, kept in the file's version and so in the play log
+//   LC_BUILD=LC-cg0.3               a portal build's name, kept in the file's version and so in the play log
 //   LC_PLAYLOG=1                    adds the on-device play log for private playtests (src/playlog.js, see tools/poki-pack.mjs)
 const EDITION = process.env.LC_EDITION === 'demo' ? 'demo' : 'full';
 const TARGET = process.env.LC_TARGET || 'web';
 if (EDITION === 'demo' && !process.env.LC_CODE_SALT) throw new Error('A demo build needs LC_CODE_SALT, or no unlock code could ever match.');
 
 let html = rd('index.html').replace(/%SITE%/g, SITE);
+// CrazyGames: the descriptions are whole sentences of the store text, copied exactly, and no tag points at an address or a share
+// picture that edition has not got
+if (TARGET === 'crazygames') {
+  const TAGLINE = 'Hold the lighthouse as the tide floods the road and the fog changes course.';
+  const ABOUT = "Lantern Coast is a tower defense game set at night. Fog creatures are rolling in from the sea, and it's your job to keep the lighthouse lit and bring the lost fleet home. Build and upgrade towers along the coast to stop each wave.";
+  let said = 0;
+  html = html.replace(/<meta (?:property="og:(?:url|image[\w:]*)"|name="twitter:image[\w:]*")[^>]*>\n/g, '')
+    .replace(/(<meta (?:name|property)="(claude:search|description|og:description|twitter:description)" content=")[^"]*"/g, (m, head, name) => { said++; return head + (/^(og|twitter):/.test(name) ? TAGLINE : ABOUT) + '"'; });
+  if (said !== 4) throw new Error('CrazyGames edition: expected four description tags, found ' + said);
+}
 // the fonts travel inside the page, and their licences with them
 const fontDir = path.join(root, 'assets', 'fonts');
 let css = rd('src/style.css').replace(/url\('\.\.\/assets\/fonts\/([\w-]+\.woff2)'\)/g, (m, f) => "url('data:font/woff2;base64," + fs.readFileSync(path.join(fontDir, f)).toString('base64') + "')");
@@ -54,7 +64,14 @@ if (process.env.LC_PLAYLOG === '1') scriptSrcs.splice(scriptSrcs.indexOf('src/an
 const buildId = crypto.createHash('sha1').update(html).update(JSON.stringify(assets)).update(scriptSrcs.map(rd).join('')).update(css).digest('hex').slice(0, 10);
 let inline = '<script>window.LC_CONFIG=' + JSON.stringify({ analyticsUrl: ANALYTICS, siteUrl: SITE, version: process.env.LC_BUILD ? process.env.LC_BUILD + '-' + buildId : buildId, sw: TARGET !== 'itch' && TARGET !== 'crazygames', edition: EDITION, target: TARGET, freeNights: Number(process.env.LC_FREE_NIGHTS || 4), price: process.env.LC_PRICE || '$4.99', buyUrl: process.env.LC_BUY_URL || '', salt: EDITION === 'demo' ? process.env.LC_CODE_SALT : '', unchartedFree: process.env.LC_UNCHARTED_FREE !== '0', homeUrl: process.env.LC_HOME_URL || '' }) + ';</script>\n';
 inline += '<script>window.LC_ASSETS=' + JSON.stringify(assets) + ';</script>\n';
-for (const s of scriptSrcs) inline += '<script>\n' + rd(s).replace(/<\/script/gi, '<\\/script') + '\n</script>\n';
+// CrazyGames: the share card's line about price and ads does not travel in that file
+function src(s) {
+  if (TARGET !== 'crazygames' || s !== 'src/ui.js') return rd(s);
+  const line = "'Free to start \\u00B7 no ads'", code = rd(s);
+  if (!code.includes(line)) throw new Error('CrazyGames edition: the share card line has moved (tools/build.mjs)');
+  return code.replace(line, "''");
+}
+for (const s of scriptSrcs) inline += '<script>\n' + src(s).replace(/<\/script/gi, '<\\/script') + '\n</script>\n';
 html = html.replace(/<!--SCRIPTS-->[\s\S]*?<!--\/SCRIPTS-->/, () => inline);
 
 fs.mkdirSync(OUT, { recursive: true });

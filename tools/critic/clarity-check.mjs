@@ -460,7 +460,7 @@ const TESTS = {
       await close(p);
     }
     if (SABOTAGE) return;
-    for (const [tool, dir, id] of [['cg-pack', 'dist-cg', 'LC-cg0.2'], ['poki-pack', 'dist-poki', 'LC-pk0.2']]) {
+    for (const [tool, dir, id] of [['cg-pack', 'dist-cg', 'LC-cg0.3'], ['poki-pack', 'dist-poki', 'LC-pk0.2']]) {
       execFileSync(process.execPath, [path.join(ROOT, 'tools', tool + '.mjs')], { stdio: 'pipe' });
       const html = fs.readFileSync(path.join(ROOT, dir, 'pack', 'index.html'), 'utf8');
       const links = (html.match(/<link rel="(?:manifest|icon|apple-touch-icon)"[^>]*>/g) || []).filter((l) => !/href="data:/.test(l));
