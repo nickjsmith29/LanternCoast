@@ -89,6 +89,12 @@ pictures (`node tools/critic/tour.mjs --w 640 --h 360 --out DIR`).
 > everything, click everything that looks like a button, including labels and tags, and try Esc, Space, Enter and Tab on every
 > screen. Report anything that looks clickable and is not, and anything that only a finger could do.
 
+## Store videos and social shots
+
+`tools/capture/` films them from a packed build without adding anything to the game (commands in its README). After
+every new build: `bake`, `selfcheck`, `stills`, then look at every still before filming. A preset from another build
+is refused.
+
 ## The question before every daily run
 
 > What could be wrong that no check here would see?
