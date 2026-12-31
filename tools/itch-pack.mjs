@@ -9,6 +9,7 @@
 //   LC_PAGE_URL    the free itch page, used by the Share button
 //   LC_ANALYTICS_URL  the play counter (tools/collector), optional
 //   LC_PRICE       default $4.99
+//   LC_BUILD       a name for the build, such as LC-it0.2, kept in the file's version
 import fs from 'fs';
 import path from 'path';
 import { execFileSync } from 'child_process';
@@ -24,7 +25,10 @@ fs.writeFileSync(path.join(out, 'codes.txt'), codes.join('\n') + '\n');
 
 // free page
 const a = path.join(tmp, 'free'); build(a, { LC_EDITION: 'demo' });
-fs.copyFileSync(path.join(a, 'lantern-coast.html'), path.join(a, 'index.html'));
+// only index.html is packed, so the manifest and icon tags would give 404s; an empty icon stops the browser asking for /favicon.ico
+fs.writeFileSync(path.join(a, 'index.html'), fs.readFileSync(path.join(a, 'lantern-coast.html'), 'utf8')
+  .replace(/<link rel="(?:manifest|icon|apple-touch-icon)"[^>]*>\n/g, '')
+  .replace('<meta name="viewport"', '<link rel="icon" href="data:,">\n<meta name="viewport"'));
 execFileSync('zip', ['-q', '-j', path.join(out, 'lantern-coast-free-web.zip'), path.join(a, 'index.html')]);
 
 // paid page download
