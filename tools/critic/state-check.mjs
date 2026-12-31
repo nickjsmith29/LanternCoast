@@ -243,6 +243,119 @@ T.double = async () => {
   const nx = await at(page, '#o-next');
   if (nx) { await twice(page, nx); await sleep(1200); const st = await ev(page, () => ({ card: !!document.querySelector('#overlay .reveal, #overlay .res, #overlay .ns, #overlay .modal, #overlay .rv'), night: App.G.night, wave: App.G.wave })); if (!st.card && st.night !== 6 && st.night !== 5) fail('victory card, double tap on Next', 'landed on Night ' + st.night); }
   await close(page);
+  await doubleTaps();
+};
+
+// Every button that closes, builds or opens, tapped twice with a finger: the second tap must do nothing at all. Each case is
+// run once with one tap and then with two, 90 and 200 ms apart, and the screen, the money and the messages must come out the
+// same. The board under a closed card answers a stray tap with a refusal, and a card opened under the finger takes it.
+const DOUBLE_JOBS = 4; // pages side by side: each tap has a page of its own, from a fresh save
+function tapCases(page) {
+  const COAST = ['harpoon', 'net', 'mortar', 'lamppost', 'bell', 'foghorn'];
+  const sim = (f, a) => ev(page, f, a);
+  const board = async (opt = {}) => { // Night 5, four Harpoons, shells to spare
+    await start(page, 5);
+    await sim((o) => { const G = App.G; G.shells = 999; let k = 0; for (let r = 2; r < LC.ROWS && k < o.towers; r++) for (let c = 6; c < LC.COLS - 4 && k < o.towers; c += 2) if (LC.place(G, 'harpoon', c, r)) k++; G.shells = o.shells === undefined ? 999 : o.shells; }, { towers: opt.towers === undefined ? 2 : opt.towers, shells: opt.shells });
+    await sleep(300);
+  };
+  const panel = async (level = 0, o = {}) => { await board(o); await sim((l) => { const t = App.G.towers[0]; for (let i = 0; i < l; i++) LC.upgrade(App.G, t, 0); App.ui.selected = t; }, level); await sleep(400); };
+  const pause = async () => { await board(); await click(page, '#b-pause'); await sleep(600); };
+  const map = async () => { await sim(() => LCUI.showNights()); await sleep(900); };
+  const cards = async () => { await board(); await sim(() => { App.G.offer = { cards: [{ id: 'salvage' }, { id: 'lampoil' }, { id: 'tar' }] }; LCUI.showOffer(); }); await sleep(700); };
+  const lost = async () => { await board(); await sim(() => { App.ui.paused = false; LC.startWave(App.G); App.G.lives = 1; App.ui.speed = 4; }); await page.waitForFunction(() => App.G.enemies.length, null, { timeout: 8000 }); await sim(() => App.G.enemies.forEach((e) => { e.s = e.R.len - 0.01; })); await page.waitForSelector('#o-rw', { timeout: 12000 }); await sleep(900); };
+  const finds = async () => { await start(page, 0, 'uncharted'); await sim((l) => { LCUI.startRun('uncharted', 0, { seed: 4243, loadout: l }); LCUI.messagesReset(); LCUI.hideBubble(); App.G.offer = { un: true, cards: ['wreck', 'bigger', 'cluster'].map((id) => ({ id })) }; LCUI.unchartedFinds(); }, COAST); await sleep(900); };
+  const tile = async () => { await board({ towers: 0 }); const c = await freeCell(page, 'harpoon'); await page.touchscreen.tap(...(await tileXY(page, ...c))); await sleep(600); };
+  const cases = [
+    ['building from the ring', tile, '#ring .rb[data-type="harpoon"]'],
+    ['Upgrade', () => panel(0), '#b-up'],
+    ['Upgrade to the final choice', () => panel(1), '#b-up'],
+    ['Sell', () => panel(0), '#b-sell'],
+    ['Move', async () => { await board(); await sim(() => { App.G.haul = 1; App.G.tideTurns = 1; App.ui.selected = App.G.towers[0]; }); await sleep(400); }, '#b-haul'],
+    ['closing the tower panel', () => panel(0), '#b-x'],
+    ['a final upgrade', async () => { await panel(1); await click(page, '#b-up'); await sleep(700); }, '.brb[data-i="0"]'],
+    ['Not now', async () => { await panel(1); await click(page, '#b-up'); await sleep(700); }, '#br-x'],
+    ['Start', () => board(), '#b-next'],
+    ['Pause', () => board(), '#b-pause'],
+    ['a washed-ashore card', cards, '.brb[data-i="0"]'],
+    ['Resume', pause, '#o-res'],
+    ['pause to Settings', pause, '#o-set'],
+    ['pause to Settings, tapped on its name', pause, '#o-set', 11, 0.85], // where Back up your progress comes up, under the thumb
+    ['pause to Village', pause, '#o-vil'],
+    ['pause to the Log', pause, '#o-log'],
+    ['pause to All nights', pause, '#o-nights'],
+    ['Settings, Back', async () => { await pause(); await click(page, '#o-set'); await sleep(700); }, '#o-sback'],
+    ['Village, Back', async () => { await pause(); await click(page, '#o-vil'); await sleep(1100); }, '#o-back'],
+    ['the Log, Back', async () => { await pause(); await click(page, '#o-log'); await sleep(1100); }, '#lg-back'],
+    ['map to Village', map, '#ns-vil'],
+    ['map to the Log', map, '#ns-log'],
+    ['map to Settings', map, '#ns-set'],
+    ['map Settings, Back', async () => { await map(); await click(page, '#ns-set'); await sleep(700); }, '#o-sback'],
+    ['map card, Play', map, '#ns-play'],
+    ['tower pick, Back', async () => { await map(); await click(page, '#ns-play'); await sleep(1200); }, '#lo-back'],
+    ['tower pick, Start', async () => { await map(); await click(page, '#ns-play'); await sleep(1200); }, '#lo-go'],
+    ['map to Uncharted', map, '#m-uncharted'],
+    ['Uncharted to the tower pick', async () => { await map(); await click(page, '#m-uncharted'); await sleep(1200); }, '#un-new'],
+    ['Uncharted, Back', async () => { await map(); await click(page, '#m-uncharted'); await sleep(1200); }, '#un-back'],
+    ['a find', finds, '.brb[data-i="0"]'],
+    ['Rewind', lost, '#o-rw'],
+    ['Give up', lost, '#o-end'],
+    ['victory to the reward', async () => { await start(page, 7); await win(page); await sleep(700); }, '#o-next', 6],
+    ['the reward card', async () => { await start(page, 7); await win(page); await sleep(700); await click(page, '#o-next'); await sleep(1300); }, '#rv-go', 6]
+  ];
+  // what the player would notice: which screen, what was spent, and what is being said
+  const seen = () => sim(() => {
+    const G = App.G, o = document.getElementById('overlay'), top = (q) => { const e = document.querySelector(q); return e ? e.className.replace(/ (still|leaving)\b/g, '') : ''; };
+    return { screen: [o.classList.contains('show') && !o.classList.contains('leaving') ? top('#overlay > *') + '|' + ((o.querySelector('h1, h2') || {}).textContent || '') : '', top('#sheet > *'), App.ui.ring ? 'ring' : '', App.ui.selected ? 'panel' : '', App.ui.hauling ? 'moving' : '', App.ui.paused ? 'paused' : '', G.phase, G.wave, G.night].join(' '),
+      spent: [G.shells, G.towers.map((t) => t.level + (t.branch || '')).join(), JSON.parse(localStorage.getItem('lantern-coast-v1') || '{}').pearls].join(' '),
+      said: Array.from(document.querySelectorAll('.pill')).map((p) => p.textContent).join(' / ') };
+  });
+  return { cases, seen, board, sim };
+}
+const doubleTaps = async () => {
+  const touch = { viewport: { width: 852, height: 393 }, hasTouch: true, isMobile: true };
+  const table = tapCases(null).cases; // names, buttons and saves; each page builds its own steps
+  const run = async (i, gap) => {
+    const page = await open(campaign(table[i][3] || 11, { pearls: 500 }), touch);
+    try {
+      await page.waitForFunction(() => !document.getElementById('boot'), null, { timeout: 30000 });
+      const t = tapCases(page), [, way, sel] = t.cases[i];
+      await way();
+      const p = await ev(page, ([sel, y]) => { const e = document.querySelector(sel); if (!e) return null; e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); return r.width ? [r.left + r.width / 2, r.top + r.height * y] : null; }, [sel, table[i][4] || 0.5]);
+      if (!p) throw new Error('no ' + sel);
+      await page.touchscreen.tap(...p);
+      if (gap) { await sleep(gap); await page.touchscreen.tap(...p); }
+      await sleep(1400 - gap);
+      if (page.errs.length) throw new Error('page error: ' + page.errs[0]);
+      return await t.seen();
+    } finally { await close(page); }
+  };
+  const jobs = table.map((c, i) => i);
+  await Promise.all(Array.from({ length: DOUBLE_JOBS }, async () => {
+    while (jobs.length) {
+      const i = jobs.shift(), name = table[i][0];
+      try {
+        const one = await run(i, 0);
+        for (const gap of [90, 200]) {
+          const two = await run(i, gap), where = name + ', double tap ' + gap + ' ms';
+          if (two.screen !== one.screen) fail(where, 'the second tap changes the screen: one tap leaves "' + one.screen.trim() + '", two leave "' + two.screen.trim() + '"');
+          if (two.spent !== one.spent) fail(where, 'the second tap spends or changes something: ' + one.spent + ' after one tap, ' + two.spent + ' after two');
+          if (two.said !== one.said) fail(where, 'the second tap says something else: "' + one.said + '" after one tap, "' + two.said + '" after two');
+        }
+      } catch (e) { fail(name + ', double tap', 'could not check: ' + e.message.split('\n')[0]); }
+    }
+  }));
+  // and fast play loses nothing: a tap somewhere else a moment later works as ever
+  const page = await open(campaign(11), touch), t = tapCases(page);
+  await t.board({ towers: 0 });
+  const cells = await t.sim(() => { const out = []; for (let r = 3; r < LC.ROWS - 1 && out.length < 2; r++) for (let c = 6; c < LC.COLS - 4 && out.length < 2; c += 4) if (LC.cellAllows(App.G, 'harpoon', c, r)) out.push([c, r]); return out; });
+  for (const cell of cells) {
+    await page.touchscreen.tap(...(await tileXY(page, ...cell))); await sleep(120);
+    const rb = await t.sim(() => { const r = document.querySelector('#ring .rb[data-type="harpoon"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+    await page.touchscreen.tap(...rb); await sleep(120);
+  }
+  const n = await t.sim(() => App.G.towers.length);
+  if (n !== 2) fail('building twice in a row on two spots', n + ' tower(s) built from two quick pairs of taps');
+  await close(page);
 };
 
 // every button on every screen changes something when tapped
@@ -530,6 +643,67 @@ T.tips = async () => {
   const have = /(\d+) shells left/.exec(s.tip), more = /enough for (one|\d+) more/.exec(s.tip);
   if (have && +have[1] !== s.shells) fail('Night 1 tip', 'says "' + have[0] + '", the player has ' + s.shells);
   if (more) { const n = more[1] === 'one' ? 1 : +more[1]; if (n !== Math.floor(s.shells / s.cost)) fail('Night 1 tip', 'says "' + more[0] + '", ' + s.shells + ' shells buy ' + Math.floor(s.shells / s.cost)); }
+  await close(page);
+  await shellTipsRun();
+};
+
+// A tip or a reply that counts shells says what the counter says, or goes: after a build, a sale, an upgrade, a move and the
+// shells a wave brings in.
+async function shellTips(page, when) {
+  await sleep(350);
+  const s = await ev(page, () => {
+    const G = App.G, up = G.towers.map((t) => LC.upgradeCost(G, t)).filter((c) => c !== null), b = document.getElementById('bubble');
+    return { shells: G.shells, counter: parseInt(document.getElementById('v-shells').textContent, 10), harpoon: LC.towerCost(G, 'harpoon'), net: LC.towerCost(G, 'net'), up, upMin: up.length ? Math.min(...up) : null,
+      said: (b.classList.contains('show') ? [document.getElementById('bubble-t').textContent] : []).concat(Array.from(document.querySelectorAll('.pill')).map((p) => p.textContent)) };
+  });
+  const bad = (text, why) => fail('shell counts in tips, ' + when, '"' + text + '" while ' + why);
+  if (s.counter !== s.shells) fail('shell counts in tips, ' + when, 'the counter says ' + s.counter + ', the player has ' + s.shells);
+  for (const text of s.said) {
+    let m;
+    if ((m = /(\d+) shells left are enough for (one|\d+) more/.exec(text))) {
+      const n = m[2] === 'one' ? 1 : +m[2];
+      if (+m[1] !== s.shells) bad(text, 'the counter says ' + s.shells);
+      if (n !== Math.floor(s.shells / s.harpoon)) bad(text, s.shells + ' shells buy ' + Math.floor(s.shells / s.harpoon));
+    }
+    if ((m = /need (\d+) more shells? (to upgrade it|for the (Harpoon|Net))/.exec(text))) {
+      const short = m[3] ? [(m[3] === 'Net' ? s.net : s.harpoon) - s.shells] : s.up.map((c) => c - s.shells);
+      if (!short.includes(+m[1])) bad(text, 'the counter says ' + s.shells + ' and ' + (short.join(' or ') || 'nothing') + ' is short');
+    }
+    if ((m = /An upgrade costs (\d+) shells\. You'll have enough soon/.exec(text)) && (+m[1] !== s.upMin || s.shells >= +m[1])) bad(text, 'the counter says ' + s.shells + ' and an upgrade costs ' + s.upMin);
+  }
+  return s;
+}
+const shellTipsRun = async () => {
+  let page = await open(null); await page.waitForFunction(() => App.ui.suggest, null, { timeout: 12000 });
+  const build = async () => { const c = await freeCell(page, 'harpoon'); await ev(page, () => { App.ui.selected = null; LCUI.closeRing(); }); await sleep(450); await page.mouse.click(...(await tileXY(page, ...c))); await sleep(450); await click(page, '#ring .rb[data-type="harpoon"]'); return c; };
+  const pick = async (c) => { await sleep(450); await page.mouse.click(...(await tileXY(page, ...c))); await sleep(450); };
+  const a = await ev(page, () => [App.ui.suggest.c, App.ui.suggest.r]);
+  await page.mouse.click(...(await tileXY(page, ...a))); await sleep(500); await click(page, '#ring .rb[data-type="harpoon"]');
+  await shellTips(page, 'after the first tower');
+  const b = await build(); const two = await shellTips(page, 'after a second tower');
+  if (!two.said.some((t) => /shells left/.test(t))) fail('shell counts in tips', 'Night 1 shows no "shells left" tip to check');
+  await pick(b); await click(page, '#b-sell'); await shellTips(page, 'after selling one');
+  await pick(a); await click(page, '#b-up'); await shellTips(page, 'after an upgrade');
+  await ev(page, () => { App.ui.selected = null; }); await build(); await shellTips(page, 'after building again');
+  await close(page);
+  // the replies to a tap that cannot be paid for, while shells come in and go out
+  page = await open(campaign(6));
+  await start(page, 5); await ev(page, () => { const G = App.G; G.shells = 999; let k = 0; for (let r = 2; r < LC.ROWS && k < 3; r++) for (let c = 6; c < LC.COLS - 4 && k < 3; c += 2) if (LC.place(G, 'harpoon', c, r)) k++; G.shells = 5; });
+  const sel = (i) => ev(page, (i) => { App.ui.selected = App.G.towers[i]; }, i);
+  await sel(0); await sleep(400); await click(page, '#b-up'); const need = await shellTips(page, 'tapping a greyed Upgrade');
+  if (!need.said.some((t) => /need \d+ more/.test(t))) fail('shell counts in tips', 'a greyed Upgrade says nothing to check');
+  await sel(1); await sleep(100); await click(page, '#b-sell'); await shellTips(page, 'a sale while that reply is up');
+  await sel(0); await ev(page, () => { App.G.shells = 5; }); await sleep(1500); await click(page, '#b-up');
+  await ev(page, () => { App.G.shells += 7; }); await shellTips(page, 'shells coming in while that reply is up');
+  await sleep(1500); await ev(page, () => { App.ui.selected = null; App.G.shells = 5; }); await sleep(450);
+  const c = await freeCell(page, 'harpoon'); await page.mouse.click(...(await tileXY(page, ...c))); await sleep(450); await click(page, '#ring .rb[data-type="harpoon"]');
+  await ev(page, () => { App.G.shells += 9; }); await shellTips(page, 'shells coming in after "You need ... for the Harpoon"');
+  // a move, then what a wave brings in
+  await ev(page, () => { const G = App.G; LCUI.closeRing(); G.haul = 1; G.tideTurns = 1; App.ui.selected = G.towers[0]; }); await sleep(400);
+  await click(page, '#b-haul'); await sleep(450); await page.mouse.click(...(await tileXY(page, ...(await freeCell(page, 'harpoon'))))); await shellTips(page, 'after a move');
+  await sleep(1500); await sel(0); await ev(page, () => { App.G.shells = 5; LC.startWave(App.G); }); await sleep(400); await sel(0); await sleep(300); await click(page, '#b-up');
+  await ev(page, () => { const G = App.G, was = G.shells; for (let i = 0; i < 3000 && G.shells === was; i++) { G.lives = 20; LC.step(G, 1 / 60); } if (G.shells === was) G.shells += 8; });
+  await shellTips(page, 'a wave\'s income');
   await close(page);
 };
 

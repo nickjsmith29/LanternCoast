@@ -1322,9 +1322,11 @@
       root_.style.width = root_.style.height = (100 / z) + '%'; root_.style.transform = z > 1 ? 'scale(' + z + ')' : '';
     }
     fit(); logFit = fit;
-    function mark() {
+    var numT = 0;
+    function number() { root_.querySelector('.lg-num').textContent = 'Page ' + (cur + 1) + ' of ' + all.length; }
+    function mark(turning) { // the page number changes as the new page comes into view, not before
       prev.disabled = cur === 0; next.disabled = cur === all.length - 1;
-      root_.querySelector('.lg-num').textContent = 'Page ' + (cur + 1) + ' of ' + all.length;
+      clearTimeout(numT); if (turning) numT = setTimeout(number, 90, true); else number();
       Array.prototype.forEach.call(lcs, function (b, n) { b.classList.toggle('on', n === cur); });
     }
     function clearLeaf() {
@@ -1338,7 +1340,7 @@
       clearLeaf(); LCA.play('tap');
       var leaf = null;
       if (!still) { leaf = document.createElement('div'); leaf.className = 'lg-sheet log-leaf ' + (fwd ? 'turn-out' : 'under'); leaf.setAttribute('aria-hidden', 'true'); leaf.innerHTML = sheet.innerHTML; }
-      cur = n; sheet.innerHTML = page(all[cur]); mark();
+      cur = n; sheet.innerHTML = page(all[cur]); mark(!!leaf);
       if (!leaf) return;
       stack.appendChild(leaf); void leaf.offsetWidth;
       if (!fwd) sheet.classList.add('turn-in');

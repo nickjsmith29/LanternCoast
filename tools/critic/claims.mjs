@@ -1317,40 +1317,40 @@ export const REGISTER = {
     "When Auto-Burst is on, it hits at 60% power instead of 40%": "kKeeper"
   },
   "sim:FLOTSAM.salvage.desc": {
-    "You get 90 shells to spend however you like": "cardSalvage"
+    "You get 90 shells to spend however you like.": "cardSalvage"
   },
   "sim:FLOTSAM.driftwood.desc": {
     "Your next tower costs nothing, whichever one you build. It is worth most on your priciest tower.": "cardDriftwood"
   },
   "sim:FLOTSAM.whetstone.desc": {
-    "Your next upgrade is free, whatever it is": "cardWhetstone"
+    "Your next upgrade is free, whatever it is.": "cardWhetstone"
   },
   "sim:FLOTSAM.lampoil.desc": {
-    "One extra Burst charge tonight": "cardLampOil"
+    "One extra Burst charge tonight.": "cardLampOil"
   },
   "sim:FLOTSAM.slack.desc": {
-    "The tide turns 2 waves later": "cardSlack"
+    "The tide turns 2 waves later.": "cardSlack"
   },
   "sim:FLOTSAM.tar.desc": {
     "Nets slow fog harder tonight. A 45% slow becomes 60%.": "cardTar",
   },
   "sim:FLOTSAM.fuse.desc": {
-    "Tonight Mortar blasts are about a third wider, and Big Shell's about a fifth": "cardFuse",
+    "Tonight Mortar blasts are about a third wider, and Big Shell's about a fifth.": "cardFuse",
   },
   "sim:FLOTSAM.lamps.desc": {
-    "Tonight Lamp Posts speed up towers from half again as far away": "cardLamps",
+    "Tonight Lamp Posts speed up towers from half again as far away.": "cardLamps",
   },
   "sim:FLOTSAM.bellmetal.desc": {
-    "Storm Bell recharges 15 seconds faster tonight": "bellMetal"
+    "Storm Bell recharges 15 seconds faster tonight.": "bellMetal"
   },
   "sim:FLOTSAM.thick.desc": {
-    "100 shells now, but the fog is 30% tougher for 2 waves": "cardThick"
+    "100 shells now, but the fog is 30% tougher for 2 waves.": "cardThick"
   },
   "sim:FLOTSAM.swift.desc": {
-    "Fog moves 15% faster tonight, but popping it pays about a quarter more": "cardSwift",
+    "Fog moves 15% faster tonight, but popping it pays about a quarter more.": "cardSwift",
   },
   "sim:FLOTSAM.wrecker.desc": {
-    "Get 150 shells, but lose 3 lives": "cardWrecker"
+    "Get 150 shells, but lose 3 lives.": "cardWrecker"
   },
   "sim:RULES.0.desc": {
     "The fog moves 20% faster": "ruleSwift"

@@ -291,7 +291,7 @@ check(!g.armed && g.text === 'Restore' && g.msg !== '' && !/replace your progres
 await click('#sc-go'); await sleep(3200);
 g = await go();
 check(!g.armed && g.text === 'Restore' && g.msg === '', 'an unconfirmed Restore disarms after 3 s');
-await click('#sc-back'); await sleep(250);
+await click('#sc-back'); await sleep(450); // past the moment a second tap on the same spot is taken for a double tap
 check(await page.evaluate(() => !!document.getElementById('o-save') && App.ui.paused), 'the save code screen goes back to Settings');
 await click('#o-sback'); await sleep(350);
 check(await page.evaluate(() => !!document.getElementById('o-res') && App.ui.paused), 'the back arrow returns to the pause card, still paused');
@@ -328,7 +328,7 @@ check(await page.evaluate(() => !App.ui.overlayOpen && !App.ui.paused), 'a tap o
   check(await page.evaluate(() => { const r = document.getElementById('ns-set').getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return [[0, -19], [0, 19], [-19, 0], [19, 0]].every(([a, b]) => document.elementFromPoint(x + a, y + b).closest('#ns-set')); }), 'the map has a Settings gear with a tap area of 40 px');
   await click('#ns-set'); await sleep(250);
   check(await has('#sheet .modal.prefs #o-snd') && await has('#overlay .ns'), 'it opens Settings over the map');
-  await click('#o-save'); await sleep(150); await click('#sc-back'); await sleep(150);
+  await click('#o-save'); await sleep(150); await click('#sc-back'); await sleep(450); // the two back arrows share a spot
   check(await has('#sheet #o-save'), 'the save code screen goes back to Settings there too');
   await click('#o-sback'); await sleep(200);
   check(!await has('.sheet') && await has('#overlay .ns #ns-play'), 'its back arrow closes it to the map');

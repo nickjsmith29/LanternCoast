@@ -667,3 +667,13 @@ No balance, mechanics, reward, price or save-format changes; no new sound, and t
 - **The life-lost warning plays at most once in 450 ms.** The buzz still comes for each.
 - **Three names in `audio.js` are played by nothing** (`flash`, `overheat`, `stormbell`). They are left in place and listed in `sound-check.mjs`.
 - **The Keeper's Log has one resize listener for good, and a map that leaves the screen gives up its cached pictures.**
+
+## The second tap (2026-12-31)
+
+No balance, mechanics, reward, price or save-format changes.
+
+- **A tap that closed, built or opened something is used up.** For 350 ms another tap within 40 px of it does nothing, on the board or on a button. A tap anywhere else works at once. It replaces the Uncharted cards' 350 ms of a wholly deaf board. The gear is left quick.
+- **A tip or reply that counts shells follows the counter**, or goes when there is nothing true left to say.
+- **All washed-ashore card texts end with a full stop.**
+- **The Keeper's Log page number changes as the new page comes into view**, and the old leaf starts lifting at once.
+
