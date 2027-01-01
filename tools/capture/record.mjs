@@ -33,7 +33,7 @@ export function served(build) {
 }
 export async function serve(html) {
   const server = http.createServer((req, res) => {
-    if (req.url !== '/') { res.writeHead(404).end(); return; }
+    if (req.url.split('?')[0] !== '/') { res.writeHead(404).end(); return; }
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); res.end(html);
   });
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
@@ -138,7 +138,7 @@ export async function open({ browser, server, preset, format, hideUI = true, hid
   };
 }
 
-function encoder(file) {
+export function encoder(file) {
   const proc = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', '60', '-c:v', 'png', '-i', '-', '-an',
     '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-r', '60',
     '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-movflags', '+faststart', file], { stdio: ['pipe', 'ignore', 'pipe'] });

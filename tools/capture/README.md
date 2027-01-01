@@ -66,3 +66,51 @@ Writes a separate page labelled TEST: one tap opens the Night 2 preparation scen
 build id, median and 95th-percentile frame time, frame count, pixel ratio and screen size fill the screen. No network,
 save kept in memory. Make one from each build and compare on the same phone (sideways, Low Power Mode off). iPhone
 Safari has to open it from a web address; the Files app preview does not run scripts.
+
+## Filming page (marketing clips)
+
+```
+node tools/cg-pack.mjs
+node tools/capture/film-page.mjs dist-cg/pack/index.html --out /tmp/film/film.html
+```
+
+Writes a separate page titled "Lantern Coast filming page (staged scene)". Without `?capture` it is the game, saves
+included. It works from any packed build and stops with a message if a line it changes has moved (it also bakes a
+Night 4 state for `capture=real`, about 20 s).
+
+**`?capture=flood` is staged. Players cannot see this in the game.** In the game only newly spawned fog takes the water
+lane. Here, fog already walking the sand road turns onto it as the rising tide reaches it. The scene is Night 4's map with
+set towers and a set crowd (tougher and a little slower than usual). Do not present it as gameplay.
+
+**`?capture=real`** stages nothing about the fog: the game's rules from the end of Night 4's wave 3, the tide turns, and
+wave 4 takes the water lane. It differs from play in that no tide card is offered, the countdown and cards never stop the
+scene, and lives are topped up if they are about to run out.
+
+Both: the player's save is not read or written, no network, muted.
+
+| parameter | effect |
+| --- | --- |
+| `&auto=SECONDS` | flood: start it by itself after this long |
+| `&hud=1` | show the interface and allow taps |
+| `&lane=normal` | the game's own thin lane (default: thicker, brighter, kept through the sweep) |
+| `&sound=1` | sound (press a key or click once so the browser lets it play) |
+
+| key | |
+| --- | --- |
+| F or Space | flood (flood mode) |
+| N | call the next wave (real mode; also happens by itself after the sweep) |
+| B | Lantern Burst on the thickest group, or at the mouse if it moved in the last 2 s. Flood mode always has a charge |
+| R | start the scene again from the same state |
+| P | pause |
+| H | show or hide the interface |
+
+Film it and test it (virtual clock, same encoder as above):
+
+```
+node tools/capture/film-shoot.mjs /tmp/film/film.html                  # flood, 16x9 and 9x16, 10 s, 60 fps
+node tools/capture/film-shoot.mjs /tmp/film/film.html --mode real --format 16x9 --seconds 14 --burst 11
+node tools/capture/film-shoot.mjs /tmp/film/film.html --stills 1,4.3,6.9   # stills first: rendering is slow
+node tools/capture/film-test.mjs dist-cg/pack/index.html /tmp/film/film.html
+```
+
+Also `--flood S` (3), `--burst S` (6.5), `--query "&lane=normal"`, `--out DIR`.
