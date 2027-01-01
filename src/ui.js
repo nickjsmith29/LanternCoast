@@ -701,6 +701,7 @@
       LCA.play('place'); LCA.haptic('build');
       ui.placing = null;
       if ($('bubble').classList.contains('show') && tut.key === 'hint' && G.nightDef && G.nightDef.newTower === type) UI.hideBubble(); // the tip about this tower has done its job
+      if (G.nightDef && G.nightDef.newTower === type) msgQ = msgQ.filter(function (m) { return m.key !== 'hint' || m.text.indexOf('Your new ') !== 0; }); // nor is it said later, if it was still waiting its turn
       if (tut.on && (tut.key === 'build' || tut.key === 'play') && G.night === 1) {
         UI.showBubble(playTip(G), 'play');
       }
