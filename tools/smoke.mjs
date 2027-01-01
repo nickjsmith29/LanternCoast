@@ -100,10 +100,11 @@ await shot(page, '04b-beam-prompt');
 await click('#b-fast');
 {
   const [bx, by] = await tileXY(10, 3);
-  const [sx, sy] = await tileXY(9, 2);
+  // unarmed, a tap fires only on fog: click the slipping Wisp where it is now
+  const [sx, sy] = await page.evaluate(() => { const e = App.G.enemies.find((q) => q.slipper && !q.dead), r = document.getElementById('cv').getBoundingClientRect(), T = LCR.L.T; return [r.left + e.x * T, r.top - (LCR.L.cy || 0) + e.y * T]; });
   await page.mouse.click(sx, sy); await sleep(400);
   await shot(page, '05-beam');
-  check(await page.evaluate(() => App.G.st.casts === 1 && App.G.ab.charges === 1 && !document.getElementById('bubble').classList.contains('show')), 'tapping the sea casts a Lantern Burst (1 charge left) and dismisses the prompt');
+  check(await page.evaluate(() => App.G.st.casts === 1 && App.G.ab.charges === 1 && !document.getElementById('bubble').classList.contains('show')), 'tapping the fog casts a Lantern Burst (1 charge left) and dismisses the prompt');
   await page.mouse.down(); await page.mouse.move(bx, by, { steps: 6 }); await page.mouse.up(); await sleep(100);
 }
 await sleep(3500);

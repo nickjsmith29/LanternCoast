@@ -1854,7 +1854,8 @@
   }
   // The mouse's shape over the board says what a click would do there.
   var mouse = null, shape = '';
-  function fogNear(p) { return App.G.enemies.some(function (e) { return Math.hypot(e.x - p.tx, e.y - p.ty) < 0.8; }); }
+  // is a living fog within reach of the finger (or the pointer)? reach in tiles
+  function fogNear(p, reach) { return App.G.enemies.some(function (e) { return !e.dead && Math.hypot(e.x - p.tx, e.y - p.ty) < (reach || 1); }); }
   function boardShape() {
     var G = App.G, ui = App.ui;
     if (!mouse || !G || ui.overlayOpen || ui.paused || (G.phase !== 'prep' && G.phase !== 'wave')) return 'default';
@@ -1942,7 +1943,7 @@
         // a tip that is up steps aside while the panel is open (style.css) and is back when it closes
       } else {
         // a tap that only closes a panel or the build ring never fires; a tap on an empty buildable tile opens the ring,
-        // unless the Burst is armed
+        // unless the Burst is armed. An armed Burst fires wherever the tap lands
         var closing = !!ui.selected || ui.lensOpen || !!ui.ring; ui.selected = null;
         if (ui.ring && p.c === ui.ring.c && p.r === ui.ring.r && performance.now() - ringTapAt < 350) return; // the second half of a double tap on a build spot
         if (closing) UI.spend();
@@ -1950,9 +1951,11 @@
         if (ui.burstArmed) { ui.burstArmed = false; flashAt(p); return; }
         if (!d.tower && !closing) {
           if (ringBuildable(G, p.c, p.r)) { ringTapAt = performance.now(); UI.openRing(p.c, p.r); } // a tap on a build spot always opens the ring; Burst only fires from the sea or when armed
-          else if (G.enemies.length && flashAt(p)) { /* the tap was a Burst */ }
-          else if (G.enemies.length && G.ab.charges < 1 && fogNear(p)) nag(G, 'recharge', 'Your Burst is still recharging', 'warn', 1200, $('beamwrap'));
-          else if (!G.enemies.length || G.ab.charges < 1) nopeTap(p); // nothing to Burst with: the tap was for building
+          else if (fogNear(p)) { // unarmed, only a tap on fog is a Burst (a second tap while one is on its way does nothing)
+            if (!flashAt(p) && G.ab.charges < 1) nag(G, 'recharge', 'Your Burst is still recharging', 'warn', 1200, $('beamwrap'));
+          }
+          else if (G.ab.charges >= 1 && fogNear(p, 2.2)) nag(G, 'onfog', 'Tap right on the fog to fire your Burst.', 'warn', 1600, $('beamwrap')); // a near miss
+          else nopeTap(p); // nowhere near fog: the tap was for building
         }
       }
     }

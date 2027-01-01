@@ -1,6 +1,6 @@
 // The clarity fixes of LC-cg0.2, each held against the running game.
 //   LC_OUT=/tmp/b node tools/build.mjs ; serve /tmp/b over http ; node tools/critic/clarity-check.mjs URL OUTDIR
-//   --only mark,tide,oldfog,tips,prompt,cards,wave,cleared,fogwait,relight,title,tideline,wet,double,small   run some sections only
+//   --only mark,tide,oldfog,tips,prompt,cards,wave,cleared,fogwait,relight,title,tideline,wet,double,burst,small   run some sections only
 //   --root DIR          the repo whose packs the "small" section builds (default: this one)
 //   --sabotage NAME     break one thing in the served page (in memory) to see its check fail
 //   --prove             run every sabotage and confirm each one adds a FAIL
@@ -44,9 +44,10 @@ const S = {
   'line-before-arrows': { sec: 'tideline', rep: [["msgQ[i].arrows && !LCR.comingTide(App.G)", "false"]] },
   'wet-tip-stays': { sec: 'wet', rep: [["if (key === 'tide') return G.tide === 'high';", '']] },
   'ring-shut': { sec: 'double', rep: [["performance.now() - ringTapAt < 350", "false"]] },
+  'burst-anywhere': { sec: 'burst', rep: [['else if (fogNear(p)) {', 'else if (G.enemies.length) {']] },
   'small-count': { sec: 'small', rep: [["color:#ffd98a;font:800 11px/1.1", "color:#ffd98a;font:800 10px/1.1"], [".modal.lo .brb .cnt{font-size:11px}", ".modal.lo .brb .cnt{font-size:9.5px}"]] }
 };
-const SECTIONS = ['mark', 'tide', 'oldfog', 'tips', 'prompt', 'cards', 'wave', 'cleared', 'fogwait', 'relight', 'title', 'tideline', 'wet', 'double', 'small'];
+const SECTIONS = ['mark', 'tide', 'oldfog', 'tips', 'prompt', 'cards', 'wave', 'cleared', 'fogwait', 'relight', 'title', 'tideline', 'wet', 'double', 'burst', 'small'];
 const want = ONLY ? String(ONLY).split(',') : SECTIONS;
 
 if (PROVE) {
@@ -74,7 +75,7 @@ function save(won, extra) {
 }
 async function open(data, W = 800, H = 450, opts) {
   const ctx = await browser.newContext(Object.assign({ viewport: { width: W, height: H }, serviceWorkers: 'block' }, opts || {}));
-  await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+  await ctx.route((u) => /^https?:$/.test(u.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(u.hostname), (r) => r.abort()); // nothing outside this computer
   if (SABOTAGE) {
     const sab = S[SABOTAGE]; if (!sab) { console.log('unknown sabotage ' + SABOTAGE); process.exit(2); }
     await ctx.route((u) => u.href.split('?')[0] === new URL(URL_).href.split('?')[0], async (route) => {
@@ -488,6 +489,61 @@ const TESTS = {
       await sleep(500);
     }
     await close(p);
+  },
+  // an unarmed tap is a Burst only on fog; a near miss is told; an armed one fires where it lands
+  async burst() {
+    const p = await open(save(3), 844, 390, { hasTouch: true });
+    await p.evaluate(() => { CK.start(2); CK.quiet(); CK.spot('harpoon'); CK.quiet(); App.G.towers[0].cd = 1e9; LC.startWave(App.G); });
+    await p.waitForFunction(() => App.G.enemies.some((e) => e.x > 2 && e.x < 14 && e.y > 1.5 && e.y < 6.5), null, { timeout: 30000 });
+    // the fog stands still, so a finger meets it where it was read
+    await p.evaluate(() => { const G = App.G; G.speedMul = 0; G.queue.length = 0; G.towers[0].cd = 1e9; G.enemies.splice(0, G.enemies.length, G.enemies.filter((e) => e.x > 2 && e.x < 14 && e.y > 1.5 && e.y < 6.5)[0]); CK.quiet(); });
+    // a point on the board where a tap can't build: on the lone fog, or a road (near: any ground) so far from it
+    const point = (lo, hi, road) => p.evaluate(([lo, hi, road]) => {
+      const G = App.G, e = G.enemies[0], st = document.getElementById('cv').getBoundingClientRect(), T = LCR.L.T;
+      for (let ty = 1.3; ty < LC.ROWS - 1.2; ty += 0.1) for (let tx = 2.1; tx < LC.COLS - 2; tx += 0.1) {
+        const d = Math.hypot(e.x - tx, e.y - ty), c = Math.floor(tx), r = Math.floor(ty), x = st.left + tx * T, y = st.top + ty * T - (LCR.L.cy || 0), h = document.elementFromPoint(x, y);
+        if (d < lo || d > hi || !h || h.id !== 'cv' || G.grid[r][c] || G.towerSet.some((t) => LC.cellAllows(G, t, c, r))) continue;
+        if (road && !LC.ROUTE[G.tide].cells[r * LC.COLS + c]) continue;
+        return { x, y };
+      }
+      return null;
+    }, [lo, hi, road]);
+    const state = () => p.evaluate(() => ({ charges: App.G.ab.charges, casts: App.G.st.casts, said: CK.said_(), armed: !!App.ui.burstArmed }));
+    const fill = () => p.evaluate(() => { const G = App.G; G.ab.charges = G.ab.max; G.spot = null; G.enemies[0].hp = G.enemies[0].maxhp = 1e9; CK.quiet(); });
+    const tap = async (at) => { await sleep(500); await p.touchscreen.tap(at.x, at.y); await sleep(200); };
+    const far = await point(3.5, 99, true), near = await point(1.25, 2, false), on = await point(0, 0.35, false);
+    check(!!far && !!near && !!on, 'burst: found the three places to tap', { far, near, on });
+    await fill(); const full = (await state()).charges;
+    await tap(far); let s = await state();
+    check(s.casts === 0 && s.charges === full, 'an unarmed tap on empty road mid-wave keeps the charge', s);
+    check(!s.said.some((t) => /Tap right on the fog/.test(t)) && s.said.some((t) => /fog\u2019s .*road|fog's .*road/.test(t)), 'and is answered as a tap that built nothing', s.said);
+    await fill(); await tap(near); s = await state();
+    check(s.casts === 0 && s.charges === full && s.said.includes('Tap right on the fog to fire your Burst.'), 'a near miss keeps the charge and says where to tap', s);
+    await p.screenshot({ path: OUT + '/burst-near-844x390.png' });
+    await fill(); await tap(on); s = await state();
+    check(s.casts === 1 && s.charges === full - 1, 'a tap on the fog fires', s);
+    await fill(); await sleep(500); const b = await p.evaluate(() => { const q = document.getElementById('beamwrap').getBoundingClientRect(); return { x: q.left + q.width / 2, y: q.top + q.height / 2 }; });
+    await tap(b); check((await state()).armed, 'the Burst button arms');
+    await tap(far); s = await state();
+    check(s.casts === 2 && s.charges === full - 1 && !s.armed, 'an armed Burst fires wherever it is tapped', s);
+    // recharging: still told, on the fog only
+    await fill(); await p.evaluate(() => { App.G.ab.charges = 0; App.G.ab.rech = 99; }); await tap(on); s = await state();
+    check(s.casts === 2 && s.said.includes('Your Burst is still recharging'), 'a tap on fog with no charge says it is recharging', s);
+    await close(p);
+    // the mouse pointer says the same as the tap
+    const q = await open(save(3), 1280, 720);
+    await q.evaluate(() => { CK.start(2); CK.quiet(); LC.startWave(App.G); });
+    await q.waitForFunction(() => App.G.enemies.some((e) => e.x > 3 && e.x < 13 && e.y > 2 && e.y < 6), null, { timeout: 30000 });
+    await q.evaluate(() => { const G = App.G; G.speedMul = 0; G.queue.length = 0; G.enemies.splice(0, G.enemies.length, G.enemies.filter((e) => e.x > 3 && e.x < 13 && e.y > 2 && e.y < 6)[0]); });
+    const shape = async (dx) => {
+      const at = await q.evaluate((dx) => { const e = App.G.enemies[0], st = document.getElementById('cv').getBoundingClientRect(), T = LCR.L.T; const c = Math.floor(e.x + dx), r = Math.floor(e.y); return { x: st.left + (e.x + dx) * T, y: st.top + e.y * T - (LCR.L.cy || 0), builds: App.G.towerSet.some((t) => LC.cellAllows(App.G, t, c, r)) }; }, dx);
+      await q.mouse.move(at.x, at.y); await sleep(120);
+      return { shape: await q.evaluate(() => document.getElementById('cv').style.cursor), builds: at.builds };
+    };
+    const got = { on: await shape(0), beside: await shape(0.9), off: await shape(1.6) };
+    check(got.on.shape === 'pointer' && (got.beside.builds || got.beside.shape === 'pointer') && (got.off.builds || got.off.shape === 'default'), 'the pointer shows a hand just where a click would fire', got);
+    await q.evaluate(() => { App.G.enemies[0].dead = true; }); // popped this very frame
+    await close(q);
   },
   // 6. small things
   async small() {
