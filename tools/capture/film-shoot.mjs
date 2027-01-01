@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // Films the filming page under the recorder's virtual clock (inject.js), with the recorder's encoder.
 //   node film-shoot.mjs <film.html> [--mode flood|real] [--format 16x9,9x16] [--seconds 10] [--flood 3] [--burst 6.5]
-//                       [--stills 2,3.5,5] [--query "&lane=normal"] [--out /tmp/capture/film]
+//                       [--stills 2,3.5,5] [--query "&lane=normal"] [--crf 21] [--out /tmp/capture/film]
 import fs from 'node:fs';
 import path from 'node:path';
 import { serve, chromium, ARGS, encoder } from './record.mjs';
 import { HERE } from './packed.mjs';
 
-const argv = process.argv.slice(2), o = { mode: 'flood', format: '16x9,9x16', seconds: '10', flood: '3', burst: '6.5', query: '', out: '/tmp/capture/film' };
+const argv = process.argv.slice(2), o = { mode: 'flood', format: '16x9,9x16', seconds: '10', flood: '3', burst: '6.5', query: '', crf: '21', out: '/tmp/capture/film' };
 const file = argv.shift();
 for (let i = 0; i < argv.length; i += 2) {
   const k = argv[i].replace(/^--/, '');
@@ -38,7 +38,7 @@ try {
         await advance(); await new Promise((ok) => setTimeout(ok, 5));
       }
       const name = path.join(o.out, `${o.mode}-${format}`);
-      if (!stills) enc = encoder(`${name}.mp4`);
+      if (!stills) enc = encoder(`${name}.mp4`, { crf: +o.crf, preset: 'slow' });
       const t0 = Date.now();
       for (let f = 0; f < frames; f++) {
         if (f === Math.round(+o.burst * 60)) await page.keyboard.press('b');

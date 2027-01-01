@@ -137,6 +137,12 @@ export async function bake({ build, out, only }) {
     if (!w3) throw new Error('Night 4: no end-of-wave-3 moment');
     const skip = leftover - 225;
     put('n4-wave3-preview', 4, State.pack(LC, forward(w3, skip)), r.seed, { waveEndsAt: 225 }, how);
+    // the moment of wave 3 with the most fog on the sand, as the run had it (film-page.mjs starts capture=real there)
+    const onSand = (d) => alive(load(d)).filter((e) => e.x > 0 && e.x < LC.COLS && e.y > 0 && e.y < LC.ROWS && LC.terrain(Math.floor(e.x), Math.floor(e.y)) === 'S').length;
+    const crowd = r.wave3.reduce((best, d) => (onSand(d) > onSand(best) ? d : best));
+    let clear = null;
+    trace(crowd, 60 * 120, (g, f) => { if (g.phase !== 'wave') { clear = f; return false; } });
+    put('n4-wave3-crowd', 4, crowd, r.seed, { fogOnSand: onSand(crowd), waveEndsAt: clear }, how);
     put('n4-tide', 4, r.tide, r.seed, {}, how);
     put('s3-build', 4, State.pack(LC, settle(r.place.before)), r.seed, { build: { type: r.place.type, c: r.place.c, r: r.place.r } }, how);
     put('n4-move', 4, r.built, r.seed, { move: r.move }, how);

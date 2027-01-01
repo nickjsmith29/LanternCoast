@@ -138,9 +138,9 @@ export async function open({ browser, server, preset, format, hideUI = true, hid
   };
 }
 
-export function encoder(file) {
+export function encoder(file, { crf = 18, preset = 'medium' } = {}) {
   const proc = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', '60', '-c:v', 'png', '-i', '-', '-an',
-    '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-r', '60',
+    '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-preset', preset, '-crf', String(crf), '-r', '60',
     '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-movflags', '+faststart', file], { stdio: ['pipe', 'ignore', 'pipe'] });
   let err = ''; proc.stderr.on('data', (d) => (err += d)); proc.stdin.on('error', () => {});
   const done = new Promise((ok) => proc.on('close', ok));

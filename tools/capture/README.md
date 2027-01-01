@@ -80,18 +80,23 @@ Night 4 state for `capture=real`, about 20 s).
 
 **`?capture=flood` is staged. Players cannot see this in the game.** In the game only newly spawned fog takes the water
 lane. Here, fog already walking the sand road turns onto it as the rising tide reaches it. The scene is Night 4's map with
-set towers and a set crowd (tougher and a little slower than usual). Do not present it as gameplay.
+set towers and a set crowd: about 26 fog, tougher than usual, all walking at one pace and leaving room to each other.
+Before the flood the harpoon by the road pops any fog that gets far down the sand road, so the crowd stays the same size
+and nobody is past the water when it comes. Do not present it as gameplay.
 
-**`?capture=real`** stages nothing about the fog: the game's rules from the end of Night 4's wave 3, the tide turns, and
-wave 4 takes the water lane. It differs from play in that no tide card is offered, the countdown and cards never stop the
+**`?capture=real`** stages nothing about the fog: the game's rules from the moment of Night 4's wave 3 with the most fog
+on the sand (in the recorder's bot run that is only a handful). The last of them goes after about 27 s, then the tide
+turns and wave 4 takes the water lane at about 31 s: cut the start off. It differs from play in that no tide card is offered, the countdown and cards never stop the
 scene, and lives are topped up if they are about to run out.
 
-Both: the player's save is not read or written, no network, muted.
+Both: the player's save is not read or written, no network, muted, no health bars or level dots. An upright screen is
+zoomed on columns 0 to 10 (the turn).
 
 | parameter | effect |
 | --- | --- |
 | `&auto=SECONDS` | flood: start it by itself after this long |
-| `&hud=1` | show the interface and allow taps |
+| `&hud=1` | show the interface, health bars and level dots, and allow taps |
+| `&wide=1` | upright screen: the whole board across the width, not the zoom |
 | `&lane=normal` | the game's own thin lane (default: thicker, brighter, kept through the sweep) |
 | `&sound=1` | sound (press a key or click once so the browser lets it play) |
 
@@ -100,17 +105,17 @@ Both: the player's save is not read or written, no network, muted.
 | F or Space | flood (flood mode) |
 | N | call the next wave (real mode; also happens by itself after the sweep) |
 | B | Lantern Burst on the thickest group, or at the mouse if it moved in the last 2 s. Flood mode always has a charge |
-| R | start the scene again from the same state |
+| R | start the scene again from the same state (stays paused if it was) |
 | P | pause |
 | H | show or hide the interface |
 
 Film it and test it (virtual clock, same encoder as above):
 
 ```
-node tools/capture/film-shoot.mjs /tmp/film/film.html                  # flood, 16x9 and 9x16, 10 s, 60 fps
-node tools/capture/film-shoot.mjs /tmp/film/film.html --mode real --format 16x9 --seconds 14 --burst 11
+node tools/capture/film-shoot.mjs /tmp/film/film.html --flood 2.5      # flood, 16x9 and 9x16, 10 s, 60 fps
+node tools/capture/film-shoot.mjs /tmp/film/film.html --mode real --format 16x9 --seconds 38 --burst 35
 node tools/capture/film-shoot.mjs /tmp/film/film.html --stills 1,4.3,6.9   # stills first: rendering is slow
 node tools/capture/film-test.mjs dist-cg/pack/index.html /tmp/film/film.html
 ```
 
-Also `--flood S` (3), `--burst S` (6.5), `--query "&lane=normal"`, `--out DIR`.
+Also `--flood S` (3), `--burst S` (6.5), `--query "&lane=normal"`, `--crf N` (21), `--out DIR`.
