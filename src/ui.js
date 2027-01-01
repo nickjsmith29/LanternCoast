@@ -1637,6 +1637,7 @@
       '<button class="btn alt' + (list.length % 2 || (root.LCFS && LCFS.iphoneBrowser() && cfgHome()) ? '' : ' wide') + (list.length % 3 ? ' left' + (3 - list.length % 3) : '') + '" id="o-save">Back up your progress</button>' +
       (root.LCFS && LCFS.iphoneBrowser() && cfgHome() ? '<button class="btn alt' + (list.length % 2 ? ' wide' : '') + '" id="o-home">Play without the browser bars</button>' : '') + (root.LCE && LCE.demo ? (LCE.owned() ? '<p class="pf-own">The full game is unlocked. Thank you for playing.</p>' : '<button class="btn alt wide" id="o-full">Get the full game</button>') : '') + '</div></div>');
     list.forEach(function (s) { on('#' + s.id, function () { s.flip(); $(s.id).setAttribute('aria-checked', String(s.get())); }); });
+    UI.refreshSettings = function () { list.forEach(function (s) { var b = $(s.id); if (b) b.setAttribute('aria-checked', String(s.get())); }); }; // another tab changed one
     on('#o-sback', function (ev) { if ($('sheet')) closeSheet(ev); else pauseCard(true); });
     on('#o-save', function () { UI.showSaveCode(showSettings); });
     on('#o-home', function () { UI.showHomeScreenTip(showSettings); });
@@ -2077,7 +2078,7 @@ html += '<div class="brs" id="lo">';
     $('b-lens').addEventListener('click', function () { if (LC.buyLens(App.G)) { cache.lkey = null; UI.spend(); } });
     $('b-lx').addEventListener('click', function () { openLens(false); UI.spend(); });
     $('b-x').addEventListener('click', function () { App.ui.selected = null; LCA.play('tap'); UI.spend(); });
-    $('b-pause').addEventListener('click', function () { LCA.unlock(); LCA.play('tap'); showMenu(); });
+    $('b-pause').addEventListener('click', function () { if (App.ui.overlayOpen) return; LCA.unlock(); LCA.play('tap'); showMenu(); }); // never over a win or loss card
     $('b-fast').addEventListener('click', function () { LCA.unlock(); App.ui.speed = App.ui.speed === 1 ? 2 : 1; LCA.play('tap'); });
     $('bubble').addEventListener('click', function () {
       if (tut.key === 'play') return;

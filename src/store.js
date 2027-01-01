@@ -97,6 +97,7 @@
     }
     if (UI && UI.refreshMap) UI.refreshMap();
     if (UI && UI.refreshVillage) UI.refreshVillage();
+    if (UI && UI.refreshSettings) UI.refreshSettings();
     return true;
   }
   function write() {

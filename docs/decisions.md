@@ -695,3 +695,14 @@ No balance, mechanics, reward, price or save-format changes.
 - **When saving fails** (blocked in a frame, or full), the next result card says so once a visit and points to Back up
   your progress. Restoring a code then no longer reloads the page, which would have thrown the restored progress away.
   At 640x360 that card drops the picture beside "Tomorrow night" to make room.
+
+## The keyboard stays on top (2027-01-01)
+
+No balance, mechanics, reward, price or save-format changes; mouse and touch are as they were.
+
+- **What is covered is `inert`.** `src/layers.js` is the one place: it watches the overlay, the turn-your-phone screen, the
+  veil and the night's plate, and works out afresh what is covered, so no way of closing a layer can leave the battle off.
+  Browsers without `inert` behave as before, except that the Pause button now does nothing while a card is up.
+- **Focus goes to the top layer** when the keys are in use (the pause card always starts on Resume, as before), and goes
+  back to the button that opened it. A held Enter presses a button once.
+- **An open Settings sheet follows another tab's switches.**

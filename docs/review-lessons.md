@@ -217,3 +217,10 @@ The new notched sizes also showed two older overlaps (Keeper's Log labels, the t
 | With the browser's saving blocked or full the game said nothing, and restoring a backup code reloaded the page and lost it. | Saving was only tried where it works. | The same section runs both faults, checks the note fits its card, and restores a code on a later visit. | 93694bb (8 failures); fault `no-save-silent` |
 | "Your new Net is ready to build" came up after the Net had been built, in front of a player who built quickly. | The tips check raises each tip at once; this one was waiting behind the story line. | `free-play` (its impatient player) already flags it, once its taps and its clock agreed again. | 93694bb |
 | Yesterday's change to how a tap is timed made `free-play` report a dead Start button. The game was fine: the tool runs on its own clock, taps did not. | `free-play` was run before the last edit to the tap guard and not after it. | The tool puts taps on its clock. After the last edit to how taps work, run every tool that taps: `state`, `shown`, `free-play`, `first-time`. | 93694bb |
+
+## The keyboard behind a card (2027-01-01)
+
+| What was found | Why our reviews missed it | The check that now catches the whole class | Seen to fail on |
+|---|---|---|---|
+| Tab reached buttons hidden behind cards, the map and sheets. Pause, then Resume, over a loss or victory card left a night stuck with no way on. | The keyboard check only asked whether Tab reached the card, never what else it reached. | `state-check --only keyboard` presses Tab round every layer and fails on any stop that is covered, then checks the board is live again. | 27a7723 (23 failures); fault `focus-behind` |
+| Settings left open showed Sound and Music as they were before another tab changed them, so the first press seemed dead. | The two-tab checks opened Settings after the change. | `state-check --only saves` leaves both sheets open. | 27a7723 (2 failures) |
