@@ -57,6 +57,7 @@
     el.className = 'pill ' + (cls || ''); el.textContent = text; el.live = live;
     $('tops').insertBefore(el, $('tops').firstChild);
     pillEl = el;
+    midPlace();
     pillT = setTimeout(function () { if (pillEl === el) { clearPill(); pump(); } }, ms || 2200, true); // true: its whole time again after a hold
   }
   UI.toast = function (text, cls, ms, live) { // live: only for a short reply, which is never queued
@@ -97,6 +98,7 @@
   // where the board fills the screen's height the chip lies over the last row: it takes the stretch of it with no tower and no spot
   function placeCleared(el) {
     el.style.transform = '';
+    if (App.G.midTide) { midPlace(); return; }
     var G = App.G, st = $('stage').getBoundingClientRect(), r = el.getBoundingClientRect(), T = LCR.L.T, last = LC.ROWS - 1;
     var foot = st.top + last * T - (LCR.L.cy || 0) + T * 0.72; // the lower edge of a mark on the last row
     if (!r.width || r.top >= foot) return;
@@ -117,7 +119,7 @@
     document.body.classList.add('bigon'); LCR.banner = b; clearTimeout(bigT); bigT = setTimeout(unbig, 1600, true); // toasts step down while it shows: the words and the step end together, so they never lie on each other
   };
 
-  function unbig() { clearTimeout(bigT); $('big').classList.remove('go'); document.body.classList.remove('bigon'); LCR.banner = null; }
+  function unbig() { clearTimeout(bigT); $('big').classList.remove('go'); $('big').textContent = ''; document.body.classList.remove('bigon'); LCR.banner = null; } // hidden words must not stay to be read aloud
 
   // where the fog chips and their dots end, in screen px (0 when they're away)
   function chipsRight() { return Math.max($('pvc').getBoundingClientRect().right, $('pvd').getBoundingClientRect().right, $('pvstar').getBoundingClientRect().right); } // the third-star button too
@@ -560,6 +562,7 @@
     setCls(nb, 'cd', cdOn, 'nbcd');
     if (cache.cdp !== cdp) { cache.cdp = cdp; nb.style.setProperty('--cdp', cdp); }
     updatePanel(G);
+    midPlace();
   };
 
   // ---- the tide that turns in the middle of a wave (G.midTide, test pages only) ----
@@ -568,22 +571,110 @@
   var midAfter = null, midSaid = '';
   function midBanner(G) {
     var el = $('mtb');
-    if (!G.midTide) { if (el) { el.remove(); midSaid = ''; document.body.classList.remove('mtb'); } return; }
+    if (!G.midTide) { if (el) { el.remove(); midSaid = ''; document.body.classList.remove('mtb', 'mt'); midUnplace(); } return; }
+    document.body.classList.add('mt');
     if (!el) { el = document.createElement('div'); el.id = 'mtb'; el.setAttribute('role', 'status'); $('tops').appendChild(el); midSaid = ''; }
     var due = LC.turnDue(G), warn = !!(G.midTurn && G.midTurn.at !== null), head = '', sub = '', to = due;
-    var arrows = (due === 'high' ? 'Blue' : 'Gold') + ' arrows show the new way.';
-    if (warn) { head = 'The tide is turning!'; sub = arrows; }
+    var tide = (due === 'high' ? 'High' : 'Low') + ' tide', arrows = (due === 'high' ? 'Blue' : 'Gold') + ' arrows: the new way.';
+    if (warn) { head = tide + ' is coming!'; sub = arrows; }
     else if (due) {
-      head = 'The tide turns during this wave';
-      if (G.phase === 'prep') sub = arrows + (G.haul > 0 && G.towers.length ? ' Free move: tap a tower, then Move.' : '');
+      head = tide + ' comes this wave';
+      sub = arrows + (G.phase === 'prep' && G.haul > 0 && G.towers.length ? ' Free move: tap a tower, then Move.' : '');
     } else if (midAfter && midAfter.G === G && G.t >= midAfter.from && G.t < midAfter.from + 3.5 && (G.phase === 'wave' || G.phase === 'prep')) { head = midAfter.head; sub = midAfter.sub; to = midAfter.to; }
     var say = head ? [head, sub, to, warn].join('|') : '';
     if (say === midSaid) return;
     midSaid = say;
-    el.className = (head ? 'on ' : '') + (to === 'high' ? 'sea' : 'sand') + (warn ? ' warn' : '');
+    el.className = (head ? 'on ' : '') + (to === 'high' ? 'sea' : 'sand') + (warn ? ' warn' : '') + (sub.length > 40 ? ' long' : ''); // long: the news has a line to itself
     el.innerHTML = head ? '<b></b><span></span>' : '';
     if (head) { el.firstChild.textContent = head; el.lastChild.textContent = sub; }
     document.body.classList.toggle('mtb', !!head);
+  }
+
+  // ---- midTide: the banner and every message stay off both roads ----
+  // Measured, not designed: each one is tried at a few widths all over the screen, and takes a place clear of both roads (half a
+  // tile either side, on the board), the counters, the fog chips, the buttons and the other messages. It keeps that place while
+  // its words and the screen stay the same. Where there is no clear place it takes the one that hides least, and turns see-through.
+  var MID_WIDTHS = [620, 520, 420, 340, 270, 210, 170, 140];
+  function midRects() {
+    var st = $('stage').getBoundingClientRect(), T = LCR.L.T, cy = LCR.L.cy || 0, hard = [], soft = [];
+    function add(list, l, t, r, b, w) { if (r > l && b > t) list.push({ l: l, t: t, r: r, b: b, w: w }); }
+    ['low', 'high'].forEach(function (n) {
+      var pts = LC.ROUTE[n].pts;
+      for (var i = 1; i < pts.length; i++) {
+        var a = pts[i - 1], c = pts[i], l = st.left + (Math.min(a.x, c.x) - 0.55) * T, r = st.left + (Math.max(a.x, c.x) + 0.55) * T;
+        var t = st.top - cy + (Math.min(a.y, c.y) - 0.55) * T, b = st.top - cy + (Math.max(a.y, c.y) + 0.55) * T;
+        add(hard, Math.max(l, st.left), Math.max(t, st.top), Math.min(r, st.right), Math.min(b, st.bottom), 10);
+        add(soft, l, t, r, b, 8); // where the road runs on past the board
+      }
+    });
+    var els = document.querySelectorAll('#app button, #stats, #pvc, #pvd, #pvg, #held, #bossbar, #rules, #bonus, #tp, #lp');
+    for (var i = 0; i < els.length; i++) {
+      var q = els[i].getBoundingClientRect(); if (!q.width || !q.height) continue;
+      var cs = getComputedStyle(els[i]); if (cs.visibility === 'hidden' || cs.opacity === '0') continue;
+      add(hard, q.left - 2, q.top - 2, q.right + 2, q.bottom + 2, 100);
+    }
+    App.G.towers.forEach(function (w) { add(soft, st.left + w.c * T, st.top - cy + (w.r - 0.3) * T, st.left + (w.c + 1) * T, st.top - cy + (w.r + 1) * T, 3); });
+    add(soft, st.left + (LC.LAMP_POS.x - 0.8) * T, st.top - cy + (LC.LAMP_POS.y - 1.2) * T, st.left + (LC.LAMP_POS.x + 0.8) * T, st.top - cy + (LC.LAMP_POS.y + 0.8) * T, 4);
+    return { hard: hard, soft: soft };
+  }
+  function midOver(list, x, y, w, h) {
+    var s = 0, i, q, ox, oy;
+    for (i = 0; i < list.length; i++) {
+      q = list[i]; ox = Math.min(x + w, q.r) - Math.max(x, q.l); oy = Math.min(y + h, q.b) - Math.max(y, q.t);
+      if (ox > 0.5 && oy > 0.5) s += q.w * ox * oy;
+    }
+    return s;
+  }
+  function midPut(el, x, y, z, grow) { el.style.left = (x + grow.x) / z + 'px'; el.style.top = (y + grow.y) / z + 'px'; }
+  function midSeat(el, rects) {
+    var Z = uiZ(), vw = root.innerWidth, vh = root.innerHeight, L = LCR.L, ins = root.__lcInsets || { l: 0, r: 0 };
+    el.classList.add('mtp');
+    var key = [el.className.replace(/ (tight|small)\b/g, ''), el.textContent, vw, vh, L.T, Math.round(L.ox), Math.round(L.oy), Z].join('|'), was = el._mt;
+    if (was && was.key === key && midOver(rects.hard, was.x, was.y, was.w, was.h) <= was.over) { rects.hard.push({ l: was.x, t: was.y, r: was.x + was.w, b: was.y + was.h, w: 50 }); return; }
+    var best = null, seen = {}, beats = /\bwarn\b/.test(el.className); // the warning swells: leave it room to
+    var left = Math.max(4, (ins.l || 0) * 0.72), right = vw - Math.max(4, (ins.r || 0) * 0.72);
+    // pass 1, only when nothing is clear: the smaller lettering (12 px still) and no picture of the keeper
+    for (var pass = 0; pass < 2 && !(best && !best.over); pass++) for (var i = 0; i < MID_WIDTHS.length; i++) {
+      el.classList.toggle('small', !!pass);
+      el.style.maxWidth = Math.min(MID_WIDTHS[i], (right - left) / Z) + 'px';
+      var ow = el.offsetWidth * Z, oh = el.offsetHeight * Z; if (!ow) return;
+      var grow = { x: beats ? ow * 0.04 : 0, y: beats ? oh * 0.04 : 0 }, w = ow + 2 * grow.x, h = oh + 2 * grow.y, size = pass + ':' + Math.round(w) + 'x' + Math.round(h);
+      if (seen[size]) continue; seen[size] = 1;
+      var xs = [left, right - w, (vw - w) / 2], ys = [2, vh - h - 2], x, y;
+      for (x = left; x <= right - w; x += 8) xs.push(x);
+      for (y = 2; y <= vh - h - 2; y += 4) ys.push(y);
+      rects.hard.forEach(function (q) { xs.push(q.r, q.l - w); ys.push(q.b, q.t - h); }); // flush against what is in the way
+      for (var a = 0; a < xs.length; a++) for (var b = 0; b < ys.length; b++) {
+        x = xs[a]; y = ys[b];
+        if (x < left - 0.5 || x + w > right + 0.5 || y < 1 || y + h > vh - 1) continue;
+        var base = h * 4 + Math.abs(x + w / 2 - vw / 2) * 0.5;
+        var over = best && best.over === 0 && base >= best.score ? -1 : midOver(rects.hard, x, y, w, h);
+        if (over < 0 || (best && over > best.over)) continue;
+        var score = base + midOver(rects.soft, x, y, w, h) / 60;
+        if (!best || over < best.over || score < best.score) best = { over: over, score: score, x: x, y: y, w: w, h: h, mw: el.style.maxWidth, small: !!pass, grow: grow };
+      }
+    }
+    if (!best) return;
+    el.style.maxWidth = best.mw;
+    el.classList.toggle('small', best.small);
+    midPut(el, best.x, best.y, Z, best.grow);
+    el.classList.toggle('tight', best.over > 0);
+    el._mt = { key: key, x: best.x, y: best.y, w: best.w, h: best.h, over: best.over };
+    rects.hard.push({ l: best.x, t: best.y, r: best.x + best.w, b: best.y + best.h, w: 50 });
+  }
+  function midPlace() {
+    var G = App.G; if (!G || !G.midTide) return;
+    var list = [$('mtb'), pillEl, bubbleOn() ? $('bubble') : null, $('cleared').classList.contains('on') ? $('cleared') : null].filter(function (el) {
+      if (!el || !el.getClientRects().length) return false;
+      return getComputedStyle(el).visibility !== 'hidden';
+    });
+    if (!list.length) return;
+    var rects = midRects();
+    list.forEach(function (el) { midSeat(el, rects); });
+  }
+  function midUnplace() {
+    [].forEach.call(document.querySelectorAll('.mtp'), function (el) { el.classList.remove('mtp', 'tight', 'small'); el.style.left = el.style.top = el.style.maxWidth = ''; el._mt = null; });
+    cache.bubAt = null;
   }
   // the tide has just turned, with fog on the road
   function midTurned(to) {
@@ -593,7 +684,7 @@
     if (to === 'high') LCA.haptic('medium');
     var back = G.enemies.some(function (q) { return !q.dead && q.R.back; }), slow = 0;
     if (to === 'high' && wetRate(G) < 1) G.towers.forEach(function (q) { if (LC.terrain(q.c, q.r) === 'S' && q.type !== 'lamppost' && q.type !== 'tidemill') slow++; });
-    midAfter = { G: G, from: G.t, to: to, head: to === 'high' ? 'High tide!' : 'Low tide!', sub: (back ? 'Fog is turning back to take the new way.' : 'The fog takes the new way now.') + (slow ? (slow === 1 ? ' A tower on wet sand fires slower.' : ' ' + slow + ' towers on wet sand fire slower.') : '') };
+    midAfter = { G: G, from: G.t, to: to, head: to === 'high' ? 'High tide!' : 'Low tide!', sub: (back ? 'Fog turns back to the new way.' : 'Fog takes the new way.') + (slow ? (slow === 1 ? ' A tower on wet sand fires slower.' : ' ' + slow + ' towers on wet sand fire slower.') : '') };
   }
   // a card whose words are about the next turn, which here is not the one on the way
   function cardDesc(G, id) { return id === 'slack' && G.midTide ? 'The turn after this one comes 2 waves later.' : LC.FLOTSAM[id].desc; }
@@ -964,6 +1055,7 @@
   // Where that is narrow the words take more lines; they are never cut.
   function placeBubble(force) {
     if (!bubbleOn() || !App.G) return;
+    if (App.G.midTide) { midPlace(); return; } // with the road kept clear (below)
     var key = [cache.pvk, root.innerWidth, root.innerHeight, LCR.L.T, $('bubble-t').textContent].join();
     if (!force && cache.bubAt === key) return;
     var b = $('bubble'), Z = uiZ();
@@ -2093,7 +2185,7 @@ html += '<div class="brs" id="lo">';
   UI.showOffer = function () {
     var G = App.G, o = G.offer; if (!o) return;
     if (o.un) { UI.unchartedFinds(); return; } // Uncharted Coast has its own cards
-    var html = '<div class="modal br"><h2>Something washed ashore</h2><p class="sub">' + (G.midTide ? 'The changing tide carried these in.' : G.tide === 'high' ? 'The rising tide carried these in.' : 'The going tide left these on the sand.') + ' Choose one to keep.</p><div class="brs">';
+    var html = '<div class="modal br"><h2>Something washed ashore</h2><p class="sub">' + (G.midTide ? 'These washed up before the tide turns.' : G.tide === 'high' ? 'The rising tide carried these in.' : 'The going tide left these on the sand.') + ' Choose one to keep.</p><div class="brs">';
     o.cards.forEach(function (c, i) {
       var d = LC.FLOTSAM[c.id], more = starCost(G, c.id), said = cardDesc(G, c.id), desc = said + (more ? (/\.$/.test(said) ? ' ' : '. ') + more : '');
       html += '<button class="brb pick ' + d.kind + '" data-i="' + i + '">' + ic('flot-' + c.id, 'ti') + '<b>' + d.name + '</b><span>' + desc + '</span><small>' + (d.kind === 'gift' ? 'Gift' : d.kind === 'boost' ? 'All night' : 'Bargain') + '</small></button>';

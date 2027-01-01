@@ -23,17 +23,35 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
   border:1.5px solid var(--warm2);color:var(--warm);box-shadow:0 3px 10px rgba(0,0,0,.4);animation:pop .3s}
 .pill.tide{border-color:#6fd0ff;color:#bfeaff}
 /* midTide test pages: the line that says the tide will turn during this wave, and the louder one as it does */
-#mtb{display:none;order:-1;align-self:center;max-width:min(430px,62%);padding:5px 14px;border-radius:14px;text-align:center;background:rgba(10,18,38,.9);border:2px solid #6fd0ff;color:#dff4ff;box-shadow:0 3px 10px rgba(0,0,0,.4);pointer-events:none}
+#mtb{display:none;order:-1;align-self:center;max-width:430px;padding:3px 12px;border-radius:14px;text-align:center;text-wrap:balance;background:rgba(10,18,38,.9);border:2px solid #6fd0ff;color:#dff4ff;box-shadow:0 3px 10px rgba(0,0,0,.4);pointer-events:none}
 #mtb.on{display:block}
 #mtb.sand{border-color:#f2c566;color:#ffe9b0}
-#mtb b{display:block;font:700 14px/1.2 Fredoka,Nunito,sans-serif}
-#mtb span{display:block;font:700 12px/1.25 Nunito,sans-serif}
+#mtb b{font:700 14px/1.25 Fredoka,Nunito,sans-serif;margin-right:.45em}
+#mtb span{font:700 12px/1.25 Nunito,sans-serif}
 #mtb span:empty{display:none}
-#mtb.warn{padding:7px 20px;border-width:3px;animation:mtbeat .75s ease-in-out infinite alternate}
-#mtb.warn b{font-size:21px}
+#mtb.long b{display:block;margin:0}
+#mtb.warn{border-width:3px;animation:mtbeat .75s ease-in-out infinite alternate}
+#mtb.warn b{font-size:17px}
 @keyframes mtbeat{from{transform:scale(1)}to{transform:scale(1.07)}}
 body.mtb #big{top:38%}
 body.ovl #mtb{display:none}
+body.ring #mtb:not(.warn){visibility:hidden}
+/* placed by midPlace (ui.js), clear of both roads. Since no message lies over the fog chips there, the chips stay */
+#tops>.mtp,#cleared.mtp{position:fixed;right:auto;bottom:auto;margin:0;width:max-content;box-sizing:border-box}
+#tops>#bubble.mtp{margin:0;width:max-content}
+#tops>.pill.mtp{text-align:center;text-wrap:balance}
+#cleared.mtp{white-space:normal;text-align:center;text-wrap:balance}
+.mtp.tight{opacity:.8}
+#tops>.pill.mtp.small,#cleared.mtp.small{font-size:12px;line-height:1.15;padding:3px 8px}
+#tops>#bubble.mtp.small{padding:3px 8px;border-radius:12px}
+#bubble.mtp.small .av,#bubble.mtp.small small{display:none}
+#bubble.mtp.small p{font-size:12px;line-height:1.18}
+#mtb.mtp.small{padding:2px 8px}
+#mtb.mtp.small.warn b{font-size:14px}
+body.mt:has(#tops .pill) #pv,body.mt:has(#tops .pill) #pvg,body.mt:has(#tops .pill) #rules{opacity:1}
+body.mt:has(#tops .pill) #pv .pvi,body.mt:has(#tops .pill) #pv #pvstar{pointer-events:auto}
+body.mt:has(#tops .pill) #rules{pointer-events:auto}
+body.mt:has(#tops .pill) #held.un{visibility:visible}
 .pill.warn{border-color:var(--red);color:#ffd0d0}
 #bubble{pointer-events:auto;display:none;align-items:center;gap:10px;margin:0 8px;padding:9px 12px 9px 9px;border-radius:18px;
   background:#FFF4DC;color:#2a2036;box-shadow:0 6px 18px rgba(0,0,0,.5);border:2.5px solid #0A1226;max-width:calc(100% - 16px);position:relative;animation:pop .3s}
