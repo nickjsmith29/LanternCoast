@@ -660,6 +660,8 @@ const TESTS = {
     check(!(await up()), 'the reminder does not come before the washed-ashore cards');
     await cards(); await p.waitForFunction((t) => CK.said_().includes(t), BACK, { timeout: 12000 }).catch(() => {});
     check(await up(), 'the reminder appears once the cards are picked', await p.evaluate(() => CK.said_()));
+    const under = await p.evaluate(() => { const b = document.getElementById('bubble').getBoundingClientRect(); return [...document.querySelectorAll('#held i')].filter((e) => { const r = e.getBoundingClientRect(); return getComputedStyle(e).visibility !== 'hidden' && r.right > b.left && r.left < b.right && r.bottom > b.top && r.top < b.bottom; }).length; });
+    check(under === 0 && await p.evaluate(() => document.querySelectorAll('#held i').length > 0), 'the tip lies on no kept card\u2019s chip', under);
     const ring = await rings();
     check(ring.length > 0 && ring.every((q) => q[0] === poor[0] && q[1] === poor[1]), 'a ring on the moved tower alone', { ring, poor });
     await p.screenshot({ path: OUT + '/move-back-844x390.png' });

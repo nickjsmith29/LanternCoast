@@ -1161,7 +1161,7 @@ body.ovl #paused{display:none} /* the card says it; the word must not show throu
 
 /* ---------- Uncharted Coast ---------- */
 /* nothing at the top of the board covers anything else: a tip has the corner to itself, and messages step under a giant's name */
-body.bub #held.un,body.bigon #held.un{visibility:hidden}
+body.bub #held,body.bigon #held.un{visibility:hidden}
 body.boss #tops{top:34px}body.boss #held.un{top:24px}
 /* a message has the top of the board to itself: the find chips and "Buy a find" fold away while it is up */
 body:has(#tops .pill) #held.un{visibility:hidden}

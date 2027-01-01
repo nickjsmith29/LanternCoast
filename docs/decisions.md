@@ -713,4 +713,5 @@ Presentation and input only. No balance, mechanics, price or save-format changes
 - **A new tower's tip goes once that tower stands** (`G.towers`, not `LC.hasTower`, which only says it is unlocked). A waiting one is also dropped if the tower can't be paid for; it then tells nothing about Puffs.
 - **The frame rate pill is hidden while it has no reading**, and while a full-screen menu keeps the board from being painted.
 - **Night 5's move-back reminder.** The free move made at high water is noted in `G.floodMove` (kept over a reload; older kept nights load without it). When the water drops, if that tower still stands where it was put, a move is free, its old cell is legal and reaches more of the road, a tip and a ring point it out, once a tide turn (again after a reload or Second Tide). It waits for the washed-ashore cards and never holds back Start.
+- **The chips of the cards kept tonight step aside under a tip**, as they do under a message: the reminder's bubble lay on them.
 - Checks: `clarity-check --only burst,nethint,fps,moveback`.
