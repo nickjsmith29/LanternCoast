@@ -234,6 +234,7 @@ async function newContext(browser, o = {}) {
     errs: [],
     on: (ev, f) => (listeners[ev] = listeners[ev] || []).push(f),
     setDefaultTimeout: (ms) => (timeout = ms),
+    setDefaultNavigationTimeout: () => {},
     context: () => api,
     goto: async (url) => {
       const u = new URL(url);
