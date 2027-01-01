@@ -118,7 +118,7 @@
     document.body.classList.add('bigon'); LCR.banner = b; clearTimeout(bigT); bigT = setTimeout(unbig, 1600, true); // toasts step down while it shows: the words and the step end together, so they never lie on each other
   };
 
-  function unbig() { clearTimeout(bigT); $('big').classList.remove('go'); document.body.classList.remove('bigon'); LCR.banner = null; }
+  function unbig() { clearTimeout(bigT); $('big').classList.remove('go'); document.body.classList.remove('bigon'); LCR.banner = null; $('big').textContent = ''; }
 
   // where the fog chips and their dots end, in screen px (0 when they're away)
   function chipsRight() { return Math.max($('pvc').getBoundingClientRect().right, $('pvd').getBoundingClientRect().right, $('pvstar').getBoundingClientRect().right); } // the third-star button too
@@ -191,6 +191,7 @@
     var G = App.G, ui = App.ui, types = ringFits(G, c, r), T = LCR.L.T, cv = $('cv');
     if (!types.length) { UI.closeRing(); return; }
     hideRules();
+    if (pillEl && / under the arrow\.$/.test(pillEl.textContent)) clearPill(); // it was tapped, and the arrow goes as the ring opens
     ui.selected = null; ui.placing = null; ui.lensOpen = false; ui.hauling = null; ui.burstArmed = false;
     var nt = G.nightDef && G.nightDef.newTower, firstTime = G.night && !Camp.won(G.night); // NEW only until the night has been won once
     var Z = uiZ(), W = cv.clientWidth / Z, H = cv.clientHeight / Z, cx = (c + 0.5) * T / Z, cy = ((r + 0.5) * T - (LCR.L.cy || 0)) / Z;
@@ -825,7 +826,7 @@
 
   // ---------- tutorial ----------
   var TUT = {
-    1: ['Fog is coming for your lighthouse. Tap the bright light to build a Harpoon.', 'build'],
+    1: ['Fog is coming for your lighthouse. Tap the ring under the arrow to build a Harpoon.', 'build'],
     2: ['Tap your tower to upgrade it.', 'upgrade'],
     3: ['Tap the fog to hit it with a Lantern Burst. You have two, and they recharge.', 'beam'],
     4: ['High tide! Fog comes by sea, and towers on the sand fire slower.', 'tide'],
@@ -1893,9 +1894,13 @@
       head = why === 'decor' ? 'That spot is taken by a lamp post.' : why === 'flooded' ? 'The sea covers that spot right now.' : why === 'terrain' ? 'Towers can\'t stand there.' : 'You can\'t build there.';
       lights = ' Tap one of the glowing lights.';
     }
+    // on a lamp post while the first tip is up, the whole message points where the tip points, and goes when the tip does
+    var firstTip = function () { return !!App.ui.suggest && App.ui.hint === 'build'; };
+    var lamp = why === 'decor' && firstTip() && canPay(G);
     // what follows the reason is true only while the shells are there (or not): it follows them, and goes with the night
     var say = function () {
       if (App.G !== G || (G.phase !== 'prep' && G.phase !== 'wave')) return null;
+      if (lamp) return firstTip() && canPay(G) ? 'That\'s a lamp post. Tap the ring under the arrow.' : null;
       return head + (canPay(G) ? lights : ' A tower costs ' + cheapestTower(G) + ' shells.');
     };
     UI.toast(say(), 'warn', 1600, say); // a short pill: it shows even while a tip is up

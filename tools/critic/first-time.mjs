@@ -34,7 +34,7 @@ for (const [W, H] of SIZES) {
   for (const [why, [c, r]] of Object.entries(wrong)) {
     await page.evaluate(() => LCUI.closeRing()); await page.waitForTimeout(3200);
     const [px, py] = tile(c, r); await page.mouse.click(px, py); await page.waitForTimeout(350);
-    const seen = await page.evaluate(() => ({ ring: !!App.ui.ring, flash: App.ui.padFlash > performance.now() / 1000, pill: !!document.querySelector('#pill.show, .pill.show, #toast.show') || /glowing lights/.test(document.body.innerText) }));
+    const seen = await page.evaluate(() => ({ ring: !!App.ui.ring, flash: App.ui.padFlash > performance.now() / 1000, pill: !!document.querySelector('#pill.show, .pill.show, #toast.show') || /glowing lights|That.s a lamp post/.test(document.body.innerText) }));
     check(!seen.ring && seen.flash && seen.pill, tag + ': tapping a "' + why + '" spot explains itself (flash ' + seen.flash + ', message ' + seen.pill + ')');
   }
   // build the suggested pad with real taps

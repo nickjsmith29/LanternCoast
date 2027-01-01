@@ -718,3 +718,12 @@ Presentation and input only. No balance, mechanics, price or save-format changes
 - **A Move given up brings the reminder back** in the same prep, unless the player had tapped the reminder away. While the pointed-out tower is being moved, the cell it came from has the same gold ring, with a dark edge to keep it apart from the other lit spots, as long as the tower may go back there.
 - **The chips of the cards kept tonight step aside under a tip**, as they do under a message: the reminder's bubble lay on them.
 - Checks: `clarity-check --only burst,nethint,fps,moveback`.
+
+## CrazyGames LC-cg0.5 and free itch LC-it0.3 (2027-01-01)
+
+Text only. No art, layout, timing, balance or save-format changes; `sim.js` is untouched.
+
+- **Night 1's tip says "Tap the ring under the arrow"**, not "the bright light": the lamp posts are the brightest lights on the board, and players tapped those.
+- **While that tip is up, a tap on a lamp post says "That's a lamp post. Tap the ring under the arrow."** Once the tip is gone, the old reply about the glowing lights is back. Opening the build menu takes the message away, because the arrow goes too.
+- LC-cg0.5 only: the big words leave the page's text when they fade, so "Only one fog left!" is not found there in the next wave.
+- LC-it0.3 is LC-it0.2's source (63820be) with these words alone, on `claude/lc-it0.3`. It has none of the changes of LC-cg0.3 and LC-cg0.4.

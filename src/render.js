@@ -1860,7 +1860,7 @@
     if (ui.placing) drawPlacing(G, ui);
     else if (ui.ring) drawRing(G, ui, now);
     if (ui.suggest && ui.hint === 'build' && !ui.ring && !ui.placing && !G.grid[ui.suggest.r][ui.suggest.c]) {
-      drawLights([{ c: ui.suggest.c, r: ui.suggest.r, kind: 'land', k: 1, asked: true }], now); // the tip names "the bright light"
+      drawLights([{ c: ui.suggest.c, r: ui.suggest.r, kind: 'land', k: 1, asked: true }], now); // the tip names "the ring under the arrow"
       drawSuggest(ui.suggest, now);
     }
     drawBeam(G, now); if (PF) PF('drawBeam');
