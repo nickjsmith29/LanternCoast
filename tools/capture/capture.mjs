@@ -5,32 +5,38 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { readBuild, HERE } from './packed.mjs';
 import { bake } from './bake.mjs';
-import { SHOTS, FORMATS } from './shots.mjs';
+import { SHOTS, FORMATS, CAMERAS } from './shots.mjs';
 import { serve, served, film, loadPreset, open, chromium, ARGS } from './record.mjs';
 
 const USAGE = `usage: capture.mjs <bake|stills|record|selfcheck> [--build index.html] [--out /tmp/capture]
   bake      [--only NAME]                          reach and save the shots' states
   stills    [--shot NAME,..] [--format 16x9,..]    one still per shot and format, and a contact sheet
-  record    --shot NAME --format 16x9|2x3|9x16|9x16-band [--seconds N]   film a shot (mp4, 60 fps, no audio)
+  record    --shot NAME --format 16x9|2x3|9x16|9x16-band|1x1 [--seconds N]   film a shot (mp4, 60 fps, no audio)
   selfcheck                                        restore twice, record twice, look for tool names in the game
-options: --show-ui (keep the interface)  --no-marks (hide the towers' extra markers)`;
+options: --show-ui (keep the interface)  --no-marks (hide the towers' extra markers)
+         --camera tide|close|move|take (shots.mjs)  --quick-tide | --no-quick-tide (tap to hurry the tide's sweep)
+bake --only ad makes ad-take's state (seconds, or many minutes if the known runs stop working; not part of a plain bake)`;
 
 const argv = process.argv.slice(2), cmd = argv.shift(), o = {};
 for (let i = 0; i < argv.length; i++) {
   const k = argv[i].replace(/^--/, '');
-  if (['show-ui', 'no-marks'].includes(k)) o[k] = true;
-  else if (['build', 'out', 'only', 'shot', 'format', 'seconds'].includes(k) && argv[i + 1] !== undefined) o[k] = argv[++i];
+  if (['show-ui', 'no-marks', 'quick-tide', 'no-quick-tide'].includes(k)) o[k] = true;
+  else if (['build', 'out', 'only', 'shot', 'format', 'seconds', 'camera'].includes(k) && argv[i + 1] !== undefined) o[k] = argv[++i];
   else { console.error(`unknown option ${argv[i]}\n${USAGE}`); process.exit(2); }
 }
 const out = path.resolve(o.out || '/tmp/capture');
-const look = { hideUI: !o['show-ui'], hideMarks: !!o['no-marks'] };
-const names = o.shot ? o.shot.split(',') : Object.keys(SHOTS);
-const formats = o.format ? o.format.split(',') : Object.keys(FORMATS);
+const look = { hideUI: !o['show-ui'], hideMarks: !!o['no-marks'], camera: o.camera, quickTide: o['quick-tide'] ? true : o['no-quick-tide'] ? false : undefined };
+if (o.camera && !CAMERAS[o.camera]) { console.error(`no camera "${o.camera}"; cameras: ${Object.keys(CAMERAS).join(' ')}`); process.exit(2); }
+if (o.camera === 'take' && o.shot !== 'ad-take') { console.error('camera "take" belongs to --shot ad-take'); process.exit(2); }
+// a camera frames any format; without one a shot has only the framings it lists
+const framed = (n, f) => !!(o.camera || SHOTS[n].camera) ? f in FORMATS : !!SHOTS[n].frame[f];
+const names = o.shot ? o.shot.split(',') : Object.keys(SHOTS).filter((n) => n !== 'ad-take'); // its state is made on request
+const formats = o.format ? o.format.split(',') : Object.keys(FORMATS).filter((f) => f !== '1x1' || o.camera || o.shot === 'ad-take');
 for (const n of names) if (!SHOTS[n]) { console.error(`no shot "${n}"; shots: ${Object.keys(SHOTS).join(' ')}`); process.exit(2); }
 for (const f of formats) if (!FORMATS[f]) { console.error(`no format "${f}"`); process.exit(2); }
 
 function sheet(files, dest, format) {
-  const [w, h] = format === '16x9' ? [640, 360] : format === '2x3' ? [360, 540] : [324, 576];
+  const [w, h] = format === '16x9' ? [640, 360] : format === '2x3' ? [360, 540] : format === '1x1' ? [400, 400] : [324, 576];
   const cols = format === '16x9' ? 3 : 5, rows = Math.ceil(files.length / cols);
   const inputs = files.flatMap((f) => ['-i', f]);
   const scaled = files.map((_, i) => `[${i}]scale=${w}:${h},setsar=1[s${i}]`).join(';');
@@ -74,7 +80,7 @@ async function main() {
       for (const format of formats) {
         const dir = path.join(out, 'stills', format); fs.mkdirSync(dir, { recursive: true });
         const made = [];
-        for (const name of names.filter((n) => SHOTS[n].frame[format])) {
+        for (const name of names.filter((n) => framed(n, format))) {
           const preset = loadPreset(out, name, build), frame = SHOTS[name].still(preset.plan), file = path.join(dir, `${name}.png`);
           const r = await film({ server, preset, format, from: frame, to: frame + 1, still: { frame, file }, ...look });
           if (r.errors.length || r.external.length) throw new Error(`${name}: ${[...r.errors, ...r.external].join(' | ')}`);
