@@ -1244,10 +1244,10 @@
 
   // ---------- public API ----------
   T_.invalidate = function () { cache = null; };
-  // the same in board tiles, for the current tide
-  T_.wet = function (x, y) {
+  // the same in board tiles, for the current tide (or the one asked for, while the water is on the move)
+  T_.wet = function (x, y, tide) {
     var v = cache && cache.view; if (!v) return false;
-    var layer = root.App && root.App.G && root.App.G.tide === 'high' && cache.high || cache.low;
+    var layer = (tide || root.App && root.App.G && root.App.G.tide) === 'high' && cache.high || cache.low;
     var seen = layer.wet || (layer.wet = {}), i = Math.round(x * 8), j = Math.round(y * 8), k = i + ',' + j; // asked every frame: remember it by eighths of a tile
     return k in seen ? seen[k] : (seen[k] = water(layer, (i / 8 + v.X) * v.T, (j / 8 + v.Y) * v.T));
   };
@@ -1255,11 +1255,18 @@
   function later(C) { setTimeout(function () { if (cache !== C) return; if (root.requestIdleCallback) root.requestIdleCallback(function () { if (cache === C) C.addHigh(); }, { timeout: 2000 }); else C.addHigh(); }, 1500); }
   // the painted area in cells: the board plus `pad` cells on each side; null before the first build
   T_.view = function () { return cache && cache.view; };
-  // the cobbled low-tide road on dry ground, which the high-tide picture leaves out: [c, r] cells of the painted area
-  function cobbles(ext) {
-    var out = [], lo = ext.LC.ROUTE.low.cells, hi = ext.LC.ROUTE.high.cells;
-    for (var k in lo) { var c = k % ext.COLS, r = Math.floor(k / ext.COLS); if (!hi[k] && /[GMH]/.test(ext.LC.MAP[r].charAt(c))) out.push([c, r]); }
-    return out;
+  // The high-tide picture in two parts for the sweep, made once: `sand` is the beach as it will be under water (the waterline
+  // uncovers it), `rest` is everything else (it just fades over, so no straight cut ever shows in open water).
+  function tideParts(C, T, dpr) {
+    var k = 0.25, w = C.bw * k, h = C.bh * k, beach = mkc(w, h), wide = mkc(w, h), m = beach.getContext('2d'), n = wide.getContext('2d'), o = T * 0.18 * k;
+    m.scale(k, k); m.fill(C.low.land); m.globalCompositeOperation = 'destination-out'; m.fill(C.high.land);
+    [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]].forEach(function (d) { n.drawImage(beach, d[0] * o, d[1] * o); }); // a little wider, so the two parts overlap
+    function part(mask, how) {
+      var c = mkc(C.bw * dpr, C.bh * dpr), g = c.getContext('2d');
+      g.drawImage(C.high.base, 0, 0); g.globalCompositeOperation = how; g.drawImage(mask, 0, 0, c.width, c.height);
+      return c;
+    }
+    return { sand: part(wide, 'destination-in'), rest: part(beach, 'destination-out') };
   }
   T_.draw = function (ctx, G, now, env) {
     var L = env.L, anim = G.tideAnim || 0, pad = L.pad;
@@ -1267,39 +1274,34 @@
     if (!cache || cache.key !== key) { var ext = extend(env, pad); ext.key = key; cache = build(ext); cache.view = { MAP: ext.LC.MAP, X: ext.X, Y: ext.Y, cols: ext.COLS, T: L.T }; cache.age = 0;
       cache.view.lanes = {}; ['low', 'high'].forEach(function (n) { // each tide's road as it is drawn, round corners and all, carried off the board: in board pixels
         cache.view.lanes[n] = routeSamples(ext.LC.ROUTE[n].pts, L.T).map(function (q) { return { x: q.x - ext.X * L.T, y: q.y - ext.Y * L.T, s: q.s }; });
-      }); cache.cobbles = cobbles(ext); }
+      }); }
     var sw0 = env.sweep; // the tide is sweeping across: render.js gives the waterline
     if (!cache.high) { if (anim > 0 || G.tide === 'high' || sw0) cache.addHigh(); else if (++cache.age > 24) cache.stepHigh(1); } // the high-tide painting comes in pieces once the board has been up a while
-    if (sw0) anim = 0;
+    // while the tide sweeps across: `flood` follows the waterline, `sea` is how much of the high-tide picture is in elsewhere
+    var flood = sw0 ? (sw0.to === 'high' ? sw0.p : 1 - sw0.p) : Math.max(0, Math.min(1, anim)), sea = sw0 ? sw0.sea : flood;
     var C = cache, T = L.T, ox = -pad.l * T, oy = -pad.t * T, bw = C.bw, bh = C.bh, rm = !!(root.App && root.App.ui && root.App.ui.reduceMotion);
+    if (sw0 && !C.parts) C.parts = tideParts(C, T, L.dpr);
     ctx.save(); ctx.translate(ox, oy);
-    if (anim < 0.999) ctx.drawImage(C.low.base, 0, 0, bw, bh);
-    if (anim > 0.001) { ctx.globalAlpha = Math.min(1, anim); ctx.drawImage(C.high.base, 0, 0, bw, bh); ctx.globalAlpha = 1; }
+    if (sw0 || anim < 0.999) ctx.drawImage(C.low.base, 0, 0, bw, bh);
+    if (sea > 0.001) { ctx.globalAlpha = sea; ctx.drawImage(sw0 ? C.parts.rest : C.high.base, 0, 0, bw, bh); ctx.globalAlpha = 1; }
     // breathing foam + drifting wave highlights: two pre-drawn overlays per tide that cross-fade and drift in opposite directions
     var t = rm ? 0 : now, br = 0.5 + 0.5 * Math.sin(t * 0.9), aA = 0.55 + 0.45 * br, aB = 0.35 + 0.65 * (1 - br);
-    var wl = 1 - Math.min(1, anim), wh = Math.min(1, anim), sw = Math.sin(t * 0.45), dx = Math.round(sw * T * 0.07 * L.dpr) / L.dpr, dy = Math.round(sw * T * 0.02 * L.dpr) / L.dpr;
-    if (wl > 0.01) { ctx.globalAlpha = aA * wl; ctx.drawImage(C.low.ovA, dx, 0, bw, C.low.fh); ctx.globalAlpha = aB * wl; ctx.drawImage(C.low.ovB, -dx, dy, bw, C.low.fh); }
-    if (wh > 0.01) { ctx.globalAlpha = aA * wh; ctx.drawImage(C.high.ovA, dx, 0, bw, C.high.fh); ctx.globalAlpha = aB * wh; ctx.drawImage(C.high.ovB, -dx, dy, bw, C.high.fh); }
-    function deck(k, a) { if (k && a > 0.001) { ctx.globalAlpha = a; ctx.drawImage(k.cv, k.x, k.y, k.w, k.h); } }
-    deck(C.low.deck, anim < 0.999 ? 1 : 0); if (C.high) deck(C.high.deck, wh);
-    ctx.globalAlpha = 1;
-    if (sw0) { // the flooded picture, cut off at the waterline: upright strips, since a plain rectangle is a cheap clip on both kinds of drawing
-      var wdt = 0.4, n = Math.ceil((bw / T) / wdt);
-      for (var si = 0; si < n; si++) {
-        var tx = si * wdt - pad.l, fy = (sw0.front(tx + wdt / 2) + pad.t) * T;
-        if (fy <= 0) continue;
-        ctx.save(); ctx.beginPath(); ctx.rect(si * wdt * T, 0, wdt * T + 0.6, Math.min(bh, fy)); ctx.clip();
-        ctx.drawImage(C.high.base, 0, 0, bw, bh);
-        ctx.globalAlpha = aA; ctx.drawImage(C.high.ovA, dx, 0, bw, C.high.fh);
-        ctx.globalAlpha = 1; deck(C.high.deck, 1); ctx.globalAlpha = 1;
-        ctx.restore();
-      }
-      // the road on dry ground fades as one piece: cut at the waterline, a stretch of it was left floating
-      if (C.cobbles.length) {
-        ctx.save(); ctx.beginPath(); C.cobbles.forEach(function (q) { ctx.rect((q[0] - 0.12) * T, (q[1] - 0.12) * T, T * 1.24, T * 1.24); }); ctx.clip();
-        ctx.drawImage(C.low.base, 0, 0, bw, bh);
-        ctx.globalAlpha = sw0.to === 'high' ? sw0.p : 1 - sw0.p; ctx.drawImage(C.high.base, 0, 0, bw, bh); ctx.globalAlpha = 1;
-        ctx.restore();
+    var wl = 1 - flood, wh = flood, sw = Math.sin(t * 0.45), dx = Math.round(sw * T * 0.07 * L.dpr) / L.dpr, dy = Math.round(sw * T * 0.02 * L.dpr) / L.dpr;
+    function foam(layer, k) { if (k <= 0.01) return; ctx.globalAlpha = aA * k; ctx.drawImage(layer.ovA, dx, 0, bw, layer.fh); ctx.globalAlpha = aB * k; ctx.drawImage(layer.ovB, -dx, dy, bw, layer.fh); ctx.globalAlpha = 1; }
+    function deck(k, a) { if (k && a > 0.001) { ctx.globalAlpha = a; ctx.drawImage(k.cv, k.x, k.y, k.w, k.h); ctx.globalAlpha = 1; } }
+    foam(C.low, wl);
+    if (!sw0 && C.high) foam(C.high, wh);
+    deck(C.low.deck, sea < 0.999 ? 1 : 0); if (C.high) deck(C.high.deck, sea);
+    if (sw0) { // the flooded beach, cut off at the waterline: upright strips, since a plain rectangle is a cheap clip on both kinds of drawing
+      var wdt = 0.25, n = Math.ceil((bw / T) / wdt), from = 0, last = -1;
+      var cut = function (x0, x1, y) { // one run of strips of the same height (all of them, once the water is past the bottom)
+        if (y <= 0) return;
+        ctx.save(); ctx.beginPath(); ctx.rect(x0, 0, x1 - x0 + 0.6, y); ctx.clip(); ctx.drawImage(C.parts.sand, 0, 0, bw, bh); ctx.restore();
+        ctx.save(); ctx.beginPath(); ctx.rect(x0, 0, x1 - x0, y); ctx.clip(); foam(C.high, sea); ctx.restore(); // no overlap here, or the thin foam would show stripes
+      };
+      for (var si = 0; si <= n; si++) {
+        var fy = si < n ? Math.max(0, Math.min(bh, (sw0.front(si * wdt - pad.l + wdt / 2) + pad.t) * T)) : -1;
+        if (fy !== last) { if (si) cut(from * wdt * T, si * wdt * T, last); from = si; last = fy; }
       }
     }
     // sparkles
@@ -1307,7 +1309,8 @@
     var gl = C.glints, s = Math.max(1.2, T * 0.04), i;
     for (i = 0; i < gl.length; i++) {
       var q = gl[i], tw = 0.5 + 0.5 * Math.sin(t * q.sp + q.ph); if (tw < 0.6) continue;
-      var a = (tw - 0.6) * 1.1 * ((q.low ? wl : 0) + (q.high ? wh : 0));
+      var dry = sw0 && !q.low && (q.y / T - pad.t) > sw0.front(q.x / T - pad.l); // the water has not got there yet
+      var a = (tw - 0.6) * 1.1 * ((q.low ? wl : 0) + (q.high && !dry ? wh : 0));
       if (a <= 0) continue;
       ctx.globalAlpha = Math.min(1, a);
       ctx.fillRect(q.x - s / 2, q.y - s / 2, s, s);

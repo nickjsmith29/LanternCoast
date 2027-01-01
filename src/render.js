@@ -87,7 +87,7 @@
   var lightS, warmS, coolS;
   var flood = []; // per-frame scratch
   // ---------- juice state (owned by the board-feel pass) ----------
-  var blobs = [], lights = [], zones = [];
+  var blobs = [], lights = [], zones = [], pops = [];
   var soft = {}, softBuilt = false;
   var shakeV = 0;
   var KICK = 0.2;
@@ -99,6 +99,160 @@
     softBuilt = true;
     var defs = { fog: [226, 232, 255], lilac: [205, 188, 255], warm: [255, 214, 140], dust: [200, 164, 116], smoke: [160, 168, 188], water: [190, 238, 255], green: [140, 230, 160], orange: [255, 160, 70], white: [255, 255, 255] };
     for (var k in defs) { var d = defs[k], c = d[0] + ',' + d[1] + ',' + d[2]; soft[k] = radial(48, [[0, 'rgba(' + c + ',1)'], [0.4, 'rgba(' + c + ',0.55)'], [1, 'rgba(' + c + ',0)']]); }
+    buildBurst(); buildPops();
+  }
+  // ---------- pictures for the Lantern Burst and the pops, painted once ----------
+  var art = {};
+  function paint(w, h, fn) { var c = mk(w, h); fn(c.getContext('2d'), w / 2, h / 2); return c; }
+  function spike(x, ang, len, half) { // a tapered ray from the middle
+    x.beginPath(); x.moveTo(Math.cos(ang) * len, Math.sin(ang) * len); x.lineTo(Math.cos(ang + 1.5708) * half, Math.sin(ang + 1.5708) * half);
+    x.lineTo(Math.cos(ang - 1.5708) * half, Math.sin(ang - 1.5708) * half); x.closePath(); x.fill();
+  }
+  function glowFill(x, r, stops) { var g = x.createRadialGradient(0, 0, 0, 0, 0, r); stops.forEach(function (q) { g.addColorStop(q[0], q[1]); }); return g; }
+  function buildBurst() {
+    // the inside: uneven arms of lamp light that curl out from the middle, with gaps, so the fog shows through. Nothing passes `R`.
+    art.swirl = paint(384, 384, function (x, m) {
+      var R = m * 0.97, i, a, r0, r1, w, cols = ['255,176,48', '255,232,140', '214,94,22', '255,249,214'];
+      x.translate(m, m);
+      x.fillStyle = glowFill(x, R, [[0, 'rgba(255,214,100,0.25)'], [0.6, 'rgba(245,140,35,0.06)'], [1, 'rgba(225,105,25,0.38)']]);
+      x.beginPath(); x.arc(0, 0, R, 0, 6.283); x.fill();
+      for (i = 0; i < 22; i++) { // dark arms first, pale ones over them: the contrast is what reads as swirling light
+        var pale = i >= 11; a = (i % 11) / 11 * 6.283 + (pale ? 0.3 : 0) + (hs(i) - 0.5) * 0.25;
+        r0 = R * (0.08 + 0.2 * hs(i + 3)); r1 = R * (0.72 + 0.27 * hs(i + 40)); w = (pale ? 0.13 : 0.24) + 0.1 * hs(i + 80);
+        x.fillStyle = 'rgba(' + cols[(pale ? 1 : 0) + (i % 2) * 2] + ',' + (pale ? 0.9 : 0.7) + ')';
+        x.beginPath(); x.moveTo(Math.cos(a) * r0, Math.sin(a) * r0);
+        x.quadraticCurveTo(Math.cos(a + 0.55) * r1 * 0.7, Math.sin(a + 0.55) * r1 * 0.7, Math.cos(a + 1.05) * r1, Math.sin(a + 1.05) * r1);
+        x.quadraticCurveTo(Math.cos(a + 0.55 + w * 2) * r1 * 0.62, Math.sin(a + 0.55 + w * 2) * r1 * 0.62, Math.cos(a) * r0, Math.sin(a) * r0); x.fill();
+      }
+      x.fillStyle = 'rgba(255,246,210,0.85)'; // little four-point sparks of light
+      for (i = 0; i < 11; i++) {
+        a = i * 2.39996 + 1; r0 = R * (0.3 + 0.6 * hs(i + 21)); w = R * (0.035 + 0.035 * hs(i + 5));
+        x.save(); x.translate(Math.cos(a) * r0, Math.sin(a) * r0); for (var q = 0; q < 4; q++) spike(x, q * 1.5708, w, w * 0.2); x.restore();
+      }
+    });
+    // the flash: a lantern star (four long rays, four short) round a small hot heart
+    art.star = paint(256, 256, function (x, m) {
+      var i; x.translate(m, m);
+      x.fillStyle = glowFill(x, m, [[0, 'rgba(255,214,110,0.9)'], [0.3, 'rgba(255,175,60,0.45)'], [0.6, 'rgba(255,150,40,0)']]); x.fillRect(-m, -m, m * 2, m * 2);
+      var rays = function (long, wide) { for (i = 0; i < 4; i++) { spike(x, i * 1.5708, m * 0.98 * long, m * 0.13 * wide); spike(x, i * 1.5708 + 0.7854, m * 0.68 * long, m * 0.1 * wide); spike(x, i * 1.5708 + 0.39, m * 0.48 * long, m * 0.06 * wide); } };
+      x.fillStyle = 'rgba(190,80,15,0.85)'; rays(1.01, 1.35);
+      x.fillStyle = glowFill(x, m, [[0, '#FFF6D0'], [0.4, '#FFD456'], [1, '#FF9E28']]); rays(0.96, 0.95);
+      x.fillStyle = glowFill(x, m * 0.26, [[0, 'rgba(255,255,255,1)'], [0.35, 'rgba(255,250,220,0.95)'], [1, 'rgba(255,214,110,0)']]); x.beginPath(); x.arc(0, 0, m * 0.26, 0, 6.283); x.fill();
+    });
+    art.band = radial(256, [[0, 'rgba(255,190,80,0)'], [0.66, 'rgba(255,190,80,0)'], [0.86, 'rgba(255,180,65,0.28)'], [0.975, 'rgba(255,214,120,0.75)'], [1, 'rgba(255,214,120,0)']]);
+    art.ember = paint(64, 20, function (x) { // tail to the left, glowing head to the right
+      var g = x.createLinearGradient(0, 0, 60, 0); g.addColorStop(0, 'rgba(190,60,10,0)'); g.addColorStop(0.5, 'rgba(205,75,12,0.9)'); g.addColorStop(1, '#A8440C');
+      x.fillStyle = g; x.beginPath(); x.moveTo(0, 10); x.lineTo(52, 1); x.arc(52, 10, 9, -1.5708, 1.5708); x.closePath(); x.fill();
+      g = x.createLinearGradient(8, 0, 58, 0); g.addColorStop(0, 'rgba(255,190,60,0)'); g.addColorStop(1, '#FFE27A');
+      x.fillStyle = g; x.beginPath(); x.moveTo(8, 10); x.lineTo(52, 5); x.arc(52, 10, 5.5, -1.5708, 1.5708); x.closePath(); x.fill();
+      x.fillStyle = '#FFFBE6'; x.beginPath(); x.arc(53, 10, 3.5, 0, 6.283); x.fill();
+    });
+  }
+  // how long each kind's pop lasts, and the colour of its puffs: light, body, rim
+  var POPS = {
+    wisp: [0.48, ['#F6F1FF', '#BFAAFF', '#5E4BAE']], puff: [0.52, ['#FFFFFF', '#DCD0FF', '#7A68B8']], crawler: [0.52, ['#E9FFF8', '#72D8C4', '#1B6560']],
+    snuffer: [0.5, ['#E3DCF8', '#9C8FCB', '#3F3470']], drifter: [0.5, ['#F0FBFF', '#A9DCF5', '#356A9C']], shellback: [0.55, ['#EEF1FA', '#A9B4D6', '#444E7C']],
+    fogwhale: [0.6, ['#EAF0FF', '#A9BCF5', '#3F4E9A']], oldfog: [0.6, ['#F1E8FF', '#B29BEA', '#48307E']]
+  };
+  function buildPops() {
+    Object.keys(POPS).forEach(function (k) { // one puff lobe per kind: lit from the top left, with an edge, so neighbours never melt into one white mass
+      var c = POPS[k][1];
+      art[k] = paint(64, 64, function (x) {
+        function cloud(grow) { x.beginPath(); [[32, 35, 19], [20, 33, 12], [27, 21, 13], [43, 24, 12], [45, 39, 12], [29, 45, 12]].forEach(function (q) { x.moveTo(q[0] + q[2] + grow, q[1]); x.arc(q[0], q[1], q[2] + grow, 0, 6.283); }); x.fill(); }
+        x.fillStyle = c[2]; cloud(3.5);
+        var g = x.createRadialGradient(24, 20, 2, 32, 34, 32); g.addColorStop(0, c[0]); g.addColorStop(0.3, c[0]); g.addColorStop(0.75, c[1]); g.addColorStop(1, c[1]);
+        x.fillStyle = g; cloud(0);
+      });
+    });
+    art.pow = paint(128, 128, function (x, m) { // the comic burst that marks the pop
+      x.translate(m, m); x.beginPath();
+      for (var i = 0; i < 18; i++) { var a = i / 18 * 6.283, r = i % 2 ? m * 0.46 : m * (0.72 + 0.23 * hs(i)); x.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+      x.closePath(); x.fillStyle = glowFill(x, m, [[0, '#FFFFFF'], [0.4, '#FFF3C2'], [1, '#FFC95C']]); x.fill();
+      x.strokeStyle = '#8A4A16'; x.lineWidth = 5; x.lineJoin = 'round'; x.stroke();
+    });
+    art.hoop = paint(128, 128, function (x, m) {
+      [['#3B2A6E', 9], ['#FFF6DA', 4.5]].forEach(function (w) { x.strokeStyle = w[0]; x.lineWidth = w[1]; x.beginPath(); x.arc(m, m, m - 6, 0, 6.283); x.stroke(); });
+    });
+    art.dot = paint(24, 24, function (x, m) { x.fillStyle = '#8A4A16'; x.beginPath(); x.arc(m, m, 11, 0, 6.283); x.fill(); x.fillStyle = '#FFE9A0'; x.beginPath(); x.arc(m, m, 7, 0, 6.283); x.fill(); });
+  }
+  function out3(a) { a = 1 - Math.max(0, Math.min(1, a)); return 1 - a * a * a; } // fast, then slowing down
+  function stamp(img, x, y, r) { ctx.drawImage(img, x - r, y - r, r * 2, r * 2); }
+  function spun(img, x, y, r, a) { ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.drawImage(img, -r, -r, r * 2, r * 2); ctx.restore(); }
+
+  // The Burst landing, never wider than what it really covers (f.r): swirled lamp light inside, a ring that runs out to the edge
+  // and stays there, embers, and over it all a short star-shaped flash.
+  function drawBurst(f, x, y) {
+    var T = L.T, R0 = f.r * T, t = f.t, calm = reduced(), u = out3(t / 0.18), fade = 1 - ease((t - 0.36) / (f.dur - 0.36)), i, turn = calm ? 0 : t;
+    ctx.globalAlpha = (calm ? 0.6 : 0.95) * fade * Math.min(1, 0.4 + t / 0.07);
+    spun(art.swirl, x, y, R0 * (0.65 + 0.35 * u), f.seed + turn * 1.5);
+    ctx.globalAlpha *= 0.6; spun(art.swirl, x, y, R0 * (0.4 + 0.25 * u), -f.seed - turn * 2.6);
+    ctx.globalAlpha = fade * 0.9; stamp(art.band, x, y, R0 * u);
+    var wide = T * 0.16 * (1 - 0.45 * ease((t - 0.2) / 0.3));
+    ctx.globalAlpha = fade;
+    ctx.beginPath(); ctx.arc(x, y, Math.max(1, R0 * u), 0, 6.283);
+    ctx.strokeStyle = '#B4641C'; ctx.lineWidth = wide; ctx.stroke();
+    ctx.strokeStyle = '#FFEDAE'; ctx.lineWidth = wide * 0.5; ctx.stroke();
+    var back = 1 - ease((t - 0.24) / 0.22); // a thinner ring follows it out and is gone first
+    if (back > 0 && t > 0.06) { ctx.globalAlpha = 0.75 * back; ctx.strokeStyle = '#FFD26A'; ctx.lineWidth = T * 0.05; ctx.beginPath(); ctx.arc(x, y, R0 * 0.84 * out3((t - 0.06) / 0.26), 0, 6.283); ctx.stroke(); }
+    var n = cnt(22), thick = T * 0.15;
+    for (i = 0; i < n; i++) {
+      var h = hs(f.seed * 9 + i), reach = R0 * (0.66 + 0.34 * hs(i + f.seed)), go = function (s) { return reach * (0.14 + 0.86 * out3(s / (0.34 + 0.16 * h))); };
+      var head = go(t), len = Math.max(thick * 2.2, (head - go(t - 0.12)) * 1.2), al = 1 - ease((t - 0.3 - 0.14 * h) / 0.24);
+      if (al <= 0) continue;
+      ctx.globalAlpha = al; ctx.save(); ctx.translate(x, y); ctx.rotate(i / n * 6.283 + (h - 0.5) * 0.35);
+      len = Math.min(len, head); var th = thick * (0.7 + 0.6 * h) * (1 - 0.35 * Math.min(1, t / f.dur));
+      ctx.drawImage(art.ember, head - len, -th / 2, len + th * 0.3, th); ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+  }
+  function drawFlashes() { // over the ghosts of the fog it just popped
+    var T = L.T, calm = reduced();
+    fxs.forEach(function (f) {
+      var t = f.t; if (f.kind !== 'spotland' || t >= 0.17) return;
+      ctx.globalAlpha = (calm ? 0.45 : 1) * (t < 0.08 ? 1 : 1 - (t - 0.08) / 0.09);
+      spun(art.star, f.x * T, f.y * T, f.r * T * (calm ? 0.7 : 0.6 + 0.4 * out3(t / 0.06)), 0.25 + (calm ? 0 : t * 1.2));
+    });
+    ctx.globalAlpha = 1;
+  }
+
+  // Fog going pop. The sim has already removed it: this is only a picture. The enemy swells and flattens, then a burst mark and
+  // round puffs with an edge push out, shrink and are gone.
+  function addPop(e) {
+    if (pops.length > 40) pops.shift();
+    var twins = 0; pops.forEach(function (q) { if (q.born === lastNow) twins++; }); // many at once go off a blink apart
+    var kind = POPS[e.type] ? e.type : 'wisp';
+    pops.push({ x: e.x, y: e.y, type: e.type, kind: kind, boss: !!e.boss, hoop: twins < 2 || !!e.boss, born: lastNow, t: -Math.min(0.08, twins * 0.012), dur: POPS[kind][0], seed: Math.random() * 6.283 });
+  }
+  function drawPops(dt) {
+    var T = L.T, calm = reduced(), i, j;
+    for (i = pops.length - 1; i >= 0; i--) { pops[i].t += dt; if (pops[i].t >= pops[i].dur) pops.splice(i, 1); }
+    for (i = 0; i < pops.length; i++) {
+      var p = pops[i], s = Art.spr['enemy-' + p.type], x = p.x * T, y = p.y * T, t = p.t;
+      var w = s ? s.width / L.dpr : T * 0.75, h = s ? s.height / L.dpr : T * 0.75, R0 = w * (p.boss || w > T ? 0.42 : 0.52);
+      if (s && t < 0.14) { // the ghost of the enemy: swell and brighten, then flatten away
+        var sw = 1 + (calm ? 0.1 : 0.32) * out3(t / 0.09), q = Math.max(0, (t - 0.09) / 0.05);
+        ctx.save(); ctx.translate(x, y); ctx.scale(sw + q * 0.25, sw - q * 0.65); ctx.globalAlpha = 1 - q;
+        ctx.drawImage(s, -w / 2, -h / 2, w, h);
+        if (t > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (calm ? 0.25 : 0.6) * Math.min(1, t / 0.09) * (1 - q); ctx.drawImage(s, -w / 2, -h / 2, w, h); }
+        ctx.restore();
+      }
+      var a = t - 0.085; if (a < 0) continue;
+      var v = a / (p.dur - 0.085), push = out3(v), n = calm ? 4 : p.boss ? 9 : 6, lobe = art[p.kind];
+      var grow = v < 0.16 ? 0.7 + v * 1.9 : 1 - 0.65 * ease((v - 0.3) / 0.7), al = v < 0.65 ? 1 : 1 - (v - 0.65) / 0.35;
+      if (v < 0.55 && p.hoop) { ctx.globalAlpha = 1 - ease((v - 0.15) / 0.4); stamp(art.hoop, x, y, R0 * (0.8 + 1.25 * out3(v / 0.55))); }
+      ctx.globalAlpha = al;
+      for (j = 0; j < n; j++) {
+        var hj = hs(p.seed * 7 + j), ang = p.seed + j / n * 6.283 + (hj - 0.5) * 0.4, d = R0 * (0.25 + (calm ? 0.5 : 0.85 + 0.35 * hj) * push);
+        stamp(lobe, x + Math.cos(ang) * d, y + Math.sin(ang) * d * 0.85 - R0 * 0.25 * v, R0 * (0.5 + 0.2 * hj) * grow);
+      }
+      if (a < 0.13) { var z = a / 0.13; ctx.globalAlpha = 1 - z * z; spun(art.pow, x, y, R0 * ((calm ? 0.7 : 0.85) + (calm ? 0.25 : 0.7) * out3(z)), p.seed); }
+      if (!calm) for (j = 0; j < 5; j++) { // a few specks fly further than the puffs
+        var sa = p.seed + 0.5 + j / 5 * 6.283, sd = R0 * (0.6 + (1.3 + 0.5 * hs(j + p.seed)) * push);
+        ctx.globalAlpha = al; stamp(art.dot, x + Math.cos(sa) * sd, y + Math.sin(sa) * sd, T * 0.06 * (1 - 0.7 * v));
+      }
+      ctx.globalAlpha = 1;
+    }
+    ctx.globalAlpha = 1;
   }
   function addBlob(kind, x, y, vx, vy, life, s0, s1, a, add, delay, sw) {
     if (blobs.length > 110) blobs.shift();
@@ -367,19 +521,13 @@
   }
   R.addFx = function (kind, x, y, r, dur, extra) { if (fxs.length > 60) fxs.shift(); var f = { kind: kind, x: x, y: y, r: r, t: 0, dur: dur || 0.4 }; if (extra) for (var k in extra) f[k] = extra[k]; fxs.push(f); };
 
-  R.clearFx = function () { sweep = null; hush = null; far = null; ghosts.length = 0; watched.length = 0; parts.length = 0; fxs.length = 0; texts.length = 0; blobs.length = 0; lights.length = 0; zones.length = 0; shakeV = 0; };
+  R.clearFx = function () { sweep = null; hush = null; far = null; ghosts.length = 0; watched.length = 0; pops.length = 0; parts.length = 0; fxs.length = 0; texts.length = 0; blobs.length = 0; lights.length = 0; zones.length = 0; shakeV = 0; };
 
   function deathFx(e) {
-    var big = e.boss || e.type === 'fogwhale' || e.type === 'oldfog', i, a, sp;
-    var n = cnt(big ? 9 : 5), mn = cnt(big ? 10 : 4);
-    for (i = 0; i < n; i++) {
-      a = Math.random() * 6.283; sp = rnd(0.5, big ? 1.3 : 0.9);
-      addBlob(e.boss ? 'lilac' : (i % 2 ? 'fog' : 'lilac'), e.x + Math.cos(a) * 0.1, e.y + Math.sin(a) * 0.1, Math.cos(a) * sp, Math.sin(a) * sp - 0.15, rnd(0.6, 1.0), big ? 0.6 : 0.4, big ? 1.7 : 1.0, 0.75, false);
-    }
-    for (i = 0; i < mn; i++) addBlob('warm', e.x + rnd(-0.25, 0.25) * (big ? 3 : 1), e.y + rnd(-0.1, 0.15), rnd(-0.15, 0.15), -rnd(0.5, 1.1), rnd(1.0, 1.6), 0.24, 0.07, 1, true, rnd(0, 0.12), rnd(0, 6.28));
-    addBlob('white', e.x, e.y, 0, 0, 0.16, big ? 1.4 : 0.7, big ? 2.2 : 1.1, 0.8, true);
-    addLight(e.x, e.y, big ? 2.6 : 1.3, 0.35, 0.55);
-    if (big) { R.addFx('ring', e.x, e.y, 1.6, 0.6); if (!reduced()) shakeV = Math.max(shakeV, 0.6); }
+    var big = e.boss || e.type === 'fogwhale' || e.type === 'oldfog', i, n = cnt(big ? 10 : 2);
+    addPop(e);
+    for (i = 0; i < n; i++) addBlob('warm', e.x + rnd(-0.25, 0.25) * (big ? 3 : 1), e.y + rnd(-0.1, 0.15), rnd(-0.15, 0.15), -rnd(0.5, 1.1), rnd(0.7, 1.1), 0.18, 0.06, 0.9, true, rnd(0.15, 0.3), rnd(0, 6.28));
+    if (big) { addLight(e.x, e.y, 2.6, 0.35, 0.45); R.addFx('ring', e.x, e.y, 1.6, 0.6); if (!reduced()) shakeV = Math.max(shakeV, 0.6); }
   }
   function muzzleFx(type, t) {
     var m = muzzle(t), i, a = t.angle || 0;
@@ -404,9 +552,9 @@
     switch (e.k) {
       case 'kill':
         deathFx(e);
-        for (i = 0; i < cnt(e.boss ? 14 : 3); i++) {
-          a = Math.random() * 6.283; var sp = rnd(0.6, e.boss ? 3.5 : 1.6);
-          R.addPart(e.x, e.y, Math.cos(a) * sp, Math.sin(a) * sp, rnd(0.3, 0.55), rnd(0.04, 0.09), e.boss ? '#CDB8FF' : '#BFF3FF', true);
+        if (e.boss) for (i = 0; i < cnt(14); i++) {
+          a = Math.random() * 6.283; var sp = rnd(0.6, 3.5);
+          R.addPart(e.x, e.y, Math.cos(a) * sp, Math.sin(a) * sp, rnd(0.3, 0.55), rnd(0.04, 0.09), '#CDB8FF', true);
         }
         reward(e);
         break;
@@ -415,8 +563,8 @@
       case 'burst': R.addFx('burst', e.x, e.y, e.r, 0.45); addZone(e.x, e.y, e.r + 0.3, '#FF9A55'); addLight(e.x, e.y, e.r * 1.8, 0.3, 0.7); break;
       case 'flash': R.addFx('spotwarn', e.x, e.y, G ? burstR(G) : e.r || 1.3, 0.3); break;
       case 'lburst':
-        R.addFx('spotland', e.x, e.y, e.r, 0.55); addZone(e.x, e.y, e.r + 0.3, '#FFE9A0'); addLight(e.x, e.y, e.r * 2, 0.5, 0.9);
-        for (i = 0; i < cnt(10); i++) R.addPart(e.x, e.y, rnd(-2.2, 2.2), rnd(-2.2, 2.2), 0.5, 0.07, '#FFF0B8', true);
+        R.addFx('spotland', e.x, e.y, e.r, 0.65, { seed: Math.random() * 6.283 }); addZone(e.x, e.y, e.r + 0.3, '#FFE9A0');
+        addLight(e.x, e.y, e.r * 1.4, 0.4, 0.45); // enough to lift the night, not enough to wash the burst out
         if (e.n >= 4) R.addText(e.x, e.y - 0.8, 'x' + e.n, '#FFE9A0', 24);
         break;
       case 'net': R.addFx('net', e.x, e.y, e.r, 0.5); addZone(e.x, e.y, e.r + 0.3, '#7FE6D2'); break;
@@ -482,7 +630,7 @@
 
   // ---------- the tide turns: the water sweeps the sand, about two and a half seconds ----------
   // Drawn from one clock (seconds), so it runs the same at either game speed, stops while paused, and a tap hurries it along.
-  var sweep = null;
+  var sweep = null, warned = null; // warned: the coming tide the last frame was showing
   R.tideSweep = function (G, to, first) {
     hush = null;
     if (reduced()) { // the plain fade; on a first tide the words still take turns: the tide line, the shells, then the tip
@@ -493,7 +641,7 @@
     var top = ROWS, r;
     for (r = 0; r < ROWS; r++) if (/[SI]/.test(LC.MAP[r])) { top = r; break; }
     var high = to === 'high', lead = high ? (first ? 0.5 : 0.25) : 0.15, travel = high ? (first ? 2.3 : 1.85) : 1.35, settle = high ? (first ? 0.5 : 0.4) : 0.25;
-    sweep = { to: to, t: 0, lead: lead, travel: travel, dur: lead + travel + settle, y0: top - 0.7, y1: ROWS + L.pad.b + 0.7, rate: 1, G: G, front: 0, p: 0 };
+    sweep = { to: to, t: 0, lead: lead, travel: travel, settle: settle, dur: lead + travel + settle, y0: top - 0.7, y1: ROWS + L.pad.b + 0.7, rate: 1, G: G, front: 0, p: 0, sea: 0, warn: warned };
     sweepStep(0);
     if (first) texts = texts.filter(function (q) { return q.txt.indexOf('Wave ') !== 0; }); // nothing else talks over the first tide
   };
@@ -521,6 +669,8 @@
     var w = sweep; w.t += dt * w.rate;
     var k = Math.max(0, Math.min(1, (w.t - w.lead) / w.travel)); k = k * k * (3 - 2 * k);
     w.p = k;
+    // the open sea changes colour and gets its new lane softly: early on the way in, late on the way out
+    w.sea = ease(w.to === 'high' ? w.t / (w.lead + 0.4 * w.travel) : (w.dur - w.t) / (w.settle + 0.4 * w.travel));
     w.front = w.to === 'high' ? w.y0 + (w.y1 - w.y0) * k : w.y1 - (w.y1 - w.y0) * k;
     if (w.gift && w.front >= ROWS * 0.55) { w.note = washedUp(w.gift, w.front); w.gift = 0; }
     if (w.note) w.note.y = Math.min(ROWS - 0.45, w.front - 0.12); // the words ride the wet line
@@ -543,8 +693,8 @@
       ctx.strokeStyle = col; ctx.lineWidth = width * T; ctx.globalAlpha = alpha * fade; ctx.beginPath();
       var pen = false;
       for (x = x0; x <= x1 + 0.001; x += step) {
-        var y = frontAt(x) + off * dir + 0.04 * Math.sin(x * 7 + w.t * 5), k = kind(x, frontAt(x));
-        var on = k === 'S' || k === 'I' || (onWater && (k === 'W' || k === 'D'));
+        var f = frontAt(x), y = f + off * dir + 0.04 * Math.sin(x * 7 + w.t * 5), k = kind(x, f);
+        var on = k === 'S' || k === 'I' || (onWater && (k === 'W' || k === 'D')) || /[SI]/.test(kind(x - 0.35, f) + kind(x + 0.35, f)); // the drawn beach bulges past its squares
         if (on) { if (pen) ctx.lineTo(x * T, y * T); else { ctx.moveTo(x * T, y * T); pen = true; } } else pen = false;
       }
       ctx.stroke();
@@ -554,7 +704,7 @@
     line(0.3, 0.34, '#BDEBFF', 0.3, false);
     line(0, 0.34, '#BDEBFF', 0.45, false);
     line(0, 0.17, '#FFFFFF', 0.95, false);
-    line(0.34, 0.06, '#FFFFFF', 0.55, true);
+    line(0.34, 0.06, '#FFFFFF', 0.55 * Math.min(1, (w.front - w.y0) / 1.5), true); // not a lone squiggle across the deep sea before it moves
     ctx.fillStyle = '#FFFFFF';
     for (var i = 0; i < 60; i++) {
       x = x0 + hs(i * 1.7) * (x1 - x0);
@@ -667,7 +817,7 @@
   // ---------- main draw ----------
   var tileShade = [];
   function drawTerrain(G, now) {
-    LCTerrain.draw(ctx, G, now, { L: L, spr: Art.spr, LC: LC, COLS: COLS, ROWS: ROWS, sweep: sweep ? { to: sweep.to, front: frontAt, p: sweep.p } : null });
+    LCTerrain.draw(ctx, G, now, { L: L, spr: Art.spr, LC: LC, COLS: COLS, ROWS: ROWS, sweep: sweep ? { to: sweep.to, front: frontAt, p: sweep.p, sea: sweep.sea } : null });
   }
 
   function routeAlpha(G, which) {
@@ -687,18 +837,19 @@
       if (far) A *= Math.max(0, 1 - far.t * 2);
       if (A < 0.02) return;
       R2 = LC.ROUTE[name];
-      // water flow shimmer on water route cells
-      if (A > 0.02) {
+      // water flow shimmer on water route cells; as the tide turns it comes and goes with the water, not with the drawn road
+      var wa = sweep ? (name === sweep.to ? sweep.p : 1 - sweep.p) : A;
+      if (wa > 0.02) {
         var cells = R2.cells;
         for (var k in cells) {
           var c = k % COLS, r = (k / COLS) | 0, ch = LC.MAP[r].charAt(c);
-          if ((ch !== 'W' && ch !== 'D') || !LCTerrain.wet(c + 0.5, r + 0.5)) continue;
+          if ((ch !== 'W' && ch !== 'D') || !LCTerrain.wet(c + 0.5, r + 0.5, name)) continue;
           ctx.save(); ctx.beginPath(); ctx.rect(c * T, r * T, T, T); ctx.clip();
-          ctx.fillStyle = 'rgba(255,255,255,' + (0.1 * A).toFixed(3) + ')';
+          ctx.fillStyle = 'rgba(255,255,255,' + (0.1 * wa).toFixed(3) + ')';
           for (i = 0; i < 3; i++) {
             var oy = ((now * 0.9 + i / 3) % 1) * T * 1.4 - T * 0.2;
             var bx = 0.22 + i * 0.26;
-            if (LCTerrain.wet(c + bx, r + oy / T) && LCTerrain.wet(c + bx, r + oy / T + 0.32)) ctx.fillRect(c * T + T * bx, r * T + oy, Math.max(2, T * 0.06), T * 0.32);
+            if (LCTerrain.wet(c + bx, r + oy / T, name) && LCTerrain.wet(c + bx, r + oy / T + 0.32, name)) ctx.fillRect(c * T + T * bx, r * T + oy, Math.max(2, T * 0.06), T * 0.32);
           }
           ctx.restore();
         }
@@ -776,12 +927,13 @@
   // the way the fog will come: a thin line on a soft dark seat along the coming road, small arrowheads every couple of squares and
   // a light running down it. Moonlit blue for the sea coming in, sand gold for it going out. Today's way is marked with dots.
   var SEA = '#55b4ff'; // the sea's blue ("Blue arrows"): the coming way in, and the drop on a tower it will slow
-  function drawComing(name, now) {
+  function drawComing(name, now, fade) {
     var v = LCTerrain.view(); if (!v || !v.lanes) return;
     var T = L.T, runs = comingRuns(v, name), col = name === 'high' ? SEA : '#f2c566', i;
     if (!runs.length) return;
     function lines() { ctx.beginPath(); runs.forEach(function (q) { ctx.moveTo(q[0].x, q[0].y); for (var j = 1; j < q.length; j++) ctx.lineTo(q[j].x, q[j].y); }); }
     var wide = Math.max(2.2, T * 0.075);
+    wide *= Math.max(0.01, fade); // on its way out it thins to nothing
     ctx.save();
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     lines();
@@ -793,7 +945,7 @@
       ctx.globalAlpha = 0.75; ctx.strokeStyle = name === 'high' ? '#d4eeff' : '#fffaf0'; ctx.lineWidth = wide * 0.7; ctx.stroke(); ctx.setLineDash([]);
     }
     ctx.globalAlpha = 1;
-    var every = 2, at = reduced() ? 1 : (now * 0.7) % every, head = Math.max(4.5, T * 0.15);
+    var every = 2, at = reduced() ? 1 : (now * 0.7) % every, head = Math.max(4.5, T * 0.15) * fade;
     runs.forEach(function (q) {
       var next = q[0].s + at;
       for (var j = 1; j < q.length - 1; j++) {
@@ -808,7 +960,7 @@
     });
     // where it leaves today's way
     var first = runs[0][Math.min(7, runs[0].length - 1)], beat = reduced() ? 0.4 : (now * 0.6) % 1;
-    ctx.globalAlpha = reduced() ? 0.8 : 0.9 * (1 - beat);
+    ctx.globalAlpha = (reduced() ? 0.8 : 0.9 * (1 - beat)) * fade;
     ctx.beginPath(); ctx.arc(first.x, first.y, T * (0.14 + 0.32 * beat), 0, 6.283);
     ctx.strokeStyle = col; ctx.lineWidth = wide * 0.7; ctx.stroke();
     ctx.restore();
@@ -1158,11 +1310,15 @@
     if (e._s0 < 2) a *= Math.max(0.05, Math.min(1, 0.1 + 0.9 * (e.s - e._s0)));
     return a;
   }
-  function drawHaze(G, now) { // a soft bank of sea fog where the lane comes in
-    var T = L.T, p = LC.ROUTE[G.tide].pts[0], d = LC.ROUTE[G.tide].d0, i;
+  function drawHaze(G, now) { // a soft bank of sea fog where the lane comes in; as the tide turns it moves over to the new one
+    if (!sweep) { haze(G.tide, now, 1); return; }
+    haze(sweep.to, now, sweep.p); haze(sweep.to === 'high' ? 'low' : 'high', now, 1 - sweep.p);
+  }
+  function haze(tide, now, a) {
+    var T = L.T, p = LC.ROUTE[tide].pts[0], d = LC.ROUTE[tide].d0, i;
     for (i = 0; i < 5; i++) {
       var t = reduced() ? 0 : now, back = (i % 3) * 0.55 - 0.1, side = Math.sin(t * 0.35 + i * 2.1) * 0.35 + (i - 2) * 0.22, rr = T * (0.9 + 0.2 * (i % 2));
-      ctx.globalAlpha = 0.14 + 0.05 * Math.sin(t * 0.8 + i);
+      ctx.globalAlpha = a * (0.14 + 0.05 * Math.sin(t * 0.8 + i));
       ctx.drawImage(soft.fog, (p.x - d.dx * back - d.dy * side) * T - rr, (p.y - d.dy * back + d.dx * side) * T - rr * 0.7, rr * 2, rr * 1.4);
     }
     ctx.globalAlpha = 1;
@@ -1368,17 +1524,13 @@
         var cr = T * 0.14; ctx.beginPath(); ctx.moveTo(x - cr, y - cr); ctx.lineTo(x + cr, y + cr); ctx.moveTo(x + cr, y - cr); ctx.lineTo(x - cr, y + cr); ctx.stroke();
       } else if (f.kind === 'spotwarn') {
         // the delay before the burst lands: the real circle, drawn at its true radius, with a shrinking inner pulse
+        ctx.globalAlpha = 0.5 * k; spun(art.swirl, x, y, f.r * T * (1 - 0.35 * k), -k * 1.5); // light gathering
         ctx.globalAlpha = 0.9; ctx.strokeStyle = '#FFE9A0'; ctx.lineWidth = Math.max(2, T * 0.06); ctx.setLineDash([T * 0.18, T * 0.12]);
         ctx.beginPath(); ctx.arc(x, y, f.r * T, 0, 6.283); ctx.stroke(); ctx.setLineDash([]);
         ctx.globalAlpha = 0.5; ctx.lineWidth = Math.max(2, T * 0.04);
         ctx.beginPath(); ctx.arc(x, y, f.r * T * (1 - k), 0, 6.283); ctx.stroke();
       } else if (f.kind === 'spotland') {
-        // the landing: a light-filled disc exactly as wide as the burst, fading out
-        var gr = ctx.createRadialGradient(x, y, 0, x, y, f.r * T);
-        gr.addColorStop(0, 'rgba(255,250,215,' + (0.85 * (1 - k)).toFixed(3) + ')'); gr.addColorStop(0.7, 'rgba(255,225,140,' + (0.5 * (1 - k)).toFixed(3) + ')'); gr.addColorStop(1, 'rgba(255,200,100,' + (0.3 * (1 - k)).toFixed(3) + ')');
-        ctx.globalAlpha = 1; ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x, y, f.r * T, 0, 6.283); ctx.fill();
-        ctx.globalAlpha = 1 - k; ctx.strokeStyle = '#FFF0B8'; ctx.lineWidth = Math.max(2, T * 0.07);
-        ctx.beginPath(); ctx.arc(x, y, f.r * T, 0, 6.283); ctx.stroke();
+        drawBurst(f, x, y);
       } else if (f.kind === 'streak') {
         ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - k; ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = Math.max(2, T * 0.07); ctx.lineCap = 'round';
         var sa = Math.cos(f.a), sb = Math.sin(f.a), d0 = T * 0.1 + k * T * 0.5, d1 = d0 + T * 0.5 * (1 - k);
@@ -1423,6 +1575,8 @@
       }
     }
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+    drawPops(dt);
+    drawFlashes();
     for (i = parts.length - 1; i >= 0; i--) {
       var p = parts[i]; p.life -= dt;
       if (p.life <= 0) { parts.splice(i, 1); continue; }
@@ -1855,7 +2009,10 @@
     drawSeaBeam(); drawFar(now);
     drawFireflies(G, ui, now); if (PF) PF('drawFireflies');
     var next = comingTide(G); // drawn over the night's shade, so it is as bright as a warning should be
-    if (next && !(root.LCUI && root.LCUI.holdArrows && root.LCUI.holdArrows())) { drawComing(next, now); if (next === 'high') drawDrops(G, now); }
+    var warn = 1;
+    if (root.LCUI && root.LCUI.holdArrows && root.LCUI.holdArrows()) next = null;
+    if (!sweep) warned = next; else if (!next && sweep.warn) { next = sweep.warn; warn = 1 - sweep.t / 0.4; } // the warning leaves as the water moves, not in one frame
+    if (next && warn > 0) { drawComing(next, now, warn); if (next === 'high') { ctx.globalAlpha = warn; drawDrops(G, now); ctx.globalAlpha = 1; } }
     drawBuildLights(G, ui, now);
     if (ui.placing) drawPlacing(G, ui);
     else if (ui.ring) drawRing(G, ui, now);
