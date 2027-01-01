@@ -46,9 +46,10 @@
     var i = 0; while (i < msgQ.length && msgQ[i].arrows && !LCR.comingTide(App.G)) i++; // the water is still moving: no arrows yet
     if (i === msgQ.length) return;
     var m = msgQ.splice(i, 1)[0];
-    if (m.bubble && !stillTrue(m.key)) { pump(); return; } // the thing it asks for can't be done any more
+    // the thing it asks for can't be done any more; a new tower that can't be paid for isn't announced late
+    if (m.bubble && (!stillTrue(m.key, m.text) || (m.key === 'hint' && !canPayNew(m.text)))) { pump(); return; }
     if (m.key === 'build' && App.G && App.G.towers.length) { m.text = READY; m.key = 'play'; } // built while the opening story line was up
-    if (m.bubble) showBubbleNow(m.text, m.key); else { showPill(m.text, m.cls, m.ms); if (m.keep) { pillMust = m; pillAt = performance.now(); } }
+    if (m.bubble) { showBubbleNow(m.text, m.key); hintBrief = !!m.brief; } else { showPill(m.text, m.cls, m.ms); if (m.keep) { pillMust = m; pillAt = performance.now(); } }
   }
   // live: for a message with a number in it, what it should say now, or null once there is nothing true left to say
   function showPill(text, cls, ms, live) {
@@ -324,7 +325,7 @@
   // A tip is remembered ('tip-' in the save) only once it has really been on screen for a moment. Until then it waits its turn
   // behind whatever else is being said, and if the wave is started first it is said at the call. The Keeper's Log still draws a
   // fog only once it is met, and a save that has met one is not told about it.
-  var TIP_SEEN = 1500, HINT_READ = 6000, hintUp = 0, hintLast = 0, fogPill = null; // fogPill: { type, el, up: ms on screen, last }
+  var TIP_SEEN = 1500, HINT_READ = 6000, HINT_KEEP = 4000, hintBrief = false, hintUp = 0, hintLast = 0, fogPill = null; // fogPill: { type, el, up: ms on screen, last }
   function fogDue(G, type) {
     if (LC.ENEMY_DEFS[type].boss || LCS.data.seen['tip-' + type]) return; // the giants announce themselves
     (G._due || (G._due = {}))[type] = 1;
@@ -351,6 +352,7 @@
     var type = dueNow(G), hint = bubbleOn() && (tut.key === 'hint' || tut.key === 'bellhint');
     if (hint && !hidden && !pillEl && !document.body.classList.contains('tpo')) hintUp += Math.min(100, now - hintLast);
     hintLast = now;
+    if (hint && hintBrief && hintUp >= HINT_KEEP) { UI.hideBubble(); hint = false; } // it stayed on past Start: now it has been readable
     // after the first flood its own message comes first
     if (!type || hidden || LCR.sweeping() || afterSweep) return;
     // "your new tower" and the like stay up until acted on; the fog tip can't wait for that, or the prep passes without it
@@ -737,7 +739,9 @@
       LCA.play('wave');
       msgQ = msgQ.filter(function (m) { return !(m.bubble && (m.key === 'build' || m.key === 'play')); });
       if (pillEl && / hold/.test(pillEl.className)) clearPill();
-      UI.hideBubble();
+      // a 'hint' Start was pressed too soon for stays until it has been readable for HINT_KEEP (fogTips); so does one still waiting
+      msgQ.forEach(function (m) { if (m.bubble && m.key === 'hint') m.brief = true; });
+      if (bubbleOn() && tut.key === 'hint' && hintUp < HINT_KEEP) hintBrief = true; else UI.hideBubble();
       if (tut.key === 'build' || tut.key === 'play') tut.key = null;
       App.ui.hint = null;
       UI.big('Wave ' + G.wave);
@@ -838,6 +842,9 @@
     crabpot: 'It crushes fog in water, mostly at high tide.'
   };
   var NEW_TIP_TELLS = { net: 'puff' }; // the new tower's line that already names a fog and its counter: that fog's own tip is not said too
+  // which new tower a 'hint' is about; null for every other line
+  function hintTower(text) { return Object.keys(NEW_TIP).filter(function (t) { return text.indexOf(NEW_TIP[t]) >= 0; })[0] || null; }
+  function canPayNew(text) { var t = hintTower(text); return !t || App.G.shells >= LC.towerCost(App.G, t); }
   // Night 1: the one pad that covers most of the lane, so the first tower goes somewhere good
   function firstPad(G) {
     var lo = LC.ROUTE.low, a = {}, range = LC.TOWER_DEFS.harpoon.levels[0].range, best = null, r, c, s, n;
@@ -858,8 +865,9 @@
   function fogOn(G) { return G.phase === 'wave' && G.enemies.some(function (q) { return !q.dead; }); }
   // a Burst tip is only for someone who has never cast one, with fog on the board and a charge to use
   function burstNews(G) { return fogOn(G) && G.ab.charges >= 1 && !G.st.casts && !LCS.data.seen.cast; }
-  function stillTrue(key) {
+  function stillTrue(key, text) { // text: the words, for a 'hint'
     var G = App.G; if (!G) return true;
+    if (key === 'hint') { var about = hintTower(text || ''); return !about || !G.towers.some(function (q) { return q.type === about; }); } // built: nothing left to say
     if (key === 'beam') return burstNews(G);
     if (key === 'bellhint') return !G.st.bells && !LCS.data.seen.rung;
     if (key === 'upgrade') { var n = cheapestUpgrade(G); return n !== null && G.shells >= n && !G.st.upgrades; }
@@ -872,7 +880,7 @@
   function checkTips(G) {
     if (G.st && G.st.casts && !LCS.data.seen.cast) { LCS.data.seen.cast = true; LCS.save(); }
     if (G.st && G.st.bells && !LCS.data.seen.rung) { LCS.data.seen.rung = true; LCS.save(); }
-    if (bubbleOn() && tut.key && !stillTrue(tut.key)) UI.hideBubble();
+    if (bubbleOn() && tut.key && !stillTrue(tut.key, $('bubble-t').textContent)) UI.hideBubble();
     followNumbers(G);
   }
   // A tip or a reply that counts shells says what the counter says, or goes.
@@ -952,7 +960,7 @@
     if (key === 'bellhint') { LCS.data.seen.bellHint = true; LCS.save(); }
     if (key === 'tidespot') askLights(Infinity, false, true);
     else if (key === 'play' && text !== READY) askLights(3, true); // "build one more"
-    var b = $('bubble'); hintUp = 0; $('bubble-t').textContent = text; b.classList.add('show'); tut.key = key; document.body.classList.add('bub');
+    var b = $('bubble'); hintUp = 0; hintBrief = false; $('bubble-t').textContent = text; b.classList.add('show'); tut.key = key; document.body.classList.add('bub');
     // counted the moment it is up, so it holds when Start is pressed at once; a line still waiting its turn has told nothing
     if (key === 'hint') Object.keys(NEW_TIP_TELLS).forEach(function (t) { if (text.indexOf(NEW_TIP[t]) >= 0) told(NEW_TIP_TELLS[t]); });
     b.classList.toggle('low', key === 'upwait' || key === 'build' || key === 'play' || key === 'upgrade' || key === 'tidespot'); // keep the top rows free while building

@@ -1,6 +1,6 @@
 // The clarity fixes of LC-cg0.2, each held against the running game.
 //   LC_OUT=/tmp/b node tools/build.mjs ; serve /tmp/b over http ; node tools/critic/clarity-check.mjs URL OUTDIR
-//   --only mark,tide,oldfog,tips,prompt,cards,wave,cleared,fogwait,relight,title,tideline,wet,double,burst,small   run some sections only
+//   --only mark,tide,oldfog,tips,prompt,cards,wave,cleared,fogwait,relight,title,tideline,wet,double,burst,nethint,small   run some sections only
 //   --root DIR          the repo whose packs the "small" section builds (default: this one)
 //   --sabotage NAME     break one thing in the served page (in memory) to see its check fail
 //   --prove             run every sabotage and confirm each one adds a FAIL
@@ -45,9 +45,10 @@ const S = {
   'wet-tip-stays': { sec: 'wet', rep: [["if (key === 'tide') return G.tide === 'high';", '']] },
   'ring-shut': { sec: 'double', rep: [["performance.now() - ringTapAt < 350", "false"]] },
   'burst-anywhere': { sec: 'burst', rep: [['else if (fogNear(p)) {', 'else if (G.enemies.length) {']] },
+  'net-cut-off': { sec: 'nethint', rep: [["hintUp < HINT_KEEP) hintBrief = true;", 'hintUp < 0) hintBrief = true;']] },
   'small-count': { sec: 'small', rep: [["color:#ffd98a;font:800 11px/1.1", "color:#ffd98a;font:800 10px/1.1"], [".modal.lo .brb .cnt{font-size:11px}", ".modal.lo .brb .cnt{font-size:9.5px}"]] }
 };
-const SECTIONS = ['mark', 'tide', 'oldfog', 'tips', 'prompt', 'cards', 'wave', 'cleared', 'fogwait', 'relight', 'title', 'tideline', 'wet', 'double', 'burst', 'small'];
+const SECTIONS = ['mark', 'tide', 'oldfog', 'tips', 'prompt', 'cards', 'wave', 'cleared', 'fogwait', 'relight', 'title', 'tideline', 'wet', 'double', 'burst', 'nethint', 'small'];
 const want = ONLY ? String(ONLY).split(',') : SECTIONS;
 
 if (PROVE) {
@@ -544,6 +545,44 @@ const TESTS = {
     check(got.on.shape === 'pointer' && (got.beside.builds || got.beside.shape === 'pointer') && (got.off.builds || got.off.shape === 'default'), 'the pointer shows a hand just where a click would fire', got);
     await q.evaluate(() => { App.G.enemies[0].dead = true; }); // popped this very frame
     await close(q);
+  },
+  // Night 2: the Net tip outlasts a quick Start, and is not said to someone who has a Net or can't pay for one
+  async nethint() {
+    const NET = /Your new Net/;
+    const night2 = async (queued) => { // queued: sailed in past the plate, so the tip waits behind the story line
+      const p = await open(save(1, { campaign: { won: { 1: 2 }, log: { enemies: { wisp: true }, towers: {} }, v: 1 } }), 844, 390, { hasTouch: true });
+      // how long the tip was really on screen, in all
+      await p.evaluate((q) => { LCUI.startRun('night', 2, { sailed: q }); CK.spot('harpoon'); CK.up = 0; let last = performance.now(); setInterval(() => { const now = performance.now(); if (CK.said_().some((t) => /Your new Net/.test(t))) CK.up += now - last; last = now; }, 30); }, !!queued);
+      return p;
+    };
+    const startBtn = async (p) => { const b = await p.evaluate(() => { const q = document.getElementById('b-next').getBoundingClientRect(); return { x: q.left + q.width / 2, y: q.top + q.height / 2 }; }); await p.touchscreen.tap(b.x, b.y); };
+    const shown = async (p) => (await p.evaluate(() => CK.said_())).some((t) => NET.test(t));
+    for (const queued of [false, true]) { // Start just after the tip came up, and while it still waits behind the story line
+      const p = await night2(queued), how = queued ? 'Start before the tip came up' : 'Start 0.5 s into the tip';
+      if (!queued) { await p.waitForFunction(() => CK.said_().some((t) => /Your new Net/.test(t)), null, { timeout: 15000 }); await sleep(500); } else await sleep(600);
+      check((await shown(p)) === !queued, how + ': set up', await p.evaluate(() => CK.said_()));
+      await startBtn(p); await sleep(2000);
+      check(await p.evaluate(() => App.G.phase === 'wave') && await shown(p), how + ': it is still there 2 s after Start');
+      if (!queued) await p.screenshot({ path: OUT + '/net-tip-844x390.png' });
+      await sleep(4500);
+      const r = await p.evaluate(() => ({ up: Math.round(CK.up), now: CK.said_(), phase: App.G.phase }));
+      check(r.up >= 3900 && r.up < 6000 && !r.now.some((t) => NET.test(t)), how + ': it has its 4 s, then goes by itself', r);
+      await close(p);
+    }
+    let p = await night2(true); // built while the tip still waits
+    await p.evaluate(() => CK.spot('net')); await sleep(6000);
+    check(!(await p.evaluate(() => CK.said.some((t) => /Your new Net/.test(t)))), 'a Net already built: its tip is never raised', await p.evaluate(() => CK.said));
+    check(await p.evaluate(() => !LCS.data.seen['tip-puff'] || CK.said.some((t) => /^Puffs are coming/.test(t))), 'and Puffs only count as told if a line about them was really said', await p.evaluate(() => CK.said));
+    await close(p);
+    p = await night2(); // built while it is up
+    await p.waitForFunction(() => CK.said_().some((t) => /Your new Net/.test(t)), null, { timeout: 15000 });
+    await p.evaluate(() => { App.G.shells += 500; CK.spot('net'); }); await sleep(300);
+    check(!(await shown(p)), 'a Net built while the tip is up: the tip goes');
+    await close(p);
+    p = await night2(true); // nothing left to pay for one with
+    await p.evaluate(() => { App.G.shells = 0; }); await sleep(6500);
+    check(!(await p.evaluate(() => CK.said.some((t) => /Your new Net/.test(t)))), 'no shells for a Net: the waiting tip is not raised', await p.evaluate(() => CK.said));
+    await close(p);
   },
   // 6. small things
   async small() {
