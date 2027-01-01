@@ -329,7 +329,7 @@ const doubleTaps = async () => {
       await sleep(1400 - gap);
       const was = await ev(page, () => Math.round(window.__taps[2] - window.__taps[1]));
       if (gap && was > 280) { // a busy computer tapped too slowly: that is two separate taps, so try again
-        if (tries < 4) { again = true; return null; }
+        if (tries < 10) { again = true; return null; }
         throw new Error('the taps kept coming ' + was + ' ms apart instead of ' + gap);
       }
       if (page.errs.length) throw new Error('page error: ' + page.errs[0]);
