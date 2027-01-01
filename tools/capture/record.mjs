@@ -8,6 +8,7 @@ import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { HERE } from './packed.mjs';
 import { FORMATS, SHOTS } from './shots.mjs';
+import { FILM_PATCHES } from './film-patches.mjs';
 
 const require = createRequire(import.meta.url);
 export const { chromium } = require('playwright');
@@ -16,7 +17,7 @@ const FRAME_MS = 16.6667; // a hair over 1/60 s, so the game's fixed step runs e
 
 // The served page: the packed file plus one switch inside three of its drawing functions, for the towers' extra
 // markers (level pips, the "will be slowed" drop, the Lamp Post glow). The file on disk is not touched.
-export function served(build) {
+export function served(build, { film = false } = {}) {
   let html = build.html;
   for (const head of ['function drawPips(t) {', 'function drawDrops(G, now) {', 'function drawBuff(t, now) {']) {
     if (!html.includes(head)) throw new Error(`this build has no "${head}": the marker switch needs updating`);
@@ -29,11 +30,17 @@ export function served(build) {
   // a lost life's "-1" is placed inside the game's frame, side buttons included; with those hidden, keep it on the board
   const frame = "app = document.getElementById('app').getBoundingClientRect();";
   if (!html.includes(frame)) throw new Error('this build places the lost-life number differently: record.mjs needs updating');
-  return html.replace(frame, "app = document.getElementById(window.__lccapHide && window.__lccapHide.ui ? 'stage' : 'app').getBoundingClientRect();");
+  html = html.replace(frame, "app = document.getElementById(window.__lccapHide && window.__lccapHide.ui ? 'stage' : 'app').getBoundingClientRect();");
+  // shots with `film` set also get the filming page's presentation patches (bare board, thick coming lane)
+  if (film) for (const [line, to] of FILM_PATCHES) {
+    if (html.split(line).length !== 2) throw new Error(`this build does not have exactly one "${line}": film-patches.mjs needs updating`);
+    html = html.replace(line, () => to);
+  }
+  return html;
 }
 export async function serve(html) {
   const server = http.createServer((req, res) => {
-    if (req.url !== '/') { res.writeHead(404).end(); return; }
+    if (req.url.split('?')[0] !== '/') { res.writeHead(404).end(); return; }
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); res.end(html);
   });
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
@@ -62,7 +69,9 @@ export async function open({ browser, server, preset, format, hideUI = true, hid
   const external = [], errors = [];
   await context.route('**/*', (r) => { const u = r.request().url(); if (u.startsWith(server.url) || /^(data|blob):/.test(u)) return r.continue(); external.push(u); return r.abort('blockedbyclient'); });
   const won = {}; for (let n = 1; n < preset.night; n++) won[n] = 3;
-  const save = { v: 2, pearls: 0, upgrades: {}, seen: {}, muted: true, runs: preset.night, installId: '000000000000000000000000', tutorialDone: true, campaign: { won, log: { enemies: {}, towers: {} }, v: 1 } };
+  // a player this far in has seen the tide: no first-time sweep or teaching
+  const seen = shot.film ? { tideSwept: true, tideSpots: true, haultip: true, tidehint: true, moved: true } : {};
+  const save = { v: 2, pearls: 0, upgrades: {}, seen, muted: true, runs: preset.night, installId: '000000000000000000000000', tutorialDone: true, campaign: { won, log: { enemies: {}, towers: {} }, v: 1 } };
   await context.addInitScript(`window.__lccapBoot = ${JSON.stringify({ seed: preset.seed, save })};`);
   await context.addInitScript({ path: path.join(HERE, 'inject.js') });
   await context.addInitScript({ path: path.join(HERE, 'state.js') });
@@ -100,6 +109,7 @@ export async function open({ browser, server, preset, format, hideUI = true, hid
     LCR.clearFx(); LCUI.messagesReset(); LCUI.hideBubble();
     window.__lccap.reseed(p.seed);
   }, { night: preset.night, seed: preset.seed, state: preset.state });
+  if (shot.film) await page.evaluate((lane) => { if (window.__lccapHide.ui) { window.__filmBare = true; window.__filmThick = true; window.__filmLane = lane; } }, shot.lane);
   const stage = await page.evaluate(() => { const r = document.getElementById('stage').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width }; });
   if (Math.abs(stage.w - 16 * L.tile) > 1) throw new Error(`layout did not take the tile size: board ${stage.w}, wanted ${16 * L.tile}`);
   const board = 16 * L.tile;
@@ -138,9 +148,9 @@ export async function open({ browser, server, preset, format, hideUI = true, hid
   };
 }
 
-function encoder(file) {
+export function encoder(file, { crf = 18, preset = 'medium' } = {}) {
   const proc = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', '60', '-c:v', 'png', '-i', '-', '-an',
-    '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-r', '60',
+    '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-preset', preset, '-crf', String(crf), '-r', '60',
     '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-movflags', '+faststart', file], { stdio: ['pipe', 'ignore', 'pipe'] });
   let err = ''; proc.stderr.on('data', (d) => (err += d)); proc.stdin.on('error', () => {});
   const done = new Promise((ok) => proc.on('close', ok));

@@ -137,6 +137,12 @@ export async function bake({ build, out, only }) {
     if (!w3) throw new Error('Night 4: no end-of-wave-3 moment');
     const skip = leftover - 225;
     put('n4-wave3-preview', 4, State.pack(LC, forward(w3, skip)), r.seed, { waveEndsAt: 225 }, how);
+    // the moment of wave 3 with the most fog on the sand, as the run had it (film-page.mjs starts capture=real there)
+    const onSand = (d) => alive(load(d)).filter((e) => e.x > 0 && e.x < LC.COLS && e.y > 0 && e.y < LC.ROWS && LC.terrain(Math.floor(e.x), Math.floor(e.y)) === 'S').length;
+    const crowd = r.wave3.reduce((best, d) => (onSand(d) > onSand(best) ? d : best));
+    let clear = null;
+    trace(crowd, 60 * 120, (g, f) => { if (g.phase !== 'wave') { clear = f; return false; } });
+    put('n4-wave3-crowd', 4, crowd, r.seed, { fogOnSand: onSand(crowd), waveEndsAt: clear }, how);
     put('n4-tide', 4, r.tide, r.seed, {}, how);
     put('s3-build', 4, State.pack(LC, settle(r.place.before)), r.seed, { build: { type: r.place.type, c: r.place.c, r: r.place.r } }, how);
     put('n4-move', 4, r.built, r.seed, { move: r.move }, how);
@@ -229,10 +235,125 @@ export async function bake({ build, out, only }) {
     put('n12-oldfog', 12, best.got, 12000 + best.i, { health: +best.health.toFixed(3), warnAt: best.warn, turnAt: best.turn, boss: best.at.map((v) => +v.toFixed(1)) }, { bot: 'skilled', run: best.i });
   }
 
+  // ---------------- Night 10: the low-to-high turn before wave 7, as two moments of one continuation (film-cut.mjs) ----------------
+  // The bot plays up to the last fog of wave 6 and does not build, upgrade or move after wave 5's prep. From that state the
+  // only actions are the ones a player has: the washed-up card, calling wave 7, and one Burst. So both shots have the same
+  // towers, and the second is reached from the first by playing on.
+  const TURN = { lead: 30, kill: 55, call: 150 };                       // frames: run-in before filming, film start to last pop, turn to the call
+  const LANE = { lead: 45, casts: [145, 160, 175], length: 380, view: [3.4, 10.6], aim: [5, 9.8] }; // view: what an upright picture shows whole; aim: where the Burst is well inside it
+  const highOnly = (e) => { const k = Math.floor(e.y) * LC.COLS + Math.floor(e.x); return e.y > 0 && e.y < LC.ROWS && !!LC.ROUTE.high.cells[k] && !LC.ROUTE.low.cells[k]; };
+  const inView = (e) => e.x > LANE.view[0] && e.x < LANE.view[1] && e.y > 0.3 && e.y < 7.7;
+  function thickestInView(G) {
+    let best = null;
+    const a = alive(G).filter(inView), R = LC.burstRadius(G);
+    for (const c of a.filter((e) => e.x > LANE.aim[0] && e.x < LANE.aim[1])) {
+      const ins = a.filter((e) => Math.hypot(e.x - c.x, e.y - c.y) <= R);
+      if (best && ins.length <= best.n) continue;
+      const m = ins.reduce((s, e) => { const v = e.d.speed * G.speedMul * e.slowF * 0.3; return [s[0] + (e.x + (e.dx || 0) * v) / ins.length, s[1] + (e.y + (e.dy || 0) * v) / ins.length]; }, [0, 0]);
+      best = { n: ins.length, x: Math.round(m[0] * 100) / 100, y: Math.round(m[1] * 100) / 100 };
+    }
+    return best;
+  }
+  function turnRun(id, i) {
+    const base = persona(id), p = { ...base }, snaps = [];
+    p.prep = (G, st, act, rng) => {
+      p.midBuild = G.wave < 5 && base.midBuild;
+      if (G.wave !== 6) bots.build(G, st, act, rng, base.cfg(st)); // nothing is built or moved between waves 6 and 7
+    };
+    let n = 0;
+    watch = (G) => { if (G.wave === 6 && G.phase === 'wave' && !G.queue.length && n++ % 12 === 0 && alive(G).length <= 9) snaps.push(State.pack(LC, G)); };
+    runGame(p, i, { night: 10, make: make(10000 + i, 10), maxWaves: 6, pick: (g) => { const k = g.offer.cards.findIndex((c) => c.id === 'salvage'); LC.pickFlotsam(g, k >= 0 ? k : g.offer.cards.findIndex((c) => c.id !== 'slack' && LC.FLOTSAM[c.id].kind !== 'bargain')); } });
+    watch = null;
+    return snaps;
+  }
+  // from a state late in wave 6: the shot of the turn, or null
+  function turnShot(d) {
+    const need = TURN.lead + TURN.kill;
+    let end = null;
+    const done = trace(d, 60 * 12, (g, f) => { if (g.phase !== 'wave') { end = f + 1; return false; } });
+    if (end === null || end < need || done.phase !== 'prep' || done.tide !== 'high') return null;
+    const lives = forward(d, end - need).lives; // a life lost before the shot opens is the run's business; none in it
+    if (done.lives !== lives) return null;
+    // the recorder takes Salvage if offered, else the first card: only a run where that is a plain gift will do
+    let picked = null;
+    if (done.offer) {
+      const k = Math.max(0, done.offer.cards.findIndex((c) => c.id === 'salvage')), c = done.offer.cards[k].id;
+      if (c === 'slack' || LC.FLOTSAM[c].kind === 'bargain') return null;
+      picked = { k, id: c };
+    }
+    const state = State.pack(LC, forward(d, end - need));
+    const first = forward(state, TURN.lead), last = alive(first);
+    if (!last.length || last.length > 3 || !last.every((e) => e.x > 3.3 && e.x < 10.6 && e.y > 0.3 && e.y < 7.7) || first.lives !== lives) return null;
+    let firing = 0;
+    trace(state, need, (g, f) => { if (f >= TURN.lead) firing += g.projs.length ? 1 : 0; });
+    return { state, picked, last: last.map((e) => ({ type: e.type, x: +e.x.toFixed(2), y: +e.y.toFixed(2) })), firing, tide: first.tide };
+  }
+  // from the turn: card picked, wave 7 called, and every moment of it that could open the second shot
+  function laneShots(turn) {
+    const G = load(turn.state);
+    for (let f = 0; f < TURN.lead + TURN.kill; f++) { step(G, DT); G.ev.length = 0; }
+    if (G.offer) LC.pickFlotsam(G, turn.picked.k);
+    for (let f = 0; f < TURN.call; f++) { step(G, DT); G.ev.length = 0; }
+    if (!LC.startWave(G)) return [];
+    const called = State.pack(LC, G), lives = G.lives, starts = [];
+    trace(called, 60 * 60, (g, f) => {
+      if (g.lives < lives || g.phase !== 'wave') return false;
+      if (f % 12 === 0 && f > 60 * 6 && alive(g).filter((e) => inView(e) && highOnly(e)).length >= 4) starts.push(f);
+    });
+    const out = [];
+    for (const s of starts) {
+      const state = State.pack(LC, forward(called, s - LANE.lead));
+      for (const cast of LANE.casts) {
+        const castAt = LANE.lead + cast, at = forward(state, castAt), aim = thickestInView(at);
+        if (!aim || aim.n < 4 || aim.x < LANE.aim[0] || aim.x > LANE.aim[1] || at.ab.charges < 1 || at.lives < lives) continue;
+        let hit = 0, popped = 0, before = 0, shots = 0;
+        const water = [], view = [], G2 = load(state);
+        for (let f = 0; f < LANE.lead + LANE.length; f++) {
+          if (f === castAt && !LC.castSpot(G2, aim.x, aim.y)) break;
+          before = G2.kills; step(G2, DT);
+          for (const ev of G2.ev) if (ev.k === 'lburst') { hit = ev.n; popped = G2.kills - before; }
+          G2.ev.length = 0;
+          if (f >= LANE.lead) { const a = alive(G2).filter(inView); view.push(a.length); water.push(a.filter(highOnly).length); if (G2.projs.length) shots++; }
+        }
+        if (G2.lives < lives || G2.phase !== 'wave' || hit < 4) continue;
+        const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+        const first = water[0], before3 = mean(water.slice(0, cast)), after = mean(water.slice(cast + 40)), least = Math.min(...view);
+        if (first < 4 || least < 3) continue; // never an empty board, and a crowd on the water from the cut
+        const score = Math.min(hit, 10) * 4 + Math.min(popped, 8) * 4 + Math.min(before3, 12) * 4 + Math.min(after, 6) * 8 + Math.min(mean(view), 20) * 2 + shots / water.length * 30 - Math.abs(cast - 160) / 10;
+        out.push({ score, s, state, cast: { x: aim.x, y: aim.y, frame: castAt, expect: hit, popped }, onWater: { first, beforeBurst: +before3.toFixed(1), afterBurst: +after.toFixed(1), leastFogInView: least }, firing: +(shots / water.length).toFixed(2) });
+      }
+    }
+    return out;
+  }
+  function bakeNight10() {
+    let best = null; const tried = { runs: 0, turns: 0, lanes: 0 };
+    for (let i = 0; i < 40; i++) for (const id of ['casual', 'newcomer', 'skilled']) {
+      const snaps = turnRun(id, i); tried.runs++;
+      // one turn per run is enough: the earliest snapshot that gives a shot is the one with the most life in it
+      let turn = null;
+      for (const d of snaps) { turn = turnShot(d); if (turn) break; }
+      if (!turn) continue;
+      tried.turns++;
+      for (const lane of laneShots(turn)) {
+        tried.lanes++;
+        const score = lane.score + turn.firing / 10;
+        if (!best || score > best.score) best = { score, id, i, turn, lane };
+      }
+    }
+    if (!best) throw new Error(`Night 10: no run among ${tried.runs} gives the turn and the water lane (not staged)`);
+    const { turn, lane } = best, how = { bot: best.id, run: best.i, searched: tried, calledWaveAfterTurn: TURN.call / 60, card: turn.picked?.id || null };
+    const seed = 10000 + best.i;
+    put('n10-turn', 10, turn.state, seed, { turnAt: TURN.lead + TURN.kill, lastFog: turn.last }, how);
+    put('n10-lane', 10, lane.state, seed, { cast: lane.cast, waveSecondsAtStart: +((lane.s) / 60).toFixed(2), onWater: lane.onWater, firing: lane.firing }, how);
+  }
+
   const want = (re) => !only || re.test(only);
   if (want(/^(n4|s3|s4)/)) bakeNight4();
   if (want(/^n7/)) bakeNight7();
   if (want(/^n12/)) bakeNight12();
+  if (want(/^n10/)) {
+    try { bakeNight10(); } catch (e) { if (only) throw e; console.warn(e.message); } // a newer build may not have this moment
+  }
 
   const dir = path.join(out, 'presets');
   fs.mkdirSync(dir, { recursive: true });

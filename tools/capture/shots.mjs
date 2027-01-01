@@ -6,6 +6,7 @@ export const FORMATS = { '16x9': [1920, 1080], '2x3': [1080, 1620], '9x16': [108
 
 const BAND = { t: 67.5, cx: 8 }; // 9:16 tide shots: the whole board across the width
 const WIDE = { t: 120, cx: 8 };  // 16:9: the whole board across the width
+const FORK = { t: 154, cx: 6.5 };  // 9:16 on the fork and the water lane: columns 3 to 10
 
 export const SHOTS = {
   'n4-wave7-fight': { from: 60, to: 240, still: (p) => p.still,
@@ -34,4 +35,8 @@ export const SHOTS = {
     actions: (p) => [[25, { tap: [p.build.c, p.build.r] }], [85, { ring: p.build.type }]] },
   's4-nomove': { from: 20, to: 260, still: (p) => p.leakAt + 12, keepLeak: true,
     frame: { '16x9': WIDE, '2x3': { t: 98, cx: 10.5 }, '9x16': BAND } },
+  // Night 10, the tide coming in before wave 7: two shots, joined by film-cut.mjs. `film`: bare board, thick coming lane.
+  'n10-turn': { from: 30, to: 172, still: () => 60, film: true, lane: 'high', frame: { '16x9': WIDE, '9x16': FORK } },
+  'n10-lane': { from: 5, to: 425, still: (p) => p.cast.frame + 24, film: true, lane: 'high', frame: { '16x9': WIDE, '9x16': FORK },
+    actions: (p) => [[p.cast.frame, { cast: [p.cast.x, p.cast.y] }]] },
 };
