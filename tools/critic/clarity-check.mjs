@@ -533,6 +533,25 @@ const TESTS = {
     await fill(); await p.evaluate(() => { App.G.ab.charges = 0; App.G.ab.rech = 99; }); await tap(on); s = await state();
     check(s.casts === 2 && s.said.includes('Your Burst is still recharging'), 'a tap on fog with no charge says it is recharging', s);
     await close(p);
+    // at 2x the reach is wider, and a tap more than a tile off casts on the fog itself
+    const w = await open(save(3), 844, 390, { hasTouch: true });
+    await w.evaluate(() => { CK.start(2); CK.quiet(); LC.startWave(App.G); });
+    const wb = await w.evaluate(() => { const q = document.getElementById('b-fast').getBoundingClientRect(); return { x: q.left + q.width / 2, y: q.top + q.height / 2 }; });
+    await sleep(500); await w.touchscreen.tap(wb.x, wb.y);
+    await w.waitForFunction(() => App.G.enemies.some((e) => e.x > 3 && e.x < 13 && e.y > 2 && e.y < 6), null, { timeout: 30000 });
+    await w.evaluate(() => { const G = App.G, cast = LC.castSpot; G.speedMul = 0; G.queue.length = 0; G.enemies.splice(0, G.enemies.length, G.enemies.filter((e) => e.x > 3 && e.x < 13 && e.y > 2 && e.y < 6)[0]); G.enemies[0].hp = G.enemies[0].maxhp = 1e9; window.__casts = []; LC.castSpot = function (g, x, y) { const ok = cast.apply(this, arguments); if (ok) __casts.push([x, y]); return ok; }; });
+    const aim = (lo, hi) => w.evaluate(([lo, hi]) => { const G = App.G, e = G.enemies[0], st = document.getElementById('cv').getBoundingClientRect(), T = LCR.L.T; for (let ty = 1.3; ty < LC.ROWS - 1.2; ty += 0.05) for (let tx = 2.1; tx < LC.COLS - 2; tx += 0.05) { const d = Math.hypot(e.x - tx, e.y - ty), c = Math.floor(tx), r = Math.floor(ty), x = st.left + tx * T, y = st.top + ty * T - (LCR.L.cy || 0), h = document.elementFromPoint(x, y); if (d >= lo && d <= hi && h && h.id === 'cv' && !G.grid[r][c] && !G.towerSet.some((t) => LC.cellAllows(G, t, c, r))) return { x, y, d }; } return null; }, [lo, hi]);
+    const shot = async (lo, hi) => { const at = await aim(lo, hi); await w.evaluate(() => { const G = App.G; G.ab.charges = G.ab.max; G.spot = null; __casts = []; CK.quiet(); }); await sleep(500); await w.touchscreen.tap(at.x, at.y); await sleep(200); return w.evaluate((at) => { const e = App.G.enemies[0]; return { speed: App.ui.speed, d: at.d, casts: __casts, fog: [e.x, e.y], said: CK.said_() }; }, at); };
+    let t = await shot(1.15, 1.35);
+    check(t.speed === 2 && t.casts.length === 1 && Math.hypot(t.casts[0][0] - t.fog[0], t.casts[0][1] - t.fog[1]) < 0.01, '2x: a tap 1.25 tiles off fires, and on the fog itself', t);
+    t = await shot(0.4, 0.9);
+    check(t.casts.length === 1 && Math.hypot(t.casts[0][0] - t.fog[0], t.casts[0][1] - t.fog[1]) > 0.3, '2x: within a tile it still lands where tapped', t);
+    t = await shot(2.3, 2.5);
+    check(!t.casts.length && t.said.includes('Tap right on the fog to fire your Burst.'), '2x: the near-miss band reaches 0.4 farther too', t);
+    t = await shot(2.75, 3.2);
+    check(!t.casts.length && !t.said.includes('Tap right on the fog to fire your Burst.'), '2x: beyond it, a plain failed build tap', t);
+    const hand = await aim(1.15, 1.35); await close(w);
+    check(!!hand, '2x: found the places to tap');
     // the mouse pointer says the same as the tap
     const q = await open(save(3), 1280, 720);
     await q.evaluate(() => { CK.start(2); CK.quiet(); LC.startWave(App.G); });
@@ -545,7 +564,10 @@ const TESTS = {
     };
     const got = { on: await shape(0), beside: await shape(0.9), off: await shape(1.6) };
     check(got.on.shape === 'pointer' && (got.beside.builds || got.beside.shape === 'pointer') && (got.off.builds || got.off.shape === 'default'), 'the pointer shows a hand just where a click would fire', got);
-    await q.evaluate(() => { App.G.enemies[0].dead = true; }); // popped this very frame
+    await q.evaluate(() => { App.ui.speed = 2; });
+    const at2 = await q.evaluate(() => { const G = App.G, e = G.enemies[0], st = document.getElementById('cv').getBoundingClientRect(), T = LCR.L.T; e.dead = false; for (let k = 0; k < 360; k += 5) { const tx = e.x + 1.25 * Math.cos(k / 57.3), ty = e.y + 1.25 * Math.sin(k / 57.3), c = Math.floor(tx), r = Math.floor(ty); if (c >= 0 && r >= 0 && c < LC.COLS && r < LC.ROWS && !G.grid[r][c] && !G.towerSet.some((t) => LC.cellAllows(G, t, c, r))) return { x: st.left + tx * T, y: st.top + ty * T - (LCR.L.cy || 0) }; } return null; });
+    check(!!at2, 'found a spot 1.25 tiles from the fog where nothing can be built');
+    if (at2) { await q.mouse.move(at2.x, at2.y); await sleep(120); const got2 = await q.evaluate(() => document.getElementById('cv').style.cursor); check(got2 === 'pointer', 'and reaches as far as a click does at 2x', got2); }
     await close(q);
   },
   // Night 2: the Net tip outlasts a quick Start, and is not said to someone who has a Net or can't pay for one
@@ -667,7 +689,7 @@ const TESTS = {
     await p.screenshot({ path: OUT + '/move-back-844x390.png' });
     // kept over a reload
     await sleep(300); await p.reload(); await p.waitForFunction(() => window.App && window.App.G && !document.getElementById('boot'), null, { timeout: 30000 });
-    await p.evaluate(() => { window.CK = { said: [], said_: () => [...document.querySelectorAll('.pill, #bubble.show #bubble-t')].map((e) => e.textContent), quiet: () => { LCUI.messagesReset(); LCUI.hideBubble(); CK.said = []; }, start: (n) => LCUI.startRun('night', n), clearWave: () => { const G = App.G; G.queue.length = 0; G.spawnQ.length = 0; G.enemies.length = 0; } }; });
+    await p.evaluate(() => { window.CK = { said: [], said_: () => [...document.querySelectorAll('.pill, #bubble.show #bubble-t')].map((e) => e.textContent), quiet: () => { LCUI.messagesReset(); LCUI.hideBubble(); CK.said = []; }, start: (n) => LCUI.startRun('night', n), clearWave: () => { const G = App.G; G.queue.length = 0; G.spawnQ.length = 0; G.enemies.length = 0; } }; setInterval(() => CK.said_().forEach((t) => { if (CK.said.indexOf(t) < 0) CK.said.push(t); }), 50); }); // and what is said is noted again, for the "no reminder" checks
     await p.waitForFunction((t) => CK.said_().includes(t), BACK, { timeout: 15000 }).catch(() => {});
     check(await up(), 'after a reload the kept night still knows, and says it again', await p.evaluate(() => CK.said_()));
     // tapped: the panel, Move (the tip goes while the move is being made), the old cell
@@ -692,6 +714,40 @@ const TESTS = {
     // Start is never held back
     at = await setup(true); await flood(); await move(at.from, at.to); await drop(); await cards(); await again('up before Start');
     await tapOn('#b-next'); check(await p.evaluate(() => App.G.phase === 'wave') && !(await up()), 'Start works through it, and it goes');
+    // a Move given up brings the tip back; one tapped away stays away
+    at = await setup(true); await flood(); await move(at.from, at.to); await drop(); await cards(); await again('up before a Move given up');
+    const homeRing = (c) => p.evaluate((c) => new Promise((done) => {
+      const ctx = document.getElementById('scene').getContext('2d'), arc = ctx.arc, T = LCR.L.T; let n = 0;
+      ctx.arc = function (x, y, rad) { if (rad > T * 0.545 && rad < T * 0.635 && Math.abs(x - (c[0] + 0.5) * T) < 1 && Math.abs(y - (c[1] + 0.45) * T) < 1) n++; return arc.apply(ctx, arguments); };
+      requestAnimationFrame(() => requestAnimationFrame(() => { ctx.arc = arc; done(n); }));
+    }), c);
+    const giveUp = async () => { await tapCell(at.to); await tapOn('#b-haul'); const n = await homeRing(at.from); await tapCell(at.to); await tapOn('#b-x'); return n; };
+    check(await homeRing(at.from) === 0, 'no ring on the old cell before Move');
+    await tapCell(at.to); await tapOn('#b-haul');
+    check(await homeRing(at.from) > 0, 'moving the marked tower: the gold ring is on the cell it came from');
+    await p.screenshot({ path: OUT + '/move-home-844x390.png' });
+    await tapCell(at.to); await tapOn('#b-x'); await sleep(1000);
+    check(await up() && await homeRing(at.from) === 0, 'the Move given up: the tip is back, and the ring on the old cell is gone', await p.evaluate(() => CK.said_()));
+    await tapCell(at.to); await tapOn('#b-haul'); await p.keyboard.press('Escape'); await sleep(1000);
+    check(await up(), 'given up with Esc: back too');
+    await tapOn('#bubble'); await giveUp(); await sleep(1500);
+    check(!(await up()), 'tapped away, then a Move given up: it stays away');
+    await tapCell(at.to); await tapOn('#b-haul');
+    const taken = await p.evaluate((c) => { const G = App.G; G.grid[c[1]][c[0]] = { fake: 1 }; return true; }, at.from); await sleep(200);
+    check(taken && await homeRing(at.from) === 0, 'no ring while the old cell cannot take the tower');
+    await p.evaluate((c) => { App.G.grid[c[1]][c[0]] = null; }, at.from); await tapCell(at.to); await tapOn('#b-x');
+    // a Lamp Post or Tide Mill hits no road: never pointed out
+    at = await setup(true);
+    const lamp = await p.evaluate(() => {
+      const G = App.G, R = LC.ROUTE.low, a = {}, q = LC.TOWER_DEFS.lamppost.levels[0].range;
+      const reach = (c, r) => { let n = 0; for (let s = 0; s < R.len; s += 0.25) { LC.pointAt(R, s, a); if (Math.hypot(a.x - c - 0.5, a.y - r - 0.5) <= q) n++; } return n; };
+      const all = []; for (let r = 2; r < LC.ROWS - 1; r++) for (let c = 3; c < LC.COLS - 3; c++) if (LC.terrain(c, r) !== 'S' && !G.grid[r][c] && LC.cellAllows(G, 'lamppost', c, r)) all.push([c, r, reach(c, r)]);
+      all.sort((x, y) => y[2] - x[2]);
+      const from = all[0], to = all[all.length - 1]; LC.place(G, 'lamppost', from[0], from[1]); CK.quiet();
+      return { from: from.slice(0, 2), to: to.slice(0, 2), reach: [from[2], to[2]] };
+    });
+    await flood(); await move(lamp.from, lamp.to); await drop(); await cards(); await sleep(6000);
+    check(lamp.reach[0] > lamp.reach[1] && await p.evaluate(() => !!App.G.floodMove && App.G.floodMove.type === 'lamppost') && !(await p.evaluate((t) => CK.said.includes(t), BACK)), 'a Lamp Post moved to a cell with less road: no reminder', lamp);
     // sold
     at = await setup(true); await flood(); await move(at.from, at.to); await drop(); await cards(); await again('up before a sale');
     await tapCell(at.to); await tapOn('#b-sell'); await sleep(800); check(!(await up()), 'the tower sold: gone');

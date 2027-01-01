@@ -1704,6 +1704,18 @@
     ctx.beginPath(); ctx.arc(ui.aim.tx * T, ui.aim.ty * T, burstR(G) * T, 0, 6.283); ctx.stroke(); ctx.setLineDash([]);
     ctx.fillStyle = 'rgba(255,240,180,0.12)'; ctx.fill();
   }
+  // the pulsing gold ring that says "this one", round a tower or the cell one came from
+  function goldRing(x, y, pulse) {
+    var T = L.T; ctx.strokeStyle = 'rgba(255,225,120,' + (0.5 + 0.5 * pulse).toFixed(2) + ')'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(x * T, (y - 0.05) * T, T * (0.55 + 0.08 * pulse), 0, 6.283); ctx.stroke();
+  }
+  // moving a tower back: the cell it came from, among all the other lit spots. A dark edge under the ring keeps it apart
+  function drawHome(q, now) {
+    var T = L.T, pulse = 0.5 + 0.5 * Math.sin(now * 5), x = q.c + 0.5, y = q.r + 0.5;
+    ctx.globalAlpha = 1; ctx.strokeStyle = 'rgba(10,18,38,0.85)'; ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.arc(x * T, (y - 0.05) * T, T * (0.55 + 0.08 * pulse), 0, 6.283); ctx.stroke();
+    goldRing(x, y, 0.6 + 0.4 * pulse);
+  }
   function drawHints(G, ui, now) {
     var T = L.T, pulse = 0.5 + 0.5 * Math.sin(now * 5);
     if (ui.hint === 'tower' || ui.hint === 'moveback') {
@@ -1711,8 +1723,7 @@
       for (var i = 0; i < G.towers.length; i++) {
         var t = G.towers[i];
         if (back && (t.c !== back.c || t.r !== back.r)) continue;
-        ctx.strokeStyle = 'rgba(255,225,120,' + (0.5 + 0.5 * pulse).toFixed(2) + ')'; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.arc(t.x * T, (t.y - 0.05) * T, T * (0.55 + 0.08 * pulse), 0, 6.283); ctx.stroke();
+        goldRing(t.x, t.y, pulse);
       }
     }
     if (ui.hint === 'beam') {
@@ -1870,6 +1881,7 @@
     }
     drawAim(G, ui);
     if (ui.hint) drawHints(G, ui, now);
+    if (ui.backTo) drawHome(ui.backTo, now);
     if (PF) PF('selected+hints');
     ctx.setTransform(dpr, 0, 0, dpr, L.ox * dpr, L.oy * dpr);
     if (G.shake > 0.25 && G.phase === 'defeat') fillScreen('rgba(160,20,30,0.15)');

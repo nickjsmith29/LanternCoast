@@ -877,14 +877,20 @@
   function backTower(G) {
     var m = G.floodMove;
     if (!m || !floodNight(G) || G.phase !== 'prep' || G.tide !== 'low' || !LC.haulReady(G)) return null;
-    var t = G.grid[m.r][m.c];
+    var t = G.grid[m.r][m.c], def = LC.TOWER_DEFS[m.type];
+    if (def.support || def.econ) return null; // a Lamp Post or Tide Mill doesn't hit the road: how much it reaches says nothing
     if (!t || t.type !== m.type || !LC.canMove(G, t, m.oc, m.or)) return null;
     return roadReach(G, t, m.oc, m.or) > roadReach(G, t, t.c, t.r) ? t : null;
   }
   // said once a tide turn, when nothing else is on show or on its way (it holds back neither the cards nor Start)
   function moveBack(G) {
+    var U = App.ui, m = G && G.floodMove;
+    // a Move given up (the tower tapped again, Esc) brings the tip back, unless the player had tapped the tip away
+    if (G && U.hauling) G._backMoving = true;
+    else if (G && G._backMoving) { G._backMoving = false; if (G._backShut !== G.tideTurns) G._backSaid = null; }
+    // while the pointed-out tower is being moved, render.js rings the cell it came from
+    U.backTo = m && U.hauling && G._backSaid === G.tideTurns && backTower(G) === U.hauling ? { c: m.oc, r: m.or } : null;
     if (!G || !G.floodMove || G._backSaid === G.tideTurns || G.offer || !backTower(G)) return; // _backSaid isn't kept: a reload says it again
-    var U = App.ui;
     if (U.overlayOpen || U.paused || afterSweep || LCR.sweeping() || pillEl || msgQ.length || UI.handsBusy() || UI.fogTipWaiting(G)) return;
     G._backSaid = G.tideTurns;
     UI.showBubble(BACK, 'moveback');
@@ -1198,7 +1204,7 @@
       case 'crack': LCA.play('crack'); break;
       case 'upgrade': LCA.play('upgrade'); LCA.haptic('build'); if (tut.key === 'upgrade') UI.hideBubble(); break;
       case 'sell': LCA.play('sell'); break;
-      case 'rewind': LCA.play('rewind'); G._backSaid = null; break; // the night goes back: the reminder may be due again
+      case 'rewind': LCA.play('rewind'); G._backSaid = G._backShut = null; break; // the night goes back: the reminder may be due again
     }
     if (G && G.tutorial && !G.night && (G.wave === 5 || G.wave === 6) && G.phase === 'wave') LCS.data.tutorialDone = true;
   };
@@ -1896,8 +1902,15 @@
   }
   // The mouse's shape over the board says what a click would do there.
   var mouse = null, shape = '';
-  // is a living fog within reach of the finger (or the pointer)? reach in tiles
-  function fogNear(p, reach) { return App.G.enemies.some(function (e) { return !e.dead && Math.hypot(e.x - p.tx, e.y - p.ty) < (reach || 1); }); }
+  // The living fog nearest the finger (or the pointer), as { e, d: tiles away }. At 2x the fog runs on between seeing and
+  // tapping, so the reach is wider.
+  function nearestFog(p) {
+    var best = null;
+    App.G.enemies.forEach(function (e) { var d = Math.hypot(e.x - p.tx, e.y - p.ty); if (!e.dead && (!best || d < best.d)) best = { e: e, d: d }; });
+    return best;
+  }
+  function burstReach() { return App.ui.speed === 2 ? 1.4 : 1; }
+  function fogNear(p, band) { var f = nearestFog(p); return !!f && f.d < burstReach() + (band || 0); } // band: how far past the reach
   function boardShape() {
     var G = App.G, ui = App.ui;
     if (!mouse || !G || ui.overlayOpen || ui.paused || (G.phase !== 'prep' && G.phase !== 'wave')) return 'default';
@@ -1994,9 +2007,10 @@
         if (!d.tower && !closing) {
           if (ringBuildable(G, p.c, p.r)) { ringTapAt = performance.now(); UI.openRing(p.c, p.r); } // a tap on a build spot always opens the ring; Burst only fires from the sea or when armed
           else if (fogNear(p)) { // unarmed, only a tap on fog is a Burst (a second tap while one is on its way does nothing)
-            if (!flashAt(p) && G.ab.charges < 1) nag(G, 'recharge', 'Your Burst is still recharging', 'warn', 1200, $('beamwrap'));
+            var f = nearestFog(p); // more than a tile off (2x only): cast on the fog, so the charge isn't wasted
+            if (!flashAt(f.d > 1 ? { tx: f.e.x, ty: f.e.y } : p) && G.ab.charges < 1) nag(G, 'recharge', 'Your Burst is still recharging', 'warn', 1200, $('beamwrap'));
           }
-          else if (G.ab.charges >= 1 && fogNear(p, 2.2)) nag(G, 'onfog', 'Tap right on the fog to fire your Burst.', 'warn', 1600, $('beamwrap')); // a near miss
+          else if (G.ab.charges >= 1 && fogNear(p, 1.2)) nag(G, 'onfog', 'Tap right on the fog to fire your Burst.', 'warn', 1600, $('beamwrap')); // a near miss
           else nopeTap(p); // nowhere near fog: the tap was for building
         }
       }
@@ -2210,6 +2224,7 @@ html += '<div class="brs" id="lo">';
     $('b-fast').addEventListener('click', function () { LCA.unlock(); App.ui.speed = App.ui.speed === 1 ? 2 : 1; LCA.play('tap'); });
     $('bubble').addEventListener('click', function () {
       if (tut.key === 'play') return;
+      if (tut.key === 'moveback') App.G._backShut = App.G.tideTurns; // read and put away: a Move given up won't bring it back
       UI.hideBubble(); UI.spend();
     });
     $('bubble').addEventListener('pointerdown', function (e) { e.stopPropagation(); });
