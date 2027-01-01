@@ -28,7 +28,7 @@ function corpus() {
   const pill = (t, cls = 'tide') => L.push(['pill', t, cls]);
   const big = (t) => L.push(['big', t]);
   // tips
-  bub('Fog is coming for your lighthouse. Tap the bright light to build a Harpoon.', 'build');
+  bub('Fog is coming for your lighthouse. Tap the ring under the arrow to build a Harpoon.', 'build');
   bub('Tap your tower to upgrade it.', 'upgrade');
   bub('Tap the fog to hit it with a Lantern Burst. You have two, and they recharge.', 'beam');
   bub('Tap the fog to hit it with a burst of light.', 'beam');
@@ -88,6 +88,7 @@ function corpus() {
     'You can only build two Tide Mills a night', 'Kelp goes on the fog\'s path', 'Tide Mills go on dry sand', 'There\'s a street lamp here', 'You can\'t build there', 'You can\'t move it there'].forEach((t) => pill(t, 'warn'));
   ['That\'s the fog\'s road.', 'That\'s the fog\'s low-tide road.', 'That\'s the fog\'s high-tide road.'].forEach((t) => { pill(t + ' Tap one of the glowing lights to build.', 'warn'); pill(t + ' A tower costs 120 shells.', 'warn'); });
   ['That spot is taken by a lamp post.', 'The sea covers that spot right now.', 'Towers can\'t stand there.', 'You can\'t build there.'].forEach((t) => { pill(t + ' Tap one of the glowing lights.', 'warn'); pill(t + ' A tower costs 120 shells.', 'warn'); });
+  pill('That\'s a lamp post. Tap the ring under the arrow.', 'warn');
   ['Build a tower first. Tap an open spot on the coast.', 'Your Burst is still recharging', 'There\'s no fog to hit yet, so save your Burst for the wave.', 'Now tap the fog you want to hit.',
     'This tower is already fully upgraded.', 'You need 150 more shells to upgrade it.', 'You need 1 more shell to upgrade it.', 'Your Storm Bell is ready again in 50 seconds.',
     'Here comes the Old Fog!', 'Here comes a Fog Whale!', 'The Old Fog breathed out a fog bank! Clear it with a Burst', 'The Fog Whale breathed out a fog bank! Clear it with a Burst',

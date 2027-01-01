@@ -137,7 +137,7 @@ function watcher() {
     if (board) {
       if (say || l.where === 'tower panel') {
         for (const k in NAMES) if (NAMES[k].test(t) && G.towerSet.indexOf(k) < 0 && !/lamp post\./i.test(t) && !(k === 'lamppost' && /taken by a lamp post/.test(t))) flag('speaks of a tower not available tonight', l.where, t, k + ' is not in tonight\'s set: ' + G.towerSet.join(', '));
-        if (/\b(Storm Bell|the bell|ring)\b/i.test(t) && !G.ab.bellOK && G.towerSet.indexOf('bell') < 0) flag('speaks of the bell before there is one', l.where, t, 'no Storm Bell tonight (night ' + s.night + ') and no Bell Buoy');
+        if (/\b(Storm Bell|the bell|ring(?! under the arrow))\b/i.test(t) && !G.ab.bellOK && G.towerSet.indexOf('bell') < 0) flag('speaks of the bell before there is one', l.where, t, 'no Storm Bell tonight (night ' + s.night + ') and no Bell Buoy');
       }
       if (/Tap your tower to upgrade/i.test(t)) {
         const c = cheapUp();

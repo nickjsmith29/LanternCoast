@@ -188,6 +188,7 @@
     var G = App.G, ui = App.ui, types = ringFits(G, c, r), T = LCR.L.T, cv = $('cv');
     if (!types.length) { UI.closeRing(); return; }
     hideRules();
+    if (pillEl && / under the arrow\.$/.test(pillEl.textContent)) clearPill(); // it was tapped, and the arrow goes as the ring opens
     ui.selected = null; ui.placing = null; ui.lensOpen = false; ui.hauling = null; ui.burstArmed = false;
     var nt = G.nightDef && G.nightDef.newTower, firstTime = G.night && !Camp.won(G.night); // NEW only until the night has been won once
     var Z = uiZ(), W = cv.clientWidth / Z, H = cv.clientHeight / Z, cx = (c + 0.5) * T / Z, cy = ((r + 0.5) * T - (LCR.L.cy || 0)) / Z;
@@ -819,7 +820,7 @@
 
   // ---------- tutorial ----------
   var TUT = {
-    1: ['Fog is coming for your lighthouse. Tap the bright light to build a Harpoon.', 'build'],
+    1: ['Fog is coming for your lighthouse. Tap the ring under the arrow to build a Harpoon.', 'build'],
     2: ['Tap your tower to upgrade it.', 'upgrade'],
     3: ['Tap the fog to hit it with a Lantern Burst. You have two, and they recharge.', 'beam'],
     4: ['High tide! Fog comes by sea, and towers on the sand fire slower.', 'tide'],
@@ -1784,6 +1785,7 @@
     else {
       msg = why === 'decor' ? 'That spot is taken by a lamp post.' : why === 'flooded' ? 'The sea covers that spot right now.' : why === 'terrain' ? 'Towers can\'t stand there.' : 'You can\'t build there.';
       msg += pay ? ' Tap one of the glowing lights.' : cost;
+      if (why === 'decor' && pay && App.ui.suggest && App.ui.hint === 'build') msg = 'That\'s a lamp post. Tap the ring under the arrow.'; // the first tip is up: point where it points
     }
     UI.toast(msg, 'warn', 1600); // a short pill: it shows even while a tip is up
   }
