@@ -86,7 +86,7 @@ f('light-off-centre', 'one build light off-centre', 'src/render.js', 'q.x = q.c 
 f('capstone-worse', 'a final upgrade that is strictly worse', 'src/sim.js', 'alt: { dmg: 26, rate: 2.6,', 'alt: { dmg: 26, rate: 1.6,', ['state:capstone'], /Rapid Reel/);
 f('dead-end', 'a dead end', 'src/screens.js', "UI.on('#lg-back', function () {", "UI.on('#lg-back-gone', function () {", ['state:buttons@log'], /lg-back|does nothing|dead end/i);
 f('gift-worthless', 'a gift plainly worth less than the other offer', 'src/sim.js', "case 'driftwood': G.freeTower = 'any'; break;", "case 'driftwood': G.freeTower = 'harpoon'; break;", [], /driftwood|free/i);
-f('tide-wording', 'a line that says the opposite of what the water does', 'src/ui.js', "(G.tide === 'high' ? 'The rising tide carried these in.' : 'The going tide left these on the sand.')", "(G.tide === 'low' ? 'The rising tide carried these in.' : 'The going tide left these on the sand.')", ['free:wanderer-n6'], /tide wording|tide is/i);
+f('tide-wording', 'a line that says the opposite of what the water does', 'src/ui.js', "(G.tide === 'high' ? 'The rising tide carried these in.' : 'The falling tide left these on the sand.')", "(G.tide === 'low' ? 'The rising tide carried these in.' : 'The falling tide left these on the sand.')", ['free:wanderer-n6'], /tide wording|tide is/i);
 
 if (has('list')) { for (const x of F) console.log(x.id.padEnd(18) + x.kind); console.log(F.length + ' faults'); process.exit(0); }
 

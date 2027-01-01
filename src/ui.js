@@ -1004,10 +1004,10 @@
   // names only what can be used right now
   function douseLine(G) {
     var burst = G.ab.charges >= 1, bell = LC.bellReady(G);
-    if (burst && bell) return 'A Snuffer put out a tower! Use a Burst or ring the bell to relight it';
-    if (burst) return 'A Snuffer put out a tower! Use a Burst to relight it';
-    if (bell) return 'A Snuffer put out a tower! Ring the bell to relight it';
-    return 'A Snuffer put out a tower! It\'ll light up again in a few seconds';
+    if (burst && bell) return 'A Snuffer put out a tower! Use a Burst or ring the bell to relight it.';
+    if (burst) return 'A Snuffer put out a tower! Use a Burst to relight it.';
+    if (bell) return 'A Snuffer put out a tower! Ring the bell to relight it.';
+    return 'A Snuffer put out a tower! It\'ll light up again in a few seconds.';
   }
   UI.onEvent = function (e) {
     var G = App.G;
@@ -1368,7 +1368,7 @@
   UI.unsavedHtml = function () {
     if (toldUnsaved || !LCS.unsaved()) return '';
     toldUnsaved = true;
-    return '<div class="addhome unsaved"><b>Your progress isn\'t being saved</b> This browser won\'t let the game save it, so it could be gone when you close the game. To keep it, copy your code under Back up your progress in Settings, and paste it there next time.</div>';
+    return '<div class="addhome unsaved"><b>Your progress isn\'t being saved</b> This browser won\'t let the game save it, so it could be gone when you close the game. Before you close it, copy your code under Back up your progress in Settings, and paste it back there next time.</div>';
   };
   UI.homeTipHtml = function () {
     var d = LCS.data;
@@ -1965,7 +1965,7 @@ html += '<div class="brs" id="lo">';
   UI.showOffer = function () {
     var G = App.G, o = G.offer; if (!o) return;
     if (o.un) { UI.unchartedFinds(); return; } // Uncharted Coast has its own cards
-    var html = '<div class="modal br"><h2>Something washed ashore</h2><p class="sub">' + (G.tide === 'high' ? 'The rising tide carried these in.' : 'The going tide left these on the sand.') + ' Choose one to keep.</p><div class="brs">';
+    var html = '<div class="modal br"><h2>Something washed ashore</h2><p class="sub">' + (G.tide === 'high' ? 'The rising tide carried these in.' : 'The falling tide left these on the sand.') + ' Choose one to keep.</p><div class="brs">';
     o.cards.forEach(function (c, i) {
       var d = LC.FLOTSAM[c.id], more = starCost(G, c.id), desc = d.desc + (more ? (/\.$/.test(d.desc) ? ' ' : '. ') + more : '');
       html += '<button class="brb pick ' + d.kind + '" data-i="' + i + '">' + ic('flot-' + c.id, 'ti') + '<b>' + d.name + '</b><span>' + desc + '</span><small>' + (d.kind === 'gift' ? 'Gift' : d.kind === 'boost' ? 'All night' : 'Bargain') + '</small></button>';

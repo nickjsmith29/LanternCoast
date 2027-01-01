@@ -812,7 +812,7 @@
     slack: { name: 'Slack water', kind: 'gift', desc: 'The tide turns 2 waves later.' },
     tar: { name: 'Tarred nets', kind: 'boost', desc: 'Nets slow fog harder tonight. A 45% slow becomes 60%.' },
     fuse: { name: 'Long fuses', kind: 'boost', desc: 'Tonight Mortar blasts are about a third wider, and Big Shell\'s about a fifth.' },
-    lamps: { name: 'Bright lamps', kind: 'boost', desc: 'Tonight Lamp Posts speed up towers from half again as far away.' },
+    lamps: { name: 'Bright lamps', kind: 'boost', desc: 'Tonight Lamp Posts can speed up towers that are 50% farther away.' },
     bellmetal: { name: 'Bell metal', kind: 'boost', desc: 'Storm Bell recharges 15 seconds faster tonight.' },
     thick: { name: 'Thick fog', kind: 'bargain', desc: '100 shells now, but the fog is 30% tougher for 2 waves.' },
     swift: { name: 'Swift fog', kind: 'bargain', desc: 'Fog moves 15% faster tonight, but popping it pays about a quarter more.' },

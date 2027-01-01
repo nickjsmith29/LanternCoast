@@ -193,7 +193,7 @@ function watcher() {
         if (G.tide !== 'high') flag('tide wording is wrong', l.where, t, 'tide is low');
       }
       if (say && /^High tide|tide is coming in|rising tide|carried these in|washed (in )?shells/i.test(t) && G.tide !== 'high') flag('tide wording is wrong', l.where, t, 'the tide is low');
-      if (say && /^Low tide|going tide|left these on the sand/i.test(t) && G.tide !== 'low') flag('tide wording is wrong', l.where, t, 'the tide is high');
+      if (say && /^Low tide|falling tide|left these on the sand/i.test(t) && G.tide !== 'low') flag('tide wording is wrong', l.where, t, 'the tide is high');
       if (say && /(comes in|goes out) after the next wave/i.test(t)) {
         const goingHigh = /comes in/.test(t), ref = G.wave + 1; // "next wave" = the first one not yet started
         const ok = G.phase === 'prep' && ref + 1 <= G.total && LC.tideFor(G, ref) === (goingHigh ? 'low' : 'high') && LC.tideFor(G, ref + 1) === (goingHigh ? 'high' : 'low');
@@ -212,7 +212,7 @@ function watcher() {
       if (l.where === 'tower panel' && App.ui.selected && /waterlogged/.test(t) === false && LC.isWaterlogged(G, App.ui.selected) && App.ui.selected.type !== 'tidemill' && /does|fires|damage/.test(t)) flag('panel does not say the tower is waterlogged', l.where, t, 'it is waterlogged');
       if (l.where === 'tower panel' && /Upgraded, it/.test(t) && App.ui.selected && App.ui.selected.level >= 2) flag('line out of date', l.where, t, 'the tower is at the top level');
     }
-    if (s.scene === 'modal.br' && /rising tide|going tide/i.test(t) && (/rising/.test(t) ? 'high' : 'low') !== G.tide) flag('tide wording is wrong', l.where, t, 'tide is ' + G.tide);
+    if (s.scene === 'modal.br' && /rising tide|falling tide/i.test(t) && (/rising/.test(t) ? 'high' : 'low') !== G.tide) flag('tide wording is wrong', l.where, t, 'tide is ' + G.tide);
     if ((m = /You need (\d+) more pearls?/.exec(t))) {
       const card = l.el.closest('.vc-need'), sel = document.querySelector('.vs.sel');
       if (card && sel && LC.UPGRADES[sel.dataset.spot] && LC.UPGRADES[sel.dataset.spot].cost - LCS.data.pearls !== +m[1]) flag('quoted number is wrong', l.where, t, 'short ' + (LC.UPGRADES[sel.dataset.spot].cost - LCS.data.pearls));
@@ -484,7 +484,7 @@ class Player {
     }
     const movesNow = await this.ev(() => App.G.haul);
     const said = during ? await this.ev(() => window.__during) : '';
-    if (during && movesNow !== moves && !/except Move two towers/.test(said)) await this.flag('screen says next night but it changed tonight', 'Village', 'Changes start on your next night.', 'moves left tonight went ' + moves + ' -> ' + movesNow + ' when the Net Loft was bought or switched', 'misleading');
+    if (during && movesNow !== moves && !/works right away/.test(said)) await this.flag('screen says next night but it changed tonight', 'Village', 'Changes start on your next night.', 'moves left tonight went ' + moves + ' -> ' + movesNow + ' when the Net Loft was bought or switched', 'misleading');
     await this.tap('#o-back');
     await this.adv(600);
   }

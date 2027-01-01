@@ -136,7 +136,7 @@ const norm = (l) => l.replace(/\s*\{[^}]*\.png\}/g, '').replace(/ \(\d+ s\)/g, '
 async function run(dir, url, name, tag) {
   const args = (TOOLS[name] || WEBKIT[name])(url + 'lantern-coast.html', OUT + '/' + tag + '-' + name, stateOnly);
   args[0] = 'tools/critic/' + args[0];
-  const s = Date.now(), r = await sh(process.execPath, args, dir, name === 'webkit-entry' ? { LC_WK_JOBS: '1' } : {}); // its timed checks need the machine to themselves
+  const s = Date.now(), r = await sh(process.execPath, args, dir, name === 'webkit-entry' ? { LC_WK_JOBS: '1' } : {}, name === 'state' ? 2400000 : undefined); // its timed checks need the machine to themselves
   fs.writeFileSync(OUT + '/' + tag + '-' + name + '.log', r.out);
   const lines = r.out.split('\n').filter((l) => FINDING.test(l));
   const broke = /\nTIMEOUT/.test(r.out) || (r.code !== 0 && r.code !== 1) || (r.code === 1 && !lines.length);

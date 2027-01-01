@@ -531,7 +531,7 @@
     for (i = 0; i < 9; i++) html += '<i class="vg-fly" style="left:' + (o.l + rnd(i * 5) * (o.w - o.l - o.r)).toFixed(0) + 'px;top:' + (o.shore + 10 + rnd(i * 9) * (o.cardTop - o.shore - 30)).toFixed(0) + 'px;animation-delay:-' + (i * 0.9).toFixed(1) + 's"></i>';
     html += '<div class="vg-spots">' + o.spots.map(function (p) { return spotHtml(p, o); }).join('') + lightHtml(o) + '</div>' +
       '<div class="vg-top"><button class="vg-back" id="o-back" aria-label="' + (back ? 'Back' : 'Close') + '">' + (back ? '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>' : '&times;') + '</button>' +
-      '<div class="vg-tt"><h1>Lantern Village</h1><small><span id="vg-count"></span>' + (during ? '<em>' + (G.un ? 'These upgrades don\'t reach the Uncharted Coast.' : 'Changes start next night, except Move two towers.') + '</em>' : '') + '</small></div>' +
+      '<div class="vg-tt"><h1>Lantern Village</h1><small><span id="vg-count"></span>' + (during ? '<em>' + (G.un ? 'These upgrades don\'t reach the Uncharted Coast.' : 'Changes start next night, but \'Move two towers\' works right away.') + '</em>' : '') + '</small></div>' +
       '<span class="vg-chip">' + ic('ui-pearl', 'pearl') + '<b id="pc"></b> pearls</span></div>' +
       '<div class="vg-card" id="vg-card"></div><div class="vg-panel" id="vg-panel"></div><div class="vg-flare"></div><canvas class="vg-fx"></canvas><div class="vg-pip" role="status"></div></div>';
     UI.overlay(html, 'full village');
