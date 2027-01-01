@@ -396,7 +396,28 @@
     }
   }
 
+  // midTide: the fog that turns round gets a ring, and is drawn easing into its new heading instead of reversing in one frame
+  var TURN_EASE = 0.7;
+  function turnedRound(G, to) {
+    G.enemies.forEach(function (q) {
+      if (q.dead || !q.R.back || q._turn) return;
+      var old = LC.pointAt(LC.ROUTE[to === 'high' ? 'low' : 'high'], q.s, {});
+      // until: where it gets back to the fork and stops walking against the flow
+      q._turn = { t: G.t, dx: old.dx, dy: old.dy, v: q.d.speed * G.speedMul, until: q.s + Math.max(0, q.s - LC.sharedLen(LC.ROUTE.low, LC.ROUTE.high)), col: to === 'high' ? SEA : '#f2c566', road: LC.ROUTE[to === 'high' ? 'low' : 'high'], s0: q.s };
+      R.addFx('ring', q.x, q.y, 0.75, 0.6);
+    });
+  }
+  // the old road stays marked, faintly, under the fog that is still walking back along it to the fork
+  function drawWayBack(G) {
+    var road = null, far = 0, p = {}, s;
+    G.enemies.forEach(function (q) { var t = q._turn; if (!q.dead && t && q.s < t.until) { road = t.road; far = Math.max(far, Math.min(t.s0, t.s0 - (q.s - t.s0))); } });
+    if (!road) return;
+    var T = L.T;
+    ctx.fillStyle = 'rgba(255,245,214,0.6)';
+    for (s = LC.sharedLen(LC.ROUTE.low, LC.ROUTE.high); s < far; s += 0.45) { LC.pointAt(road, s, p); ctx.beginPath(); ctx.arc(p.x * T, p.y * T, Math.max(1.5, T * 0.06), 0, 6.283); ctx.fill(); }
+  }
   R.onEvent = function (e, G) {
+    if (e.k === 'tide' && e.mid) turnedRound(G, e.tide);
     var i, a;
     switch (e.k) {
       case 'kill':
@@ -740,6 +761,7 @@
   function comingTide(G) {
     if (sweep || far || G.tideAnim !== (G.tide === 'high' ? 1 : 0) || (G.phase !== 'prep' && G.phase !== 'wave')) return null;
     if (G.enemies.some(function (e) { return !e.dead && e.turnAt !== undefined; })) return G.tide === 'high' ? 'low' : 'high';
+    if (G.midTide) return LC.turnDue(G); // from the prep before the wave it turns in, until it turns
     if (LC.tideTurnsIn(G) !== 1 || (G.night === 1 && G.tideTurns === 0)) return null;
     var after = LC.tideFor(G, (G.phase === 'wave' ? G.wave : G.wave + 1) + 1);
     return after !== G.tide ? after : null;
@@ -778,7 +800,8 @@
     var T = L.T, runs = comingRuns(v, name), col = name === 'high' ? SEA : '#f2c566', i;
     if (!runs.length) return;
     function lines() { ctx.beginPath(); runs.forEach(function (q) { ctx.moveTo(q[0].x, q[0].y); for (var j = 1; j < q.length; j++) ctx.lineTo(q[j].x, q[j].y); }); }
-    var wide = Math.max(2.2, T * 0.075);
+    var warn = !!(root.App.G.midTurn && root.App.G.midTurn.at !== null); // midTide: the turn is seconds away
+    var wide = Math.max(2.2, T * 0.075) * (warn ? 1.6 : 1);
     ctx.save();
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     lines();
@@ -1207,6 +1230,8 @@
       var w = s.width / L.dpr, h = s.height / L.dpr;
       var bob = Math.sin(now * 5 + e.ph) * T * 0.035, wob = Math.sin(now * 4 + e.ph) * 0.07;
       var al = enemyAlpha(G, e), x = e.x * T, y = e.y * T;
+      var tn = e._turn, tk = tn ? (G.t - tn.t) / TURN_EASE : 1;
+      if (tk >= 0 && tk < 1 && !(e.stun > 0 || e.snare > 0)) { var on = 2 * tn.v * (G.t - tn.t) * (1 - tk) * (1 - tk) * T; x += tn.dx * on; y += tn.dy * on; }
       var big = e.d.boss;
       // glow
       ctx.globalCompositeOperation = 'lighter';
@@ -1237,6 +1262,12 @@
       if (!e.d.fluffy && e.slowT > 0 && !(e.shell > 0) && !e.beamSlow) { // slowed by a Net: a teal ring and a scrap of netting at its feet, so the slow can be seen
         var fy = y + bob + h * 0.3; ctx.globalAlpha = al * 0.55; ctx.drawImage(Art.spr['fx-net'], x - w * 0.5, fy - w * 0.36, w, w * 0.72);
         ctx.globalAlpha = al * 0.95; ctx.strokeStyle = '#7FE6D2'; ctx.lineWidth = Math.max(2, T * 0.06); ctx.beginPath(); ctx.ellipse(x, fy, w * 0.46, w * 0.17, 0, 0, 6.283); ctx.stroke(); ctx.globalAlpha = al;
+      }
+      if (tn && e.s < tn.until) { // it is walking back: an arrow ahead of it says which way
+        ctx.globalAlpha = 1; ctx.save(); ctx.translate(x + e.dx * T * 0.52, y + e.dy * T * 0.52); ctx.rotate(Math.atan2(e.dy, e.dx));
+        ctx.beginPath(); ctx.moveTo(-T * 0.09, -T * 0.17); ctx.lineTo(T * 0.1, 0); ctx.lineTo(-T * 0.09, T * 0.17);
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#06102A'; ctx.lineWidth = Math.max(5, T * 0.15); ctx.stroke(); ctx.strokeStyle = tn.col; ctx.lineWidth = Math.max(2.5, T * 0.075); ctx.stroke();
+        ctx.restore(); ctx.globalAlpha = al;
       }
       if (e.cracked) drawCrack(x, y + bob, w, h);
       if (e.snare > 0) drawSnare(x, y + bob, h, now, e);
@@ -1850,6 +1881,7 @@
     drawBeam(G, now); if (PF) PF('drawBeam');
     drawHaze(G, now);
     carryOn(G, ui.paused || ui.overlayOpen ? 0 : dt * (ui.speed || 1));
+    if (G.midTide) drawWayBack(G);
     drawEnemies(G, now); if (PF) PF('drawEnemies');
     drawBanks(G, now); if (PF) PF('drawBanks');
     drawProjs(G, now); if (PF) PF('drawProjs');

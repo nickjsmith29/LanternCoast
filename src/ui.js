@@ -497,14 +497,14 @@
     var high = G.tide === 'high';
     setText($('v-tide'), high ? 'High' : 'Low', 'tide');
     if (cache.tideIc !== high) { cache.tideIc = high; $('i-tide').src = LCArt.src(high ? 'ui-tide-high' : 'ui-tide-low'); }
-    var turns = LC.tideTurnsIn(G), tkey = G.seed + ':' + G.night + ':' + G.total + ':' + G.wave + ':' + G.tideTurns;
+    var turns = LC.tideShown(G), tkey = G.seed + ':' + G.night + ':' + G.total + ':' + G.wave + ':' + G.tideTurns;
     if (cache.turnsFor !== tkey) { // a night with no tide turns at all has no tide row
       cache.turnsFor = tkey; var t0 = LC.tideFor(G, 1), any = false;
       for (var tw = 2; tw <= Math.min(G.total, 30); tw++) if (LC.tideFor(G, tw) !== t0) any = true;
       $('c-tide').classList.toggle('hide', !any || surprise(G));
     }
     setText($('v-turns'), turns === null ? '' : String(turns), 'turns');
-    if (cache.tideLbl !== (high ? 'H' : 'L') + turns) { cache.tideLbl = (high ? 'H' : 'L') + turns; $('c-tide').setAttribute('aria-label', 'Tide ' + (high ? 'high' : 'low') + (turns === null ? ', steady' : ', flips in ' + turns + (turns === 1 ? ' wave' : ' waves'))); }
+    if (cache.tideLbl !== (high ? 'H' : 'L') + turns) { cache.tideLbl = (high ? 'H' : 'L') + turns; $('c-tide').setAttribute('aria-label', 'Tide ' + (high ? 'high' : 'low') + (turns === null ? ', steady' : LC.turnDue(G) ? ', flips during this wave' : ', flips in ' + turns + (turns === 1 ? ' wave' : ' waves'))); }
     setCls($('c-tide'), 'soon', turns === 1, 'soon');
     setCls($('b-fast'), 'on', ui.speed === 2, 'fastOn');
     setText($('v-fast'), ui.speed + 'x', 'fast');
@@ -534,6 +534,7 @@
     setText($('bellt'), bellRdy ? 'Bell' : Math.ceil(ab.bell) + 's', 'bellt');
     updatePreview(G); updateProgress(G); updateHeld(G); alignPv();
     updateGoal(G);
+    midBanner(G);
     if (G.wave > 0 && !$('rules').hidden) hideRules();
     // next wave button
     var nb = $('b-next'), can = G.phase === 'prep' || LC.canCallEarly(G), t1, t2 = '', short, bonus = 0;
@@ -545,7 +546,7 @@
       else t2 = 'tap when ready';
     } else if (G.phase === 'wave') {
       if (LC.canCallEarly(G)) { t1 = 'Call wave ' + (G.wave + 1); short = 'WAVE ' + (G.wave + 1); bonus = Math.min(LC.EARLY.waveMax, LC.EARLY.waveBase + G.enemies.length); t2 = '+' + bonus + ' bonus shells'; }
-      else if (!G.queue.length && G.wave < G.total && LC.tideFor(G, G.wave + 1) !== G.tide && !surprise(G)) { t1 = 'Tide turning'; short = 'TIDE'; t2 = 'finish this wave'; }
+      else if (!G.queue.length && G.wave < G.total && (G.midTurn || LC.tideFor(G, G.wave + 1) !== G.tide) && !surprise(G)) { t1 = G.midTide && !G.midTurn ? 'Tide next wave' : 'Tide turning'; short = 'TIDE'; t2 = 'finish this wave'; }
       else { t1 = 'Wave ' + G.wave; short = 'WAVE ' + G.wave; t2 = 'fog rolling in'; }
     }
     else { t1 = G.phase === 'victory' ? 'Victory' : 'Fog won'; short = G.phase === 'victory' ? 'WON' : 'END'; }
@@ -560,6 +561,42 @@
     if (cache.cdp !== cdp) { cache.cdp = cdp; nb.style.setProperty('--cdp', cdp); }
     updatePanel(G);
   };
+
+  // ---- the tide that turns in the middle of a wave (G.midTide, test pages only) ----
+  // One line at the top that stays as long as it is true. It is not a toast, so a new wave or another message can't replace it.
+  // It is read from the game every frame, so it is also right after a reload or Second Tide.
+  var midAfter = null, midSaid = '';
+  function midBanner(G) {
+    var el = $('mtb');
+    if (!G.midTide) { if (el) { el.remove(); midSaid = ''; document.body.classList.remove('mtb'); } return; }
+    if (!el) { el = document.createElement('div'); el.id = 'mtb'; el.setAttribute('role', 'status'); $('tops').appendChild(el); midSaid = ''; }
+    var due = LC.turnDue(G), warn = !!(G.midTurn && G.midTurn.at !== null), head = '', sub = '', to = due;
+    var arrows = (due === 'high' ? 'Blue' : 'Gold') + ' arrows show the new way.';
+    if (warn) { head = 'The tide is turning!'; sub = arrows; }
+    else if (due) {
+      head = 'The tide turns during this wave';
+      if (G.phase === 'prep') sub = arrows + (G.haul > 0 && G.towers.length ? ' Free move: tap a tower, then Move.' : '');
+    } else if (midAfter && midAfter.G === G && G.t >= midAfter.from && G.t < midAfter.from + 3.5 && (G.phase === 'wave' || G.phase === 'prep')) { head = midAfter.head; sub = midAfter.sub; to = midAfter.to; }
+    var say = head ? [head, sub, to, warn].join('|') : '';
+    if (say === midSaid) return;
+    midSaid = say;
+    el.className = (head ? 'on ' : '') + (to === 'high' ? 'sea' : 'sand') + (warn ? ' warn' : '');
+    el.innerHTML = head ? '<b></b><span></span>' : '';
+    if (head) { el.firstChild.textContent = head; el.lastChild.textContent = sub; }
+    document.body.classList.toggle('mtb', !!head);
+  }
+  // the tide has just turned, with fog on the road
+  function midTurned(to) {
+    var G = App.G;
+    LCR.tideSweep(G, to, false);
+    LCA.play(to === 'high' ? 'tide' : 'ebb');
+    if (to === 'high') LCA.haptic('medium');
+    var back = G.enemies.some(function (q) { return !q.dead && q.R.back; }), slow = 0;
+    if (to === 'high' && wetRate(G) < 1) G.towers.forEach(function (q) { if (LC.terrain(q.c, q.r) === 'S' && q.type !== 'lamppost' && q.type !== 'tidemill') slow++; });
+    midAfter = { G: G, from: G.t, to: to, head: to === 'high' ? 'High tide!' : 'Low tide!', sub: (back ? 'Fog is turning back to take the new way.' : 'The fog takes the new way now.') + (slow ? (slow === 1 ? ' A tower on wet sand fires slower.' : ' ' + slow + ' towers on wet sand fire slower.') : '') };
+  }
+  // a card whose words are about the next turn, which here is not the one on the way
+  function cardDesc(G, id) { return id === 'slack' && G.midTide ? 'The turn after this one comes 2 waves later.' : LC.FLOTSAM[id].desc; }
 
   // Night 1's first flood is a surprise: nothing on screen gives it away before it happens
   function surprise(G) { return G.night === 1 && G.tideTurns === 0; }
@@ -680,7 +717,7 @@
     if (G.un) { UI.unchartedTick(G); return; }
     var h = LC.heldCards(G), key = h.map(function (x) { return x.id; }).join(',');
     if (cache.heldKey === key) return; cache.heldKey = key;
-    $('held').innerHTML = h.map(function (x) { var d = LC.FLOTSAM[x.id]; return '<i title="' + d.name + ': ' + d.desc + '">' + ic('flot-' + x.id) + '</i>'; }).join('');
+    $('held').innerHTML = h.map(function (x) { var d = LC.FLOTSAM[x.id]; return '<i title="' + d.name + ': ' + cardDesc(G, x.id) + '">' + ic('flot-' + x.id) + '</i>'; }).join('');
   }
   // what wave w really sends
   function waveList(G, w) { return LC.waveList ? LC.waveList(G, w) : G.waves[w] || []; }
@@ -1072,6 +1109,7 @@
 
   // ---------- events ----------
   function tideWarning(G) {
+    if (G.midTide) return; // the banner says it, in the prep before the wave it happens in
     if (LC.tideTurnsIn(G) === 1 && !surprise(G)) UI.toast(G.tide === 'low' ? 'The tide comes in after the next wave. Blue arrows show the fog\'s new way.' : 'The tide goes out after the next wave. Gold arrows show the fog\'s new way.', 'tide bywave arrows', 4200);
   }
   // the rewind and tide messages are about the wave to come: they go once it starts
@@ -1105,8 +1143,10 @@
           tideWarning(G);
         }
         break;
-      case 'tide': onTide(e.tide); break;
+      case 'tide': if (e.mid) midTurned(e.tide); else onTide(e.tide); break;
+      case 'tidecoming': LCA.play('tap'); break;
       case 'turnwarn': // the Old Fog, at half health: the arrows are up, and the tide turns in a moment
+        if (G.midTurn) { LCA.play('deep'); LCA.haptic('medium'); break; } // not the Old Fog: the banner says it
         sayNow(e.tide === 'high' ? 'The Old Fog is pulling the tide in! The sand floods in a moment.' : 'The Old Fog is pushing the tide out! The sand dries in a moment.', 'tide bywave', 3000);
         LCA.play('deep'); break;
       case 'gift': LCA.play('mill'); break;
@@ -1752,6 +1792,11 @@
     var kept = opts.kept;
     if (endless) G.bestBefore = d.endlessBest || 0; // what this run has to beat (a kept run brings its own)
     if (kept) { Keep.apply(G, kept); tutorial = G.tutorial; }
+    if (root.LCMid) root.LCMid.apply(G, mode);
+    else if (G.midTide) { // a night kept with it on, opened without: a turn still waiting for its wave happens now
+      delete G.midTide; delete G.midAt;
+      if (G.phase === 'prep') G.tide = LC.tideFor(G, G.wave + 1);
+    }
     if (!opts.quiet && !unc) Keep.start(G, mode, night, !!(opts.loadout || kept));
     cine = null; firstTide = false; document.body.classList.remove('dawn', 'dusk', 'cine'); ui.slowUntil = 0; ui.slow = null; ui.ask = null; afterSweep = null;
     G.lit = d.upgrades;
@@ -1798,6 +1843,7 @@
       track('app_open', { first: first, platform: pe, standalone: root.LCAn ? root.LCAn.standalone() : false, persisted: !!persisted, night: Camp.next(), runs: LCS.data.runs || 0 });
     }
     LCS.requestPersist().then(appOpen); setTimeout(appOpen, 700);
+    if (root.LCMid && root.LCMid.night) { UI.startRun('night', root.LCMid.night, { quiet: true }); UI.startRun('night', root.LCMid.night); return; } // a test page's &night= (a board first: the tower pick needs one behind it)
     var kept = Keep.read(); // a night was under way: straight back into it
     if (kept && !(root.LCE && LCE.demo && (kept.mode === 'night' ? LCE.gated(kept.night) : !LCE.owned()))) {
       try { UI.startRun(kept.mode, kept.night, { kept: kept }); return; } catch (e) { root.console.warn(e); Keep.drop(); }
@@ -2047,9 +2093,9 @@ html += '<div class="brs" id="lo">';
   UI.showOffer = function () {
     var G = App.G, o = G.offer; if (!o) return;
     if (o.un) { UI.unchartedFinds(); return; } // Uncharted Coast has its own cards
-    var html = '<div class="modal br"><h2>Something washed ashore</h2><p class="sub">' + (G.tide === 'high' ? 'The rising tide carried these in.' : 'The going tide left these on the sand.') + ' Choose one to keep.</p><div class="brs">';
+    var html = '<div class="modal br"><h2>Something washed ashore</h2><p class="sub">' + (G.midTide ? 'The changing tide carried these in.' : G.tide === 'high' ? 'The rising tide carried these in.' : 'The going tide left these on the sand.') + ' Choose one to keep.</p><div class="brs">';
     o.cards.forEach(function (c, i) {
-      var d = LC.FLOTSAM[c.id], more = starCost(G, c.id), desc = d.desc + (more ? (/\.$/.test(d.desc) ? ' ' : '. ') + more : '');
+      var d = LC.FLOTSAM[c.id], more = starCost(G, c.id), said = cardDesc(G, c.id), desc = said + (more ? (/\.$/.test(said) ? ' ' : '. ') + more : '');
       html += '<button class="brb pick ' + d.kind + '" data-i="' + i + '">' + ic('flot-' + c.id, 'ti') + '<b>' + d.name + '</b><span>' + desc + '</span><small>' + (d.kind === 'gift' ? 'Gift' : d.kind === 'boost' ? 'All night' : 'Bargain') + '</small></button>';
     });
     html += '</div></div>';
@@ -2060,7 +2106,7 @@ html += '<div class="brs" id="lo">';
         ev.stopPropagation();
         if (performance.now() - upAt < 400) return; // a tap meant for the coast must not pick a card
         var c = o.cards[+b.getAttribute('data-i')];
-        if (LC.pickFlotsam(G, +b.getAttribute('data-i'))) { track('flotsam', { id: c.id, night: G.night || 0 }); UI.toast(c.id === 'driftwood' ? 'Your next tower is free, whichever one you build.' : LC.FLOTSAM[c.id].name + ': ' + LC.FLOTSAM[c.id].desc, 'tide', 2600); }
+        if (LC.pickFlotsam(G, +b.getAttribute('data-i'))) { track('flotsam', { id: c.id, night: G.night || 0 }); UI.toast(c.id === 'driftwood' ? 'Your next tower is free, whichever one you build.' : LC.FLOTSAM[c.id].name + ': ' + cardDesc(G, c.id), 'tide', 2600); }
         UI.closeOverlay();
       });
     });
@@ -2097,7 +2143,8 @@ html += '<div class="brs" id="lo">';
 
   UI.init = function () {
     UI.fillIcons();
-    document.addEventListener('pointerdown', function () { if (LCR.sweeping()) LCR.hurryTide(); }, true); // the tide never makes anyone wait
+    // the tide never makes anyone wait. One that comes mid-wave holds nothing up, and taps are busy fighting, so they leave it be
+    document.addEventListener('pointerdown', function () { if (LCR.sweeping() && !(App.G && App.G.midTide && App.G.phase === 'wave')) LCR.hurryTide(); }, true);
     bindInput();
     LCA.setMuted(!!LCS.data.muted);
     LCA.setMusic(!LCS.data.musicOff);

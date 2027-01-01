@@ -33,6 +33,7 @@ const ANALYTICS = process.env.LC_ANALYTICS_URL || '';
 //   LC_HOME_URL=https://...         the address of the game on its own page (offered to iPhone players on itch, who can't go full screen)
 //   LC_TARGET=itch                  no service worker and no home screen tips (itch.io plays the game in a frame)
 //   LC_BUILD=LC-cg0.3               a portal build's name, kept in the file's version and so in the play log
+//   LC_MIDTIDE=1                    adds src/midtide.js for private test pages: ?midtide=1 turns the tide mid-wave (tools/mt-pack.mjs)
 //   LC_PLAYLOG=1                    adds the on-device play log for private playtests (src/playlog.js, see tools/poki-pack.mjs)
 const EDITION = process.env.LC_EDITION === 'demo' ? 'demo' : 'full';
 const TARGET = process.env.LC_TARGET || 'web';
@@ -60,6 +61,7 @@ html = html.replace(/<!--STYLE-->[\s\S]*?<!--\/STYLE-->/, () => '<!-- Fonts insi
 
 const scriptSrcs = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1])
   .filter((s) => TARGET !== 'crazygames' || !/\/(fullscreen|gate)\.js$/.test(s)); // CrazyGames bans our own full screen button and any call to buy: neither travels in that file
+if (process.env.LC_MIDTIDE === '1') scriptSrcs.splice(scriptSrcs.indexOf('src/store.js'), 0, 'src/midtide.js'); // before the save is read
 if (process.env.LC_PLAYLOG === '1') scriptSrcs.splice(scriptSrcs.indexOf('src/analytics.js') + 1, 0, 'src/playlog.js'); // it wraps LCAn.track, so it follows it
 const buildId = crypto.createHash('sha1').update(html).update(JSON.stringify(assets)).update(scriptSrcs.map(rd).join('')).update(css).digest('hex').slice(0, 10);
 let inline = '<script>window.LC_CONFIG=' + JSON.stringify({ analyticsUrl: ANALYTICS, siteUrl: SITE, version: process.env.LC_BUILD ? process.env.LC_BUILD + '-' + buildId : buildId, sw: TARGET !== 'itch' && TARGET !== 'crazygames', edition: EDITION, target: TARGET, freeNights: Number(process.env.LC_FREE_NIGHTS || 4), price: process.env.LC_PRICE || '$4.99', buyUrl: process.env.LC_BUY_URL || '', salt: EDITION === 'demo' ? process.env.LC_CODE_SALT : '', unchartedFree: process.env.LC_UNCHARTED_FREE !== '0', homeUrl: process.env.LC_HOME_URL || '' }) + ';</script>\n';

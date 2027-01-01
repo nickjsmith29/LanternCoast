@@ -22,6 +22,18 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
 .pill{padding:6px 14px;border-radius:999px;font:600 14px/1.1 Fredoka,Nunito,sans-serif;background:rgba(10,18,38,.88);
   border:1.5px solid var(--warm2);color:var(--warm);box-shadow:0 3px 10px rgba(0,0,0,.4);animation:pop .3s}
 .pill.tide{border-color:#6fd0ff;color:#bfeaff}
+/* midTide test pages: the line that says the tide will turn during this wave, and the louder one as it does */
+#mtb{display:none;order:-1;align-self:center;max-width:min(430px,62%);padding:5px 14px;border-radius:14px;text-align:center;background:rgba(10,18,38,.9);border:2px solid #6fd0ff;color:#dff4ff;box-shadow:0 3px 10px rgba(0,0,0,.4);pointer-events:none}
+#mtb.on{display:block}
+#mtb.sand{border-color:#f2c566;color:#ffe9b0}
+#mtb b{display:block;font:700 14px/1.2 Fredoka,Nunito,sans-serif}
+#mtb span{display:block;font:700 12px/1.25 Nunito,sans-serif}
+#mtb span:empty{display:none}
+#mtb.warn{padding:7px 20px;border-width:3px;animation:mtbeat .75s ease-in-out infinite alternate}
+#mtb.warn b{font-size:21px}
+@keyframes mtbeat{from{transform:scale(1)}to{transform:scale(1.07)}}
+body.mtb #big{top:38%}
+body.ovl #mtb{display:none}
 .pill.warn{border-color:var(--red);color:#ffd0d0}
 #bubble{pointer-events:auto;display:none;align-items:center;gap:10px;margin:0 8px;padding:9px 12px 9px 9px;border-radius:18px;
   background:#FFF4DC;color:#2a2036;box-shadow:0 6px 18px rgba(0,0,0,.5);border:2.5px solid #0A1226;max-width:calc(100% - 16px);position:relative;animation:pop .3s}

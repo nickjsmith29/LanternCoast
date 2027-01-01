@@ -134,6 +134,55 @@
     return out;
   }
 
+  // ---- the tide turning in the middle of a wave (prototype, newGame option midTide, off unless asked for) ----
+  // how far two routes run together from where they come in: the shared trunk, worked out from the waypoints
+  function sharedLen(a, b) {
+    var i = 1, j = 1, s = 0, x = a.pts[0].x, y = a.pts[0].y;
+    if (x !== b.pts[0].x || y !== b.pts[0].y) return 0;
+    while (i < a.pts.length && j < b.pts.length) {
+      var p = a.pts[i], q = b.pts[j];
+      if (Math.sign(p.x - x) !== Math.sign(q.x - x) || Math.sign(p.y - y) !== Math.sign(q.y - y)) break;
+      var da = a.cum[i] - s, db = b.cum[j] - s, d = Math.min(da, db);
+      s += d; x = da <= db ? p.x : q.x; y = da <= db ? p.y : q.y;
+      if (da <= d) i++;
+      if (db <= d) j++;
+    }
+    return s;
+  }
+  // The way of a fog at distance s that is past the fork: the old road as far as it got (so a push still shoves it back the way
+  // it came), back to the fork, then the new road. s means the same spot before and after, so nothing jumps.
+  function detourRoute(from, to, s, fork) {
+    var pts = [], at = pointAt(from, s), f = pointAt(from, fork), i;
+    function add(p) { var q = pts[pts.length - 1]; if (!q || Math.abs(p.x - q.x) + Math.abs(p.y - q.y) > 1e-9) pts.push({ x: p.x, y: p.y }); }
+    for (i = 0; i < from.pts.length && from.cum[i] < s; i++) add(from.pts[i]);
+    add(at);
+    for (i = from.pts.length - 1; i >= 0; i--) if (from.cum[i] < s && from.cum[i] > fork) add(from.pts[i]);
+    add(f);
+    for (i = 0; i < to.pts.length; i++) if (to.cum[i] > fork) add(to.pts[i]);
+    var cum = [0], cells = {}, k;
+    for (i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.abs(pts[i].x - pts[i - 1].x) + Math.abs(pts[i].y - pts[i - 1].y));
+    for (k in from.cells) cells[k] = true;
+    for (k in to.cells) cells[k] = true;
+    return { pts: pts, cum: cum, len: cum[cum.length - 1], cells: cells, d0: from.d0, d1: to.d1, back: true }; // back: this fog turned round
+  }
+  // 'trunk': fog still on the shared trunk takes the new road; 'all': fog past the fork also walks back and takes it
+  function reroute(G, oldTide, newTide) {
+    var from = ROUTE[oldTide], to = ROUTE[newTide], fork = sharedLen(from, to);
+    G.enemies.forEach(function (e) {
+      if (e.dead || e.R !== from) return;
+      if (e.s <= fork) e.R = to;
+      else if (G.midTide === 'all') e.R = detourRoute(from, to, e.s, fork);
+      else return;
+      e.route = newTide; pointAt(e.R, e.s, e);
+    });
+  }
+  function midTurnNow(G) {
+    var was = G.tide, now = was === 'high' ? 'low' : 'high';
+    delete G.midTurn; G.tide = now;
+    reroute(G, was, now);
+    ev(G, { k: 'tide', tide: now, mid: true });
+  }
+
   function isRouteCell(c, r) {
     var k = r * COLS + c;
     return !!(ROUTE.low.cells[k] || ROUTE.high.cells[k]);
@@ -649,6 +698,22 @@
     return null;
   }
 
+  // midTide, for the screens: the tide that will come in during the coming wave (or this one), or null
+  function turnDue(G) {
+    if (!G.midTide) return null;
+    if (G.phase === 'wave') return G.midTurn ? (G.tide === 'high' ? 'low' : 'high') : null;
+    if (G.phase !== 'prep' || G.wave >= G.total) return null;
+    var t = tideFor(G, G.wave + 1);
+    return t !== G.tide ? t : null;
+  }
+  // what the tide counter shows: 1 while the turn is due during this wave, one more than the waves to the next schedule change after that
+  function tideShown(G) {
+    if (!G.midTide) return tideTurnsIn(G);
+    if (turnDue(G)) return 1;
+    var t = tideTurnsIn(G);
+    return t === null ? null : t + 1;
+  }
+
   // ---- game creation ----
   function newGame(opts) {
     opts = opts || {};
@@ -684,6 +749,8 @@
     G.st = { lives0: G.lives, built: 0, types: {}, upgrades: 0, beam: false, over: 0, casts: 0, bells: 0, early: 0 }; // per-run counters for stars and challenges
     for (var r = 0; r < ROWS; r++) { G.grid.push(new Array(COLS).fill(null)); }
     if (G.night === 12 && !G.storm && G.waves[15]) G.waves[15] = G.waves[15].filter(function (g) { return g[0] !== 'fogwhale'; }).concat([['oldfog', 1, 1]]); // the campaign ends on something new
+    // only set when asked for, so a game without it (and its saved form, keep.js) is exactly what it was
+    if (opts.midTide && opts.midTide !== 'off' && G.night >= 5) { G.midTide = opts.midTide; G.midAt = opts.midTideAt || 0.5; if (opts.midTideMove) G.midMove = true; }
     G.tide = tideFor(G, 1);
     G.tideAnim = G.tide === 'high' ? 1 : 0;
     return G;
@@ -776,7 +843,7 @@
     return true;
   }
   // Haul: once per tide turn (and once at the start), move one tower to any legal cell for free, in the build phase
-  function haulReady(G) { return G.haul > 0 && G.phase === 'prep'; }
+  function haulReady(G) { return G.haul > 0 && (G.phase === 'prep' || !!(G.midMove && G.midTurn && G.midTurn.at !== null)); } // midMove: an experiment
   // may tower t be moved to this cell? (the screen that lights up the spots should ask this, not cellAllows)
   function canMove(G, t, c, r) {
     var sh = G.shells, at = G.towers.indexOf(t);
@@ -892,7 +959,7 @@
       case 'swift': G.speedMul *= 1.15; G.rewardMul *= 1.25; G.st.bargains = (G.st.bargains || 0) + 1; break;
       case 'wrecker': G.lives = Math.max(1, G.lives - 3); G.shells += 150; G.st.bargains = (G.st.bargains || 0) + 1; break;
     }
-    G.tide = tideFor(G, G.wave + 1); // slack water may have moved the turn
+    if (!G.midTide) G.tide = tideFor(G, G.wave + 1); // slack water may have moved the turn
     ev(G, { k: 'picked', id: id });
     return true;
   }
@@ -918,7 +985,7 @@
   function liveCount(G) { var n = 0; for (var i = 0; i < G.enemies.length; i++) if (!G.enemies[i].dead) n++; return n; }
   // the Call button works on top of a wave once it has finished spawning, unless the tide turns before the next one
   function canCallEarly(G) {
-    return G.phase === 'wave' && !G.queue.length && !G.spawnQ.length && G.wave < G.total && tideFor(G, G.wave + 1) === G.tide;
+    return G.phase === 'wave' && !G.midTurn && !G.queue.length && !G.spawnQ.length && G.wave < G.total && tideFor(G, G.wave + 1) === G.tide;
   }
   // ---- what the rules really use, for the screens and drawings to read instead of copying ----
   function burstRadius(G) { return G.un ? LC.UN.burstR(G) : G.fl.r; }
@@ -967,6 +1034,8 @@
       tm += (g[0] === 'fogwhale' ? 3 : 1.5);
     });
     G.queue = q; G.waveN = q.length + liveCount(G); G.waveK0 = G.kills;
+    // midTide: this wave starts under the old tide and turns once this much of it has come in
+    if (G.midTide && tideFor(G, w) !== G.tide) G.midTurn = { left: q.length - Math.ceil(q.length * G.midAt), at: null };
     ev(G, { k: 'wave', w: w, bank: bank });
     return true;
   }
@@ -980,13 +1049,13 @@
   }
   // Boss nights: the danger was almost all on the last wave. Middle waves get tougher fog and the whale a little less health.
   var BOSS_SPREAD = { 20: { mid: 1.2, boss: 0.78 }, 26: { last: 0.6 }, 28: { mid: 1.2, boss: 0.78 } };
-  function mkEnemy(G, type, route, s0) {
+  function mkEnemy(G, type, route, s0, R) {
     var d = ENEMY_DEFS[type], sc = hpScale(G), hp, bs = G.night && BOSS_SPREAD[G.night];
     if (bs) sc *= d.boss ? (bs.boss || 1) : (G.wave === G.total && bs.last ? bs.last : (bs.mid && G.wave >= 3 && G.wave < G.total ? bs.mid : 1));
     if (d.boss && G.hpGrow2) sc = 1 + (sc - 1) * 0.5; // campaign nights: late waves get tough fog, but the giant only half as much
     hp = d.hp * sc;
     var e = {
-      id: G.nextId++, type: type, d: d, hp: hp, maxhp: hp, s: s0 || 0, route: route, R: ROUTE[route],
+      id: G.nextId++, type: type, d: d, hp: hp, maxhp: hp, s: s0 || 0, route: route, R: R || ROUTE[route],
       x: 0, y: 0, dx: 0, dy: 1, slowF: 1, slowT: 0, stun: 0, snare: 0, snareImm: 0, pushes: 0, beamSlow: false, revealUntil: 0,
       flash: 0, hidden: !!d.hidden, ph: (G.nextId * 1.7) % 6.28, dead: false, speedMul: 1,
       shell: d.shell ? d.shell * sc : 0, maxshell: d.shell ? d.shell * sc : 0
@@ -1010,7 +1079,7 @@
       var q = G.spawnQ[i];
       for (var k = 0; k < q.n; k++) {
         var off = (k - (q.n - 1) / 2) * 0.3;
-        mkEnemy(G, q.type, q.route, Math.max(0, Math.min(ROUTE[q.route].len - 0.05, q.s + off)));
+        mkEnemy(G, q.type, q.route, Math.max(0, Math.min((q.R || ROUTE[q.route]).len - 0.05, q.s + off)), q.R); // on the parent's road
       }
       ev(G, { k: 'split', x: q.x, y: q.y });
     }
@@ -1054,7 +1123,7 @@
     if (e.type === 'oldfog' && G.bossLog) G.bossLog.life = G.t - G.bossLog.t0;
     var rw = Math.round(e.d.reward * G.rewardMul * (G.wave >= 8 ? 0.45 : 1));
     G.shells += rw; G.kills++;
-    if (e.d.splits) G.spawnQ.push({ type: 'wisp', n: e.d.splits, route: e.route, s: e.s, x: e.x, y: e.y });
+    if (e.d.splits) G.spawnQ.push({ type: 'wisp', n: e.d.splits, route: e.route, R: e.R, s: e.s, x: e.x, y: e.y });
     ev(G, { k: 'kill', x: e.x, y: e.y, reward: rw, type: e.type, boss: !!e.d.boss });
   }
 
@@ -1398,7 +1467,7 @@
     if (f <= 0.66 && !(e.sounds >= 1) || f <= 0.33 && !(e.sounds >= 2)) {
       e.sounds = (e.sounds || 0) + 1;
       G.banks.push({ follow: e, x: e.x, y: e.y, r: 1.25, until: G.t + BANK_T });
-      G.spawnQ.push({ type: 'wisp', n: 6, route: e.route, s: e.s, x: e.x, y: e.y });
+      G.spawnQ.push({ type: 'wisp', n: 6, route: e.route, R: e.R, s: e.s, x: e.x, y: e.y });
       ev(G, { k: 'sound', type: e.type, x: e.x, y: e.y });
     }
     if (f < 0.2) e.speedMul = 1.3;
@@ -1460,6 +1529,7 @@
     if (G.phase === 'victory' || G.phase === 'defeat') { G.beam.on = false; return; }
     G.t += dt;
     G.shake = Math.max(0, G.shake - dt * 1.5);
+    if (G.midTurn && G.midTurn.at !== null && G.t >= G.midTurn.at) midTurnNow(G);
     // tide animation
     var target = G.tide === 'high' ? 1 : 0;
     if (G.tideAnim !== target) {
@@ -1470,6 +1540,7 @@
     if (G.phase === 'wave') {
       G.waveT += dt;
       while (G.queue.length && G.queue[0].t <= G.waveT) spawn(G, G.queue.shift().type);
+      if (G.midTurn && G.midTurn.at === null && G.queue.length <= G.midTurn.left) { G.midTurn.at = G.t + OLDFOG_WARN; ev(G, { k: 'turnwarn', tide: G.tide === 'high' ? 'low' : 'high' }); }
     }
     enemiesUpdate(G, dt);
     if (G.phase === 'defeat') return;
@@ -1511,13 +1582,15 @@
   }
   function endWave(G) {
     var w = G.wave;
+    if (G.midTurn) midTurnNow(G); // the wave was popped during the warning
     payClear(G, w, false);
     if (G.un) LC.UN.waveEnd(G, w);
     if (w >= G.total) { G.phase = 'victory'; ev(G, { k: 'victory' }); return; }
     G.phase = 'prep';
     var nt = tideFor(G, w + 1);
     if (nt !== G.tide) {
-      G.tide = nt; G.tideTurns++; G.haul = G.meta.netloftB ? 2 : (G.night >= 1 && G.night <= 3 ? 0 : 1); G.turnHold = true; ev(G, { k: 'tide', tide: nt });
+      if (!G.midTide) G.tide = nt; // midTide: the turn is counted and prepared for now, but comes during the next wave
+      G.tideTurns++; G.haul = G.meta.netloftB ? 2 : (G.night >= 1 && G.night <= 3 ? 0 : 1); G.turnHold = true; ev(G, { k: G.midTide ? 'tidecoming' : 'tide', tide: nt });
       if (G.un) LC.UN.turned(G);
       if (nt === 'high' && G.nightDef && G.nightDef.tideGift) { G.shells += G.nightDef.tideGift; ev(G, { k: 'gift', n: G.nightDef.tideGift }); } // the first tide leaves shells behind
       if ((G.night >= 3 || G.endless) && !G.noOffers && offerTurn(G)) { var cards = makeOffer(G); if (cards.length) { G.offer = { cards: cards }; ev(G, { k: 'offer' }); } }
@@ -1548,7 +1621,7 @@
     if (!s) return false;
     G.rewound = true;
     for (var r = 0; r < ROWS; r++) G.grid[r].fill(null);
-    G.towers = []; G.enemies = []; G.projs = []; G.queue = []; G.spot = null;
+    G.towers = []; G.enemies = []; G.projs = []; G.queue = []; G.spot = null; delete G.midTurn;
     restoreTowers(G, s.towers);
     G.leakBy = JSON.parse(JSON.stringify(s.leakBy || {})); // the lost attempt's leaks go with it
     G.shells = s.shells + rewindShells(G); G.lens = s.lens || 0;
@@ -1582,12 +1655,12 @@
 
   var LC = {
     COLS: COLS, ROWS: ROWS, COUNTDOWN: COUNTDOWN, TOTAL_WAVES: TOTAL_WAVES, MAP: MAP, HOUSES: HOUSES, HOUSE_BUILDINGS: HOUSE_BUILDINGS,
-    LAMPS: LAMPS, LAMP_POS: LAMP_POS, ROUTES: ROUTES, ROUTE: ROUTE, TOWER_DEFS: TOWER_DEFS, TOWER_ORDER: TOWER_ORDER,
+    LAMPS: LAMPS, LAMP_POS: LAMP_POS, ROUTES: ROUTES, ROUTE: ROUTE, sharedLen: sharedLen, TOWER_DEFS: TOWER_DEFS, TOWER_ORDER: TOWER_ORDER,
     ENEMY_DEFS: ENEMY_DEFS, UPGRADES: UPGRADES, KEEPER_TREE: KEEPER_TREE, RULES: RULES, WAVES: WAVES,
     mulberry: mulberry, hashStr: hashStr, pointAt: pointAt, isRouteCell: isRouteCell, terrain: terrain,
     newGame: newGame, step: step, place: place, upgrade: upgrade, sell: sell, startWave: startWave, pickFlotsam: pickFlotsam, goalAlive: goalAlive, heldCards: heldCards, goalAlive: goalAlive, makeOffer: makeOffer, FLOTSAM: FLOTSAM, FLOTSAM_ORDER: FLOTSAM_ORDER, haul: haul, haulReady: haulReady, canMove: canMove, castFlash: castFlash, castSpot: castSpot, SPOT: SPOT, castBell: castBell, bellReady: bellReady, canCallEarly: canCallEarly, FLASH: FLASH, BELL: BELL, EARLY: EARLY,
     setBeam: setBeam, canPlace: canPlace, cellAllows: cellAllows, towerCost: towerCost, upgradeCost: upgradeCost,
-    sellValue: sellValue, towerRange: towerRange, tideFor: tideFor, tideTurnsIn: tideTurnsIn, lvl: lvl,
+    sellValue: sellValue, towerRange: towerRange, tideFor: tideFor, tideTurnsIn: tideTurnsIn, turnDue: turnDue, tideShown: tideShown, lvl: lvl,
     canRewind: canRewind, rewindTarget: rewindTarget, rewindShells: rewindShells, rewind: rewind, result: result, challengeText: challengeText, challengeMet: challengeMet,
     burstRadius: burstRadius, burstRecharge: burstRecharge, lampReach: lampReach, waveList: waveList,
     ENDLESS: ENDLESS, ruleName: ruleName, isTargetable: isTargetable, isWaterlogged: isWaterlogged,
