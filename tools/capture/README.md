@@ -176,7 +176,7 @@ board on the first frame after the tide starts to sweep (ui.js then hurries it),
 ```
 node tools/capture/capture.mjs bake --build $H --out DIR --only ad           # seconds while a known run still works
 node tools/capture/film-take.mjs --build $H --out DIR --stills 0,1.4,3.3,4,9,13.9   # look first
-node tools/capture/film-take.mjs --build $H --out DIR                        # 9x16, 1x1, 16x9; about 10 minutes
+node tools/capture/film-take.mjs --build $H --out DIR                        # 9x16, 1x1, 16x9; about 15 minutes
 ```
 
 Output in `DIR/take/`: `ad-take-<format>.mp4` and a `.json` with the build, seed, every player action, the beats read

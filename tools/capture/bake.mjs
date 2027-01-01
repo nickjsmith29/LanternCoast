@@ -353,8 +353,10 @@ export async function bake({ build, out, only }) {
   // crawler at the start, a Burst that pops the last four or more, the turn, the next wave on the water road in time.
   const TAKE = { frames: 840, casts: [168, 180, 192, 204, 216], call: 12, runs: 240 };
   // [night, wave before the turn]. Night 3 is the one that works; the others are tried if a newer build loses it.
-  // Night 4 after 3 and Night 10 after 2: no Burst that both pops four and empties the board leaves water-road fog in
-  // time. Night 10 after 6 and Night 8 after 3 cannot (slow next wave; last wave too spread out).
+  // Tried on LC-cg0.5 (runs x 3 bots): Night 4 after 3 (40) and Night 8 after 3 (20): no Burst that pops four also
+  // empties the board. Night 10 after 2 (15): four such Bursts, each followed by a card that is not a plain gift.
+  // Night 5 after 3 (20): six, none with fog on the water road in time. Night 10 after 6 is out on paper: its next
+  // wave opens with drifters, about 12 s from the top to the water road.
   const TAKES = [[3, 3], [4, 3], [10, 2], [5, 3]];
   // Runs of Night 3 that a wide search (runs 0 to 1199) found to work, best picture first (chosen by eye). Tried in
   // turn, each checked like any other; when a new build loses them all, runs 0 to TAKE.runs are searched instead.
