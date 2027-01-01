@@ -31,6 +31,7 @@ Video is h264, yuv420p, 60 fps at 1x, no audio. Allow about 15 s of rendering pe
 | `n12-oldfog` | the Old Fog from just above half health through the turn (S6) | 16x9, 2x3, 9x16 |
 | `s3-build` | tap a lit spot, ring, tower placed | 9x16 |
 | `s4-nomove` | same night, tower not moved, a life lost | 9x16 (band) |
+| `n10-turn`, `n10-lane` | Night 10: the tide coming in, then wave 7 on the water lane (joined by `film-cut.mjs`) | 16x9, 9x16 |
 
 ## How the states are reached
 
@@ -55,6 +56,25 @@ If no run qualifies, bake stops and says so; do not stage one.
 - A card washed up by a tide turn is picked at once (Salvage if offered).
 
 Framing and the scripted taps are in `shots.mjs`.
+
+## The tide turn clip (Night 10)
+
+```
+node tools/capture/capture.mjs bake --build index.html --out DIR --only n10            # about 40 s
+node tools/capture/film-cut.mjs --build index.html --out DIR --format 16x9 --stills 0,1,3.4,6,9.5   # look first
+node tools/capture/film-cut.mjs --build index.html --out DIR --format 9x16             # then 16x9; a few minutes each
+```
+
+Output in `DIR/cut/`: `n10-tide-turn-<format>.mp4` (under 5 MB, crf raised from 20 until it is), `-best.mp4` (crf 14) and
+a `.json` with the build, seed, what is hidden or changed, where the cut is and a beat list read from the game state.
+
+**It is the game's own rules, with one hard cut.** Shot `n10-turn` is the last fog of wave 6 and the tide coming in.
+Shot `n10-lane` is later in the same run, wave 7 on the water lane. From the first shot's state the only actions are a
+player's: the washed-up card is picked, wave 7 is called 2.5 s after the turn (off screen) and one Lantern Burst is cast,
+with a charge that was there. Nothing is built, upgraded or moved after the prep before wave 6, so the towers match across
+the cut. The tide really turns only once wave 6 is gone and new fog needs about 15 s to reach the water road, which is why
+there is a cut; do not show it as one unbroken moment. Presentation differs from play: bare board, no health bars or level
+dots, thicker coming lane (`film-patches.mjs`, shared with the filming page), cropped upright picture.
 
 ## Phone speed test page
 

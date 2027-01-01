@@ -67,7 +67,7 @@ async function main() {
   const build = readBuild(o.build);
   console.log(`build ${build.version}, sha256 ${build.sha256}`);
   if (cmd === 'bake') { await bake({ build: build.file, out, only: o.only }); return; }
-  const server = await serve(served(build));
+  const server = await serve(served(build, { film: names.some((n) => SHOTS[n].film) }));
   try {
     if (cmd === 'selfcheck') await selfcheck(build, server);
     if (cmd === 'stills') {

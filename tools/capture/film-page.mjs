@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { readBuild, HERE } from './packed.mjs';
 import { bake } from './bake.mjs';
+import { FILM_PATCHES } from './film-patches.mjs';
 
 const args = process.argv.slice(2), at = args.indexOf('--out');
 const outArg = at >= 0 ? args.splice(at, 2)[1] : null;
@@ -28,17 +29,7 @@ need('high: [[1, -1], [1, 6], [3, 6], [3, 2], [5, 2], [6, 2], [6, 1], [10, 1], [
 patch('upright = root.innerHeight > root.innerWidth;', 'upright = !window.__filmCfg && root.innerHeight > root.innerWidth;');
 // the painted coast reaches far enough for an upright picture
 patch('Math.min(8, Math.ceil((gap + L.spare) / T))', 'Math.min(window.__filmCfg ? 14 : 8, Math.ceil((gap + L.spare) / T))');
-// no build lights or "will be slowed" drops in a bare picture
-patch('function drawDrops(G, now) {', 'function drawDrops(G, now) { if (window.__filmBare) return;');
-patch('function drawBuildLights(G, ui, now) {', 'function drawBuildLights(G, ui, now) { if (window.__filmBare) return;');
-// no health bars or level dots in a bare picture
-patch('function drawPips(t) {', 'function drawPips(t) { if (window.__filmBare) return;');
-patch('if ((e.hp < e.maxhp - 0.01 || e.shell > 0) && al > 0.5) {', 'if (!window.__filmBare && (e.hp < e.maxhp - 0.01 || e.shell > 0) && al > 0.5) {');
-// the coming lane: thicker, brighter, and kept through the sweep
-patch('var wide = Math.max(2.2, T * 0.075);', "var thick = window.__filmThick; if (thick) col = name === 'high' ? '#7fd6ff' : '#ffd66b'; var wide = Math.max(2.2, T * 0.075) * (thick ? 1.8 : 1);");
-patch("ctx.strokeStyle = 'rgba(5,10,32,0.22)'; ctx.lineWidth = wide * 3.6;", "ctx.strokeStyle = 'rgba(5,10,32,0.22)'; ctx.lineWidth = wide * (thick ? 2.6 : 3.6);");
-patch('ctx.globalAlpha = 0.92; ctx.strokeStyle = col; ctx.lineWidth = wide; ctx.stroke();', 'if (thick) { ctx.shadowColor = col; ctx.shadowBlur = T * 0.3; } ctx.globalAlpha = thick ? 1 : 0.92; ctx.strokeStyle = col; ctx.lineWidth = wide; ctx.stroke(); ctx.shadowBlur = 0;');
-patch('var next = comingTide(G);', 'var next = window.__filmLane || comingTide(G);');
+for (const [line, to] of FILM_PATCHES) patch(line, to); // bare picture and the thick coming lane (also used by record.mjs)
 // where the waterline is, for the staged turn; and the fog's lean into its way
 patch('R.sweepTime = function () {', 'R.filmFront = function (x) { return sweep ? frontAt(x) : null; }; R.sweepTime = function () {');
 patch('ctx.rotate(wob * (big ? 0.4 : 1));', 'ctx.rotate(wob * (big ? 0.4 : 1) + (e._lean || 0));');
