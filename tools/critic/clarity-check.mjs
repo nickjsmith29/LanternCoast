@@ -1,4 +1,4 @@
-// The clarity fixes of LC-cg0.2, each held against the running game.
+// The clarity fixes of LC-cg0.2 and later, each held against the running game.
 //   LC_OUT=/tmp/b node tools/build.mjs ; serve /tmp/b over http ; node tools/critic/clarity-check.mjs URL OUTDIR
 //   --only mark,tide,oldfog,tips,prompt,cards,wave,cleared,fogwait,relight,title,tideline,wet,double,burst,nethint,fps,moveback,small   run some sections only
 //   --root DIR          the repo whose packs the "small" section builds (default: this one)
@@ -716,7 +716,7 @@ const TESTS = {
       await close(p);
     }
     if (SABOTAGE) return;
-    for (const [tool, dir, id] of [['cg-pack', 'dist-cg', 'LC-cg0.3'], ['poki-pack', 'dist-poki', 'LC-pk0.2']]) {
+    for (const [tool, dir, id] of [['cg-pack', 'dist-cg', 'LC-cg0.4'], ['poki-pack', 'dist-poki', 'LC-pk0.2']]) {
       execFileSync(process.execPath, [path.join(ROOT, 'tools', tool + '.mjs')], { stdio: 'pipe' });
       const html = fs.readFileSync(path.join(ROOT, dir, 'pack', 'index.html'), 'utf8');
       const links = (html.match(/<link rel="(?:manifest|icon|apple-touch-icon)"[^>]*>/g) || []).filter((l) => !/href="data:/.test(l));

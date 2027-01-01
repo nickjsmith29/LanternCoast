@@ -703,3 +703,14 @@ No balance, mechanics, reward, price or save-format changes.
 - **The reply to a tap that built nothing follows the shells**: once nothing can be paid for it gives the price, not the glowing lights.
 - **The wet sand tip goes when the water does.** It could stay over dry sand and hold back the low tide line. Check: `clarity-check --only wet`.
 - `free-play.mjs` now times taps by its own virtual clock; before, the double-tap guard could swallow its taps for good and it reported a dead Start button.
+
+## CrazyGames, LC-cg0.4 (2026-12-31)
+
+Presentation and input only. No balance, mechanics, price or save-format changes; `sim.js` is untouched.
+
+- **An unarmed tap is a Burst only within a tile of living fog.** Within about 2.2 tiles it says "Tap right on the fog to fire your Burst." and spends nothing; farther off it is answered as a build tap that failed. The mouse pointer uses the same reach. An armed Burst still fires where tapped, and a doused tower still takes a tap.
+- **A 'hint' bubble outlasts a quick Start**: one read for less than 4 s stays until it has had 4 s in all. One still waiting its turn goes the same way.
+- **A new tower's tip goes once that tower stands** (`G.towers`, not `LC.hasTower`, which only says it is unlocked). A waiting one is also dropped if the tower can't be paid for; it then tells nothing about Puffs.
+- **The frame rate pill is hidden while it has no reading**, and while a full-screen menu keeps the board from being painted.
+- **Night 5's move-back reminder.** The free move made at high water is noted in `G.floodMove` (kept over a reload; older kept nights load without it). When the water drops, if that tower still stands where it was put, a move is free, its old cell is legal and reaches more of the road, a tip and a ring point it out, once a tide turn (again after a reload or Second Tide). It waits for the washed-ashore cards and never holds back Start.
+- Checks: `clarity-check --only burst,nethint,fps,moveback`.
