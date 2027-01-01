@@ -35,13 +35,14 @@ button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none
 @keyframes mtbeat{from{transform:scale(1)}to{transform:scale(1.07)}}
 body.mtb #big{top:38%}
 body.ovl #mtb{display:none}
-body.ring #mtb:not(.warn){visibility:hidden}
+body.ring #mtb:not(.warn),#mtb.away{visibility:hidden}
 /* placed by midPlace (ui.js), clear of both roads. Since no message lies over the fog chips there, the chips stay */
 #tops>.mtp,#cleared.mtp{position:fixed;right:auto;bottom:auto;margin:0;width:max-content;box-sizing:border-box}
 #tops>#bubble.mtp{margin:0;width:max-content}
 #tops>.pill.mtp{text-align:center;text-wrap:balance}
 #cleared.mtp{white-space:normal;text-align:center;text-wrap:balance}
 .mtp.tight{opacity:.8}
+body.tpo #tops>.pill.mtp.tight:not(.warn),body.tpo #tops>.pill.mtp.tight.fogtip{visibility:hidden} /* nowhere clear under the tower panel: the message waits, as a tip does */
 #tops>.pill.mtp.small,#cleared.mtp.small{font-size:12px;line-height:1.15;padding:3px 8px}
 #tops>#bubble.mtp.small{padding:3px 8px;border-radius:12px}
 #bubble.mtp.small .av,#bubble.mtp.small small{display:none}

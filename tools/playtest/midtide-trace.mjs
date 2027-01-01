@@ -18,7 +18,7 @@ const STEP = 1 / 60, STEPS = 240;
 // the drawing's easing, as render.js has it: stop if it has changed, so this trace never describes an old drawing
 const render = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '../../src/render.js'), 'utf8');
 const EASE = +/var TURN_EASE = ([\d.]+);/.exec(render)[1];
-if (!render.includes('var on = 2 * tn.v * (G.t - tn.t) * (1 - tk) * (1 - tk) * T; x += tn.dx * on; y += tn.dy * on;')) throw new Error('render.js eases a turned fog differently now: update this trace');
+if (!['var on = 2 * tn.v * (G.t - tn.t) * (1 - tk) * (1 - tk); // tiles', 'if (tn.cap === undefined) tn.cap = on;', 'on = Math.min(on, tn.cap);'].every((l) => render.includes(l))) throw new Error('render.js eases a turned fog differently now: update this trace');
 
 const realStep = LC.step;
 function trace(bot, i) {
@@ -43,13 +43,18 @@ function trace(bot, i) {
       const b = prev.get(e.id), f = rec.info.get(e.id);
       let dx = e.x, dy = e.y; // in tiles
       const tn = f && f.turn, tk = tn ? (g.t - tn.t) / EASE : 1, held = e.stun > 0 || e.snare > 0;
-      if (tk >= 0 && tk < 1 && !held) { const on = 2 * tn.v * (g.t - tn.t) * (1 - tk) * (1 - tk); dx += tn.dx * on; dy += tn.dy * on; }
+      if (tk >= 0 && tk < 1) {
+        let on = 2 * tn.v * (g.t - tn.t) * (1 - tk) * (1 - tk);
+        if (held && tn.cap === undefined) tn.cap = on;
+        if (tn.cap !== undefined) on = Math.min(on, tn.cap);
+        dx += tn.dx * on; dy += tn.dy * on;
+      }
       const back = !!e.R.back, road = back ? 'walk-back high to low' : e.R === LC.ROUTE.low ? 'low' : e.R === LC.ROUTE.high ? 'high' : '?';
       // tiles past the fork along the lower road (negative or empty: not on it yet)
       const low = back && f ? e.s - (2 * f.s0 - FORK) : e.R === LC.ROUTE.low ? e.s - FORK : null;
       const pushed = b ? e.pushes - b.pushes : 0;
       rec.rows.push({ step: rec.n, t: g.t - rec.t0, id: e.id, type: e.type, s: e.s, x: e.x, y: e.y, road, back: back ? 1 : 0, low, atTurn: f ? (f.past ? 'past fork' : 'trunk') : 'born later',
-        speed: b ? (e.s - b.s) / dt : null, allowed: e.d.speed * g.speedMul * (e.speedMul || 1), disp: b ? Math.abs(e.x - b.x) + Math.abs(e.y - b.y) : null, pushed, dx, dy, held: held ? 1 : 0, eased: tk >= 0 && tk < 1 && !held ? 1 : 0, easing: tk >= 0 && tk < 1 ? 1 : 0 });
+        speed: b ? (e.s - b.s) / dt : null, allowed: e.d.speed * g.speedMul * (e.speedMul || 1), disp: b ? Math.abs(e.x - b.x) + Math.abs(e.y - b.y) : null, pushed, dx, dy, held: held ? 1 : 0, eased: tk >= 0 && tk < 1 ? 1 : 0 });
     }
     if (++rec.n >= STEPS || g.phase !== 'wave') done = true;
   };
@@ -69,7 +74,7 @@ if (!runs.length) { console.log('no run had ' + MIN + ' fog at the turn'); proce
 
 const f3 = (v) => (v === null || v === undefined ? '' : (+v).toFixed(3));
 const csv = ['bot,seed,step,seconds_from_turn,id,type,s,x,y,road,turned_back,at_turn,tiles_past_fork_on_low,speed,allowed_speed,step_displacement,pushes,drawn_x,drawn_y,held,eased'];
-let worst = null, worstRatio = 0, jumps = 0, shoves = 0, maxLow = null, drop = 0;
+let worst = null, worstRatio = 0, jumps = 0, shoves = 0, maxLow = null, stopped = 0;
 const drawn = { 1: null, 2: null };
 for (const r of runs) {
   const by = new Map();
@@ -91,9 +96,9 @@ for (const r of runs) {
       let pushed = 0; for (let j = a + 1; j <= a + k; j++) pushed += rows[j].pushed;
       if (pushed) continue;
       const move = Math.hypot(q.dx - p.dx, q.dy - p.dy), allow = Math.max(p.allowed, q.allowed) * STEP * k, ratio = move / allow;
-      if (!drawn[k] || ratio > drawn[k].ratio) drawn[k] = { ratio, move, allow, bot: r.bot, seed: 1000 + r.i, id: q.id, type: q.type, t: q.t, snapped: p.eased && q.held && q.easing };
+      if (!drawn[k] || ratio > drawn[k].ratio) drawn[k] = { ratio, move, allow, bot: r.bot, seed: 1000 + r.i, id: q.id, type: q.type, t: q.t };
     }
-    for (let a = 1; a < rows.length; a++) if (rows[a - 1].eased && rows[a].held && rows[a].easing) drop++;
+    for (let a = 1; a < rows.length; a++) if (rows[a - 1].eased && !rows[a - 1].held && rows[a].eased && rows[a].held) stopped++;
   }
 }
 fs.mkdirSync(path.dirname(path.resolve(OUT)), { recursive: true });
@@ -108,11 +113,24 @@ for (const r of runs) {
 const speeds = {}; for (const r of runs) for (const q of r.rows) speeds[q.type] = Math.max(speeds[q.type] || 0, q.allowed);
 console.log('fog speeds as played, tiles/s: ' + Object.entries(speeds).map(([k, v]) => k + ' ' + v.toFixed(2)).join(', '));
 const top = Math.max(...Object.values(speeds)); // the drawing's offset is biggest a third of the way through the easing
-console.log(`a stun or net a third of the way into the easing (${(EASE / 3).toFixed(2)} s) would move the drawn fog back up to ${(2 * top * EASE * 4 / 27).toFixed(2)} tiles in one frame (worked out from render.js's formula)`);
+// no bot happened to stop a fog early in its easing, so do it on purpose, at every frame of the easing, for the fastest fog
+let forced = 0;
+for (let at = 0; at < EASE; at += STEP) {
+  let cap, was = 0;
+  for (let n = 1; n * STEP < EASE + STEP; n++) {
+    const tau = n * STEP, k = tau / EASE, held = tau > at;
+    let on = k < 1 ? 2 * top * tau * (1 - k) * (1 - k) : 0;
+    if (held && cap === undefined) cap = on;
+    if (cap !== undefined) on = Math.min(on, cap);
+    const drawnAt = -top * Math.min(tau, at) + on; // along the old heading: the fog walks back until it is stopped
+    forced = Math.max(forced, Math.abs(drawnAt - was)); was = drawnAt;
+  }
+}
+console.log(`a stun or net put on at any frame of the easing: largest drawn move in a frame ${forced.toFixed(4)} tiles at ${top.toFixed(2)} tiles/s`);
 console.log(`largest step against what the speed allows: ${worst.q.disp.toFixed(4)} tiles of ${(worst.q.allowed * STEP).toFixed(4)} (x${worstRatio.toFixed(3)}; ${worst.r.bot} seed ${1000 + worst.r.i}, ${worst.q.type} #${worst.q.id}, ${worst.q.t.toFixed(2)} s)`);
 console.log(`jumps (a step further than speed allows, shoves apart): ${jumps}; steps with a Foghorn shove: ${shoves}`);
 console.log(maxLow ? `furthest along the low road past the fork within 2 s: ${maxLow.q.low.toFixed(2)} tiles (${maxLow.q.type} #${maxLow.q.id}, ${maxLow.q.atTurn} at the turn, ${maxLow.r.bot} seed ${1000 + maxLow.r.i}, ${maxLow.q.t.toFixed(2)} s; speed x 2 s = ${(maxLow.q.allowed * 2).toFixed(2)})` : 'no fog got past the fork on the low road within 2 s');
-for (const k of [1, 2]) { const d = drawn[k]; console.log(`drawn, ${k}x: largest move in a frame ${d.move.toFixed(4)} tiles, x${d.ratio.toFixed(2)} of true speed (${d.bot} seed ${d.seed}, ${d.type} #${d.id}, ${d.t.toFixed(2)} s${d.snapped ? ', the easing cut off by a stun or net' : ''})`); }
-console.log(`easing cut off by a stun or a net while it ran: ${drop} times`);
+for (const k of [1, 2]) { const d = drawn[k]; console.log(`drawn, ${k}x: largest move in a frame ${d.move.toFixed(4)} tiles, x${d.ratio.toFixed(2)} of true speed (${d.bot} seed ${d.seed}, ${d.type} #${d.id}, ${d.t.toFixed(2)} s)`); }
+console.log(`fog stopped by a stun or a net while easing, in these runs: ${stopped}`);
 console.log(OUT + ' (' + (csv.length - 1) + ' rows)');
 process.exit(jumps ? 1 : 0);

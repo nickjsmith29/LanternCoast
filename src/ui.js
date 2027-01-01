@@ -342,6 +342,7 @@
   function told(type) { LCS.data.seen['tip-' + type] = true; LCS.save(); }
   function fogTips(G) {
     var ui = App.ui, now = performance.now(), hidden = ui.overlayOpen || ui.paused || !!ui.ring;
+    if (G.midTide && pillEl && getComputedStyle(pillEl).visibility === 'hidden') hidden = true; // unread while it waits under a panel
     if (G.phase === 'prep' && G.wave < G.total) fogsComing(G, G.wave + 1);
     if (fogPill && (fogPill.G !== G || pillEl !== fogPill.el)) fogPill = null; // gone, or cut short: still owed unless it was counted
     if (fogPill) {
@@ -581,6 +582,8 @@
       head = tide + ' comes this wave';
       sub = arrows + (G.phase === 'prep' && G.haul > 0 && G.towers.length ? ' Free move: tap a tower, then Move.' : '');
     } else if (midAfter && midAfter.G === G && G.t >= midAfter.from && G.t < midAfter.from + 3.5 && (G.phase === 'wave' || G.phase === 'prep')) { head = midAfter.head; sub = midAfter.sub; to = midAfter.to; }
+    // while a tower is being moved or put down the news steps aside, off the spots it can go to. The warning never does
+    if ((App.ui.hauling || App.ui.placing) && G.phase === 'prep' && !warn) head = sub = '';
     var say = head ? [head, sub, to, warn].join('|') : '';
     if (say === midSaid) return;
     midSaid = say;
@@ -609,13 +612,18 @@
     });
     var els = document.querySelectorAll('#app button, #stats, #pvc, #pvd, #pvg, #held, #bossbar, #rules, #bonus, #tp, #lp');
     for (var i = 0; i < els.length; i++) {
+      if ((els[i].closest('#tp') && !App.ui.selected) || (els[i].closest('#lp') && !App.ui.lensOpen)) continue; // a panel on its way out
       var q = els[i].getBoundingClientRect(); if (!q.width || !q.height) continue;
       var cs = getComputedStyle(els[i]); if (cs.visibility === 'hidden' || cs.opacity === '0') continue;
       add(hard, q.left - 2, q.top - 2, q.right + 2, q.bottom + 2, 100);
     }
     App.G.towers.forEach(function (w) { add(soft, st.left + w.c * T, st.top - cy + (w.r - 0.3) * T, st.left + (w.c + 1) * T, st.top - cy + (w.r + 1) * T, 3); });
     add(soft, st.left + (LC.LAMP_POS.x - 0.8) * T, st.top - cy + (LC.LAMP_POS.y - 1.2) * T, st.left + (LC.LAMP_POS.x + 0.8) * T, st.top - cy + (LC.LAMP_POS.y + 0.8) * T, 4);
-    return { hard: hard, soft: soft };
+    var G = App.G, ui = App.ui, spots = [];
+    if (ui.hauling || ui.placing) for (var r0 = 0; r0 < LC.ROWS; r0++) for (var c0 = 0; c0 < LC.COLS; c0++) { // where the tower in hand can go: the middle of each
+      if (ui.hauling ? LC.canMove(G, ui.hauling, c0, r0) : !G.grid[r0][c0] && LC.cellAllows(G, ui.placing, c0, r0)) add(spots, st.left + (c0 + 0.2) * T, st.top - cy + (r0 + 0.2) * T, st.left + (c0 + 0.8) * T, st.top - cy + (r0 + 0.8) * T, 1);
+    }
+    return { hard: hard, soft: soft, spots: spots };
   }
   function midOver(list, x, y, w, h) {
     var s = 0, i, q, ox, oy;
@@ -625,16 +633,25 @@
     }
     return s;
   }
+  function midHides(spots, x, y, w, h) {
+    var n = 0, i, q;
+    for (i = 0; i < spots.length; i++) { q = spots[i]; if (Math.min(x + w, q.r) - Math.max(x, q.l) > 0.5 && Math.min(y + h, q.b) - Math.max(y, q.t) > 0.5) n++; }
+    return n;
+  }
   function midPut(el, x, y, z, grow) { el.style.left = (x + grow.x) / z + 'px'; el.style.top = (y + grow.y) / z + 'px'; }
   function midSeat(el, rects) {
     var Z = uiZ(), vw = root.innerWidth, vh = root.innerHeight, L = LCR.L, ins = root.__lcInsets || { l: 0, r: 0 };
     el.classList.add('mtp');
-    var key = [el.className.replace(/ (tight|small)\b/g, ''), el.textContent, vw, vh, L.T, Math.round(L.ox), Math.round(L.oy), Z].join('|'), was = el._mt;
-    if (was && was.key === key && midOver(rects.hard, was.x, was.y, was.w, was.h) <= was.over) { rects.hard.push({ l: was.x, t: was.y, r: was.x + was.w, b: was.y + was.h, w: 50 }); return; }
+    var key = [el.className.replace(/ (tight|small|away)\b/g, ''), el.textContent, vw, vh, L.T, Math.round(L.ox), Math.round(L.oy), Z, rects.spots.length].join('|'), was = el._mt;
+    // the banner's last seat: it goes back there unless something is in the way. Its first is as high as it can be: open sea, mostly
+    var banner = el.id === 'mtb', last = banner && midLast && midLast.G === App.G && midLast.vw === vw && midLast.vh === vh ? midLast : null;
+    if (was && was.key === key && midOver(rects.hard, was.x, was.y, was.w, was.h) <= was.over && midHides(rects.spots, was.x, was.y, was.w, was.h) <= was.hid && ((!was.over && !was.hid) || was.n === rects.hard.length)) {
+      if (banner) midLast = { G: App.G, vw: vw, vh: vh, x: was.x + was.w / 2, y: was.y + was.h / 2 };
+      rects.hard.push({ l: was.x, t: was.y, r: was.x + was.w, b: was.y + was.h, w: 50 }); return; }
     var best = null, seen = {}, beats = /\bwarn\b/.test(el.className); // the warning swells: leave it room to
     var left = Math.max(4, (ins.l || 0) * 0.72), right = vw - Math.max(4, (ins.r || 0) * 0.72);
     // pass 1, only when nothing is clear: the smaller lettering (12 px still) and no picture of the keeper
-    for (var pass = 0; pass < 2 && !(best && !best.over); pass++) for (var i = 0; i < MID_WIDTHS.length; i++) {
+    for (var pass = 0; pass < 2 && !(best && !best.over && !best.hid); pass++) for (var i = 0; i < MID_WIDTHS.length; i++) {
       el.classList.toggle('small', !!pass);
       el.style.maxWidth = Math.min(MID_WIDTHS[i], (right - left) / Z) + 'px';
       var ow = el.offsetWidth * Z, oh = el.offsetHeight * Z; if (!ow) return;
@@ -648,10 +665,13 @@
         x = xs[a]; y = ys[b];
         if (x < left - 0.5 || x + w > right + 0.5 || y < 1 || y + h > vh - 1) continue;
         var base = h * 4 + Math.abs(x + w / 2 - vw / 2) * 0.5;
-        var over = best && best.over === 0 && base >= best.score ? -1 : midOver(rects.hard, x, y, w, h);
+        if (banner) base += last ? Math.hypot(x + w / 2 - last.x, y + h / 2 - last.y) * 4 : y;
+        var over = best && !best.over && !best.hid && base >= best.score ? -1 : midOver(rects.hard, x, y, w, h);
         if (over < 0 || (best && over > best.over)) continue;
+        var hid = midHides(rects.spots, x, y, w, h); // off the road first, then off the spots, then the nicest place
+        if (best && over === best.over && hid > best.hid) continue;
         var score = base + midOver(rects.soft, x, y, w, h) / 60;
-        if (!best || over < best.over || score < best.score) best = { over: over, score: score, x: x, y: y, w: w, h: h, mw: el.style.maxWidth, small: !!pass, grow: grow };
+        if (!best || over < best.over || hid < best.hid || score < best.score) best = { over: over, hid: hid, score: score, x: x, y: y, w: w, h: h, mw: el.style.maxWidth, small: !!pass, grow: grow };
       }
     }
     if (!best) return;
@@ -659,12 +679,21 @@
     el.classList.toggle('small', best.small);
     midPut(el, best.x, best.y, Z, best.grow);
     el.classList.toggle('tight', best.over > 0);
-    el._mt = { key: key, x: best.x, y: best.y, w: best.w, h: best.h, over: best.over };
+    el._mt = { key: key, x: best.x, y: best.y, w: best.w, h: best.h, over: best.over, hid: best.hid, n: rects.hard.length };
+    if (banner) midLast = { G: App.G, vw: vw, vh: vh, x: best.x + best.w / 2, y: best.y + best.h / 2 };
     rects.hard.push({ l: best.x, t: best.y, r: best.x + best.w, b: best.y + best.h, w: 50 });
   }
+  var midLast = null;
   function midPlace() {
     var G = App.G; if (!G || !G.midTide) return;
-    var list = [$('mtb'), pillEl, bubbleOn() ? $('bubble') : null, $('cleared').classList.contains('on') ? $('cleared') : null].filter(function (el) {
+    midBanner(G); // first: a move just begun takes the news down before anything is seated
+    // a panel opened over the news: it waits there unseen, rather than hopping elsewhere and back. The warning does move
+    var mtb = $('mtb'), sheet = App.ui.selected ? $('tp') : App.ui.lensOpen ? $('lp') : null;
+    if (mtb) {
+      var at = mtb._mt, q = sheet && at && !/\bwarn\b/.test(mtb.className) ? sheet.getBoundingClientRect() : null;
+      mtb.classList.toggle('away', !!q && q.width > 0 && Math.min(at.x + at.w, q.right) > Math.max(at.x, q.left) && Math.min(at.y + at.h, q.bottom) > Math.max(at.y, q.top));
+    }
+    var list = [mtb, pillEl, bubbleOn() ? $('bubble') : null, $('cleared').classList.contains('on') ? $('cleared') : null].filter(function (el) {
       if (!el || !el.getClientRects().length) return false;
       return getComputedStyle(el).visibility !== 'hidden';
     });
@@ -684,7 +713,7 @@
     if (to === 'high') LCA.haptic('medium');
     var back = G.enemies.some(function (q) { return !q.dead && q.R.back; }), slow = 0;
     if (to === 'high' && wetRate(G) < 1) G.towers.forEach(function (q) { if (LC.terrain(q.c, q.r) === 'S' && q.type !== 'lamppost' && q.type !== 'tidemill') slow++; });
-    midAfter = { G: G, from: G.t, to: to, head: to === 'high' ? 'High tide!' : 'Low tide!', sub: (back ? 'Fog turns back to the new way.' : 'Fog takes the new way.') + (slow ? (slow === 1 ? ' A tower on wet sand fires slower.' : ' ' + slow + ' towers on wet sand fire slower.') : '') };
+    midAfter = { G: G, from: G.t, to: to, head: to === 'high' ? 'High tide!' : 'Low tide!', sub: (back ? 'Fog turns around to take the new way.' : 'Fog takes the new way.') + (slow ? (slow === 1 ? ' A tower on wet sand fires slower.' : ' ' + slow + ' towers on wet sand fire slower.') : '') };
   }
   // a card whose words are about the next turn, which here is not the one on the way
   function cardDesc(G, id) { return id === 'slack' && G.midTide ? 'The turn after this one comes 2 waves later.' : LC.FLOTSAM[id].desc; }

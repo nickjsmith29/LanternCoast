@@ -1231,7 +1231,12 @@
       var bob = Math.sin(now * 5 + e.ph) * T * 0.035, wob = Math.sin(now * 4 + e.ph) * 0.07;
       var al = enemyAlpha(G, e), x = e.x * T, y = e.y * T;
       var tn = e._turn, tk = tn ? (G.t - tn.t) / TURN_EASE : 1;
-      if (tk >= 0 && tk < 1 && !(e.stun > 0 || e.snare > 0)) { var on = 2 * tn.v * (G.t - tn.t) * (1 - tk) * (1 - tk) * T; x += tn.dx * on; y += tn.dy * on; }
+      if (tk >= 0 && tk < 1) {
+        var on = 2 * tn.v * (G.t - tn.t) * (1 - tk) * (1 - tk); // tiles
+        if (e.stun > 0 || e.snare > 0) { if (tn.cap === undefined) tn.cap = on; } // stopped while easing: no further from here
+        if (tn.cap !== undefined) on = Math.min(on, tn.cap); // what is left of it fades as usual, never in one frame
+        x += tn.dx * on * T; y += tn.dy * on * T;
+      }
       var big = e.d.boss;
       // glow
       ctx.globalCompositeOperation = 'lighter';

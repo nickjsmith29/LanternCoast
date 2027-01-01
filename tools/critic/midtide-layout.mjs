@@ -55,6 +55,15 @@ function measure(notch) {
     for (const t of el.querySelectorAll('b, span, p, small').length ? el.querySelectorAll('b, span, p, small') : [el]) if (seen(t) && t.textContent && parseFloat(getComputedStyle(t).fontSize) < 12) bad.push(name + ' has text under 12 px');
     if (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1) bad.push(name + ' is cut off');
   });
+  // while a tower is in hand: the spots it can go to whose middle lies under a message
+  let hidden = 0;
+  const G = App.G;
+  if (App.ui.hauling) for (let r = 0; r < LC.ROWS; r++) for (let c = 0; c < LC.COLS; c++) {
+    if (!LC.canMove(G, App.ui.hauling, c, r)) continue;
+    const q = { left: st.left + (c + 0.2) * T, right: st.left + (c + 0.8) * T, top: st.top - cy + (r + 0.2) * T, bottom: st.top - cy + (r + 0.8) * T };
+    if (items.some(([, , m]) => ov(m, q))) hidden++;
+  }
+  if (hidden) bad.push('messages hide ' + hidden + ' spots the tower can move to');
   return { bad, at };
 }
 
@@ -72,7 +81,7 @@ const forward = (until) => {
 };
 
 const browser = await playwright.chromium.launch();
-const problems = [], tight = [];
+const problems = [], tight = [], moves = {};
 let states = 0;
 async function one(size, night) {
   const [W, H] = size.split('+')[0].split('x').map(Number), notch = +size.split('+')[1] || 0;
@@ -81,14 +90,23 @@ async function one(size, night) {
   const page = await ctx.newPage(); page.setDefaultTimeout(15000);
   const where = size + ' night ' + night;
   page.on('pageerror', (e) => problems.push(where + ': page error: ' + e.message));
-  const look = async (state, want, settle = 450) => {
+  let seat = null;
+  const look = async (state, want, settle = 450, mayHide = false) => { // want null: there must be no banner; mayHide: it may step aside
     await sleep(settle);
     const a = await page.evaluate(measure, notch); await sleep(350); const b = await page.evaluate(measure, notch);
     states++;
     const bad = new Set([...a.bad, ...b.bad]);
     const ban = b.at.banner;
-    if (!ban) bad.add('no banner');
+    if (!want) { if (ban) bad.add('the banner is still up: "' + ban.text + '"'); }
+    else if (!ban) { if (!mayHide) bad.add('no banner'); }
     else for (const w of want) if (!w.test(ban.text)) bad.add('banner does not say ' + w + ': "' + ban.text + '"');
+    if (ban) { // a change of place: more than the few pixels a change of words makes
+      if (seat && Math.hypot(ban.x - seat.x, ban.y - seat.y) > 24) {
+        (moves[size] = moves[size] || []).push('night ' + night + ' at ' + state + ' (' + seat.x + ',' + seat.y + ' to ' + ban.x + ',' + ban.y + ')');
+        if (state === 'prep, tower panel') bad.add('opening the tower panel moved the banner');
+      }
+      seat = ban;
+    }
     for (const k in a.at) if (b.at[k] && a.at[k].text === b.at[k].text && Math.hypot(a.at[k].x - b.at[k].x, a.at[k].y - b.at[k].y) > 3) bad.add(k + ' moved within the state, ' + a.at[k].x + ',' + a.at[k].y + ' to ' + b.at[k].x + ',' + b.at[k].y);
     for (const m of bad) problems.push(where + ', ' + state + ': ' + m);
     for (const k in b.at) if (b.at[k].tight) tight.push(where + ', ' + state + ': ' + k + ' at ' + b.at[k].box.join(','));
@@ -115,7 +133,18 @@ async function one(size, night) {
     await look('prep, longest card toast', [coming, arrows]);
     await page.evaluate(() => { LCUI.messagesReset(); LCUI.showBubble('Tap a tower, then Move, to shift it for free. You get 2 moves each time the tide turns.', 'tide'); App.G.countdown = 999; });
     await look('prep, tip', [coming, arrows]);
-    await page.evaluate(() => { LCUI.messagesReset(); LCUI.hideBubble(); });
+    // a real tap on a tower, Move, and a tap on the same tower to leave it there
+    await page.evaluate(() => { LCUI.messagesReset(); LCUI.hideBubble(); App.G.countdown = 999; });
+    const tower = await page.evaluate(() => { const t = App.G.towers[0], q = document.getElementById('stage').getBoundingClientRect(), T = LCR.L.T; return [q.left + (t.c + 0.5) * T, q.top + (t.r + 0.5) * T - (LCR.L.cy || 0)]; });
+    await sleep(500); await page.mouse.click(...tower);
+    await look('prep, tower panel', [coming, arrows], 450, true);
+    await page.click('#b-haul');
+    await look('moving a tower', null);
+    if (!await page.$('#tops .pill.mv')) problems.push(where + ', moving a tower: no line says how to move');
+    await sleep(400); await page.mouse.click(...tower);
+    await sleep(300); await page.keyboard.press('Escape');
+    await page.evaluate(() => { App.ui.selected = null; if (document.querySelector('#overlay .modal')) LCUI.closeOverlay(); LCUI.messagesReset(); App.G.countdown = 999; });
+    await look('after the move', [coming, arrows]);
     if (!await page.evaluate(forward, 'wave')) throw new Error('no fog came');
     await page.evaluate(() => { LCUI.messagesReset(); LCUI.hideBubble(); LCUI.toast('A Snuffer put out a tower! Use a Burst or ring the bell to relight it', 'warn', 6000); });
     await look('wave', [coming, arrows], 300);
@@ -134,6 +163,7 @@ await Promise.all([0, 1].map(async () => { while (queue.length) await one(...que
 await browser.close();
 for (const p of problems.slice(0, old ? 12 : 200)) console.log('FAIL ' + p);
 for (const t of tight) console.log('see-through, no clear place: ' + t);
+for (const s of SIZES) console.log('banner changes of place, ' + s + ': ' + (moves[s] || []).length + ' over ' + NIGHTS.length + ' nights' + (moves[s] ? ': ' + moves[s].join('; ') : ''));
 const sum = problems.length + ' problems in ' + states + ' states (' + SIZES.join(' ') + '; nights ' + NIGHTS.join(' ') + ')';
 if (old) {
   const ok = problems.some((p) => / on the (low|high) road/.test(p));

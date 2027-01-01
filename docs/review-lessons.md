@@ -208,3 +208,12 @@ The new notched sizes also showed two older overlaps (Keeper's Log labels, the t
 | A dead close button on the tower panel and Music that never turned off went unnoticed by two reviewers. | Neither role said to press every button or to ask the page whether sound had stopped. `state-check` does catch both. | The playbook's Impatient tapper and Completionist roles now say so. | the roles themselves are not a check |
 | The first double-tap guard (40 px, 350 ms) swallowed a quick tap on the next build spot. Stopped before it shipped. | The new test for fast play built on spots four tiles apart; `shown-check` and a fresh reviewer caught it. | `state-check --only double` taps the free spot nearest the button at 120, 200 and 300 ms. A guard that ignores taps is tested on the closest thing a player could mean. | the 5d721bd build |
 | The corrected guard still let a double tap through when the next screen took long to open. Stopped before it shipped. | The check took its own late taps for a fault of the game or for noise; the game timed a tap by when it was handled, not when the finger landed. | `state-check --only double` reads the real time between its two taps and repeats a try that came too late; `fault-drill` no longer counts a page that never opened as a pass. | - |
+
+## The mid-wave tide test page (2027-01-01)
+
+| What was found | Why our reviews missed it | The check that now catches the whole class | Seen to fail on |
+|---|---|---|---|
+| The tide banner and the card message lay over the roads. | The banner was only looked at by eye, at phone size, never measured, and never with a message up beside it. | `midtide-layout.mjs` measures the banner and every message against both roads, the HUD and each other, at ten sizes on five nights, and while a tower is being moved. | LC-mt0.1 (`--selftest`) |
+| The card screen said the changing tide had carried the cards in, before the tide had turned. | The card's words were read, never against what the water was doing at that moment (the round 3 rule for tide lines). | None beyond the rule: a line about the tide is read on the screen it shows on, at that moment. | no check |
+| "Only one fog left!" stayed in the page, unseen, through the next wave. | Reviews looked at pictures. Hidden words are still read out by screen readers and assistants. | None yet. A message that goes is cleared, not only faded. | no check |
+
