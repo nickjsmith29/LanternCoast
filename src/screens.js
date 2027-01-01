@@ -1024,6 +1024,14 @@
   };
 
   // `go` (from sailTo) makes the map a passing scene: no card or buttons, and go() when it's done
+  // another tab changed the save (store.js): draw the map again, if it is what is on screen and at rest
+  UI.refreshMap = function () {
+    if (!document.querySelector('#overlay .ns:not(.auto)') || $('sheet') || UI.mapScene && UI.mapScene.active) return;
+    var d = LCS.data, won = d.pendingScene; // a win waiting to be shown is the other tab's to show
+    delete d.pendingScene;
+    UI.showNights(navBack);
+    if (won) d.pendingScene = won;
+  };
   UI.showNights = function (back, go) {
     navBack = back;
     var d = LCS.data, next = Camp.next(), LAST = Camp.last(), g = geom(), n;
@@ -1270,10 +1278,20 @@
       var res = LCS.importCode(v);
       if (!res.ok) { say(res.error, true); return; }
       say('Got it. Loading your save...');
+      if (!res.saved) { setTimeout(openRestored, 500); return; } // a reload would lose what was just restored
       setTimeout(function () { try { root.location.reload(); } catch (e) { UI.boot(); } }, 500);
     });
     UI.on('#sc-back', function () { if (back) back(); else UI.closeOverlay(); });
   };
+
+  function openRestored() {
+    var n = Camp.next();
+    if (root.LCE && LCE.gated(n)) n = LCE.freeNights;
+    LCA.setMuted(!!LCS.data.muted); LCA.setMusic(!LCS.data.musicOff);
+    App.ui.paused = false;
+    UI.startRun('night', n, { quiet: true });
+    UI.showNights();
+  }
 
   // ---------- Keeper's Log: a logbook lying open on a dark desk ----------
   var LAMP = '<svg class="lg-lamp" viewBox="0 0 48 56" aria-hidden="true"><g stroke="#0A1226" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"><path d="M17 12C17 1 31 1 31 12" fill="none" stroke="#C48A32"/><path d="M13 19L17 11H31L35 19Z" fill="#C48A32"/><path d="M14 19H34L37 41H11Z" fill="#FFE9A8"/><path d="M24 24C31 31 28 36 24 36C20 36 17 31 24 24Z" fill="#FF9A3D" stroke-width="1.5"/><path d="M19 19L17 41M29 19L31 41" fill="none" stroke-width="2"/><path d="M9 41H39L36 50H12Z" fill="#C48A32"/></g></svg>';

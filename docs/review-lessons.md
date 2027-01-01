@@ -208,3 +208,20 @@ The new notched sizes also showed two older overlaps (Keeper's Log labels, the t
 | A dead close button on the tower panel and Music that never turned off went unnoticed by two reviewers. | Neither role said to press every button or to ask the page whether sound had stopped. `state-check` does catch both. | The playbook's Impatient tapper and Completionist roles now say so. | the roles themselves are not a check |
 | The first double-tap guard (40 px, 350 ms) swallowed a quick tap on the next build spot. Stopped before it shipped. | The new test for fast play built on spots four tiles apart; `shown-check` and a fresh reviewer caught it. | `state-check --only double` taps the free spot nearest the button at 120, 200 and 300 ms. A guard that ignores taps is tested on the closest thing a player could mean. | the 5d721bd build |
 | The corrected guard still let a double tap through when the next screen took long to open. Stopped before it shipped. | The check took its own late taps for a fault of the game or for noise; the game timed a tap by when it was handled, not when the finger landed. | `state-check --only double` reads the real time between its two taps and repeats a try that came too late; `fault-drill` no longer counts a page that never opened as a pass. | - |
+
+## Two tabs and no saving (2027-01-01)
+
+| What was found | Why our reviews missed it | The check that now catches the whole class | Seen to fail on |
+|---|---|---|---|
+| A second or restored tab's next save wiped out nights, pearls, buildings and log pages won in the first. | Every tool used one page per save. | `state-check --only saves`: two pages on one save, and writes behind the game's back. | 93694bb (16 failures); fault `tab-overwrites` |
+| With the browser's saving blocked or full the game said nothing, and restoring a backup code reloaded the page and lost it. | Saving was only tried where it works. | The same section runs both faults, checks the note fits its card, and restores a code on a later visit. | 93694bb (8 failures); fault `no-save-silent` |
+| "Your new Net is ready to build" came up after the Net had been built, in front of a player who built quickly. | The tips check raises each tip at once; this one was waiting behind the story line. | `free-play` (its impatient player) already flags it, once its taps and its clock agreed again. | 93694bb |
+| Yesterday's change to how a tap is timed made `free-play` report a dead Start button. The game was fine: the tool runs on its own clock, taps did not. | `free-play` was run before the last edit to the tap guard and not after it. | The tool puts taps on its clock. After the last edit to how taps work, run every tool that taps: `state`, `shown`, `free-play`, `first-time`. | 93694bb |
+
+## The keyboard behind a card (2027-01-01)
+
+| What was found | Why our reviews missed it | The check that now catches the whole class | Seen to fail on |
+|---|---|---|---|
+| Tab reached buttons hidden behind cards, the map and sheets. Pause, then Resume, over a loss or victory card left a night stuck with no way on. | The keyboard check only asked whether Tab reached the card, never what else it reached. | `state-check --only keyboard` presses Tab round every layer and fails on any stop that is covered, then checks the board is live again. | 27a7723 (23 failures); fault `focus-behind` |
+| Settings left open showed Sound and Music as they were before another tab changed them, so the first press seemed dead. | The two-tab checks opened Settings after the change. | `state-check --only saves` leaves both sheets open. | 27a7723 (2 failures) |
+| The daily `state` and `webkit-state` checks had stopped finishing (too slow for their limit; a browser setting WebKit does not have), and `claims-uncharted` broke on a new call in the game. | A tool was changed without running it in every place that uses it. | `state` has 40 minutes; the stand-ins know the new calls. "DID NOT RUN" is treated as a failure of the review, never as a pass. | 93694bb |

@@ -302,7 +302,7 @@ export function makeTests(env) {
     const light = (boost) => { let d = 0.5; while (d < 4) { const s = lampSetup(0, 0, {}, boost); const e = foe(s.G, 'snuffer', s.lamp.x + d + 0.1, s.lamp.y); run(s.G, 0.1); if (!LC.isTargetable(s.G, e)) break; d += 0.1; } return d; };
     const ring = (boost) => { const s = lampSetup(0, 0, {}, boost); return LC.towerRange(s.G, s.lamp); };
     const [a, b] = [reach(false), reach(true)];
-    if (!/half again as far/.test(LC.FLOTSAM.lamps.desc) || Math.abs(Math.round(b) / Math.round(a) - 1.5) > 0.01) R('mismatch', 'Flotsam card Bright lamps', LC.FLOTSAM.lamps.desc, 'speed-up reach ' + f1(a) + ' -> ' + f1(b));
+    if (!/50% farther/.test(LC.FLOTSAM.lamps.desc) || Math.abs(Math.round(b) / Math.round(a) - 1.5) > 0.01) R('mismatch', 'Flotsam card Bright lamps', LC.FLOTSAM.lamps.desc, 'speed-up reach ' + f1(a) + ' -> ' + f1(b));
     if (!(b > a)) R('mismatch', 'Flotsam card Bright lamps', 'Lamp Posts reach farther', 'speed-up reach ' + f1(a) + ' -> ' + f1(b));
     if (!/speed up towers/.test(LC.FLOTSAM.lamps.desc) && (light(true) <= light(false) + 0.05 || ring(true) <= ring(false))) R('misleading', 'Flotsam card Bright lamps', 'Lamp Posts reach farther tonight', 'only the speed-up reaches farther (' + f1(a) + ' -> ' + f1(b) + ' tiles); the circle drawn on the board (' + f1(ring(true)) + ') and the light that reveals Snuffers (' + f1(light(true)) + ') do not change');
   };
@@ -551,7 +551,7 @@ export function makeTests(env) {
   T.applyLive = (R) => {
     const G = mk({ night: 5 }); G.haul = 1;
     ui.applyPerksLive(G, { upgrades: { netloft: 1, chapel: 1 }, perks: { netloft: 'b', chapel: 'b' }, tree: {} });
-    if (G.haul !== 2 || G.meta.chapel) R('mismatch', 'Village, opened during a night', 'except Move two towers', 'moves ' + G.haul + ', Chapel ' + (G.meta.chapel ? 'applied' : 'not applied'));
+    if (G.haul !== 2 || G.meta.chapel) R('mismatch', 'Village, opened during a night', 'Move two towers works right away', 'moves ' + G.haul + ', Chapel ' + (G.meta.chapel ? 'applied' : 'not applied'));
     // a used move stays used however often the perk is switched off and on
     const flip = (on) => ui.applyPerksLive(G, { upgrades: on ? { netloft: 1 } : {}, perks: { netloft: 'b' }, tree: {} });
     G.haul = 1; flip(false); flip(true); if (G.haul !== 1) R('mismatch', 'Net Loft perk switched off and on', 'a used move stays used', 'moves ' + G.haul);
@@ -915,7 +915,7 @@ export function makeTests(env) {
   T.towerCost = (R) => { const G = mk({ night: 8 }); const low = Math.min(...LC.TOWER_ORDER.filter((k) => LC.hasTower(G, k)).map((k) => LC.towerCost(G, k))); G.shells = low - 1; for (const k of LC.TOWER_ORDER) if (cells(G, k).length) R('mismatch', 'a tower costs ' + low + ' shells', 'nothing can be bought with less', k + ' can'); };
   T.upgradeSays = (R) => { const G = mk({ night: 8 }); const t = put(G, 'harpoon'); G.shells = LC.upgradeCost(G, t) - 1; if (LC.upgrade(G, t)) R('mismatch', 'upgrade pill', 'you need more shells', 'bought anyway'); G.shells = 1e5; while (LC.upgrade(G, t, 0)); if (LC.upgradeCost(G, t) !== null) R('mismatch', 'upgrade pill', 'fully upgraded', 'there is more'); };
   T.bellWait = (R) => { const G = mk({ night: 13 }); LC.castBell(G); run(G, 5); const said = Math.ceil(G.ab.bell); run(G, said - 1.5); const before = LC.bellReady(G); run(G, 2); if (before || !LC.bellReady(G)) R('mismatch', 'Storm Bell pill', 'ready again in ' + said + ' seconds', before ? 'ready sooner' : 'not ready then'); };
-  T.douseEnds = (R) => { const G = mk(); const t = put(G, 'harpoon'); const s = foe(G, 'snuffer', t.x + 1, t.y); run(G, 0.1); s.dead = true; run(G, 6); if (t.doused > G.t) R('mismatch', 'Snuffer message', 'it lights up again in a few seconds', 'still dark after 6 s'); };
+  T.douseEnds = (R) => { const G = mk(); const t = put(G, 'harpoon'); const s = foe(G, 'snuffer', t.x + 1, t.y); run(G, 0.1); s.dead = true; run(G, 6); if (t.doused > G.t) R('mismatch', 'Snuffer message', 'it lights up again in a few seconds.', 'still dark after 6 s'); };
   T.pickSix = (R) => { if (ui.LOADOUT !== 6 || !ui.picksTonight(12)) R('mismatch', 'tower pick screen', 'pick six towers', 'it asks for ' + ui.LOADOUT); };
   T.netMost = (R) => { let ok = 0; for (const n of range(1, 28)) { const a = LC.newGame({ night: n, meta: {}, noEvents: true }), b = LC.newGame({ night: n, meta: { netloft: 1 }, noEvents: true }); if (b.shells - a.shells === 30) ok++; } if (ok < 15) R('mismatch', 'Net Loft pitch', '30 extra shells on most nights', ok + ' of 28 nights'); };
   T.rewindOutside = (R) => { const a = rewindShells({ night: 5 }), b = rewindShells({ night: 5, meta: { seawallB: 1 } }); if (a !== 50 || b !== 100) R('mismatch', 'Sea Wall pitch', 'outside Storm Tide, 100 shells not 50', a + ' and ' + b); };
@@ -970,6 +970,19 @@ export function makeTests(env) {
   T.gateDownload = (R) => {
     const pack = fs.readFileSync(path.join(SRC, '..', 'tools', 'itch-pack.mjs'), 'utf8');
     if (!/build\(b, \{ LC_EDITION: 'full' \}\)/.test(pack) || !pack.includes("path.join(pack, 'Lantern Coast.html')")) R('mismatch', 'full-game card', 'the download is the whole game, to open in a browser', 'itch-pack.mjs no longer packs the full build that way');
+  };
+  // the "isn't being saved" note sends the player to Back up your progress: a code must come out and go back in with nothing saveable
+  T.unsavedWay = (R) => {
+    const visit = () => {
+      const win = { btoa, atob }; Object.defineProperty(win, 'localStorage', { get() { throw new Error('denied'); } });
+      vm.runInNewContext(fs.readFileSync(path.join(SRC, 'store.js'), 'utf8'), { window: win, globalThis: win });
+      return win.LCS;
+    };
+    const a = visit(); a.data.pearls = 77; a.data.campaign.won[3] = 2; a.save();
+    const b = visit(), res = b.importCode(a.exportCode());
+    if (!a.unsaved()) R('mismatch', 'unsaved note', 'the game can tell it is not saving', 'it cannot');
+    if (!res.ok || res.saved !== false || b.data.pearls !== 77 || b.data.campaign.won[3] !== 2) R('mismatch', 'unsaved note', 'a copied code brings the progress back next time', JSON.stringify(res));
+    if (!srcText.ui.includes('id="o-save">Back up your progress') || !srcText.screens.includes('if (!res.saved)')) R('mismatch', 'unsaved note', 'Settings has Back up your progress, and restoring does not reload the progress away', 'gone');
   };
   T.gateCarry = (R) => { if (!srcText.ui.includes("id=\"o-save\">Back up your progress") || !srcText.screens.includes('LCS.importCode')) R('mismatch', 'full-game card', 'Settings has Back up your progress and it restores a code', 'gone'); };
   T.gateUncharted = (R) => { if (!LCE.unchartedFree() || /mode === 'uncharted'[^\n]*showGate/.test(srcText.ui)) R('mismatch', 'full-game card', 'Uncharted Coast is free right here', 'it is gated'); };
@@ -1338,7 +1351,7 @@ export const REGISTER = {
     "Tonight Mortar blasts are about a third wider, and Big Shell's about a fifth.": "cardFuse",
   },
   "sim:FLOTSAM.lamps.desc": {
-    "Tonight Lamp Posts speed up towers from half again as far away.": "cardLamps",
+    "Tonight Lamp Posts can speed up towers that are 50% farther away.": "cardLamps",
   },
   "sim:FLOTSAM.bellmetal.desc": {
     "Storm Bell recharges 15 seconds faster tonight.": "bellMetal"
@@ -1632,6 +1645,8 @@ export const REGISTER = {
     "Win without losing a life or rewinding": "goals"
   },
   "ui": {
+    "Your progress isn't being saved": "unsavedWay",
+    " This browser won't let the game save it, so it could be gone when you close the game. Before you close it, copy your code under Back up your progress in Settings, and paste it back there next time.": "unsavedWay",
     "(pointer: fine)": "flavour: code string (CSS class or media query), never shown",
     " and the nights after it are part of the full game.": "gateNights",
     " and the rest of the coast are part of the full game.": "gateNights",
@@ -1816,7 +1831,7 @@ export const REGISTER = {
     "A fog bank rolls in": "flavour: button label, heading or unit word, states no rule",
     "Here comes the Old Fog!": "flavour: button label, heading or unit word, states no rule",
     "Here comes a Fog Whale!": "flavour: button label, heading or unit word, states no rule",
-    "A Snuffer put out a tower! Use a Burst or ring the bell to relight it": "snuffer",
+    "A Snuffer put out a tower! Use a Burst or ring the bell to relight it.": "snuffer",
     "warn must": "flavour: code string (CSS class or media query), never shown",
     "The Old Fog": "flavour: button label, heading or unit word, states no rule",
     "The Fog Whale": "flavour: button label, heading or unit word, states no rule",
@@ -1919,7 +1934,7 @@ export const REGISTER = {
     "Not now": "flavour: button label, heading or unit word, states no rule",
     "Something washed ashore": "flavour: button label, heading or unit word, states no rule",
     "The rising tide carried these in.": "tideWarn",
-    "The going tide left these on the sand.": "tideWarn",
+    "The falling tide left these on the sand.": "tideWarn",
     " Choose one to keep.": "flavour: button label, heading or unit word, states no rule",
     "All night": "cardFuse",
     "Your next tower is free, whichever one you build.": "cardDriftwood",
@@ -1950,9 +1965,9 @@ export const REGISTER = {
     "The tide washed in shells! The fog comes a new way now": "night1Gift",
     ", so build by the lights.": "night1Gift towerCost",
     "The tide goes out after the next wave. The dotted line shows the new route the fog will take.": "tideWarn",
-    "A Snuffer put out a tower! Use a Burst to relight it": "snuffer",
-    "A Snuffer put out a tower! Ring the bell to relight it": "snuffer",
-    "A Snuffer put out a tower! It'll light up again in a few seconds": "douseEnds",
+    "A Snuffer put out a tower! Use a Burst to relight it.": "snuffer",
+    "A Snuffer put out a tower! Ring the bell to relight it.": "snuffer",
+    "A Snuffer put out a tower! It'll light up again in a few seconds.": "douseEnds",
     "One star for winning, one for keeping 15 lives or more, and one if you never rewind": "starsStorm",
     " A tower costs ": "towerCost",
     "That's the fog's ": "reasons roads",
@@ -2115,7 +2130,7 @@ export const REGISTER = {
     "Rebuild it and pick one (you can switch for free): you start with 30 extra shells on most nights, or you can move two towers each tide.": "netMost moveTwo perkSwap",
     "Rebuild it and pick one (you can switch for free): you start each night with 5 extra lives, or rewinding outside Storm Tide gives you 100 shells, not 50.": "seawallLives rewindOutside perkSwap",
     "Rebuild it and pick one (you can switch for free): your towers on docks and rocks shoot 15% farther, or you sell towers for 80% of their cost.": "dockShot shipSell perkSwap",
-    "Changes start next night, except Move two towers.": "applyLive",
+    "Changes start next night, but 'Move two towers' works right away.": "applyLive",
     "Changes start next night.": "keeperLater"
   },
   "gate": {

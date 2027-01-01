@@ -697,7 +697,7 @@ function ui() {
   overlay.querySelectorAll = (sel) => sel === '.un-chart' ? [...out.html.matchAll(/class="un-chart[^"]*" data-seed="(\d+)" data-lit="([^"]*)"/g)].map((m) => { const e = el(); e.attrs = { 'data-seed': m[1], 'data-lit': m[2] }; out.charts.push(e); return e; }) : [];
   byId.overlay = overlay;
   const UI = new Proxy({ camp: { won: () => 5, tower: () => true, started: () => true }, ic: (n) => '<img ' + n + '>', overlay: (h) => { out.html = h; }, toast: (t) => out.toasts.push(t), on() {}, go: (e, f) => f(), showBubble: (t) => out.toasts.push(t) }, { get: (t, k) => k in t ? t[k] : (t[k] = () => {}) });
-  const w = { LCHold: { clock: { now: () => 0 }, after: () => 0, clear() {} }, LC, LCS: { data: { seen: {}, uncharted: {} }, save() {} }, LCA: new Proxy({}, { get: () => () => {} }), LCUI: UI, App: { G: null, ui: {} }, LCArt: { src: (n) => n }, location: { search: '', protocol: 'file:' } };
+  const w = { LCHold: { clock: { now: () => 0 }, after: () => 0, clear() {} }, LC, LCS: { data: { seen: {}, uncharted: {} }, save() {}, sync() {} }, LCA: new Proxy({}, { get: () => () => {} }), LCUI: UI, App: { G: null, ui: {} }, LCArt: { src: (n) => n }, location: { search: '', protocol: 'file:' } };
   let src = read('src/uncharted-ui.js');
   if (BREAK === 'chart') src = src.replace('(q[0] + 0.5) * 20', '(q[0] + 1.5) * 20');
   vm.runInNewContext(src, { window: w, document: { getElementById: (i) => byId[i] || (byId[i] = el()), body: el(), createElement: el }, performance: { now: () => 0 }, navigator: {}, setTimeout: () => 0, Math, Uint32Array, Date });

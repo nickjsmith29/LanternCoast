@@ -701,6 +701,7 @@
       LCA.play('place'); LCA.haptic('build');
       ui.placing = null;
       if ($('bubble').classList.contains('show') && tut.key === 'hint' && G.nightDef && G.nightDef.newTower === type) UI.hideBubble(); // the tip about this tower has done its job
+      if (G.nightDef && G.nightDef.newTower === type) msgQ = msgQ.filter(function (m) { return m.key !== 'hint' || m.text.indexOf('Your new ') !== 0; }); // nor is it said later, if it was still waiting its turn
       if (tut.on && (tut.key === 'build' || tut.key === 'play') && G.night === 1) {
         UI.showBubble(playTip(G), 'play');
       }
@@ -1003,10 +1004,10 @@
   // names only what can be used right now
   function douseLine(G) {
     var burst = G.ab.charges >= 1, bell = LC.bellReady(G);
-    if (burst && bell) return 'A Snuffer put out a tower! Use a Burst or ring the bell to relight it';
-    if (burst) return 'A Snuffer put out a tower! Use a Burst to relight it';
-    if (bell) return 'A Snuffer put out a tower! Ring the bell to relight it';
-    return 'A Snuffer put out a tower! It\'ll light up again in a few seconds';
+    if (burst && bell) return 'A Snuffer put out a tower! Use a Burst or ring the bell to relight it.';
+    if (burst) return 'A Snuffer put out a tower! Use a Burst to relight it.';
+    if (bell) return 'A Snuffer put out a tower! Ring the bell to relight it.';
+    return 'A Snuffer put out a tower! It\'ll light up again in a few seconds.';
   }
   UI.onEvent = function (e) {
     var G = App.G;
@@ -1362,8 +1363,16 @@
     }, 'image/png');
   };
 
+  // saving has failed: said once a visit, on the card after a night, with the way to keep it
+  var toldUnsaved = false;
+  UI.unsavedHtml = function () {
+    if (toldUnsaved || !LCS.unsaved()) return '';
+    toldUnsaved = true;
+    return '<div class="addhome unsaved"><b>Your progress isn\'t being saved</b> This browser won\'t let the game save it, so it could be gone when you close the game. Before you close it, copy your code under Back up your progress in Settings, and paste it back there next time.</div>';
+  };
   UI.homeTipHtml = function () {
     var d = LCS.data;
+    if (LCS.unsaved()) return UI.unsavedHtml(); // adding to the Home Screen would not help then
     if (root.LC_CONFIG && root.LC_CONFIG.target === 'itch') return ''; // the itch.io version points iPhone players to full screen from Settings instead
     if (d.seen.homeTip || !root.LCAn || root.LCAn.platform() !== 'ios' || root.LCAn.standalone()) return '';
     d.seen.homeTip = true; LCS.save();
@@ -1406,6 +1415,7 @@
   }
 
   function pay(G, r) {
+    if (LCS.sync) LCS.sync(); // another tab may have won this night, or spent, since we last looked
     var d = LCS.data, c = d.campaign;
     G.paid = true;
     Keep.drop(); // before anything is paid: a finished night can never be played, and paid, again
@@ -1498,7 +1508,7 @@
     }
     var goal = resultGoal(G, r);
     if (goal) html += '<div class="goal">' + goal + '</div>';
-    if (r.won) html += UI.homeTipHtml();
+    html += r.won ? UI.homeTipHtml() : UI.unsavedHtml();
     var paidNext = !!(nxt && root.LCE && LCE.gated(nxt)); // the free version stops here
     if (paidNext && G.firstWin) html += '<div class="dly tmrw"><span>Night ' + nxt + ' and the rest of the coast are part of the full game.</span></div>';
     else if (nxt && G.firstWin) { // a replay has nothing new to promise
@@ -1627,6 +1637,7 @@
       '<button class="btn alt' + (list.length % 2 || (root.LCFS && LCFS.iphoneBrowser() && cfgHome()) ? '' : ' wide') + (list.length % 3 ? ' left' + (3 - list.length % 3) : '') + '" id="o-save">Back up your progress</button>' +
       (root.LCFS && LCFS.iphoneBrowser() && cfgHome() ? '<button class="btn alt' + (list.length % 2 ? ' wide' : '') + '" id="o-home">Play without the browser bars</button>' : '') + (root.LCE && LCE.demo ? (LCE.owned() ? '<p class="pf-own">The full game is unlocked. Thank you for playing.</p>' : '<button class="btn alt wide" id="o-full">Get the full game</button>') : '') + '</div></div>');
     list.forEach(function (s) { on('#' + s.id, function () { s.flip(); $(s.id).setAttribute('aria-checked', String(s.get())); }); });
+    UI.refreshSettings = function () { list.forEach(function (s) { var b = $(s.id); if (b) b.setAttribute('aria-checked', String(s.get())); }); }; // another tab changed one
     on('#o-sback', function (ev) { if ($('sheet')) closeSheet(ev); else pauseCard(true); });
     on('#o-save', function () { UI.showSaveCode(showSettings); });
     on('#o-home', function () { UI.showHomeScreenTip(showSettings); });
@@ -1954,7 +1965,7 @@ html += '<div class="brs" id="lo">';
   UI.showOffer = function () {
     var G = App.G, o = G.offer; if (!o) return;
     if (o.un) { UI.unchartedFinds(); return; } // Uncharted Coast has its own cards
-    var html = '<div class="modal br"><h2>Something washed ashore</h2><p class="sub">' + (G.tide === 'high' ? 'The rising tide carried these in.' : 'The going tide left these on the sand.') + ' Choose one to keep.</p><div class="brs">';
+    var html = '<div class="modal br"><h2>Something washed ashore</h2><p class="sub">' + (G.tide === 'high' ? 'The rising tide carried these in.' : 'The falling tide left these on the sand.') + ' Choose one to keep.</p><div class="brs">';
     o.cards.forEach(function (c, i) {
       var d = LC.FLOTSAM[c.id], more = starCost(G, c.id), desc = d.desc + (more ? (/\.$/.test(d.desc) ? ' ' : '. ') + more : '');
       html += '<button class="brb pick ' + d.kind + '" data-i="' + i + '">' + ic('flot-' + c.id, 'ti') + '<b>' + d.name + '</b><span>' + desc + '</span><small>' + (d.kind === 'gift' ? 'Gift' : d.kind === 'boost' ? 'All night' : 'Bargain') + '</small></button>';
@@ -2067,7 +2078,7 @@ html += '<div class="brs" id="lo">';
     $('b-lens').addEventListener('click', function () { if (LC.buyLens(App.G)) { cache.lkey = null; UI.spend(); } });
     $('b-lx').addEventListener('click', function () { openLens(false); UI.spend(); });
     $('b-x').addEventListener('click', function () { App.ui.selected = null; LCA.play('tap'); UI.spend(); });
-    $('b-pause').addEventListener('click', function () { LCA.unlock(); LCA.play('tap'); showMenu(); });
+    $('b-pause').addEventListener('click', function () { if (App.ui.overlayOpen) return; LCA.unlock(); LCA.play('tap'); showMenu(); }); // never over a win or loss card
     $('b-fast').addEventListener('click', function () { LCA.unlock(); App.ui.speed = App.ui.speed === 1 ? 2 : 1; LCA.play('tap'); });
     $('bubble').addEventListener('click', function () {
       if (tut.key === 'play') return;

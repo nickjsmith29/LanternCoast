@@ -886,7 +886,7 @@ async function range() {
       }
     }
   }
-  // Bright lamps card: "Tonight Lamp Posts speed up towers from half again as far away": the circle has to grow as far as the speed-up does, and the light stays true
+  // Bright lamps card: "Tonight Lamp Posts can speed up towers that are 50% farther away": the circle has to grow as far as the speed-up does, and the light stays true
   const pos = await setup('lamppost', 0, 0);
   await page.evaluate(() => { App.G.boost.lamp = 1; }); await frame(page); await tap(page, pos[0], pos[1]); await frame(page);
   const c = await page.evaluate(() => SC.circles({ selected: App.ui.selected, overlayOpen: false }));
@@ -895,7 +895,7 @@ async function range() {
   const b2 = await page.evaluate(() => SC.lab({ boost: { lamp: 1 } }, (L) => { Object.assign(L.G.boost, { lamp: 1 }); L.put('lamppost', 0, 0, 7, 4); let far = 0; for (let dc = 1; dc <= 6; dc++) { const h = L.put('harpoon', 0, 0, 7 + dc, 4); SC.step(L.G, 1 / 60); if (h.buff > 0) far = dc; L.G.towers.pop(); L.G.grid[h.r][h.c] = null; } return far; }));
   const main = c[0] ? Math.round(c[0].r * 100) / 100 : 0, glow = glows.find((x) => x < main - 0.05) || 0;
   checks += 2;
-  if (Math.abs(main - b2) > 0.15) await fail('card "Bright lamps: Tonight Lamp Posts speed up towers from half again as far away": the circle is ' + main + ' tiles but towers are sped up to ' + b2, 'any night with that card', page);
+  if (Math.abs(main - b2) > 0.15) await fail('card "Bright lamps: Tonight Lamp Posts can speed up towers that are 50% farther away": the circle is ' + main + ' tiles but towers are sped up to ' + b2, 'any night with that card', page);
   if (Math.abs(glow - r2.max) > 0.15) await fail('with Bright lamps the inner light is drawn at ' + glow + ' tiles but hidden fog is lit to ' + r2.max, 'any night with that card', page);
   // splash past the circle
   const sp = await page.evaluate(() => [0, 2].map((l) => ({ l, s: SC.stats({ type: 'mortar', level: l, branch: 0 }).splash })));

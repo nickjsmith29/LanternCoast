@@ -1095,7 +1095,7 @@ check(await page.evaluate(() => { const w = {}; for (let i = 1; i <= 28; i++) w[
   const gear = await at('#ns-set');
   await tap(gear); await sleep(400);
   const arrow = await at('#o-sback'), back = [arrow[0] - 3, arrow[1] + 8], before = await state();
-  const under = await p.evaluate(([x, y]) => document.elementsFromPoint(x, y).some((e) => e.matches('.nc[data-n="1"]')), back);
+  const under = await p.evaluate(([x, y]) => { /* by position: what a sheet covers can't be hit */ const r = document.querySelector('.nc[data-n="1"]').getBoundingClientRect(); return x > r.left && x < r.right && y > r.top && y < r.bottom; }, back);
   check(under, 'at 667x375 the lower part of the Settings back arrow is over the Night 1 lantern');
   await tap(back); await sleep(100); await tap(back); await sleep(100); await tap(back); await sleep(250);
   let s = await state();
