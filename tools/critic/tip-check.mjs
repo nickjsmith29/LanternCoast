@@ -55,6 +55,7 @@ function corpus() {
   bub('Tap a tower, then Move, to shift it free. You get a move each time the tide turns.', 'movetip');
   bub('Tap a tower, then Move, to shift it free. You get 2 moves each time the tide turns.', 'movetip');
   bub('Towers on wet sand fire slower until the water goes out. Grass stays dry.', 'tide');
+  bub('The water dropped. Tap the marked tower, then Move, to bring it back free.', 'moveback');
   bub('The Lamp Post is yours to use out here. The towers right beside it fire faster.');
   bub('The Bell Buoy is yours out here. It shows nearby Snuffers and relights dark towers.');
   bub('Snuffers are coming. A Bell Buoy shows any nearby and relights towers they put out.');
@@ -150,6 +151,7 @@ function said() {
     const parts = [];
     for (const m of src.matchAll(/(?<!function )\b(?:showBubble|UI\.toast|showPill|sayNow|nag|UI\.big|tip)\(/g)) parts.push(span(src, m.index + m[0].length - 1));
     for (const name of ['fogAdvice', 'fogIntro', 'tideBanner', 'reasonMsg', 'douseLine', 'nopeTap', 'tapStar']) { const m = new RegExp('function ' + name + '\\(').exec(src); if (m) parts.push(span(src, src.indexOf('{', m.index))); }
+    const back = /var BACK = '([^'\n]*)';/.exec(src); if (back) out.push([file, back[1]]);
     for (const name of ['TUT', 'NEW_TIP']) { const i = src.indexOf('var ' + name + ' = {'); if (i >= 0) parts.push(span(src, src.indexOf('{', i))); }
     // words a player reads: a sentence or a piece of one, not a key or a class name
     for (const p of parts) for (const v of literals(p)) if (/[A-Za-z]{2,}[,.!?:]? [A-Za-z]/.test(v) && !/^(tide|warn|gold)( \w+)*$/.test(v)) out.push([file, v]);

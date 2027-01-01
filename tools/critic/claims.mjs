@@ -1943,6 +1943,7 @@ export const REGISTER = {
     "Tap the fog to hit it with a burst of light.": "twoBursts",
     "Your Burst is still recharging": "flavour: button label, heading or unit word, states no rule",
     "Tap right on the fog to fire your Burst.": "flavour: where to tap, held against the real board by clarity-check's burst section",
+    "The water dropped. Tap the marked tower, then Move, to bring it back free.": "haulFree",
     "Now tap the fog you want to hit.": "flavour: button label, heading or unit word, states no rule",
     "Tap a free spot to move this tower free, or tap the tower again to leave it there.": "haulFree haulLeave",
     " faster and can see hidden fog, and they hit fog in its light ": "panel searchPanel",

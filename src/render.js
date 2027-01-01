@@ -1706,9 +1706,11 @@
   }
   function drawHints(G, ui, now) {
     var T = L.T, pulse = 0.5 + 0.5 * Math.sin(now * 5);
-    if (ui.hint === 'tower') {
+    if (ui.hint === 'tower' || ui.hint === 'moveback') {
+      var back = ui.hint === 'moveback' ? G.floodMove || {} : null; // only the tower to bring back
       for (var i = 0; i < G.towers.length; i++) {
         var t = G.towers[i];
+        if (back && (t.c !== back.c || t.r !== back.r)) continue;
         ctx.strokeStyle = 'rgba(255,225,120,' + (0.5 + 0.5 * pulse).toFixed(2) + ')'; ctx.lineWidth = 3;
         ctx.beginPath(); ctx.arc(t.x * T, (t.y - 0.05) * T, T * (0.55 + 0.08 * pulse), 0, 6.283); ctx.stroke();
       }

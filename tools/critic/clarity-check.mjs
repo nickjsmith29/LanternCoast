@@ -1,6 +1,6 @@
 // The clarity fixes of LC-cg0.2, each held against the running game.
 //   LC_OUT=/tmp/b node tools/build.mjs ; serve /tmp/b over http ; node tools/critic/clarity-check.mjs URL OUTDIR
-//   --only mark,tide,oldfog,tips,prompt,cards,wave,cleared,fogwait,relight,title,tideline,wet,double,burst,nethint,fps,small   run some sections only
+//   --only mark,tide,oldfog,tips,prompt,cards,wave,cleared,fogwait,relight,title,tideline,wet,double,burst,nethint,fps,moveback,small   run some sections only
 //   --root DIR          the repo whose packs the "small" section builds (default: this one)
 //   --sabotage NAME     break one thing in the served page (in memory) to see its check fail
 //   --prove             run every sabotage and confirm each one adds a FAIL
@@ -47,9 +47,10 @@ const S = {
   'burst-anywhere': { sec: 'burst', rep: [['else if (fogNear(p)) {', 'else if (G.enemies.length) {']] },
   'net-cut-off': { sec: 'nethint', rep: [["hintUp < HINT_KEEP) hintBrief = true;", 'hintUp < 0) hintBrief = true;']] },
   'fps-empty': { sec: 'fps', rep: [["fpsEl.style.display = fpsEl.textContent ? '' : 'none'; // never", "fpsEl.style.display = ''; // never"], [';white-space:nowrap;display:none', ';white-space:nowrap']] },
+  'back-never': { sec: 'moveback', rep: [['noteFloodMove(G, ht, oc, orr); if', 'if']] },
   'small-count': { sec: 'small', rep: [["color:#ffd98a;font:800 11px/1.1", "color:#ffd98a;font:800 10px/1.1"], [".modal.lo .brb .cnt{font-size:11px}", ".modal.lo .brb .cnt{font-size:9.5px}"]] }
 };
-const SECTIONS = ['mark', 'tide', 'oldfog', 'tips', 'prompt', 'cards', 'wave', 'cleared', 'fogwait', 'relight', 'title', 'tideline', 'wet', 'double', 'burst', 'nethint', 'fps', 'small'];
+const SECTIONS = ['mark', 'tide', 'oldfog', 'tips', 'prompt', 'cards', 'wave', 'cleared', 'fogwait', 'relight', 'title', 'tideline', 'wet', 'double', 'burst', 'nethint', 'fps', 'moveback', 'small'];
 const want = ONLY ? String(ONLY).split(',') : SECTIONS;
 
 if (PROVE) {
@@ -613,6 +614,97 @@ const TESTS = {
       check(r.map && !r.empty && !r.overMap, W + 'x' + H + ': back on the map it is gone, not left over with an old reading', r);
       await close(p);
     }
+  },
+  // Night 5: moved out of the flood and forgotten there, the tower is pointed out once the water drops
+  async moveback() {
+    const BACK = 'The water dropped. Tap the marked tower, then Move, to bring it back free.';
+    const p = await open(save(4, { seen: { haultip: true, tidehint: true, tideSwept: true, 't-lamppost': true }, campaign: { won: { 1: 2, 2: 2, 3: 2, 4: 2 }, log: { enemies: { wisp: true, puff: true, crawler: true, drifter: true, snuffer: true, shellback: true }, towers: {} }, v: 1 } }), 844, 390, { hasTouch: true });
+    const up = () => p.evaluate((t) => CK.said_().includes(t), BACK);
+    const tapOn = async (sel) => { const b = await p.evaluate((sel) => { const q = document.querySelector(sel).getBoundingClientRect(); return { x: q.left + q.width / 2, y: q.top + q.height / 2 }; }, sel); await p.touchscreen.tap(b.x, b.y); await sleep(450); };
+    const tapCell = async ([c, r]) => { const at = await p.evaluate(([c, r]) => { const q = document.getElementById('cv').getBoundingClientRect(), T = LCR.L.T; return { x: q.left + (c + 0.5) * T, y: q.top - (LCR.L.cy || 0) + (r + 0.5) * T }; }, [c, r]); await p.touchscreen.tap(at.x, at.y); await sleep(450); };
+    const wave = async () => { await p.evaluate(() => { CK.quiet(); LC.startWave(App.G); CK.clearWave(); }); await p.waitForFunction(() => App.G.phase === 'prep', null, { timeout: 10000 }); await sleep(2500); };
+    const cards = async () => { // the washed-ashore cards, picked with a finger (never the one that holds the tide)
+      const i = await p.waitForFunction(() => { const G = App.G; if (!G.offer) return -1; if (!document.querySelector('#overlay button[data-i]')) return false; return 1 + G.offer.cards.findIndex((c) => c.id !== 'slack'); }, null, { timeout: 12000, polling: 100 }).then((h) => h.jsonValue());
+      if (i > 0) { await sleep(500); await tapOn('#overlay button[data-i="' + (i - 1) + '"]'); }
+    };
+    // two towers, and a worse cell that stays dry: A is the best seat on the sand road for a Harpoon, B a poor one
+    const setup = (worse) => p.evaluate((worse) => {
+      CK.start(5); CK.quiet(); const G = App.G; G.shells = 999;
+      const reach = (c, r) => { const R = LC.ROUTE.low, a = {}, q = LC.TOWER_DEFS.harpoon.levels[0].range; let n = 0; for (let s = 0; s < R.len; s += 0.25) { LC.pointAt(R, s, a); if (Math.hypot(a.x - c - 0.5, a.y - r - 0.5) <= q) n++; } return n; };
+      const all = []; for (let r = 2; r < LC.ROWS - 1; r++) for (let c = 3; c < LC.COLS - 3; c++) if (LC.terrain(c, r) !== 'S' && LC.cellAllows(G, 'harpoon', c, r)) all.push([c, r, reach(c, r)]);
+      all.sort((a, b) => b[2] - a[2]);
+      const good = all[0], poor = all[all.length - 1], from = worse ? good : poor, to = worse ? poor : good;
+      G.tide = 'low'; LC.place(G, 'harpoon', from[0], from[1]);
+      const other = all.find((q) => !G.grid[q[1]][q[0]] && Math.abs(q[0] - from[0]) + Math.abs(q[1] - from[1]) > 2 && (q[0] !== to[0] || q[1] !== to[1])); LC.place(G, 'harpoon', other[0], other[1]);
+      CK.quiet();
+      return { from: from.slice(0, 2), to: to.slice(0, 2), other: other.slice(0, 2), reach: [from[2], to[2]] };
+    }, worse);
+    const move = async (a, b) => { await tapCell(a); await tapOn('#b-haul'); await tapCell(b); await p.evaluate(() => { App.ui.selected = null; }); };
+    // to the prep for wave 4, where the water is in
+    const flood = async () => { await p.evaluate(() => { App.G.wave = 2; }); await wave(); await cards(); await p.evaluate(() => CK.quiet()); return p.evaluate(() => App.G.tide); };
+    const drop = async () => { await wave(); await wave(); await p.evaluate(() => { CK.said = []; }); return p.evaluate(() => ({ tide: App.G.tide, wave: App.G.wave })); };
+    // the rings drawn round towers in one frame
+    const rings = () => p.evaluate(() => new Promise((done) => {
+      const ctx = document.getElementById('scene').getContext('2d'), arc = ctx.arc, T = LCR.L.T, got = [];
+      ctx.arc = function (x, y, rad) { if (rad > T * 0.545 && rad < T * 0.635) App.G.towers.forEach((t) => { if (Math.abs(x - t.x * T) < 1 && Math.abs(y - (t.y - 0.05) * T) < 1) got.push([t.c, t.r]); }); return arc.apply(ctx, arguments); };
+      requestAnimationFrame(() => requestAnimationFrame(() => { ctx.arc = arc; done(got); }));
+    }));
+
+    let at = await setup(true);
+    check(await flood() === 'high' && at.reach[0] > at.reach[1], 'set up: high water, a good cell and a poor one', at);
+    const good = at.from, poor = at.to;
+    await move(good, poor);
+    check(await p.evaluate((c) => !!App.G.grid[c[1]][c[0]] && App.G.haul === 0, poor), 'the free move is made with real taps at high water');
+    const w5 = await drop(); check(w5.tide === 'low' && w5.wave === 5, 'the water drops after wave 5', w5);
+    await p.waitForFunction(() => App.G.offer === null || !!document.querySelector('#overlay button[data-i]'), null, { timeout: 12000 });
+    check(!(await up()), 'the reminder does not come before the washed-ashore cards');
+    await cards(); await p.waitForFunction((t) => CK.said_().includes(t), BACK, { timeout: 12000 }).catch(() => {});
+    check(await up(), 'the reminder appears once the cards are picked', await p.evaluate(() => CK.said_()));
+    const ring = await rings();
+    check(ring.length > 0 && ring.every((q) => q[0] === poor[0] && q[1] === poor[1]), 'a ring on the moved tower alone', { ring, poor });
+    await p.screenshot({ path: OUT + '/move-back-844x390.png' });
+    // kept over a reload
+    await sleep(300); await p.reload(); await p.waitForFunction(() => window.App && window.App.G && !document.getElementById('boot'), null, { timeout: 30000 });
+    await p.evaluate(() => { window.CK = { said: [], said_: () => [...document.querySelectorAll('.pill, #bubble.show #bubble-t')].map((e) => e.textContent), quiet: () => { LCUI.messagesReset(); LCUI.hideBubble(); CK.said = []; }, start: (n) => LCUI.startRun('night', n), clearWave: () => { const G = App.G; G.queue.length = 0; G.spawnQ.length = 0; G.enemies.length = 0; } }; });
+    await p.waitForFunction((t) => CK.said_().includes(t), BACK, { timeout: 15000 }).catch(() => {});
+    check(await up(), 'after a reload the kept night still knows, and says it again', await p.evaluate(() => CK.said_()));
+    // tapped: the panel, Move (the tip goes while the move is being made), the old cell
+    await tapCell(poor); await tapOn('#b-haul');
+    check(!(await up()), 'gone while the move is being made');
+    await tapCell(good); await sleep(1500);
+    check(await p.evaluate((c) => !!App.G.grid[c[1]][c[0]], good) && !(await up()), 'moved back: the reminder is gone for good');
+    // Second Tide, once it has been said, and said again at the next drop
+    await p.evaluate(() => CK.quiet());
+    const again = async (what) => {
+      await p.waitForFunction((t) => CK.said_().includes(t), BACK, { timeout: 12000 }).catch(() => {});
+      check(await up(), what, await p.evaluate(() => ({ said: CK.said_(), m: App.G.floodMove, tide: App.G.tide, haul: App.G.haul, offer: !!App.G.offer })));
+    };
+    at = await setup(true); await flood(); await move(at.from, at.to); await drop(); await cards(); await again('a fresh try at the night says it again');
+    await p.evaluate(() => { const G = App.G; LC.startWave(G); CK.clearWave(); G.lives = 0; G.phase = 'defeat'; LCUI.onEvent({ k: 'defeat' }); });
+    await sleep(200); check(!(await up()), 'the wave started: gone');
+    await p.waitForSelector('#o-rw'); await sleep(600); await tapOn('#o-rw'); await sleep(1500);
+    if (await p.evaluate(() => App.G.tide === 'high')) { await wave(); await cards(); }
+    await again('after Second Tide, the next drop says it again');
+    // tapping it away is the end of it for this turn
+    await tapOn('#bubble'); await sleep(1500); check(!(await up()), 'tapped away, it stays away');
+    // Start is never held back
+    at = await setup(true); await flood(); await move(at.from, at.to); await drop(); await cards(); await again('up before Start');
+    await tapOn('#b-next'); check(await p.evaluate(() => App.G.phase === 'wave') && !(await up()), 'Start works through it, and it goes');
+    // sold
+    at = await setup(true); await flood(); await move(at.from, at.to); await drop(); await cards(); await again('up before a sale');
+    await tapCell(at.to); await tapOn('#b-sell'); await sleep(800); check(!(await up()), 'the tower sold: gone');
+    // nothing to say: no move made, and a move that got it a better seat
+    at = await setup(true); await flood(); await drop(); await cards(); await sleep(6000);
+    check(!(await p.evaluate((t) => CK.said.includes(t), BACK)), 'no move made: no reminder');
+    at = await setup(false); await flood(); await move(at.from, at.to); await drop(); await cards(); await sleep(6000);
+    check(!(await p.evaluate((t) => CK.said.includes(t), BACK)) && await p.evaluate(() => !!App.G.floodMove && App.G.haul === 1), 'the old cell reaches less road: no reminder');
+    // a night kept before this build has no record of a move, and still loads
+    await sleep(300);
+    await p.addInitScript(() => { const k = JSON.parse(localStorage.getItem('lantern-coast-night-v1') || 'null'); if (k) { delete k.g.floodMove; localStorage.setItem('lantern-coast-night-v1', JSON.stringify(k)); } });
+    await p.reload(); await p.waitForFunction(() => window.App && window.App.G && !document.getElementById('boot'), null, { timeout: 30000 });
+    const old = await p.evaluate(() => ({ night: App.G.night, wave: App.G.wave, towers: App.G.towers.length, move: App.G.floodMove || null }));
+    check(old.night === 5 && old.wave === 5 && old.towers === 2 && !old.move, 'a kept night without the record loads as it was', old);
+    await close(p);
   },
   // 6. small things
   async small() {

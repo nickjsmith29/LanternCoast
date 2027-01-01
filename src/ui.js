@@ -767,7 +767,8 @@
     if (!ui.placing) return;
     if (ui.hauling) {
       var ht = ui.hauling;
-      if (LC.haul(G, ht, c, r)) { if (!LCS.data.seen.moved) { LCS.data.seen.moved = true; LCS.save(); } ui.hauling = null; ui.placing = null; ui.selected = ht; LCA.play('place'); LCA.haptic('build'); }
+      var oc = ht.c, orr = ht.r;
+      if (LC.haul(G, ht, c, r)) { noteFloodMove(G, ht, oc, orr); if (!LCS.data.seen.moved) { LCS.data.seen.moved = true; LCS.save(); } ui.hauling = null; ui.placing = null; ui.selected = ht; LCA.play('place'); LCA.haptic('build'); }
       else if (c >= 0 && r >= 0 && c < LC.COLS && r < LC.ROWS && G.grid[r][c] === ht) { ui.hauling = null; ui.placing = null; ui.selected = ht; }
       else { UI.toast('You can\'t move it there', 'warn', 1200); }
       return;
@@ -856,6 +857,38 @@
     }
     return best;
   }
+  // ---- Night 5: a tower moved out of the flood is worth moving back when the water drops ----
+  // G.floodMove: the free move made at high tide, from (oc, or) to (c, r). No leading underscore, so keep.js keeps it.
+  var BACK = 'The water dropped. Tap the marked tower, then Move, to bring it back free.';
+  function floodNight(G) { return G.night === 5 && !G.storm && !G.endless && !G.un; }
+  function noteFloodMove(G, t, oc, orr) {
+    if (!floodNight(G) || G.tide !== 'high') return;
+    var m = G.floodMove;
+    if (m && m.c === oc && m.r === orr && m.type === t.type) { oc = m.oc; orr = m.or; } // moved twice: home is still where it began
+    G.floodMove = { c: t.c, r: t.r, oc: oc, or: orr, type: t.type };
+  }
+  // how much of this tide's road a tower reaches from a cell
+  function roadReach(G, t, c, r) {
+    var R = LC.ROUTE[G.tide], a = {}, range = LC.towerRange(G, { type: t.type, level: t.level, branch: t.branch, c: c, r: r }), n = 0, s;
+    for (s = 0; s < R.len; s += 0.25) { LC.pointAt(R, s, a); if (Math.pow(a.x - c - 0.5, 2) + Math.pow(a.y - r - 0.5, 2) <= range * range) n++; }
+    return n;
+  }
+  // the moved tower, while bringing it back is free and better; else null
+  function backTower(G) {
+    var m = G.floodMove;
+    if (!m || !floodNight(G) || G.phase !== 'prep' || G.tide !== 'low' || !LC.haulReady(G)) return null;
+    var t = G.grid[m.r][m.c];
+    if (!t || t.type !== m.type || !LC.canMove(G, t, m.oc, m.or)) return null;
+    return roadReach(G, t, m.oc, m.or) > roadReach(G, t, t.c, t.r) ? t : null;
+  }
+  // said once a tide turn, when nothing else is on show or on its way (it holds back neither the cards nor Start)
+  function moveBack(G) {
+    if (!G || !G.floodMove || G._backSaid === G.tideTurns || G.offer || !backTower(G)) return; // _backSaid isn't kept: a reload says it again
+    var U = App.ui;
+    if (U.overlayOpen || U.paused || afterSweep || LCR.sweeping() || pillEl || msgQ.length || UI.handsBusy() || UI.fogTipWaiting(G)) return;
+    G._backSaid = G.tideTurns;
+    UI.showBubble(BACK, 'moveback');
+  }
   // ---- is a tip still asking for something that can be done? ----
   function cheapestTower(G) {
     var best = null; ringTypes(G).forEach(function (t) { var c = LC.towerCost(G, t); if (best === null || c < best) best = c; });
@@ -868,6 +901,7 @@
   function stillTrue(key, text) { // text: the words, for a 'hint'
     var G = App.G; if (!G) return true;
     if (key === 'hint') { var about = hintTower(text || ''); return !about || !G.towers.some(function (q) { return q.type === about; }); } // built: nothing left to say
+    if (key === 'moveback') return !!backTower(G) && !App.ui.hauling;
     if (key === 'beam') return burstNews(G);
     if (key === 'bellhint') return !G.st.bells && !LCS.data.seen.rung;
     if (key === 'upgrade') { var n = cheapestUpgrade(G); return n !== null && G.shells >= n && !G.st.upgrades; }
@@ -907,7 +941,7 @@
     if (now !== was) showBubbleNow(now, key);
   }
   UI.showBubble = function (text, key) {
-    var pri = key === 'tide' || key === 'movetip' || key === 'hint' || key === 'bellhint' ? 2 : 3;
+    var pri = key === 'tide' || key === 'movetip' || key === 'moveback' || key === 'hint' || key === 'bellhint' ? 2 : 3;
     var keep = key === 'bellhint'; // said once in a player's life, so it waits its turn however long that is
     // a 'hold' toast (Night 1's story line) is read out in full first; the bubble follows it
     if (pillEl && / hold/.test(pillEl.className)) { msgQ.push({ bubble: true, text: text, key: key, pri: pri, t: performance.now(), keep: true }); return; }
@@ -964,7 +998,7 @@
     // counted the moment it is up, so it holds when Start is pressed at once; a line still waiting its turn has told nothing
     if (key === 'hint') Object.keys(NEW_TIP_TELLS).forEach(function (t) { if (text.indexOf(NEW_TIP[t]) >= 0) told(NEW_TIP_TELLS[t]); });
     b.classList.toggle('low', key === 'upwait' || key === 'build' || key === 'play' || key === 'upgrade' || key === 'tidespot'); // keep the top rows free while building
-    App.ui.hint = key === 'upgrade' ? 'tower' : key === 'beam' ? 'beam' : key === 'build' ? 'build' : null;
+    App.ui.hint = key === 'moveback' ? 'moveback' : key === 'upgrade' ? 'tower' : key === 'beam' ? 'beam' : key === 'build' ? 'build' : null;
     App.ui.suggest = key === 'build' && App.G && App.G.night === 1 && !App.G.towers.length ? firstPad(App.G) : null;
     if (App.G) App.G.countdownHold = true;
     placeBubble(true);
@@ -1164,7 +1198,7 @@
       case 'crack': LCA.play('crack'); break;
       case 'upgrade': LCA.play('upgrade'); LCA.haptic('build'); if (tut.key === 'upgrade') UI.hideBubble(); break;
       case 'sell': LCA.play('sell'); break;
-      case 'rewind': LCA.play('rewind'); break;
+      case 'rewind': LCA.play('rewind'); G._backSaid = null; break; // the night goes back: the reminder may be due again
     }
     if (G && G.tutorial && !G.night && (G.wave === 5 || G.wave === 6) && G.phase === 'wave') LCS.data.tutorialDone = true;
   };
@@ -2104,6 +2138,7 @@ html += '<div class="brs" id="lo">';
       if (pillEl && /\bmv\b/.test(pillEl.className)) clearPill();
     }
     if (msgQ.length) pump();
+    moveBack(App.G);
   };
 
   UI.init = function () {
