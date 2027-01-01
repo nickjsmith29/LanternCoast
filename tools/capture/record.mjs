@@ -7,7 +7,8 @@ import { once } from 'node:events';
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { HERE } from './packed.mjs';
-import { FORMATS, SHOTS } from './shots.mjs';
+import { FORMATS, SHOTS, CAMERAS } from './shots.mjs';
+import { CAM_TILE, CAM_DPR, camAt, margins, grabInPage, paintedInPage, focusInPage } from './camera.mjs';
 import { FILM_PATCHES } from './film-patches.mjs';
 
 const require = createRequire(import.meta.url);
@@ -48,8 +49,10 @@ export async function serve(html) {
 }
 
 export function layoutFor(shot, format, plan) {
-  if (!shot.frame[format]) throw new Error(`this shot has no ${format} framing`);
-  const [W, H] = FORMATS[format], f = typeof shot.frame[format] === 'function' ? shot.frame[format](plan) : shot.frame[format], dpr = f.t >= 90 ? 2 : 1, tile = f.t / dpr;
+  // a camera shot has no framing of its own; without its camera (same-game.mjs reads the state only) it gets the board
+  const by = shot.frame ? shot.frame[format] : { t: 64, cx: 8 };
+  if (!by) throw new Error(`this shot has no ${format} framing`);
+  const [W, H] = FORMATS[format], f = typeof by === 'function' ? by(plan) : by, dpr = f.t >= 90 ? 2 : 1, tile = f.t / dpr;
   const vh = H / dpr, cropW = W / dpr, vw = Math.ceil(Math.max(16 * tile + 160, cropW, vh + 2));
   return { W, H, dpr, tile, cropW, cropH: vh, cx: f.cx, viewport: { width: vw, height: vh } };
 }
@@ -62,9 +65,16 @@ export function loadPreset(out, name, build) {
   return p;
 }
 
-// A page showing the preset, at frame 0, under virtual time.
-export async function open({ browser, server, preset, format, hideUI = true, hideMarks = false }) {
-  const shot = SHOTS[preset.name], L = layoutFor(shot, format, preset.plan);
+// A camera page is laid out once for all its pictures: a large tile, the board in the middle of a painted surround.
+const cameraLayout = () => ({ dpr: CAM_DPR, tile: CAM_TILE, viewport: { width: 16 * CAM_TILE + 160, height: 8 * CAM_TILE + 300 } });
+
+// A page showing the preset, at frame 0, under virtual time. With a camera (a preset name from shots.mjs, or the
+// shot's own) the pictures are cut from the painting (camera.mjs); one page then serves all of `formats`.
+export async function open({ browser, server, preset, format, formats = [format], camera, quickTide, hideUI = true, hideMarks = false }) {
+  const shot = SHOTS[preset.name], cam = camera ?? shot.camera, hurry = quickTide ?? !!shot.quickTide;
+  if (cam && !CAMERAS[cam]) throw new Error(`no camera "${cam}"; cameras: ${Object.keys(CAMERAS).join(' ')}`);
+  if (!cam && formats.length > 1) throw new Error('without a camera a page films one format');
+  const L = cam ? cameraLayout() : layoutFor(shot, formats[0], preset.plan);
   const context = await browser.newContext({ viewport: L.viewport, deviceScaleFactor: L.dpr, serviceWorkers: 'block', reducedMotion: 'no-preference', locale: 'en-US', timezoneId: 'UTC' });
   const external = [], errors = [];
   await context.route('**/*', (r) => { const u = r.request().url(); if (u.startsWith(server.url) || /^(data|blob):/.test(u)) return r.continue(); external.push(u); return r.abort('blockedbyclient'); });
@@ -109,12 +119,29 @@ export async function open({ browser, server, preset, format, hideUI = true, hid
     LCR.clearFx(); LCUI.messagesReset(); LCUI.hideBubble();
     window.__lccap.reseed(p.seed);
   }, { night: preset.night, seed: preset.seed, state: preset.state });
-  if (shot.film) await page.evaluate((lane) => { if (window.__lccapHide.ui) { window.__filmBare = true; window.__filmThick = true; window.__filmLane = lane; } }, shot.lane);
+  if (shot.film) await page.evaluate((lane) => { if (window.__lccapHide.ui) { window.__filmBare = true; window.__filmThick = true; window.__filmLane = lane; if (lane === 'off') window.LCUI.holdArrows = () => true; } }, shot.lane);
+  let tracks = null, painted = null;
+  if (cam) {
+    if (!hideUI) throw new Error('a camera films the painted scene only: --show-ui does not apply');
+    const focus = preset.plan.focus || await page.evaluate(focusInPage);
+    // margins over every format, not only the ones asked for: a format filmed alone is then the same picture
+    tracks = Object.fromEntries(Object.keys(FORMATS).map((f) => [f, CAMERAS[cam](f, focus, shot, preset.plan)]));
+    const { mx, my } = margins(tracks, FORMATS, shot.to);
+    await page.evaluate(({ mx, my }) => {
+      const R = window.LCR, resize = R.resize;
+      R.resize = (T, dpr) => resize(T, dpr, { w: (16 + 2 * mx) * T, h: (8 + 2 * my) * T, ox: mx * T, oy: my * T });
+      window.dispatchEvent(new Event('resize'));
+    }, { mx, my });
+    await page.evaluate(() => window.__lccap.advance(0)); // painted once at the new size before anything is read
+  }
   const stage = await page.evaluate(() => { const r = document.getElementById('stage').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width }; });
   if (Math.abs(stage.w - 16 * L.tile) > 1) throw new Error(`layout did not take the tile size: board ${stage.w}, wanted ${16 * L.tile}`);
   const board = 16 * L.tile;
-  let x = board >= L.cropW ? Math.min(Math.max(stage.x + L.cx * L.tile - L.cropW / 2, stage.x), stage.x + board - L.cropW) : stage.x + (board - L.cropW) / 2;
-  x = Math.min(Math.max(Math.round(x), 0), L.viewport.width - L.cropW);
+  let x = 0;
+  if (!cam) {
+    x = board >= L.cropW ? Math.min(Math.max(stage.x + L.cx * L.tile - L.cropW / 2, stage.x), stage.x + board - L.cropW) : stage.x + (board - L.cropW) / 2;
+    x = Math.min(Math.max(Math.round(x), 0), L.viewport.width - L.cropW);
+  }
   const actions = new Map(); for (const [f, a] of shot.actions?.(preset.plan) || []) actions.set(f, [...(actions.get(f) || []), a]);
   const tilePx = ([c, r]) => [stage.x + (c + 0.5) * L.tile, stage.y + (r + 0.5) * L.tile];
 
@@ -125,18 +152,36 @@ export async function open({ browser, server, preset, format, hideUI = true, hid
     else if (a.ring) { const b = await page.locator(`#ring .rb[data-type="${a.ring}"]`).boundingBox(); if (!b) throw new Error('the build ring is not open'); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); }
     else if (a.cast) { if (!(await page.evaluate(([x, y]) => window.LC.castSpot(window.App.G, x, y), a.cast))) throw new Error('no Burst charge for the cast'); }
   }
-  let frame = 0;
+  // a player's tap off the board while the water is sweeping hurries it (ui.js): a real press, on nothing else
+  async function tapAside() {
+    const on = await page.evaluate(() => document.elementFromPoint(4, 4)?.tagName);
+    if (on !== 'HTML' && on !== 'BODY') throw new Error(`the tide tap would land on ${on}`);
+    await page.mouse.move(4, 4); await page.mouse.down(); await page.mouse.up();
+  }
+  let frame = 0, sweeping = false, tapNext = false;
+  const hurried = [];
   return {
-    page, shot, L, errors, external,
+    page, shot, L, errors, external, tracks, hurried,
     get frame() { return frame; },
     async step() {
       for (const a of actions.get(frame) || []) await act(a);
+      if (tapNext) { await tapAside(); hurried.push(frame); tapNext = false; }
       await advance();
       // the card a tide turn washes up is picked at once (it would cover the board and hold the game)
       await page.evaluate(() => { const G = window.App.G; if (G.offer) { const i = G.offer.cards.findIndex((c) => c.id === 'salvage'); window.LC.pickFlotsam(G, Math.max(0, i)); } });
+      if (hurry) { const now = await page.evaluate(() => window.LCR.sweeping()); tapNext = now && !sweeping; sweeping = now; }
       frame++;
     },
+    // every format's picture of the last frame, from one painting
+    async pngs() {
+      if (!cam) return [await this.png()];
+      const wanted = formats.map((f) => ({ format: f, W: FORMATS[f][0], H: FORMATS[f][1], ...camAt(tracks[f], frame - 1) }));
+      return (await page.evaluate(grabInPage, wanted)).map((b) => Buffer.from(b, 'base64'));
+    },
+    // tower type -> painted width in tiles
+    painted: async () => (painted = painted || await page.evaluate(paintedInPage)),
     async png() {
+      if (cam) return (await this.pngs())[0];
       const png = await page.screenshot({ scale: 'device', animations: 'allow', caret: 'initial', clip: { x, y: 0, width: L.cropW, height: L.cropH } });
       if (png.readUInt32BE(16) !== L.W || png.readUInt32BE(20) !== L.H) throw new Error(`picture is ${png.readUInt32BE(16)}x${png.readUInt32BE(20)}, wanted ${L.W}x${L.H}`);
       return png;
@@ -162,11 +207,11 @@ export function encoder(file, { crf = 18, preset = 'medium' } = {}) {
 }
 
 // Plays a preset from its state; records frames [from, to) into `video` (or only hashes them), and writes the stills asked for.
-export async function film({ server, preset, format, video, from, to, still, hideUI, hideMarks }) {
+export async function film({ server, preset, format, video, from, to, still, hideUI, hideMarks, camera, quickTide }) {
   const browser = await chromium.launch({ args: ARGS }); // a fresh browser for every run, so runs share nothing
   let enc = null, done = false;
   try {
-    const s = await open({ browser, server, preset, format, hideUI, hideMarks });
+    const s = await open({ browser, server, preset, format, hideUI, hideMarks, camera, quickTide });
     const start = from ?? s.shot.from, end = to ?? s.shot.to;
     if (video) enc = encoder(video);
     const hashes = []; const t0 = Date.now(); let t = await s.gameTime(), uneven = 0, recStart = 0;

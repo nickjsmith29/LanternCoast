@@ -32,6 +32,7 @@ Video is h264, yuv420p, 60 fps at 1x, no audio. Allow about 15 s of rendering pe
 | `s3-build` | tap a lit spot, ring, tower placed | 9x16 |
 | `s4-nomove` | same night, tower not moved, a life lost | 9x16 (band) |
 | `n10-turn`, `n10-lane` | Night 10: the tide coming in, then wave 7 on the water lane (joined by `film-cut.mjs`) | 16x9, 9x16 |
+| `ad-take` | one unbroken take with a moving camera (see Filming camera) | 9x16, 1x1, 16x9 |
 
 ## How the states are reached
 
@@ -139,3 +140,62 @@ node tools/capture/film-test.mjs dist-cg/pack/index.html /tmp/film/film.html
 ```
 
 Also `--flood S` (3), `--burst S` (6.5), `--query "&lane=normal"`, `--crf N` (21), `--out DIR`.
+
+## Filming camera
+
+One moving camera for every zoom. The page paints the scene once at 260 px a board tile, with the coast painted round
+the board, and each picture is a sub-pixel crop of that canvas scaled down (`camera.mjs`). So a close-up and the tide
+view have the same art, palette and line weight. At the same size a crop is pixel for pixel the browser's screenshot of
+the same painting. It reads the classic canvas drawing only, without the interface (`--show-ui` does not apply), and it
+is slow: about half a second of rendering per frame. Shots filmed without a camera are as before.
+
+Formats: `16x9`, `2x3`, `9x16`, `9x16-band` and `1x1` (1080 x 1080; camera only).
+
+| preset | picture |
+| --- | --- |
+| `tide` | still, where the two roads part: columns 2 to 10 upright and square, the whole board in 16:9 |
+| `close` | still, one tower, the road and fog (the shot's `plan.focus`, else the nearest tower and fog, a crawler first) |
+| `move` | one eased pull, 1.8 s, from `close` to `tide`, starting a quarter second into the shot |
+| `take` | `ad-take`'s own: close-up, one pull back round the Burst, then held (upright and square a column west of `tide`) |
+
+```
+H=dist-cg/pack/index.html
+node tools/capture/capture.mjs bake --build $H --out DIR                      # the usual shots
+node tools/capture/capture.mjs record --build $H --out DIR --shot n4-tide --format 9x16 --camera tide
+node tools/capture/capture.mjs record --build $H --out DIR --shot n4-wave4-fire --format 1x1 --camera close
+node tools/capture/capture.mjs record --build $H --out DIR --shot n4-tide --format 16x9 --camera move
+node tools/capture/capture.mjs stills --build $H --out DIR --shot n4-tide --format 1x1 --camera tide --quick-tide
+```
+
+Presets live in `shots.mjs` (`TIDE`, `CLOSE_T`, `CAMERAS`). `--quick-tide` does what a player can: a real tap off the
+board on the first frame after the tide starts to sweep (ui.js then hurries it), so the sweep takes 0.5 s instead of
+2.5 s. `--no-quick-tide` turns it off where a shot has it on (`ad-take`). The tide tap changes no rule.
+
+### The one-take ad (`ad-take`)
+
+```
+node tools/capture/capture.mjs bake --build $H --out DIR --only ad           # seconds while a known run still works
+node tools/capture/film-take.mjs --build $H --out DIR --stills 0,1.4,3.3,4,9,13.9   # look first
+node tools/capture/film-take.mjs --build $H --out DIR                        # 9x16, 1x1, 16x9; about 10 minutes
+```
+
+Output in `DIR/take/`: `ad-take-<format>.mp4` and a `.json` with the build, seed, every player action, the beats read
+from the game state and each tower's painted width as a share of the frame. `film-take.mjs` exits with an error if a
+life is lost, the Burst pops fewer than four, no fog reaches the new road or the quick sweep is not 0.4 to 0.6 s.
+`capture.mjs record --shot ad-take --format 9x16` films one format alone.
+
+**One unbroken take of the game's own rules, Night 3.** The bot plays waves 1 and 2, builds for wave 3 and holds its
+Burst through it. The take starts late in wave 3. The only actions in it are a player's: one Burst, the card the tide
+washes up, the tap that hurries the sweep and wave 4 called 0.2 s after the turn. No life, damage or shell value is
+written. The coming-lane overlay is off. If a new build loses the known runs, bake searches again (many minutes) and
+stops if nothing qualifies: do not stage one.
+
+### Same game?
+
+```
+node tools/capture/same-game.mjs A.html B.html --out DIR
+```
+
+Compares the rules each build carries as text, then opens the same saved state and seed in both pages, plays 600 frames
+with a Burst and a tide turn and compares the whole game state every 10th frame. Prints `identical` (exit 0) or the
+first difference (exit 1). The state text leaves out fields starting with `_` and `lit` (drawing only, `state.js`).

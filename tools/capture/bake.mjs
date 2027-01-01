@@ -347,6 +347,140 @@ export async function bake({ build, out, only }) {
     put('n10-lane', 10, lane.state, seed, { cast: lane.cast, waveSecondsAtStart: +((lane.s) / 60).toFixed(2), onWater: lane.onWater, firing: lane.firing }, how);
   }
 
+  // ---------------- ad-take: one unbroken take round a low-to-high turn ----------------
+  // The bot plays up to the wave before the turn and holds its Burst through it. From a moment late in that wave the
+  // only actions are a player's: one Burst, the washed-up card, calling the next wave. Wanted: close-up fog with a
+  // crawler at the start, a Burst that pops the last four or more, the turn, the next wave on the water road in time.
+  const TAKE = { frames: 840, casts: [168, 180, 192, 204, 216], call: 12, runs: 240 };
+  // [night, wave before the turn]. Night 3 is the one that works; the others are tried if a newer build loses it.
+  // Night 4 after 3 and Night 10 after 2: no Burst that both pops four and empties the board leaves water-road fog in
+  // time. Night 10 after 6 and Night 8 after 3 cannot (slow next wave; last wave too spread out).
+  const TAKES = [[3, 3], [4, 3], [10, 2], [5, 3]];
+  // Runs of Night 3 that a wide search (runs 0 to 1199) found to work, best picture first (chosen by eye). Tried in
+  // turn, each checked like any other; when a new build loses them all, runs 0 to TAKE.runs are searched instead.
+  const KNOWN = { '3,3': [['newcomer', 319], ['casual', 700], ['casual', 503]] };
+  const onBoard = (e) => e.x > 0 && e.x < LC.COLS && e.y > 0 && e.y < LC.ROWS;
+  // The close-up: the point where an upright or square picture holds a tower and the most fog over the first two
+  // seconds (a crawler counts triple), and for how many of those frames a crawler is in it. No actions happen then.
+  const OPEN = 120;
+  function closeFocus(data) {
+    const G = load(data), seen = [];
+    for (let f = 0; f < OPEN; f++) { seen.push(alive(G).filter(onBoard).map((e) => [e.x, e.y, e.type])); step(G, DT); G.ev.length = 0; }
+    const holds = (c, x, y, rx = 1.9, ry = 2) => Math.abs(x - c.cx) < rx && Math.abs(y - c.cy) < ry;
+    let best = null;
+    for (const t of G.towers) for (let dx = -1.25; dx <= 1.25; dx += 0.25) for (let dy = -1.5; dy <= 1.5; dy += 0.25) {
+      const c = { cx: t.x + dx, cy: t.y + dy };
+      let score = 0, crab = 0;
+      for (const frame of seen) {
+        let has = false;
+        for (const [x, y, type] of frame) if (holds(c, x, y)) { score += type === 'crawler' ? 3 : 1; if (type === 'crawler') has = true; }
+        if (has) crab++;
+      }
+      score += crab * 6;
+      if (!best || score > best.score) best = { score, cx: +c.cx.toFixed(2), cy: +c.cy.toFixed(2), tower: [t.type, t.c, t.r], crawlerSeconds: +(crab / 60).toFixed(2), crab, others: seen[0].filter(([x, y, type]) => type !== 'crawler' && holds(c, x, y)).length };
+    }
+    return best;
+  }
+  // can a Burst cast now end the wave, popping four or more?
+  function finisher(data) {
+    const G0 = load(data), a = alive(G0), R = LC.burstRadius(G0);
+    if (a.length < 4 || a.length > 14 || G0.queue.length > 3 || G0.ab.charges < 1 || G0.spot || !a.every(onBoard)) return null;
+    let got = null;
+    for (const c of a) {
+      const ins = a.filter((e) => Math.hypot(e.x - c.x, e.y - c.y) <= R + 0.3);
+      if (ins.length < 4 || ins.length < a.length - 1) continue; // whatever is outside would have to fall on its own
+      const m = ins.reduce((q, e) => { const v = e.d.speed * G0.speedMul * 0.3 * (e.slowF ?? 1); return [q[0] + (e.x + (e.dx || 0) * v) / ins.length, q[1] + (e.y + (e.dy || 0) * v) / ins.length]; }, [0, 0]);
+      const x = Math.round(m[0] * 100) / 100, y = Math.round(m[1] * 100) / 100;
+      const G = load(data), lives = G.lives;
+      if (!LC.castSpot(G, x, y)) continue;
+      let land = null, before = 0, end = null, hit = 0;
+      for (let f = 0; f < 70 && end === null; f++) {
+        const k = G.kills; step(G, DT);
+        for (const ev of G.ev) if (ev.k === 'lburst') { land = f; before = k; hit = ev.n; }
+        G.ev.length = 0;
+        if (G.phase !== 'wave') end = f;
+      }
+      if (land === null || end === null || end - land > 30 || G.kills - before < 4 || G.lives < lives || G.tide !== 'high') continue;
+      if (!got || G.kills - before > got.popped) got = { x, y, popped: G.kills - before, hit, types: a.map((e) => e.type), at: a.map((e) => [+e.x.toFixed(1), +e.y.toFixed(1)]) };
+    }
+    return got;
+  }
+  // the whole take from its first frame, as the recorder will play it
+  function playTake(data, cast, aim) {
+    const G = load(data), lives = G.lives, waterAt = [];
+    let turn = null, call = null, card = null, popped = 0, before = 0;
+    for (let f = 0; f < TAKE.frames; f++) {
+      if (f === cast && !LC.castSpot(G, aim.x, aim.y)) return null;
+      if (turn !== null && f === turn + TAKE.call) { if (!LC.startWave(G)) return null; call = f; }
+      const k = G.kills; step(G, DT);
+      for (const ev of G.ev) if (ev.k === 'lburst') before = k;
+      G.ev.length = 0;
+      if (G.offer) { const i = Math.max(0, G.offer.cards.findIndex((c) => c.id === 'salvage')); card = G.offer.cards[i].id; LC.pickFlotsam(G, i); }
+      if (turn === null && G.phase !== 'wave') { turn = f; popped = G.kills - before; if (G.tide !== 'high' || turn < cast) return null; }
+      if (G.lives < lives) return null;
+      waterAt.push(call === null ? 0 : alive(G).filter((e) => onBoard(e) && highOnly(e)).length);
+    }
+    // a gift, not a bargain that would change the night
+    if (turn === null || turn > cast + 50 || popped < 4 || call === null || card === 'slack' || (card && LC.FLOTSAM[card].kind === 'bargain')) return null;
+    const first = waterAt.findIndex((n) => n > 0);
+    if (first < 0 || first > TAKE.frames - 60) return null;
+    return { turn, call, card, popped, first, atEnd: waterAt.at(-1), most: Math.max(...waterAt) };
+  }
+  function takeRuns(night, wave, runs) {
+    let best = null; const tried = { runs: 0, finishers: 0, takes: 0 };
+    const every = 6; // frames between looked-at moments
+    for (const [id, i] of runs) {
+      const base = persona(id), p = { ...base }, snaps = [];
+      p.prep = (G, st, act, rng) => {
+        const held = G.wave === wave - 1;
+        p.beam = held ? 'none' : base.beam; p.midBuild = !held && base.midBuild; // nothing is built or cast in that wave
+        bots.build(G, st, act, rng, base.cfg(st));
+      };
+      let n = 0;
+      watch = (G) => { if (G.wave === wave && G.phase === 'wave' && n++ % every === 0) snaps.push(State.pack(LC, G)); };
+      runGame(p, i, { night, make: make(night * 1000 + i, night), maxWaves: wave, pick: card });
+      watch = null; tried.runs++;
+      for (let s = Math.ceil(TAKE.casts[0] / every); s < snaps.length; s++) {
+        const aim = finisher(snaps[s]);
+        if (!aim) continue;
+        tried.finishers++;
+        for (const cast of TAKE.casts) {
+          const start = snaps[s - cast / every];
+          if (!start) continue;
+          const focus = closeFocus(start);
+          if (process.env.DBGT && focus) console.error('F', i, id, s, cast, focus.crab, focus.others);
+          if (!focus || focus.crab < 60 || focus.others < 1) continue; // the crab is there for a second at least
+          // the Burst has to be inside the picture the camera has pulled back to (columns 1.4 to 9.4)
+          if (!aim.at.every(([x]) => x > 1.4 && x < 9.4)) continue;
+          const r = playTake(start, cast, aim);
+          if (!r) continue;
+          tried.takes++;
+          // fog on the new road by the end counts most, then the size of the pop, the close-up, and a longer look at it
+          const score = r.atEnd * 40 + r.most * 20 - r.first / 3 + focus.crab;
+          if (!best || score > best.score) best = { score, night, wave, i, id, start, cast, aim, focus, r };
+        }
+      }
+    }
+    return { best, tried };
+  }
+  function bakeTake() {
+    for (const [night, wave] of TAKES) {
+      if (!LC.NIGHTS[night] || LC.tideFor({ nightDef: LC.NIGHTS[night] }, wave) !== 'low' || LC.tideFor({ nightDef: LC.NIGHTS[night] }, wave + 1) !== 'high') continue;
+      const all = Array.from({ length: TAKE.runs }, (_, i) => ['casual', 'newcomer', 'skilled'].map((id) => [id, i])).flat();
+      let found = { best: null };
+      for (const pin of KNOWN[[night, wave]] || []) if ((found = takeRuns(night, wave, [pin])).best) break;
+      const { best, tried } = found.best ? found : takeRuns(night, wave, all);
+      if (!best) { console.log(`ad-take: Night ${night} after wave ${wave} gives none (${JSON.stringify(tried)})`); continue; }
+      const { r, aim, focus, cast } = best, { score, crab, ...seen } = focus;
+      put('ad-take', night, best.start, night * 1000 + best.i, {
+        wave, cast: { frame: cast, x: aim.x, y: aim.y, popped: r.popped, hit: aim.hit }, focus: { cx: seen.cx, cy: seen.cy }, closeUp: seen,
+        turnAt: r.turn, call: { frame: r.call, wave: wave + 1 }, firstOnWater: r.first, onWaterAtEnd: r.atEnd, card: r.card,
+      }, { bot: best.id, run: best.i, searched: tried });
+      return;
+    }
+    throw new Error('ad-take: no night gives the whole take in one piece with these rules (not staged)');
+  }
+
   const want = (re) => !only || re.test(only);
   if (want(/^(n4|s3|s4)/)) bakeNight4();
   if (want(/^n7/)) bakeNight7();
@@ -355,6 +489,7 @@ export async function bake({ build, out, only }) {
     try { bakeNight10(); } catch (e) { if (only) throw e; console.warn(e.message); } // a newer build may not have this moment
   }
 
+  if (only && /^ad/.test(only)) bakeTake(); // a few minutes of searching, so only when asked for
   const dir = path.join(out, 'presets');
   fs.mkdirSync(dir, { recursive: true });
   for (const p of Object.values(presets)) {
