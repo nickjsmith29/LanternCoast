@@ -36,7 +36,7 @@ export const SHOTS = {
   's4-nomove': { from: 20, to: 260, still: (p) => p.leakAt + 12, keepLeak: true,
     frame: { '16x9': WIDE, '2x3': { t: 98, cx: 10.5 }, '9x16': BAND } },
   // Night 10, the tide coming in before wave 7: two shots, joined by film-cut.mjs. `film`: bare board, thick coming lane.
-  'n10-turn': { from: 30, to: 230, still: () => 60, film: true, lane: 'high', frame: { '16x9': WIDE, '9x16': FORK } },
-  'n10-lane': { from: 45, to: 425, still: (p) => p.cast.frame + 24, film: true, lane: 'high', frame: { '16x9': WIDE, '9x16': FORK },
+  'n10-turn': { from: 30, to: 172, still: () => 60, film: true, lane: 'high', frame: { '16x9': WIDE, '9x16': FORK } },
+  'n10-lane': { from: 5, to: 425, still: (p) => p.cast.frame + 24, film: true, lane: 'high', frame: { '16x9': WIDE, '9x16': FORK },
     actions: (p) => [[p.cast.frame, { cast: [p.cast.x, p.cast.y] }]] },
 };
