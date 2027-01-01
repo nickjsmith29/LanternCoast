@@ -240,7 +240,11 @@
       return UI.confirmTap(b, coast && night ? 'Tap again to end both runs' : coast ? 'Tap again to leave your coast' : night.endless ? 'Tap again to end Endless' : 'Tap again to end Night ' + night.night);
     }
     function typing(on) { calmAll(); card.classList.toggle('coding', on); rowA.hidden = on; rowB.hidden = !on; }
-    function toKept(ev) { UI.go(ev, function () { resume(kept); }, chart(kept.seed)); }
+    function toKept(ev) {
+      LCS.sync(); var now = save().run; // another tab may have finished or replaced it since this card opened
+      if (!now) { UI.showUncharted(); return; }
+      UI.go(ev, function () { resume(now); }, chart(now.seed));
+    }
     function toMid(ev) { App.ui.paused = false; UI.closeOverlay(); }
     UI.on('#un-back', function (ev) { UI.go(ev, function () { UI.showNights(UI.heldRun() ? UI.showMenu : undefined); }); });
     UI.on('#un-res', toMid);
@@ -428,6 +432,7 @@
   function pay(G) {
     if (G.paid) return;
     G.paid = true;
+    LCS.sync();
     var d = LCS.data, u = save(), r = LC.result(G);
     d.pearls += r.pearls; d.runs = (d.runs || 0) + 1; G.pearlsWon = r.pearls;
     if (r.waves > u.best) u.best = r.waves;

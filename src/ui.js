@@ -1362,8 +1362,16 @@
     }, 'image/png');
   };
 
+  // saving has failed: said once a visit, on the card after a night, with the way to keep it
+  var toldUnsaved = false;
+  UI.unsavedHtml = function () {
+    if (toldUnsaved || !LCS.unsaved()) return '';
+    toldUnsaved = true;
+    return '<div class="addhome unsaved"><b>Your progress isn\'t being saved</b> This browser won\'t let the game save it, so it could be gone when you close the game. To keep it, copy your code under Back up your progress in Settings, and paste it there next time.</div>';
+  };
   UI.homeTipHtml = function () {
     var d = LCS.data;
+    if (LCS.unsaved()) return UI.unsavedHtml(); // adding to the Home Screen would not help then
     if (root.LC_CONFIG && root.LC_CONFIG.target === 'itch') return ''; // the itch.io version points iPhone players to full screen from Settings instead
     if (d.seen.homeTip || !root.LCAn || root.LCAn.platform() !== 'ios' || root.LCAn.standalone()) return '';
     d.seen.homeTip = true; LCS.save();
@@ -1406,6 +1414,7 @@
   }
 
   function pay(G, r) {
+    if (LCS.sync) LCS.sync(); // another tab may have won this night, or spent, since we last looked
     var d = LCS.data, c = d.campaign;
     G.paid = true;
     Keep.drop(); // before anything is paid: a finished night can never be played, and paid, again
@@ -1498,7 +1507,7 @@
     }
     var goal = resultGoal(G, r);
     if (goal) html += '<div class="goal">' + goal + '</div>';
-    if (r.won) html += UI.homeTipHtml();
+    html += r.won ? UI.homeTipHtml() : UI.unsavedHtml();
     var paidNext = !!(nxt && root.LCE && LCE.gated(nxt)); // the free version stops here
     if (paidNext && G.firstWin) html += '<div class="dly tmrw"><span>Night ' + nxt + ' and the rest of the coast are part of the full game.</span></div>';
     else if (nxt && G.firstWin) { // a replay has nothing new to promise

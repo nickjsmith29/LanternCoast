@@ -498,6 +498,7 @@
     if (b.id === 'vg-see') { LCA.play('tap'); cur.panel = true; refresh(); return; }
     if (b.id === 'vg-close') { LCA.play('tap'); cur.panel = false; refresh(); return; }
     if (early) return;
+    if (LCS.pull && LCS.pull()) return; // another tab has spent or bought: show that first, and let them tap again
     if (b.getAttribute('data-b')) buy(b.getAttribute('data-b'));
     else if (b.getAttribute('data-k')) learn(b.getAttribute('data-k'));
     else if (b.id === 'o-respec') respec();
@@ -514,6 +515,10 @@
     art = null; cur = null;
   }
 
+  // another tab changed the save (store.js)
+  UI.refreshVillage = function () {
+    if (cur && cur.el.parentNode && !cur.anim) UI.showVillage(cur.back, { sel: cur.sel, panel: cur.panel });
+  };
   UI.showVillage = function (back, keep) {
     var d = LCS.data; d.perks = d.perks || {}; d.tree = d.tree || {};
     leave();

@@ -460,6 +460,7 @@ html.held body>:not(#rotate),html.held body>:not(#rotate) *,html.held body>:not(
   .modal.res .rr #o-next,.modal.res .rr #o-see,.modal.res .rr>#o-again{min-height:52px;font-size:18px}
   .modal.res .rr .row2 .btn{font-size:14.5px;padding:5px 4px;white-space:nowrap}
   .modal.res .addhome,.reveal .addhome{padding:6px 10px}.modal.res .addhome b,.reveal .addhome b{display:inline;margin-right:5px}
+  @media (max-height:380px){.modal.res:has(.unsaved) .tmrw img{display:none}.modal.res .unsaved{line-height:1.25}} /* room for the "isn't being saved" note */
   /* village: perks side by side */
   /* flotsam cards and the final-form chooser: cards side by side */
   .modal.br{max-width:640px}

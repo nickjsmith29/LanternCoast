@@ -677,3 +677,21 @@ No balance, mechanics, reward, price or save-format changes.
 - **All washed-ashore card texts end with a full stop.**
 - **The Keeper's Log page number changes as the new page comes into view**, and the old leaf starts lifting at once.
 
+
+## Two tabs, and a browser that cannot save (2027-01-01)
+
+No balance, mechanics, reward, price or save-format changes.
+
+- **A tab takes in the other tab's save before it writes, and when told of one** (`storage`, a return from the back
+  button, becoming visible). It compares three things: what is on disk, what this tab last saw there, and what this tab
+  holds. Only what this tab changed itself is kept over the disk. If both changed, pearls and counts of runs and wins add
+  up, other numbers keep the higher one, and an Uncharted run is taken whole, never mixed. The merge is in place, because
+  screens hold references into the save.
+- **The map and the Village are redrawn; a run on the board is not touched.** A tap in the Village that finds newer
+  pearls only redraws. A night won or a coast paid takes in the other tab first, so a night already won there pays as a replay.
+- **Left as it was:** each tab still runs its own game, so one kept night or coast open in two tabs can be played, and
+  paid, in both. The kept night's key is still last one wins. An open Settings or Keeper's Log is not redrawn. If the
+  browser's data is cleared while a tab is open, that tab writes its save back.
+- **When saving fails** (blocked in a frame, or full), the next result card says so once a visit and points to Back up
+  your progress. Restoring a code then no longer reloads the page, which would have thrown the restored progress away.
+  At 640x360 that card drops the picture beside "Tomorrow night" to make room.

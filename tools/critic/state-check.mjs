@@ -1,7 +1,7 @@
 // What happens to the game's STATE when the player does ordinary things: saves, reloads, rewards, settings, pausing,
 // tab switching, rotation, double taps, dead buttons, keyboard, reduced motion, offline start, old saves, night balance.
 //   LC_OUT=/tmp/b node tools/build.mjs ; serve /tmp/b over http ; node tools/critic/state-check.mjs URL [--only a,b]
-//   sections: tips, rewards, reload, kept, held, records, oldsave, settings, sound, double, buttons, pause, tab, rotate, keyboard, motion, offline, capstone, balance
+//   sections: tips, rewards, reload, kept, held, records, oldsave, settings, sound, double, buttons, pause, tab, rotate, keyboard, motion, offline, capstone, balance, saves
 // Every expected value is measured: what the screen said, what the state was before, or what the sim does when run.
 // Lines: FAIL (the game did something else than shown), MISLEADING (a normal player would be misled or stuck),
 // NOTE (something the check could not read). Exit 1 on any FAIL or MISLEADING.
@@ -992,6 +992,178 @@ T.records = async () => {
   }
   await close(page);
 };
+
+// Two tabs on one save, and a browser that can't save at all.
+T.saves = async () => {
+  await twoTabs(); await cannotSave();
+};
+async function twoTabs() {
+  const both = async (save) => {
+    const a = await open(save, { reducedMotion: 'reduce' }), b = await a.context().newPage();
+    b.errs = []; b.on('pageerror', (e) => b.errs.push(e.message)); b.setDefaultTimeout(5000);
+    await b.goto(URL_); await ready(b);
+    return [a, b];
+  };
+  const done = async (where, a, b) => { for (const p of [a, b]) if (p.errs.length) fail(where, 'page error: ' + p.errs[0]); await close(a); };
+  // a save made by this tab about something else entirely
+  const toggle = (page) => ev(page, async () => { LCUI.showNights(); document.getElementById('ns-set').click(); await new Promise((r) => setTimeout(r, 300)); document.getElementById('o-snd').click(); });
+  const village = async (page) => { await ev(page, () => LCUI.showVillage(() => {})); await sleep(900); };
+  const buy = async (page, id) => { await click(page, '.vs[data-spot="' + id + '"]'); await sleep(500); await click(page, '[data-b="' + id + '"]'); await sleep(500); };
+  const night = async (page, n) => { await start(page, n); await place(page, 3); await win(page); };
+  const cost = async (page, id) => ev(page, (id) => LC.UPGRADES[id].cost, id);
+  {
+    const where = 'two tabs, a night won in one and a setting changed in the other';
+    const [a, b] = await both(campaign(4, { pearls: 10 }));
+    await night(a, 5); const won = await data(a);
+    await toggle(b); await sleep(300); const now = await data(b);
+    if (!now.campaign.won[5]) fail(where, 'the night won in the first tab is gone');
+    if (now.pearls !== won.pearls) fail(where, 'the pearls won are gone: ' + won.pearls + ' became ' + now.pearls);
+    if (!now.muted) fail(where, 'the setting changed in the second tab was not kept');
+    await toggle(a); await sleep(300); // the first tab has taken in Sound off, so its switch turns it on again
+    if ((await data(a)).muted) fail(where, 'the first tab still plays Sound as it was before the second turned it off');
+    await done(where, a, b);
+  }
+  {
+    const where = 'two tabs, a building rebuilt in one and a night won in the other';
+    const [a, b] = await both(campaign(4, { pearls: 900 })), c = await cost(a, 'netloft');
+    await village(a); await buy(a, 'netloft');
+    await night(b, 5); const now = await data(b), shown = await resText(b);
+    const gift = await ev(b, () => { const rw = LC.NIGHTS[5].reward; return rw.kind === 'pearls' || rw.kind === 'village' ? rw.n : 0; });
+    if (!now.upgrades.netloft) fail(where, 'the building is gone after the other tab won a night');
+    if (now.pearls !== 900 - c + shown.shown + gift) fail(where, 'pearls do not add up: 900, ' + c + ' spent, ' + (shown.shown + gift) + ' won, now ' + now.pearls);
+    await done(where, a, b);
+  }
+  {
+    const where = 'two tabs, the same building bought in both';
+    const [a, b] = await both(campaign(4, { pearls: 900 })), c = await cost(a, 'netloft');
+    await village(a); await village(b); await buy(a, 'netloft'); await buy(b, 'netloft');
+    const now = await data(b);
+    if (now.pearls !== 900 - c) fail(where, 'paid more than once: 900 pearls, cost ' + c + ', left ' + now.pearls);
+    await done(where, a, b);
+  }
+  // the news of the other tab's save has not arrived yet: this page writes the save behind the game's back (no event here)
+  const behind = (page, change) => ev(page, (src) => { const d = JSON.parse(localStorage.getItem('lantern-coast-v1')); (0, eval)('(' + src + ')')(d); localStorage.setItem('lantern-coast-v1', JSON.stringify(d)); }, change.toString());
+  {
+    const where = 'a night won just after another tab saved';
+    const page = await open(campaign(4, { pearls: 10 }));
+    await start(page, 5); await place(page, 3);
+    await behind(page, (d) => { d.pearls += 500; d.upgrades.netloft = 1; d.campaign.log.towers.other = true; });
+    await win(page); const r = await resText(page), now = await data(page);
+    if (!now.upgrades.netloft || !now.campaign.log.towers.other) fail(where, 'what the other tab saved is gone');
+    if (now.pearls !== 510 + r.shown) fail(where, 'pearls do not add up: 10, 500 from the other tab, ' + r.shown + ' won, now ' + now.pearls);
+    if (!now.campaign.won[5]) fail(where, 'the win is gone');
+    await close(page);
+  }
+  {
+    const where = 'spending pearls another tab has just spent';
+    const page = await open(campaign(4, { pearls: 900 })), c = await cost(page, 'netloft');
+    await village(page); await click(page, '.vs[data-spot="netloft"]'); await sleep(500);
+    await behind(page, (d) => { d.pearls = 5; });
+    await click(page, '[data-b="netloft"]'); await sleep(500); const now = await data(page);
+    if (now.upgrades.netloft || now.pearls !== 5) fail(where, 'bought with pearls that were gone: 5 left, cost ' + c + ', now ' + now.pearls);
+    await close(page);
+  }
+  for (const how of ['shown again from the back button', 'brought back to the front']) {
+    const where = 'an old tab ' + how;
+    const page = await open(campaign(4, { pearls: 10 }));
+    await ev(page, () => LCUI.showNights()); await sleep(600);
+    await behind(page, (d) => { d.pearls = 777; d.campaign.won[5] = 2; });
+    if (how.startsWith('shown')) await ev(page, () => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+    else await ev(page, () => { window.__hide(true); window.__hide(false); });
+    await sleep(900);
+    const seen = await ev(page, () => [LCS.data.pearls, document.querySelector('#overlay .ns-chips') && document.querySelector('#overlay .ns-chips').textContent, !document.querySelector('.nc[data-n="6"].lock')]);
+    if (seen[0] !== 777) fail(where, 'it does not take in the newer save');
+    if (!/777/.test(seen[1] || '') || !seen[2]) fail(where, 'the map still shows the old progress (' + seen[1] + ')');
+    await close(page);
+  }
+  {
+    const where = 'a night in progress while another tab plays';
+    const [a, b] = await both(campaign(5, { pearls: 10 }));
+    await start(b, 4); await place(b, 3);
+    await ev(b, () => { window.__G = App.G; window.__n = App.G.towers.length; });
+    await night(a, 6);
+    await ev(b, () => { window.__hide(true); window.__hide(false); }); await sleep(500);
+    if (!(await ev(b, () => App.G === window.__G && App.G.towers.length === window.__n && App.G.phase === 'prep' && !document.querySelector('#overlay .ns')))) fail(where, 'the run on screen was interrupted or replaced');
+    await win(b); const now = await data(b);
+    if (!now.campaign.won[6]) fail(where, 'winning it wipes out the night won in the other tab');
+    await done(where, a, b);
+  }
+  {
+    const where = 'an Uncharted run in one tab while another tab saves';
+    const [a, b] = await both(campaign(8, { pearls: 900 }));
+    await ev(a, () => { LCUI.startRun('uncharted', 0, { seed: 4242, loadout: ['harpoon', 'net', 'mortar', 'lamppost', 'bell', 'foghorn'] }); LCUI.messagesReset(); LCUI.hideBubble(); });
+    await place(a, 2); await sleep(500);
+    await village(b); await buy(b, 'netloft'); await place(a, 3); await sleep(500);
+    const now = await data(a);
+    if (!now.upgrades.netloft) fail(where, 'the run\'s next save wipes out the building bought in the other tab');
+    if (!now.uncharted || !now.uncharted.run) fail(where, 'the run is no longer saved');
+    await toggle(b); await sleep(300);
+    if (!((await data(b)).uncharted || {}).run) fail(where, 'the other tab\'s save drops the run');
+    await done(where, a, b);
+  }
+  {
+    const where = 'a save code restored in one tab';
+    const [a, b] = await both(campaign(4, { pearls: 10 }));
+    const code = await ev(a, () => { const keep = JSON.stringify(LCS.data); LCS.data.pearls = 4321; const c = LCS.exportCode(); Object.assign(LCS.data, JSON.parse(keep)); return c; });
+    await ev(a, (c) => LCS.importCode(c), code);
+    await toggle(b); await sleep(300);
+    if ((await data(b)).pearls !== 4321) fail(where, 'the other tab\'s next save undoes it');
+    await done(where, a, b);
+  }
+}
+// 'blocked': every touch of the saved data throws (cookies blocked while the game sits in another page's frame); 'full': only writing does
+async function cannotSave() {
+  const deny = (how) => {
+    if (how === 'blocked') Object.defineProperty(window, 'localStorage', { configurable: true, get() { throw new DOMException('denied', 'SecurityError'); } });
+    else if (how === 'full') Storage.prototype.setItem = function () { throw new DOMException('full', 'QuotaExceededError'); };
+  };
+  const visit = async (how, size) => {
+    const ctx = await browser.newContext({ viewport: size, serviceWorkers: 'block', reducedMotion: 'reduce' });
+    await ctx.addInitScript(probes); await ctx.addInitScript(deny, how);
+    const page = await ctx.newPage(); page.errs = []; page.on('pageerror', (e) => page.errs.push(e.message)); page.setDefaultTimeout(5000);
+    await page.goto(URL_); await ready(page);
+    return page;
+  };
+  const told = (page) => ev(page, () => { const e = [...document.querySelectorAll('#overlay .addhome')].find((q) => /Back up your progress/.test(q.textContent)); if (!e) return null;
+    const r = e.getBoundingClientRect(), m = e.closest('.modal, .reveal'), q = m.getBoundingClientRect();
+    return { text: e.textContent, cut: r.left < q.left || r.right > q.right || r.top < 0 || r.bottom > innerHeight || e.scrollHeight > e.clientHeight + 1 || m.scrollHeight > m.clientHeight + 1 }; });
+  const night = async (page, n) => { await start(page, n); await place(page, 3); await win(page); };
+  {
+    const page = await visit('works', { width: 852, height: 393 });
+    await night(page, 1);
+    if (await told(page)) fail('saving works', 'the player is told it does not');
+    await close(page);
+  }
+  let code = null;
+  for (const [how, size] of [['blocked', { width: 640, height: 360 }], ['full', { width: 852, height: 393 }]]) {
+    const where = 'saving ' + how + ', ' + size.width + 'x' + size.height;
+    const page = await visit(how, size);
+    try {
+      if (await ev(page, () => document.getElementById('overlay').innerText.includes('Back up your progress'))) fail(where, 'the message interrupts before anything is won');
+      await night(page, 1);
+      const m = await told(page);
+      if (process.env.LC_SHOTS) await page.screenshot({ path: process.env.LC_SHOTS + '/unsaved-' + how + '-' + size.width + '.png' });
+      if (!m) fail(where, 'the first win says nothing, and closing the game loses it all');
+      else if (m.cut) fail(where, 'the message does not fit its card');
+      await night(page, 2);
+      if (await told(page)) fail(where, 'told a second time in one visit');
+      // the way out that the message promises: a code from here, restored in a later visit that can't save either
+      await ev(page, () => { LCUI.showSaveCode(() => {}); }); await sleep(400);
+      code = await ev(page, () => document.getElementById('sc-out').value);
+      await ev(page, () => { const t = document.getElementById('sc-out'); t.focus(); t.select(); });
+      if (!(await ev(page, () => { const t = document.getElementById('sc-out'); return t.selectionEnd - t.selectionStart === t.value.length && getComputedStyle(t).userSelect !== 'none'; }))) fail(where, 'the code cannot be selected to copy');
+      if (page.errs.length) fail(where, 'page error: ' + page.errs[0]);
+    } finally { await close(page); }
+    const next = await visit(how, size);
+    try {
+      await ev(next, () => { LCUI.showSaveCode(() => {}); }); await sleep(400);
+      await next.fill('#sc-in', code); await click(next, '#sc-go'); await sleep(700); await click(next, '#sc-go'); await sleep(2500); await ready(next);
+      if (!(await ev(next, () => !!LCS.data.campaign.won[2]))) fail(where, 'the code restored on the next visit brings nothing back');
+      else if (!(await ev(next, () => !!document.querySelector('#overlay .ns')))) fail(where, 'after restoring a code the map is not shown');
+      if (next.errs.length) fail(where, 'page error after restoring: ' + next.errs[0]);
+    } finally { await close(next); }
+  }
+}
 
 const names = Object.keys(T).filter((n) => !ONLY || ONLY.includes(n));
 if (ONLY) for (const n of ONLY) if (!T[n]) { console.log('no section called ' + n); process.exit(2); }

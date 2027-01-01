@@ -971,6 +971,19 @@ export function makeTests(env) {
     const pack = fs.readFileSync(path.join(SRC, '..', 'tools', 'itch-pack.mjs'), 'utf8');
     if (!/build\(b, \{ LC_EDITION: 'full' \}\)/.test(pack) || !pack.includes("path.join(pack, 'Lantern Coast.html')")) R('mismatch', 'full-game card', 'the download is the whole game, to open in a browser', 'itch-pack.mjs no longer packs the full build that way');
   };
+  // the "isn't being saved" note sends the player to Back up your progress: a code must come out and go back in with nothing saveable
+  T.unsavedWay = (R) => {
+    const visit = () => {
+      const win = { btoa, atob }; Object.defineProperty(win, 'localStorage', { get() { throw new Error('denied'); } });
+      vm.runInNewContext(fs.readFileSync(path.join(SRC, 'store.js'), 'utf8'), { window: win, globalThis: win });
+      return win.LCS;
+    };
+    const a = visit(); a.data.pearls = 77; a.data.campaign.won[3] = 2; a.save();
+    const b = visit(), res = b.importCode(a.exportCode());
+    if (!a.unsaved()) R('mismatch', 'unsaved note', 'the game can tell it is not saving', 'it cannot');
+    if (!res.ok || res.saved !== false || b.data.pearls !== 77 || b.data.campaign.won[3] !== 2) R('mismatch', 'unsaved note', 'a copied code brings the progress back next time', JSON.stringify(res));
+    if (!srcText.ui.includes('id="o-save">Back up your progress') || !srcText.screens.includes('if (!res.saved)')) R('mismatch', 'unsaved note', 'Settings has Back up your progress, and restoring does not reload the progress away', 'gone');
+  };
   T.gateCarry = (R) => { if (!srcText.ui.includes("id=\"o-save\">Back up your progress") || !srcText.screens.includes('LCS.importCode')) R('mismatch', 'full-game card', 'Settings has Back up your progress and it restores a code', 'gone'); };
   T.gateUncharted = (R) => { if (!LCE.unchartedFree() || /mode === 'uncharted'[^\n]*showGate/.test(srcText.ui)) R('mismatch', 'full-game card', 'Uncharted Coast is free right here', 'it is gated'); };
   // the free edition's Storm Bell reward: no free story night rings it, an Uncharted run does
@@ -1632,6 +1645,8 @@ export const REGISTER = {
     "Win without losing a life or rewinding": "goals"
   },
   "ui": {
+    "Your progress isn't being saved": "unsavedWay",
+    " This browser won't let the game save it, so it could be gone when you close the game. To keep it, copy your code under Back up your progress in Settings, and paste it there next time.": "unsavedWay",
     "(pointer: fine)": "flavour: code string (CSS class or media query), never shown",
     " and the nights after it are part of the full game.": "gateNights",
     " and the rest of the coast are part of the full game.": "gateNights",
