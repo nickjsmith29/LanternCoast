@@ -1,6 +1,6 @@
 // The clarity fixes of LC-cg0.2, each held against the running game.
 //   LC_OUT=/tmp/b node tools/build.mjs ; serve /tmp/b over http ; node tools/critic/clarity-check.mjs URL OUTDIR
-//   --only mark,tide,oldfog,tips,prompt,cards,wave,cleared,fogwait,relight,title,tideline,wet,double,burst,nethint,small   run some sections only
+//   --only mark,tide,oldfog,tips,prompt,cards,wave,cleared,fogwait,relight,title,tideline,wet,double,burst,nethint,fps,small   run some sections only
 //   --root DIR          the repo whose packs the "small" section builds (default: this one)
 //   --sabotage NAME     break one thing in the served page (in memory) to see its check fail
 //   --prove             run every sabotage and confirm each one adds a FAIL
@@ -46,9 +46,10 @@ const S = {
   'ring-shut': { sec: 'double', rep: [["performance.now() - ringTapAt < 350", "false"]] },
   'burst-anywhere': { sec: 'burst', rep: [['else if (fogNear(p)) {', 'else if (G.enemies.length) {']] },
   'net-cut-off': { sec: 'nethint', rep: [["hintUp < HINT_KEEP) hintBrief = true;", 'hintUp < 0) hintBrief = true;']] },
+  'fps-empty': { sec: 'fps', rep: [["fpsEl.style.display = fpsEl.textContent ? '' : 'none'; // never", "fpsEl.style.display = ''; // never"], [';white-space:nowrap;display:none', ';white-space:nowrap']] },
   'small-count': { sec: 'small', rep: [["color:#ffd98a;font:800 11px/1.1", "color:#ffd98a;font:800 10px/1.1"], [".modal.lo .brb .cnt{font-size:11px}", ".modal.lo .brb .cnt{font-size:9.5px}"]] }
 };
-const SECTIONS = ['mark', 'tide', 'oldfog', 'tips', 'prompt', 'cards', 'wave', 'cleared', 'fogwait', 'relight', 'title', 'tideline', 'wet', 'double', 'burst', 'nethint', 'small'];
+const SECTIONS = ['mark', 'tide', 'oldfog', 'tips', 'prompt', 'cards', 'wave', 'cleared', 'fogwait', 'relight', 'title', 'tideline', 'wet', 'double', 'burst', 'nethint', 'fps', 'small'];
 const want = ONLY ? String(ONLY).split(',') : SECTIONS;
 
 if (PROVE) {
@@ -583,6 +584,35 @@ const TESTS = {
     await p.evaluate(() => { App.G.shells = 0; }); await sleep(6500);
     check(!(await p.evaluate(() => CK.said.some((t) => /Your new Net/.test(t)))), 'no shells for a Net: the waiting tip is not raised', await p.evaluate(() => CK.said));
     await close(p);
+  },
+  // the frame rate pill is never empty, and never left over the map
+  async fps() {
+    for (const [W, H] of [[844, 390], [1280, 720]]) {
+      const p = await open(save(3), W, H);
+      await p.evaluate(() => localStorage.setItem('lc-fps', '1'));
+      await p.addInitScript(() => { // watched from the first moment, each frame
+        window.__pill = { empty: 0, overMap: 0, live: 0 };
+        const look = () => {
+          const el = document.body && [...document.body.children].find((e) => e.style.position === 'fixed' && e.style.zIndex === '30' && e.style.bottom.indexOf('6px') >= 0);
+          if (el && getComputedStyle(el).display !== 'none') { if (!el.textContent) __pill.empty++; else if (window.App && App.ui.covered) __pill.overMap++; else __pill.live++; }
+          requestAnimationFrame(look);
+        };
+        requestAnimationFrame(() => requestAnimationFrame(look));
+      });
+      await p.reload(); await p.waitForFunction(() => window.App && window.App.G && !document.getElementById('boot'), null, { timeout: 30000 });
+      await sleep(1500);
+      let r = await p.evaluate(() => Object.assign({ map: App.ui.covered }, __pill));
+      check(r.map && !r.empty && !r.overMap, W + 'x' + H + ': on the map card at the start there is no frame rate pill', r);
+      await p.screenshot({ path: OUT + '/fps-map-' + W + 'x' + H + '.png' });
+      await p.evaluate(() => { __pill.empty = __pill.overMap = __pill.live = 0; LCUI.startRun('night', 2); }); await sleep(1500);
+      r = await p.evaluate(() => Object.assign({}, __pill));
+      check(!r.empty && r.live > 10, W + 'x' + H + ': on the board it shows, with a reading in it', r);
+      await p.evaluate(() => { LCUI.showNights(); }); await sleep(100);
+      await p.evaluate(() => { __pill.empty = __pill.overMap = 0; }); await sleep(800);
+      r = await p.evaluate(() => Object.assign({ map: App.ui.covered }, __pill));
+      check(r.map && !r.empty && !r.overMap, W + 'x' + H + ': back on the map it is gone, not left over with an old reading', r);
+      await close(p);
+    }
   },
   // 6. small things
   async small() {

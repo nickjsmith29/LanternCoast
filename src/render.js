@@ -214,7 +214,9 @@
   var fpsEl = null, fpsT = [], fpsOn = false;
   try { fpsOn = root.localStorage.getItem('lc-fps') === '1' || /[?&]fps=1/.test(root.location.search || ''); } catch (e) { /* optional */ }
   R.fpsOn = function () { return fpsOn; };
-  R.showFps = function (on) { fpsOn = !!on; try { root.localStorage.setItem('lc-fps', on ? '1' : '0'); } catch (e) { /* optional */ } if (fpsEl) fpsEl.style.display = on ? '' : 'none'; };
+  R.showFps = function (on) { fpsOn = !!on; try { root.localStorage.setItem('lc-fps', on ? '1' : '0'); } catch (e) { /* optional */ } if (fpsEl) fpsEl.style.display = on && fpsEl.textContent ? '' : 'none'; };
+  // the board isn't being painted (a full-screen menu): no reading, and no old one left on show
+  R.restFps = function () { fpsT.length = 0; if (fpsEl) { fpsEl.textContent = ''; fpsEl._q = null; fpsEl.style.display = 'none'; } };
   // the glow and mist are extras: on a phone that cannot hold about 30 frames a second with them, they switch themselves off
   var gDt = [], gLast = 0, gDone = !!addr(/[?&]fx=[01]/), gStage = 0;
   function fxWanted() { var q = addr(/[?&]fx=([01])/); if (q) return q[1] === '1'; try { return root.localStorage.getItem('lc-fx') === '1'; } catch (e) { return false; } }
@@ -231,10 +233,11 @@
   }
   function fpsTick(now) {
     if (!fpsOn) return;
-    if (!fpsEl) { fpsEl = document.createElement('div'); fpsEl.style.cssText = 'position:fixed;left:50%;bottom:calc(6px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;pointer-events:none;font:700 12px/1 Nunito,system-ui,sans-serif;color:#FFE7A3;background:rgba(8,16,38,.78);border:1px solid rgba(255,200,110,.5);border-radius:10px;padding:5px 9px;white-space:nowrap'; document.body.appendChild(fpsEl); }
-    fpsEl.style.display = ''; fpsT.push(now); while (fpsT.length > 1 && now - fpsT[0] > 1) fpsT.shift();
+    if (!fpsEl) { fpsEl = document.createElement('div'); fpsEl.style.cssText = 'position:fixed;left:50%;bottom:calc(6px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;pointer-events:none;font:700 12px/1 Nunito,system-ui,sans-serif;color:#FFE7A3;background:rgba(8,16,38,.78);border:1px solid rgba(255,200,110,.5);border-radius:10px;padding:5px 9px;white-space:nowrap;display:none'; document.body.appendChild(fpsEl); }
+    fpsT.push(now); while (fpsT.length > 1 && now - fpsT[0] > 1) fpsT.shift();
     if (fpsT.length > 2 && ((now * 4) | 0) !== fpsEl._q) { fpsEl._q = (now * 4) | 0; var worst = 0; for (var i = 1; i < fpsT.length; i++) worst = Math.max(worst, fpsT[i] - fpsT[i - 1]);
       fpsEl.textContent = (backend === 'gl' ? 'Smooth' : 'Classic') + ' \u00B7 ' + Math.round((fpsT.length - 1) / (now - fpsT[0])) + ' fps \u00B7 slowest ' + Math.round(worst * 1000) + ' ms'; }
+    fpsEl.style.display = fpsEl.textContent ? '' : 'none'; // never an empty pill
   }
   // switch between the classic canvas drawing ('2d') and the WebGL drawing ('gl'); returns the one in use (gl falls back to 2d where WebGL 2 is missing)
   R.setBackend = function (name, remember) {

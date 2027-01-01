@@ -101,7 +101,7 @@
       if (n === 8) acc = 0;
     }
     LCA.setIntensity(G.phase === 'wave' && !ui.overlayOpen ? 1 : 0);
-    if (!ui.covered) LCR.draw(G, ui, now); // a full-screen menu hides the board: don't paint it (nor build its terrain at start-up)
+    if (!ui.covered) LCR.draw(G, ui, now); else LCR.restFps(); // a full-screen menu hides the board: don't paint it (nor build its terrain at start-up)
     UI.updateHud(G);
     root.requestAnimationFrame(frame);
   }
