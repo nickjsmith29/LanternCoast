@@ -116,7 +116,7 @@
     document.body.classList.add('bigon'); LCR.banner = b; clearTimeout(bigT); bigT = setTimeout(unbig, 1600, true); // toasts step down while it shows: the words and the step end together, so they never lie on each other
   };
 
-  function unbig() { clearTimeout(bigT); $('big').classList.remove('go'); document.body.classList.remove('bigon'); LCR.banner = null; }
+  function unbig() { clearTimeout(bigT); $('big').classList.remove('go'); document.body.classList.remove('bigon'); LCR.banner = null; $('big').textContent = ''; }
 
   // where the fog chips and their dots end, in screen px (0 when they're away)
   function chipsRight() { return Math.max($('pvc').getBoundingClientRect().right, $('pvd').getBoundingClientRect().right, $('pvstar').getBoundingClientRect().right); } // the third-star button too
