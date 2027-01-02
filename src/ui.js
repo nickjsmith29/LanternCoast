@@ -1887,8 +1887,9 @@
     var now = performance.now(); if (now - lastNope < 3000) return; lastNope = now;
     var why = LC.canPlace(G, 'harpoon', p.c, p.r).reason, head, lights;
     if (why === 'route') { // at high tide the fog comes another way, and the sand road is only its road when the water is out
-      var road = LC.ROUTE[G.tide].cells[p.r * LC.COLS + p.c] ? 'road' : (G.tide === 'high' ? 'low' : 'high') + '-tide road';
-      head = 'That\'s the fog\'s ' + road + '.'; lights = ' Tap one of the glowing lights to build.';
+      // at low tide the high-tide road is open sea, and on Night 1 no tide has come yet: say when the fog walks it
+      head = LC.ROUTE[G.tide].cells[p.r * LC.COLS + p.c] ? 'That\'s the fog\'s road.' : G.tide === 'high' ? 'That\'s the fog\'s low-tide road.' : 'At high tide, the fog comes this way.';
+      lights = ' Tap one of the glowing lights to build.';
     }
     else {
       head = why === 'decor' ? 'That spot is taken by a lamp post.' : why === 'flooded' ? 'The sea covers that spot right now.' : why === 'terrain' ? 'Towers can\'t stand there.' : 'You can\'t build there.';

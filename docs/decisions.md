@@ -738,3 +738,9 @@ Drawing only. `sim.js` is untouched, and a same-seed replay against LC-cg0.5 pla
 - **Smooth drawing could freeze the game** before high tide with a tower on sand, because `gl.js` had no `bezierCurveTo`. Fixed here; LC-cg0.5 still has it.
 - **Two board-size pictures stay in memory** for the sweep: freeing them caused a hitch.
 - Filming camera: `tools/capture/README.md`.
+
+## CrazyGames LC-cg0.7: the high-tide road at low tide (2027-01-02)
+
+Text only. Grok asked for it. No art, layout, timing, balance or save-format changes; `sim.js` is untouched.
+
+- **At low tide, a tap on a cell that is only on the high-tide road says "At high tide, the fog comes this way."**, not "That's the fog's high-tide road.": the player sees open sea there, and on Night 1 no tide has come yet. The other two replies keep their words.

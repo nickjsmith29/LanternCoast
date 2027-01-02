@@ -87,7 +87,7 @@ function corpus() {
   }));
   ['You need 150 more shells for the Crab Pot.', 'You need 1 more shell for the Harpoon.', 'That spot is underwater right now', 'You can\'t block the fog\'s path', 'This one goes in shallow water', 'You haven\'t unlocked that one yet',
     'You can only build two Tide Mills a night', 'Kelp goes on the fog\'s path', 'Tide Mills go on dry sand', 'There\'s a street lamp here', 'You can\'t build there', 'You can\'t move it there'].forEach((t) => pill(t, 'warn'));
-  ['That\'s the fog\'s road.', 'That\'s the fog\'s low-tide road.', 'That\'s the fog\'s high-tide road.'].forEach((t) => { pill(t + ' Tap one of the glowing lights to build.', 'warn'); pill(t + ' A tower costs 120 shells.', 'warn'); });
+  ['That\'s the fog\'s road.', 'That\'s the fog\'s low-tide road.', 'At high tide, the fog comes this way.'].forEach((t) => { pill(t + ' Tap one of the glowing lights to build.', 'warn'); pill(t + ' A tower costs 120 shells.', 'warn'); });
   ['That spot is taken by a lamp post.', 'The sea covers that spot right now.', 'Towers can\'t stand there.', 'You can\'t build there.'].forEach((t) => { pill(t + ' Tap one of the glowing lights.', 'warn'); pill(t + ' A tower costs 120 shells.', 'warn'); });
   pill('That\'s a lamp post. Tap the ring under the arrow.', 'warn');
   ['Build a tower first. Tap an open spot on the coast.', 'Your Burst is still recharging', 'Tap right on the fog to fire your Burst.', 'There\'s no fog to hit yet, so save your Burst for the wave.', 'Now tap the fog you want to hit.',

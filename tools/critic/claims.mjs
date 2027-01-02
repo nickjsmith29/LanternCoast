@@ -648,10 +648,17 @@ export function makeTests(env) {
   T.stormHalf = (R) => {
     for (const [won, pearls] of [[true, 11], [false, 7]]) { const d = { pearls: 0, campaign: { won: {} }, tree: {} }; ui.pay({ night: 5, storm: true }, { won, stars: won ? 1 : 0, pearls }, d); if (d.pearls !== Math.ceil(pearls / 2)) R('mismatch', 'Storm Tide rules card', 'Storm Tide pays half pearls.', 'paid ' + d.pearls + ' of ' + pearls); }
   };
-  // "the fog's low-tide road" at high tide (and the other way round): no wave of this tide comes along the other road
+  // what a tap on a road says, asked of the game's own nopeTap on every road cell at both tides; and the other road
+  // ("the fog's low-tide road" at high tide, "At high tide, the fog comes this way" at low): no wave of this tide walks it
   T.roads = (R) => {
-    for (const n of range(1, 28)) { const G = mk({ night: n }); for (let w = 1; w <= G.total; w++) { G.phase = 'prep'; G.wave = w - 1; G.tide = LC.tideFor(G, w); G.queue = []; LC.startWave(G);
-      const off = G.queue.filter((q) => q.route && q.route !== G.tide); if (off.length) R('mismatch', 'tap on the other road, Night ' + n, 'That\'s the fog\'s ' + off[0].route + '-tide road.', off.length + ' fog of wave ' + w + ' walk it at ' + G.tide + ' tide'); } }
+    const otherSays = { low: 'That\'s the fog\'s low-tide road.', high: 'At high tide, the fog comes this way.' };
+    for (const n of range(1, 28)) { const G = mk({ night: n });
+      for (const tide of ['low', 'high']) { G.tide = tide; for (let r = 0; r < LC.ROWS; r++) for (let c = 0; c < LC.COLS; c++) { if (LC.canPlace(G, 'harpoon', c, r).reason !== 'route') continue;
+        const k = r * LC.COLS + c, low = !!LC.ROUTE.low.cells[k], high = !!LC.ROUTE.high.cells[k], said = ui.nopeSays(G, c, r);
+        const want = (tide === 'low' ? low : high) ? 'That\'s the fog\'s road.' : otherSays[tide === 'low' ? 'high' : 'low'];
+        if (!said.startsWith(want + ' ')) R('mismatch', 'tap on a road, Night ' + n, said, 'cell ' + c + ',' + r + ' at ' + tide + ' tide is ' + (low ? 'on' : 'off') + ' the low road and ' + (high ? 'on' : 'off') + ' the high road'); } }
+      for (let w = 1; w <= G.total; w++) { G.phase = 'prep'; G.wave = w - 1; G.tide = LC.tideFor(G, w); G.queue = []; LC.startWave(G);
+      const off = G.queue.filter((q) => q.route && q.route !== G.tide); if (off.length) R('mismatch', 'tap on the other road, Night ' + n, otherSays[off[0].route], off.length + ' fog of wave ' + w + ' walk it at ' + G.tide + ' tide'); } }
   };
   // the final-upgrade cards: the numbers on them are the ones the upgraded tower really has
   T.choice = (R) => {
@@ -1777,7 +1784,6 @@ export const REGISTER = {
     " It reaches ": "choice",
     " Rewinding gives up your third star.": "stormRewind",
     "Storm Tide pays half pearls.": "stormHalf",
-    "-tide road": "roads",
     "That also ends your second star tonight.": "starCost",
     "That also ends your third star tonight.": "starCost",
     "Any tower you build now ends your third star tonight.": "starCost",
@@ -1975,7 +1981,9 @@ export const REGISTER = {
     "A Snuffer put out a tower! It'll light up again in a few seconds": "douseEnds",
     "One star for winning, one for keeping 15 lives or more, and one if you never rewind": "starsStorm",
     " A tower costs ": "towerCost",
-    "That's the fog's ": "reasons roads",
+    "That's the fog's road.": "reasons roads",
+    "That's the fog's low-tide road.": "reasons roads",
+    "At high tide, the fog comes this way.": "roads",
     " Tap one of the glowing lights to build.": "towerCost",
     "That spot is taken by a lamp post.": "reasons",
     "That's a lamp post. Tap the ring under the arrow.": "reasons",
