@@ -76,7 +76,7 @@ first frame. The upright video needs the tall cover drawn at 1080x1620, not the 
 
 To change only the last shot of an approved video, film it alone and add `--keep approved.mp4` (usage in `store-cut.mjs`): the
 frames before it are copied, not encoded again, and checked picture by picture. The store files of January 2 were made
-with `--crf 20 --maxrate 3050k --bufsize 6000k`.
+with `--preset slow --crf 20 --maxrate 3050k --bufsize 6000k`. Lower only `--maxrate` if the file has to be smaller (7.5 MB fits in one email).
 
 ## The tide turn clip (Night 10)
 

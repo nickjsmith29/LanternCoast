@@ -2,7 +2,7 @@
 //   node tools/capture/store-cut.mjs --dir DIR --format 16x9|2x3 --cover cover.png [--crf 17]
 // DIR holds the <shot>-<format>.mp4 files of `capture.mjs record ... --no-quick-tide`. The cover must already be the
 // size of the video (1920x1080 or 1080x1620). See README.md, Store videos.
-//   ... --keep approved.mp4 [--crf 20 --maxrate 3050k --bufsize 6000k]
+//   ... --keep approved.mp4 [--preset slow --crf 20 --maxrate 3050k --bufsize 6000k]
 // changes only the last shot: every frame before it is copied from approved.mp4 without encoding it again (so give the
 // settings that file was made with). Only the last shot has to be in DIR, and no cover is needed.
 import fs from 'node:fs';
@@ -24,7 +24,7 @@ const CUTS = [
 ];
 const probe = (file, what) => execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v', '-show_entries', `stream=${what}`, '-of', 'csv=p=0', file], { encoding: 'utf8' }).trim();
 const [W, H] = FORMATS[format];
-const X264 = ['-an', '-c:v', 'libx264', '-preset', 'medium', '-crf', crf, ...(maxrate ? ['-maxrate', maxrate, '-bufsize', bufsize] : []),
+const X264 = ['-an', '-c:v', 'libx264', '-preset', opt('preset', 'medium'), '-crf', crf, ...(maxrate ? ['-maxrate', maxrate, '-bufsize', bufsize] : []),
   '-pix_fmt', 'yuv420p', '-r', '60', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709'];
 const out = path.join(dir, `lantern-coast-store-video-${format}.mp4`);
 if (keep) { replaceLast(); process.exit(0); }
@@ -52,13 +52,19 @@ function replaceLast() {
   const ff = (...args) => execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...args], { stdio: 'inherit' });
   ff('-i', keep, '-map', '0:v', '-c', 'copy', '-frames:v', String(head), a);
   ff('-i', file, '-vf', `trim=start_frame=${from}:end_frame=${from + n},setpts=PTS-STARTPTS,setsar=1`, ...X264, b);
-  if (probe(a, 'extradata_size') !== probe(b, 'extradata_size')) throw new Error('the two parts were encoded with different settings');
+  const header = (f) => execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v', '-show_data_hash', 'md5', '-show_entries', 'stream=extradata_hash', '-of', 'csv=p=0', f], { encoding: 'utf8' });
+  if (header(a) !== header(b)) // one decoder header serves both parts; another --preset or --crf changes it, another --maxrate does not
+    throw new Error('the two parts were encoded with different settings');
   fs.writeFileSync(list, [a, b].map((f) => `file '${path.resolve(f)}'\n`).join(''));
   ff('-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', '-movflags', '+faststart', out);
   // decoded pictures of the kept part, old file against new
   const md5 = (f) => execFileSync('ffmpeg', ['-v', 'error', '-i', f, '-frames:v', String(head), '-f', 'framemd5', '-'], { encoding: 'utf8', maxBuffer: 1e8 }).split('\n').filter((l) => l && l[0] !== '#').map((l) => l.split(',').pop().trim());
   const x = md5(keep), y = md5(out);
   if (x.length !== head || x.some((h, i) => h !== y[i])) throw new Error('the kept part changed');
+  // and the new part must decode inside the joined file exactly as it does alone
+  const all = (f) => execFileSync('ffmpeg', ['-v', 'error', '-i', f, '-f', 'framemd5', '-'], { encoding: 'utf8', maxBuffer: 1e8 }).split('\n').filter((l) => l && l[0] !== '#').map((l) => l.split(',').pop().trim());
+  const last = all(b), joined = all(out).slice(head);
+  if (last.length !== n || joined.length !== n || last.some((h, i) => h !== joined[i])) throw new Error('the new part does not decode the same once joined');
   for (const f of [a, b, list]) fs.unlinkSync(f);
   console.log(`${out}: ${probe(out, 'width,height')}, ${probe(out, 'nb_frames')} frames, the first ${head} identical to ${path.basename(keep)}`);
 }
