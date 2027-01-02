@@ -114,7 +114,8 @@ console.log('\nTools: ' + (names.join(', ') || 'none') + (stateOnly ? ' (state: 
 if (argv.includes('--dry')) process.exit(0);
 
 // ---------- run ----------
-const sh = (cmd, args, cwd, env, limit = 900000) => new Promise((res) => {
+// (the state part alone takes over 15 minutes on a slow machine: the limit is there for a tool that hangs, not a slow one)
+const sh = (cmd, args, cwd, env, limit = 3600000) => new Promise((res) => {
   const p = spawn(cmd, args, { cwd, env: { ...process.env, ...env } }); let out = '';
   p.stdout.on('data', (d) => (out += d)); p.stderr.on('data', (d) => (out += d));
   let hard = 0;
