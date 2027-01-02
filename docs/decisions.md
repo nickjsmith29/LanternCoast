@@ -706,3 +706,15 @@ No balance, mechanics, reward, price or save-format changes; mouse and touch are
 - **Focus goes to the top layer** when the keys are in use (the pause card always starts on Resume, as before), and goes
   back to the button that opened it. A held Enter presses a button once.
 - **An open Settings sheet follows another tab's switches.**
+
+## Messages that ask for something (2027-01-02)
+
+No balance or mechanics changes.
+
+- **A message follows what can be done**, while it shows and while it waits: it is reworded if there is still something true
+  to say, and goes if there is not (`live` on a toast, `stillTrue` and `followNumbers` for a tip). A Snuffer warning that never
+  reached the screen is said at the next one instead.
+- **A rewind takes down the tip that is up**, as it already did the waiting messages.
+- **"Except Tide Mills" stays on the Stilts card** on nights without Tide Mills. It is true, the same card is read in the log
+  outside any run, and it names a limit, not something to build. `free-play` now allows it.
+- **Free play takes a new seed each day**; pre-ship keeps seed 1.

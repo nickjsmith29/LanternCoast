@@ -17,6 +17,18 @@ const opt = (n, d) => { const i = argv.indexOf('--' + n); return i > 0 ? argv[i 
 const SEED = Number(opt('seed', 1)), MINUTES = Number(opt('minutes', 2)), ONLY = opt('only', '');
 fs.mkdirSync(OUT, { recursive: true });
 
+// --translated: what a browser's page translator does to the page, without changing the words: every text goes inside two <font> tags,
+// again after each change. Taps then land on a <font>, and a game that holds on to its text nodes stops updating.
+function translator() {
+  const wrap = (n) => {
+    if (n.nodeType === 3) {
+      const p = n.parentNode;
+      if (!p || !/\S/.test(n.data) || p.nodeName === 'FONT' || (p.closest && p.closest('svg, script, style, textarea'))) return;
+      const a = document.createElement('font'), b = document.createElement('font'); a.appendChild(b); b.appendChild(document.createTextNode(n.data)); p.replaceChild(a, n);
+    } else if (n.nodeType === 1 && n.nodeName !== 'FONT') [...n.childNodes].forEach(wrap);
+  };
+  new MutationObserver((l) => l.forEach((m) => { if (m.type === 'characterData') wrap(m.target); else m.addedNodes.forEach(wrap); })).observe(document, { childList: true, subtree: true, characterData: true });
+}
 // ---------- in the page: virtual clock, seeded random, watcher ----------
 function harness(seed) {
   let vt = 1000, tid = 1, timers = [], rafs = [], frames = 0;
@@ -137,7 +149,8 @@ function watcher() {
     if (board && over) return;
     if (board) {
       if (say || l.where === 'tower panel') {
-        for (const k in NAMES) if (NAMES[k].test(t) && G.towerSet.indexOf(k) < 0 && !/lamp post\./i.test(t) && !(k === 'lamppost' && /taken by a lamp post/.test(t))) flag('speaks of a tower not available tonight', l.where, t, k + ' is not in tonight\'s set: ' + G.towerSet.join(', '));
+        const offers = t.replace(/, except Tide Mills/g, ''); // naming what a find does not cover offers nothing (the Stilts card)
+        for (const k in NAMES) if (NAMES[k].test(offers) && G.towerSet.indexOf(k) < 0 && !/lamp post\./i.test(t) && !(k === 'lamppost' && /taken by a lamp post/.test(t))) flag('speaks of a tower not available tonight', l.where, t, k + ' is not in tonight\'s set: ' + G.towerSet.join(', '));
         if (/\b(Storm Bell|the bell|ring)\b/i.test(t) && !G.ab.bellOK && G.towerSet.indexOf('bell') < 0) flag('speaks of the bell before there is one', l.where, t, 'no Storm Bell tonight (night ' + s.night + ') and no Bell Buoy');
       }
       if (/Tap your tower to upgrade/i.test(t)) {
@@ -261,6 +274,7 @@ class Player {
     this.ctx = await browser.newContext({ viewport: { width: this.size[0], height: this.size[1] }, serviceWorkers: 'block' });
     await this.ctx.route(/fonts\.(googleapis|gstatic)/, (r) => r.abort());
     await this.ctx.addInitScript(harness, this.seed);
+    if (argv.includes('--translated')) await this.ctx.addInitScript(translator);
     if (this.save) await this.ctx.addInitScript((s) => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('lantern-coast-v1', JSON.stringify(s)); sessionStorage.setItem('seeded', '1'); } }, this.save);
     this.page = await this.ctx.newPage();
     this.errs = [];
@@ -309,13 +323,14 @@ class Player {
       const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
       if (r.width < 2 || x < 0 || y < 0 || x > innerWidth || y > innerHeight) return null;
       const hit = document.elementFromPoint(x, y);
-      return { x, y, covered: !(hit && (el === hit || el.contains(hit) || (el.disabled && getComputedStyle(el).pointerEvents === 'none' && hit.contains(el)))), by: hit ? (hit.id || hit.className || hit.tagName).toString().slice(0, 40) : '', disabled: !!el.disabled || el.getAttribute('aria-disabled') === 'true', label: (el.getAttribute('aria-label') || el.innerText || el.id).replace(/\s+/g, ' ').trim().slice(0, 60), id: el.id };
+      return { x, y, covered: !(hit && (el === hit || el.contains(hit) || (el.disabled && getComputedStyle(el).pointerEvents === 'none' && hit.contains(el)))), by: hit ? (hit.id || hit.className || hit.tagName).toString().slice(0, 40) : '', under: !!(window.App && App.ui.overlayOpen && !el.closest('#overlay')), disabled: !!el.disabled || el.getAttribute('aria-disabled') === 'true', label: (el.getAttribute('aria-label') || el.innerText || el.id).replace(/\s+/g, ' ').trim().slice(0, 60), id: el.id };
     }, sel);
   }
   // a real tap on a control; checks that an enabled control does something within half a second and a disabled one explains itself
   async tap(sel, o = {}) {
     const t = await this.target(sel);
     if (!t) return false;
+    if (t.covered && t.under) return false; // a card has come up over the board since this player chose the button
     if (t.covered) { if (!o.quiet) await this.flag('control is covered', 'button', t.label, 'a tap on its centre lands on "' + t.by + '"'); return false; }
     await this.ev(() => { document.querySelectorAll('.pill').forEach((e) => { e.dataset.old = 1; }); document.querySelectorAll('.shake').forEach((e) => e.classList.remove('shake')); });
     const before = await this.sig(), lines = await this.ev(() => __log.length);
@@ -385,7 +400,7 @@ class Player {
     const before = await this.state(), c = await this.ev(() => document.getElementById('up-c').textContent);
     if (!(await this.tap('#b-up'))) return false;
     if ((await this.state()).scene === 'modal.br') { if (this.chance(0.2)) await this.tap('#br-x'); else await this.tap('#overlay button[data-i="' + (this.chance(0.5) ? 0 : 1) + '"]', { quiet: true }); }
-    else { const after = await this.state(); if (after.towers !== before.towers && before.phase === 'prep' && before.shells - after.shells !== +c) await this.flag('price on the button is not the price paid', 'tower panel', 'Upgrade ' + c, 'paid ' + (before.shells - after.shells)); }
+    else { const after = await this.state(); if (after.towers !== before.towers && before.phase === 'prep' && before.shells - after.shells !== (c === 'Free' ? 0 : +c)) await this.flag('price on the button is not the price paid', 'tower panel', 'Upgrade ' + c, 'paid ' + (before.shells - after.shells)); }
     await this.closePanels();
     return true;
   }

@@ -12,6 +12,14 @@ Read this with docs/review-lessons.md. The tools compare what the game says with
 | Any check in WebKit, the engine Safari is built on | `node tools/critic/webkit.mjs tools/critic/layout-check.mjs URL` (any tool in place of layout-check) | 2 to 6 times the Chromium run |
 | After changing the review itself, or weekly | `node tools/critic/fault-drill.mjs` | about 11 min |
 
+## Free play's seed
+
+`free-play` is a random player, and one seed meets one set of paths. `--daily` takes a new seed from the date (the same all day,
+printed at the top of the log) and also plays a few players with the page translated (`free-play-translated`). `--preship` keeps
+seed 1, so that a run on the change and a run on BASE compare. To play a day again: `--seed N`. A finding on a new seed is
+usually an old fault, not today's: fix it like any other. After a change to messages, tips or prices, run a few seeds
+(`for s in 1 2 3 4 5 6 7 8`, about 2.5 minutes each).
+
 ## WebKit
 
 The owner plays on an iPhone, so the daily run repeats a part of the checks in WebKit (`webkit-layout` at 640x360 and 852x393

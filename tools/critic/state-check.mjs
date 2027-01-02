@@ -780,7 +780,50 @@ T.tips = async () => {
   if (more) { const n = more[1] === 'one' ? 1 : +more[1]; if (n !== Math.floor(s.shells / s.cost)) fail('Night 1 tip', 'says "' + more[0] + '", ' + s.shells + ' shells buy ' + Math.floor(s.shells / s.cost)); }
   await close(page);
   await shellTipsRun();
+  await outdatedAsks();
 };
+
+// A message that asks for something goes, or changes, once it cannot be done: while it shows and while it waits its turn.
+async function outdatedAsks() {
+  const page = await open(campaign(8));
+  const said = () => ev(page, () => (document.getElementById('bubble').classList.contains('show') ? [document.getElementById('bubble-t').textContent] : []).concat(Array.from(document.querySelectorAll('.pill')).map((p) => p.textContent)).join(' / '));
+  const never = async (where, re, why) => { await sleep(250); const t = await said(); if (re.test(t)) mislead(where, '"' + t + '" while ' + why); };
+  const has = async (where, re) => { const t = await said(); if (!re.test(t)) fail(where, 'nothing to check, the screen says "' + t + '"'); };
+  // a tap on the road points at the lights; then the shells are spent
+  await start(page, 7); await ev(page, () => { App.G.shells = 200; });
+  const road = await ev(page, () => { for (let r = 3; r < LC.ROWS; r++) for (let c = 5; c < LC.COLS - 5; c++) if (LC.ROUTE.low.cells[r * LC.COLS + c]) return [c, r]; });
+  await page.mouse.click(...(await tileXY(page, ...road))); await sleep(300);
+  await has('tap on the road', /glowing lights/);
+  await ev(page, () => { App.G.shells = 3; });
+  await never('tap on the road, then the shells are spent', /glowing lights/, 'nothing can be built');
+  // a Snuffer's warning, with the bell rung while it shows and before it comes up
+  for (const waiting of [false, true]) {
+    await start(page, 7); await sleep(200);
+    await ev(page, (waiting) => {
+      const G = App.G; G.shells = 500; let t = null; for (let r = 2; r < LC.ROWS && !t; r++) for (let c = 5; c < LC.COLS - 4 && !t; c++) t = LC.place(G, 'harpoon', c, r);
+      LCUI.messagesReset(); G.ab.bellOK = true; G.ab.bell = 0; G.ab.charges = 2; G.douseSaid = false; t.doused = G.t + 60;
+      if (waiting) LCUI.toast('First things first.', null, 1700);
+      LCUI.onEvent({ k: 'douse', t: t });
+      if (waiting) G.ab.bell = 30;
+    }, waiting);
+    if (waiting) await sleep(1900); else { await sleep(200); await has('Snuffer warning', /ring the bell/); await ev(page, () => { App.G.ab.bell = 30; }); }
+    const where = 'Snuffer warning, ' + (waiting ? 'still waiting its turn' : 'showing') + ' as the bell starts to recharge';
+    await never(where, /ring the bell/i, 'the bell is recharging');
+    await has(where, /Use a Burst/);
+    await ev(page, () => { App.G.ab.charges = 0; App.G.ab.rech = 99; });
+    await never(where + ', then no Burst is left', /Use a Burst|ring the bell/i, 'neither can be used');
+  }
+  // a tip that is up when the wave is lost does not come back after the rewind
+  await start(page, 7); await sleep(200);
+  await ev(page, () => { LC.startWave(App.G); LCUI.showBubble('Your new Bell Buoy is ready to build.', 'hint'); App.G.lives = 1; });
+  await page.waitForFunction(() => App.G.enemies.length, null, { timeout: 8000 });
+  await ev(page, () => App.G.enemies.forEach((e) => { e.s = e.R.len - 0.01; }));
+  await page.waitForFunction(() => document.querySelector('#overlay .rw'), null, { timeout: 12000 });
+  await sleep(900); await click(page, '#o-rw'); await sleep(500);
+  await never('after a rewind', /Your new/, 'that tip belonged to the lost wave');
+  if (page.errs.length) fail('outdated messages', 'page error: ' + page.errs[0]);
+  await close(page);
+}
 
 // A tip or a reply that counts shells says what the counter says, or goes: after a build, a sale, an upgrade, a move and the
 // shells a wave brings in.

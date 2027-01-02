@@ -225,3 +225,13 @@ The new notched sizes also showed two older overlaps (Keeper's Log labels, the t
 | Tab reached buttons hidden behind cards, the map and sheets. Pause, then Resume, over a loss or victory card left a night stuck with no way on. | The keyboard check only asked whether Tab reached the card, never what else it reached. | `state-check --only keyboard` presses Tab round every layer and fails on any stop that is covered, then checks the board is live again. | 27a7723 (23 failures); fault `focus-behind` |
 | Settings left open showed Sound and Music as they were before another tab changed them, so the first press seemed dead. | The two-tab checks opened Settings after the change. | `state-check --only saves` leaves both sheets open. | 27a7723 (2 failures) |
 | The daily `state` and `webkit-state` checks had stopped finishing (too slow for their limit; a browser setting WebKit does not have), and `claims-uncharted` broke on a new call in the game. | A tool was changed without running it in every place that uses it. | `state` has 40 minutes; the stand-ins know the new calls. "DID NOT RUN" is treated as a failure of the review, never as a pass. | 93694bb |
+
+## Other seeds (2027-01-02)
+
+| What was found | Why our reviews missed it | The check that now catches the whole class | Seen to fail on |
+|---|---|---|---|
+| "Tap one of the glowing lights" stayed up after the last shells were spent. | The daily free play always used seed 1, which never spends right after that tap. | A new seed each day; `state-check --only tips` taps the road, spends the shells and reads the line again; fault `ask-outlives`. | 7b7deb6 (seeds 2 and 5) |
+| A Snuffer warning asked for a bell that was recharging, and a boss's fog bank asked for a Burst with none left. | A toast was worded when its event happened, not when it was read. | The same section rings the bell while the warning shows and while it waits; fault `ask-in-queue`. A toast that asks for something is given a `live` function. | 7b7deb6 (seed 3; the bank by reading) |
+| The tide tip from a lost wave was still up after rewinding to low tide. | A rewind cleared the messages but not the tip, and seed 1 never rewinds while that tip is up. | The same section rewinds with a tip up; fault `tip-outlives-rewind`. | 7b7deb6 (seeds 4 and 5) |
+| "Ready? Tap Start" came up with shells for another Harpoon, then again later. | Only when a tower is built while the opening story line is up. | `free-play` (same tip shown again). | 7b7deb6 (seed 20820) |
+| `free-play` said "Upgrade Free" charged the wrong price. | The tool read "Free" as a number. Seed 1 never upgrades for free. | The tool reads it as 0. | the tool |

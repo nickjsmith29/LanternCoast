@@ -457,6 +457,12 @@ export function makeTests(env) {
     run(G, 0.3); LC.castSpot(G, 8, 4); run(G, 0.6);
     if (G.banks.length) R('mismatch', 'fog bank message', 'clear it with a Burst', 'bank still there');
   };
+  T.bankClears = (R) => { // a bank clears by itself, and the Storm Bell clears it too
+    const bank = () => { const G = mk({ night: 13 }); const e = foe(G, 'fogwhale', 8, 4); e.hp = e.maxhp * 0.6; run(G, 0.1); return G; };
+    const a = bank(); if (!a.banks.length) R('mismatch', 'fog bank message', 'the Fog Whale breathed out a fog bank', 'no bank');
+    LC.castBell(a); if (a.banks.length) R('mismatch', 'fog bank message', 'ring the bell to clear it', 'bank still there');
+    const b = bank(); run(b, 7); if (b.banks.length) R('mismatch', 'fog bank message', 'it will clear in a few seconds', 'still there after 7 s');
+  };
   T.oldFog = (R) => {
     const G = mk({ night: 12 }); G.noOffers = true;
     const lastWave = G.waves.findIndex((w) => w && w.some((g) => g[0] === 'oldfog'));
@@ -1835,7 +1841,11 @@ export const REGISTER = {
     "warn must": "flavour: code string (CSS class or media query), never shown",
     "The Old Fog": "flavour: button label, heading or unit word, states no rule",
     "The Fog Whale": "flavour: button label, heading or unit word, states no rule",
-    " breathed out a fog bank! Clear it with a Burst": "whale",
+    " breathed out a fog bank!": "whale",
+    " Clear it with a Burst": "whale",
+    " Ring the bell to clear it.": "bankClears",
+    " It will clear in a few seconds.": "bankClears",
+    "A Snuffer put out a tower! It's lit again now.": "douseEnds",
     "Tap to skip": "flavour: button label, heading or unit word, states no rule",
     "That was the Old Fog, and it has the boats' lost lamps.": "flavour: story colour, no rule or number a player would plan around",
     "It could have come closer. Why did it only look?": "flavour: story colour, no rule or number a player would plan around",
