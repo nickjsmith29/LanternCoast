@@ -813,6 +813,25 @@ async function outdatedAsks() {
     await ev(page, () => { App.G.ab.charges = 0; App.G.ab.rech = 99; });
     await never(where + ', then no Burst is left', /Use a Burst|ring the bell/i, 'neither can be used');
   }
+  // a warning can be read before it changes, and so can the line it changes to: once lit again by itself, once by the bell
+  for (const rung of [false, true]) {
+    await start(page, 7); await sleep(200);
+    const times = await ev(page, (rung) => new Promise((done) => {
+      const G = App.G, seen = {}, t0 = performance.now(); let t = null, hit = false;
+      for (let r = 2; r < LC.ROWS && !t; r++) for (let c = 5; c < LC.COLS - 4 && !t; c++) t = LC.place(G, 'harpoon', c, r);
+      LCUI.messagesReset(); G.ab.bellOK = true; G.ab.bell = 0; G.ab.charges = 2; G.douseSaid = false; t.doused = G.t + 60;
+      LCUI.onEvent({ k: 'douse', t: t });
+      (function look() {
+        const now = performance.now() - t0, p = document.querySelector('.pill');
+        if (p) { const q = seen[p.textContent] = seen[p.textContent] || [now, now]; q[1] = now; }
+        if (!hit && now > (rung ? 2200 : 700)) { hit = true; if (rung) { G.st.bells = (G.st.bells || 0) + 1; G.ab.bell = 30; } t.doused = 0; }
+        if (now > 6500) done(Object.keys(seen).map((k) => [k, Math.round(seen[k][1] - seen[k][0])])); else requestAnimationFrame(look);
+      })();
+    }), rung);
+    const where = 'Snuffer warning, lit again ' + (rung ? 'by a late bell' : 'by itself at once');
+    if (!times.some((x) => /lit again/.test(x[0]))) fail(where, 'never says so: ' + JSON.stringify(times));
+    for (const [text, ms] of times) if (ms < 1400) mislead(where, '"' + text + '" was up for only ' + ms + ' ms, too short to read');
+  }
   // a tip that is up when the wave is lost does not come back after the rewind
   await start(page, 7); await sleep(200);
   await ev(page, () => { LC.startWave(App.G); LCUI.showBubble('Your new Bell Buoy is ready to build.', 'hint'); App.G.lives = 1; });

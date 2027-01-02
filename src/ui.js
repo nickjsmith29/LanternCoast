@@ -56,8 +56,12 @@
     var el = document.createElement('div');
     el.className = 'pill ' + (cls || ''); el.textContent = text; el.live = live;
     $('tops').insertBefore(el, $('tops').firstChild);
-    pillEl = el;
-    pillT = setTimeout(function () { if (pillEl === el) { clearPill(); pump(); } }, ms || 2200, true); // true: its whole time again after a hold
+    pillEl = el; el.at = performance.now();
+    pillFor(el, ms || 2200);
+  }
+  function pillFor(el, ms) {
+    clearTimeout(pillT); el.ends = performance.now() + ms;
+    pillT = setTimeout(function () { if (pillEl === el) { clearPill(); pump(); } }, ms, true); // true: its whole time again after a hold
   }
   UI.toast = function (text, cls, ms, live) {
     ms = ms || 2200;
@@ -251,7 +255,7 @@
   }
   function nextDesc(t, G) {
     var def = LC.TOWER_DEFS[t.type];
-    if (t.level >= 2) return LC.lvl(t).name ? 'It\'s a ' + LC.lvl(t).name + ' now, so it\'s fully upgraded.' : 'It\'s fully upgraded.';
+    if (t.level >= 2) return LC.lvl(t).name ? LC.lvl(t).name + ' is its final upgrade, so there\'s nothing more to buy.' : 'It\'s fully upgraded.';
     if (t.level === 1 && def.alt) { var two = def.levels[2].name + ' or ' + def.alt.name; return (two.length > 22 ? 'Next, choose ' : 'Next, you can choose ') + two + '.'; }
     var n = def.levels[t.level + 1], p = def.levels[t.level], bits = [];
     var crab = t.type === 'crabpot' ? 1.25 : 1;
@@ -818,7 +822,11 @@
   function followNumbers(G) {
     if (pillEl && pillEl.live) {
       var say = pillEl.live();
-      if (say === null) { clearPill(); pump(); } else if (say !== pillEl.textContent) pillEl.textContent = say;
+      if (say === null) { clearPill(); pump(); } else if (say !== pillEl.textContent) {
+        var other = say.replace(/\d+/g, '') !== pillEl.textContent.replace(/\d+/g, '');
+        pillEl.textContent = say;
+        if (other && pillEl.ends - performance.now() < 1600) pillFor(pillEl, 1600); // new words get time to be read
+      }
     }
     if (!bubbleOn()) return;
     var was = $('bubble-t').textContent, now = was, key = tut.key;
@@ -1020,11 +1028,12 @@
   }
   // it follows what can be used; one still waiting when the tower is lit again is dropped, and the next douse says it instead
   function douseLive(G, tower) {
-    var seen = false;
+    var last = null, did = function () { return (G.st.bells || 0) + '/' + (G.st.casts || 0); }, before = did();
     return function () {
       if (App.G !== G) return null;
-      if (G.towers.some(function (t) { return t.doused > G.t; })) { seen = true; return douseLine(G); }
-      if (!seen) { G.douseSaid = false; return null; }
+      if (G.towers.some(function (t) { return t.doused > G.t; })) { before = did(); return (last = douseLine(G)); }
+      if (!last) { G.douseSaid = false; return null; }
+      if (did() === before && pillEl && performance.now() - pillEl.at < 1800) return last; // lit again by itself: let the warning be read first
       return G.towers.indexOf(tower) >= 0 ? 'A Snuffer put out a tower! It\'s lit again now.' : null;
     };
   }
@@ -1033,7 +1042,7 @@
     var line = who + ' breathed out a fog bank!';
     return function () {
       if (App.G !== G || !G.banks.length) return null;
-      return line + (G.ab.charges >= 1 ? ' Clear it with a Burst' : LC.bellReady(G) ? ' Ring the bell to clear it.' : ' It will clear in a few seconds.');
+      return line + (G.ab.charges >= 1 ? ' Clear it with a Burst.' : LC.bellReady(G) ? ' Ring the bell to clear it.' : ' It will clear in a few seconds.');
     };
   }
   UI.onEvent = function (e) {
