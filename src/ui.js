@@ -255,7 +255,7 @@
   }
   function nextDesc(t, G) {
     var def = LC.TOWER_DEFS[t.type];
-    if (t.level >= 2) return LC.lvl(t).name ? LC.lvl(t).name + ' is its final upgrade, so there\'s nothing more to buy.' : 'It\'s fully upgraded.';
+    if (t.level >= 2) return LC.lvl(t).name ? 'This is its final upgrade, so there\'s nothing more to buy.' : 'It\'s fully upgraded.';
     if (t.level === 1 && def.alt) { var two = def.levels[2].name + ' or ' + def.alt.name; return (two.length > 22 ? 'Next, choose ' : 'Next, you can choose ') + two + '.'; }
     var n = def.levels[t.level + 1], p = def.levels[t.level], bits = [];
     var crab = t.type === 'crabpot' ? 1.25 : 1;
@@ -1031,10 +1031,14 @@
     var last = null, did = function () { return (G.st.bells || 0) + '/' + (G.st.casts || 0); }, before = did();
     return function () {
       if (App.G !== G) return null;
-      if (G.towers.some(function (t) { return t.doused > G.t; })) { before = did(); return (last = douseLine(G)); }
+      if (G.towers.some(function (t) { return t.doused > G.t; })) {
+        if (!G.spot) before = did(); // a Burst on its way counts once it lands
+        return (last = douseLine(G));
+      }
       if (!last) { G.douseSaid = false; return null; }
+      if (G.towers.indexOf(tower) < 0) return null;
       if (did() === before && pillEl && performance.now() - pillEl.at < 1800) return last; // lit again by itself: let the warning be read first
-      return G.towers.indexOf(tower) >= 0 ? 'A Snuffer put out a tower! It\'s lit again now.' : null;
+      return 'A Snuffer put out a tower! It\'s lit again now.';
     };
   }
   // the same for a boss's fog bank, which a Burst or the bell clears, and which also clears by itself

@@ -832,6 +832,25 @@ async function outdatedAsks() {
     if (!times.some((x) => /lit again/.test(x[0]))) fail(where, 'never says so: ' + JSON.stringify(times));
     for (const [text, ms] of times) if (ms < 1400) mislead(where, '"' + text + '" was up for only ' + ms + ' ms, too short to read');
   }
+  // relit by a real Burst, or sold: the advice goes at once
+  for (const how of ['a Burst', 'a sale']) {
+    await start(page, 7); await sleep(200);
+    const ms = await ev(page, (how) => new Promise((done) => {
+      const G = App.G; let t = null, off = 0; LC.startWave(G);
+      for (let r = 2; r < LC.ROWS && !t; r++) for (let c = 5; c < LC.COLS - 4 && !t; c++) t = LC.place(G, 'harpoon', c, r);
+      LCUI.messagesReset(); G.ab.bellOK = true; G.ab.bell = 0; G.ab.charges = 2; G.douseSaid = false; t.doused = G.t + 60;
+      LCUI.onEvent({ k: 'douse', t: t });
+      setTimeout(() => { if (how === 'a sale') LC.sell(G, t); else LC.castSpot(G, t.x, t.y); }, 300);
+      const t0 = performance.now();
+      (function look() {
+        const now = performance.now(), p = document.querySelector('.pill'), dark = G.towers.some((x) => x.doused > G.t);
+        if (!dark && !off) off = now;
+        if (off && !(p && /to relight it/.test(p.textContent))) return done(Math.round(now - off));
+        if (now - t0 > 5000) return done(off ? 9999 : -1); requestAnimationFrame(look);
+      })();
+    }), how);
+    if (ms < 0) fail('Snuffer warning, ' + how, 'the tower was never relit, nothing to check'); else if (ms > 300) mislead('Snuffer warning, after ' + how, 'still says how to relight the tower ' + ms + ' ms later');
+  }
   // a tip that is up when the wave is lost does not come back after the rewind
   await start(page, 7); await sleep(200);
   await ev(page, () => { LC.startWave(App.G); LCUI.showBubble('Your new Bell Buoy is ready to build.', 'hint'); App.G.lives = 1; });

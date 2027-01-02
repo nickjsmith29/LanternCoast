@@ -1705,7 +1705,7 @@ export const REGISTER = {
     " and stings it for ": "panel",
     " damage a second.": "panel",
     "It holds a bunch of fog still for ": "panel",
-    " is its final upgrade, so there's nothing more to buy.": "upgradeSays",
+    "This is its final upgrade, so there's nothing more to buy.": "upgradeSays",
     "It's fully upgraded.": "flavour: button label, heading or unit word, states no rule",
     "Next, choose ": "branchCost",
     "Next, you can choose ": "branchCost",
