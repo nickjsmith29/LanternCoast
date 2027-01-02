@@ -20,7 +20,7 @@ const COVER = 6; // frames: the cover is the first picture, then straight into p
 const CUTS = [
   ['n4-wave7-fight', 0, 165], ['n4-wave3-preview', 45, 120], ['n4-tide', 0, 185], ['n4-move', 10, 175],
   ['n4-wave4-fire', 20, 165], ['n7-burst', 5, 145],
-  ['n12-oldfog-clear', 0, 168] // the blue line, the turn, the water coming in round the Old Fog; nothing covers it
+  ['n12-oldfog-clear', 0, 156] // the blue line, the turn, the water coming in round the Old Fog; stops on a clear look at it
 ];
 const probe = (file, what) => execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v', '-show_entries', `stream=${what}`, '-of', 'csv=p=0', file], { encoding: 'utf8' }).trim();
 const [W, H] = FORMATS[format];

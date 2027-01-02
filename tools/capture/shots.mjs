@@ -24,7 +24,8 @@ const MOVE_FRAMES = 108; // 1.8 s
 export const CAMERAS = {
   tide: (f) => [[0, TIDE[f]]],
   close: (f, focus) => [[0, close(f, focus)]],
-  boss: (f, focus) => [[0, { t: BOSS_T[f], cx: focus.cx, cy: focus.cy + (f === '16x9' ? 0 : 0.9) }]], // tall pictures look lower: less empty sea
+  boss: (f, focus) => [[0, f === '16x9' ? { t: BOSS_T[f], cx: focus.cx, cy: focus.cy }
+    : { t: BOSS_T[f], cx: focus.cx - 0.32, cy: focus.cy + 0.9 }]], // tall: lower, for less empty sea, and left, so the column of towers is whole
   move: (f, focus, shot) => [[shot.from + 15, close(f, focus)], [shot.from + 15 + MOVE_FRAMES, TIDE[f]]],
   // ad-take's own: the close-up, then one pull back that lands just after the Burst and stays. Upright and square stop
   // a column west of 'tide', so the next wave is whole as it walks in down the left-hand road.
