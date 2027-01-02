@@ -35,11 +35,11 @@ export const SHOTS = {
   'n4-wave7-fight': { from: 60, to: 240, still: (p) => p.still,
     frame: { '16x9': { t: 150, cx: 6.4 }, '2x3': { t: 135, cx: 5 }, '9x16': { t: 165, cx: 4.8 } } },
   'n4-wave3-preview': { from: 60, to: 225, still: () => 150,
-    frame: { '16x9': WIDE, '2x3': { t: 98, cx: 8.5 }, '9x16': BAND } },
+    frame: { '16x9': WIDE, '2x3': { t: 134, cx: 6 }, '9x16': BAND } },
   'n4-tide': { from: 0, to: 200, still: () => 80,
-    frame: { '16x9': WIDE, '2x3': { t: 98, cx: 9 }, '9x16': BAND } },
+    frame: { '16x9': WIDE, '2x3': { t: 134, cx: 6 }, '9x16': BAND } },
   'n4-move': { from: 0, to: 200, still: () => 105, move: true,
-    frame: { '16x9': WIDE, '2x3': { t: 110, cx: 9.8 }, '9x16': { t: 120, cx: 9.8 } },
+    frame: { '16x9': WIDE, '2x3': { t: 124, cx: 9.8 }, '9x16': { t: 120, cx: 9.8 } },
     actions(p) {
       const { from, to } = p.move, path = [];
       for (let i = 1; i <= 45; i++) { const k = i / 45, e = k * k * (3 - 2 * k); path.push([70 + i, { hover: [from[0] + (to[0] - from[0]) * e, from[1] + (to[1] - from[1]) * e] }]); }
@@ -52,7 +52,7 @@ export const SHOTS = {
     frame: { '16x9': WIDE, '2x3': (p) => ({ t: 150, cx: p.cast.x }), '9x16': (p) => ({ t: 165, cx: p.cast.x }) },
     actions: (p) => [[p.cast.frame, { cast: [p.cast.x, p.cast.y] }]] },
   'n12-oldfog': { from: 20, to: 410, still: (p) => p.turnAt - 105,
-    frame: { '16x9': WIDE, '2x3': { t: 110, cx: 5.5 }, '9x16': { t: 120, cx: 5 } } },
+    frame: { '16x9': WIDE, '2x3': { t: 134, cx: 4.9 }, '9x16': { t: 120, cx: 5 } } },
   's3-build': { from: 0, to: 160, still: () => 60, ring: true,
     frame: { '16x9': WIDE, '2x3': { t: 150, cx: 7 }, '9x16': { t: 180, cx: 6.5 } },
     actions: (p) => [[25, { tap: [p.build.c, p.build.r] }], [85, { ring: p.build.type }]] },

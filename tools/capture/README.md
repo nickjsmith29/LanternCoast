@@ -58,6 +58,21 @@ If no run qualifies, bake stops and says so; do not stage one.
 
 Framing and the scripted taps are in `shots.mjs`.
 
+## Store videos (CrazyGames)
+
+Record these seven shots in `16x9` and `2x3` with `--no-quick-tide`, then join them. Each format is filmed on its own; the
+upright one is never a crop of the wide one.
+
+```
+for s in n4-wave7-fight n4-wave3-preview n4-tide n4-move n4-wave4-fire n7-burst n12-oldfog; do
+  node tools/capture/capture.mjs record --build $H --out DIR --shot $s --format 16x9 --no-quick-tide
+done
+node tools/capture/store-cut.mjs --dir DIR --format 16x9 --cover cover-1920x1080.png
+```
+
+CrazyGames wants 15 to 20 s, 1080p, 50 MB at most, no sound, no text, no cursor, no speed change, and the cover as the
+first frame. The upright video needs the tall cover drawn at 1080x1620, not the 800x1200 file scaled up.
+
 ## The tide turn clip (Night 10)
 
 ```
