@@ -232,7 +232,7 @@
     var kind = POPS[e.type] ? e.type : 'wisp';
     pops.push({ x: e.x, y: e.y, type: e.type, kind: kind, boss: !!e.boss, hoop: twins < 2 || !!e.boss, born: lastNow, t: -Math.min(0.08, twins * 0.012), dur: POPS[kind][0], seed: Math.random() * 6.283 });
   }
-  // Drawn in two goes: the puffs lie under the fog that is still there; only the short ghost and burst mark go over it.
+  // Drawn in two goes, over the fog: every puff first, then every ghost and burst mark, so no pop's start is lost in another's puffs.
   function stepPops(dt) { for (var i = pops.length - 1; i >= 0; i--) { pops[i].t += dt; if (pops[i].t >= pops[i].dur) pops.splice(i, 1); } }
   function drawPops(under) {
     var T = L.T, calm = reduced(), i, j;
@@ -1585,7 +1585,7 @@
       }
     }
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
-    drawPops(false);
+    drawPops(true); drawPops(false);
     drawFlashes();
     for (i = parts.length - 1; i >= 0; i--) {
       var p = parts[i]; p.life -= dt;
@@ -2034,7 +2034,7 @@
     drawHaze(G, now);
     carryOn(G, ui.paused || ui.overlayOpen ? 0 : dt * (ui.speed || 1));
     drawBurstFloor();
-    stepPops(ui.paused ? 0 : dt); drawPops(true);
+    stepPops(ui.paused ? 0 : dt);
     drawEnemies(G, now); if (PF) PF('drawEnemies');
     drawBanks(G, now); if (PF) PF('drawBanks');
     drawProjs(G, now); if (PF) PF('drawProjs');
