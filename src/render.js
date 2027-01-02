@@ -180,13 +180,22 @@
   function spun(img, x, y, r, a) { ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.drawImage(img, -r, -r, r * 2, r * 2); ctx.restore(); }
 
   // The Burst landing, never wider than what it really covers (f.r): swirled lamp light inside, a ring that runs out to the edge
-  // and stays there, embers, and over it all a short star-shaped flash.
+  // and stays there, embers, and over it all a short star-shaped flash. drawBurst is the ring and embers; the rest is apart.
+  function burstFade(f) { return 1 - ease((f.t - 0.36) / (f.dur - 0.36)); }
+  function drawBurstFloor() { // the textured light lies under the fog, so whatever lived through the Burst stays in plain sight
+    var T = L.T, calm = reduced();
+    fxs.forEach(function (f) {
+      if (f.kind !== 'spotland') return;
+      var x = f.x * T, y = f.y * T, R0 = f.r * T, t = f.t, u = out3(t / 0.18), fade = burstFade(f), turn = calm ? 0 : t;
+      ctx.globalAlpha = (calm ? 0.6 : 0.95) * fade * Math.min(1, 0.4 + t / 0.07);
+      spun(art.swirl, x, y, R0 * (0.65 + 0.35 * u), f.seed + turn * 1.5);
+      ctx.globalAlpha *= 0.6; spun(art.swirl, x, y, R0 * (0.4 + 0.25 * u), -f.seed - turn * 2.6);
+      ctx.globalAlpha = fade * 0.9; stamp(art.band, x, y, R0 * u);
+    });
+    ctx.globalAlpha = 1;
+  }
   function drawBurst(f, x, y) {
-    var T = L.T, R0 = f.r * T, t = f.t, calm = reduced(), u = out3(t / 0.18), fade = 1 - ease((t - 0.36) / (f.dur - 0.36)), i, turn = calm ? 0 : t;
-    ctx.globalAlpha = (calm ? 0.6 : 0.95) * fade * Math.min(1, 0.4 + t / 0.07);
-    spun(art.swirl, x, y, R0 * (0.65 + 0.35 * u), f.seed + turn * 1.5);
-    ctx.globalAlpha *= 0.6; spun(art.swirl, x, y, R0 * (0.4 + 0.25 * u), -f.seed - turn * 2.6);
-    ctx.globalAlpha = fade * 0.9; stamp(art.band, x, y, R0 * u);
+    var T = L.T, R0 = f.r * T, t = f.t, calm = reduced(), u = out3(t / 0.18), fade = burstFade(f), i;
     var wide = T * 0.16 * (1 - 0.45 * ease((t - 0.2) / 0.3));
     ctx.globalAlpha = fade;
     ctx.beginPath(); ctx.arc(x, y, Math.max(1, R0 * u), 0, 6.283);
@@ -223,13 +232,14 @@
     var kind = POPS[e.type] ? e.type : 'wisp';
     pops.push({ x: e.x, y: e.y, type: e.type, kind: kind, boss: !!e.boss, hoop: twins < 2 || !!e.boss, born: lastNow, t: -Math.min(0.08, twins * 0.012), dur: POPS[kind][0], seed: Math.random() * 6.283 });
   }
-  function drawPops(dt) {
+  // Drawn in two goes: the puffs lie under the fog that is still there; only the short ghost and burst mark go over it.
+  function stepPops(dt) { for (var i = pops.length - 1; i >= 0; i--) { pops[i].t += dt; if (pops[i].t >= pops[i].dur) pops.splice(i, 1); } }
+  function drawPops(under) {
     var T = L.T, calm = reduced(), i, j;
-    for (i = pops.length - 1; i >= 0; i--) { pops[i].t += dt; if (pops[i].t >= pops[i].dur) pops.splice(i, 1); }
     for (i = 0; i < pops.length; i++) {
       var p = pops[i], s = Art.spr['enemy-' + p.type], x = p.x * T, y = p.y * T, t = p.t;
       var w = s ? s.width / L.dpr : T * 0.75, h = s ? s.height / L.dpr : T * 0.75, R0 = w * (p.boss || w > T ? 0.42 : 0.52);
-      if (s && t < 0.14) { // the ghost of the enemy: swell and brighten, then flatten away
+      if (!under && s && t < 0.14) { // the ghost of the enemy: swell and brighten, then flatten away
         var sw = 1 + (calm ? 0.1 : 0.32) * out3(t / 0.09), q = Math.max(0, (t - 0.09) / 0.05);
         ctx.save(); ctx.translate(x, y); ctx.scale(sw + q * 0.25, sw - q * 0.65); ctx.globalAlpha = 1 - q;
         ctx.drawImage(s, -w / 2, -h / 2, w, h);
@@ -238,6 +248,7 @@
       }
       var a = t - 0.085; if (a < 0) continue;
       var v = a / (p.dur - 0.085), push = out3(v), n = calm ? 4 : p.boss ? 9 : 6, lobe = art[p.kind];
+      if (!under) { if (a < 0.13) { var z = a / 0.13; ctx.globalAlpha = 1 - z * z; spun(art.pow, x, y, R0 * ((calm ? 0.7 : 0.85) + (calm ? 0.25 : 0.7) * out3(z)), p.seed); } continue; }
       var grow = v < 0.16 ? 0.7 + v * 1.9 : 1 - 0.65 * ease((v - 0.3) / 0.7), al = v < 0.65 ? 1 : 1 - (v - 0.65) / 0.35;
       if (v < 0.55 && p.hoop) { ctx.globalAlpha = 1 - ease((v - 0.15) / 0.4); stamp(art.hoop, x, y, R0 * (0.8 + 1.25 * out3(v / 0.55))); }
       ctx.globalAlpha = al;
@@ -245,7 +256,6 @@
         var hj = hs(p.seed * 7 + j), ang = p.seed + j / n * 6.283 + (hj - 0.5) * 0.4, d = R0 * (0.25 + (calm ? 0.5 : 0.85 + 0.35 * hj) * push);
         stamp(lobe, x + Math.cos(ang) * d, y + Math.sin(ang) * d * 0.85 - R0 * 0.25 * v, R0 * (0.5 + 0.2 * hj) * grow);
       }
-      if (a < 0.13) { var z = a / 0.13; ctx.globalAlpha = 1 - z * z; spun(art.pow, x, y, R0 * ((calm ? 0.7 : 0.85) + (calm ? 0.25 : 0.7) * out3(z)), p.seed); }
       if (!calm) for (j = 0; j < 5; j++) { // a few specks fly further than the puffs
         var sa = p.seed + 0.5 + j / 5 * 6.283, sd = R0 * (0.6 + (1.3 + 0.5 * hs(j + p.seed)) * push);
         ctx.globalAlpha = al; stamp(art.dot, x + Math.cos(sa) * sd, y + Math.sin(sa) * sd, T * 0.06 * (1 - 0.7 * v));
@@ -1575,7 +1585,7 @@
       }
     }
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
-    drawPops(dt);
+    drawPops(false);
     drawFlashes();
     for (i = parts.length - 1; i >= 0; i--) {
       var p = parts[i]; p.life -= dt;
@@ -2023,6 +2033,8 @@
     drawBeam(G, now); if (PF) PF('drawBeam');
     drawHaze(G, now);
     carryOn(G, ui.paused || ui.overlayOpen ? 0 : dt * (ui.speed || 1));
+    drawBurstFloor();
+    stepPops(ui.paused ? 0 : dt); drawPops(true);
     drawEnemies(G, now); if (PF) PF('drawEnemies');
     drawBanks(G, now); if (PF) PF('drawBanks');
     drawProjs(G, now); if (PF) PF('drawProjs');

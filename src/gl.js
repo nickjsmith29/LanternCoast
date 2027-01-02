@@ -207,17 +207,18 @@
     this.m = [1, 0, 0, 1, 0, 0]; this.stack = []; this.alpha = 1; this.comp = 'source-over'; this.blend = 0;
     this.fs = '#000'; this.ss = '#000'; this.lw = 1; this.sb = 0; this.cap = 'butt'; this.join = 'miter'; this.dash = []; this.fnt = '10px sans-serif'; this.ta = 'start'; this.tb = 'alphabetic';
     this.sc2 = null; this.scratch = null; this.sx = null; this.sdirty = 0; this.dr = null; this.vcomp = 0;
-    this.path = []; this.pk = 0; this.pbox = null; this.pcirc = null; this.clip_ = null; this.rectPath = null;
+    this.ldo = 0; this.path = []; this.pk = 0; this.pbox = null; this.pcirc = null; this.clip_ = null; this.rectPath = null;
   }
   var P = Ctx.prototype;
+  P.rectClipOnly = true; // clip() here only cuts to a single upright rectangle; drawing code that wants more asks this
   P.tgt = function () { var t = this.getTarget(); if (t && t.ready) t.ready(); return t; };
   P.dims = function () { var t = this.getTarget(); return t ? [t._w || t.w, t._h || t.h] : [this.core.canvas.width, this.core.canvas.height]; };
     // ----- state -----
-  P.save = function () { this.scr(); this.stack.push({ m: this.m, alpha: this.alpha, comp: this.comp, fs: this.fs, ss: this.ss, lw: this.lw, sb: this.sb, cap: this.cap, join: this.join, dash: this.dash, font: this.fnt, ta: this.ta, tb: this.tb, clip: this.clip_ }); this.sx.save(); };
+  P.save = function () { this.scr(); this.stack.push({ m: this.m, alpha: this.alpha, comp: this.comp, fs: this.fs, ss: this.ss, lw: this.lw, sb: this.sb, cap: this.cap, join: this.join, dash: this.dash, font: this.fnt, ta: this.ta, tb: this.tb, clip: this.clip_, ldo: this.ldo }); this.sx.save(); };
   P.restore = function () {
     var s = this.stack.pop(); if (!s) return;
     if (s.clip !== this.clip_) this.vflush(); // a clip opened inside only ever covered what was drawn under it
-    this.m = s.m; this.alpha = s.alpha; this.comp = s.comp; this.blend = BLEND[s.comp] || 0; this.fs = s.fs; this.ss = s.ss; this.lw = s.lw; this.sb = s.sb; this.cap = s.cap; this.join = s.join; this.dash = s.dash; this.fnt = s.font; this.ta = s.ta; this.tb = s.tb; this.clip_ = s.clip;
+    this.m = s.m; this.alpha = s.alpha; this.comp = s.comp; this.blend = BLEND[s.comp] || 0; this.fs = s.fs; this.ss = s.ss; this.lw = s.lw; this.sb = s.sb; this.cap = s.cap; this.join = s.join; this.dash = s.dash; this.fnt = s.font; this.ta = s.ta; this.tb = s.tb; this.clip_ = s.clip; this.ldo = s.ldo;
     if (this.sx) { this.sx.restore(); this.sdirty = 0xffff; }
   };
   P.setTransform = function (a, b, c, d, e, f) { this.m = [a, b, c, d, e, f]; this.sdirty |= 1; };
@@ -226,7 +227,7 @@
   P.rotate = function (r) { var m = this.m, c = Math.cos(r), s = Math.sin(r); this.m = [m[0] * c + m[2] * s, m[1] * c + m[3] * s, m[2] * c - m[0] * s, m[3] * c - m[1] * s, m[4], m[5]]; this.sdirty |= 1; };
   function def(name, key, bit, fn) { Object.defineProperty(P, name, { get: function () { return this[key]; }, set: function (v) { this[key] = v; this.sdirty |= bit; if (fn) fn.call(this, v); } }); }
   def('globalAlpha', 'alpha', 2); def('fillStyle', 'fs', 4); def('strokeStyle', 'ss', 8); def('lineWidth', 'lw', 16); def('lineCap', 'cap', 32); def('lineJoin', 'join', 64);
-  def('font', 'fnt', 128); def('textAlign', 'ta', 256); def('textBaseline', 'tb', 512); def('shadowBlur', 'sb', 1024);
+  def('font', 'fnt', 128); def('textAlign', 'ta', 256); def('textBaseline', 'tb', 512); def('shadowBlur', 'sb', 1024); def('lineDashOffset', 'ldo', 8192);
   Object.defineProperty(P, 'shadowColor', { get: function () { return this._sc || 'rgba(0,0,0,0)'; }, set: function (v) { this._sc = v; this.sdirty |= 2048; } });
   Object.defineProperty(P, 'globalCompositeOperation', { get: function () { return this.comp; }, set: function (v) { if (v !== this.comp) { this.comp = v; this.blend = BLEND[v] != null ? BLEND[v] : 0; } } });
   P.setLineDash = function (a) { this.dash = a || []; this.sdirty |= 4096; };
@@ -240,7 +241,7 @@
       if (q & 2) s.globalAlpha = this.alpha;
       if (q & 4) s.fillStyle = this.fs; if (q & 8) s.strokeStyle = this.ss; if (q & 16) s.lineWidth = this.lw; if (q & 32) s.lineCap = this.cap; if (q & 64) s.lineJoin = this.join;
       if (q & 128) s.font = this.fnt; if (q & 256) s.textAlign = this.ta; if (q & 512) s.textBaseline = this.tb; if (q & 1024) s.shadowBlur = this.sb;
-      if (q & 2048) s.shadowColor = this._sc || 'rgba(0,0,0,0)'; if (q & 4096) s.setLineDash(this.dash);
+      if (q & 2048) s.shadowColor = this._sc || 'rgba(0,0,0,0)'; if (q & 4096) s.setLineDash(this.dash); if (q & 8192) s.lineDashOffset = this.ldo;
       this.sdirty = 0;
     }
     return s;
@@ -305,6 +306,7 @@
   P.lineTo = function (x, y) { this.addPt(x, y); this.rec(1, [x, y]); };
   P.closePath = function () { this.rec(5, []); };
   P.quadraticCurveTo = function (a, b, c, d) { this.addPt(a, b); this.addPt(c, d); this.rec(6, [a, b, c, d]); };
+  P.bezierCurveTo = function (a, b, c, d, e, f) { this.addPt(a, b); this.addPt(c, d); this.addPt(e, f); this.rec(9, [a, b, c, d, e, f]); };
   P.arcTo = function (a, b, c, d, r) { this.addPt(a, b); this.addPt(c, d); this.rec(7, [a, b, c, d, r]); };
   P.rect = function (x, y, w, h) { var first = !this.path.length; this.addPt(x, y); this.addPt(x + w, y + h); this.path.push(8, [x, y, w, h], this.m); this.pcirc = null; this.pk = 2; this.rectPath = first ? [x, y, w, h, this.m] : null; };
   P.arc = function (x, y, r, a0, a1, ccw) {
@@ -323,7 +325,7 @@
       var op = p[i], a = p[i + 1], m = p[i + 2];
       if (m !== last) { s.setTransform(m[0], m[1], m[2], m[3], m[4], m[5]); last = m; }
       switch (op) { case 0: s.moveTo(a[0], a[1]); break; case 1: s.lineTo(a[0], a[1]); break; case 2: s.arc(a[0], a[1], a[2], a[3], a[4], a[5]); break; case 3: s.ellipse(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7]); break;
-        case 5: s.closePath(); break; case 6: s.quadraticCurveTo(a[0], a[1], a[2], a[3]); break; case 7: s.arcTo(a[0], a[1], a[2], a[3], a[4]); break; case 8: s.rect(a[0], a[1], a[2], a[3]); break; }
+        case 5: s.closePath(); break; case 6: s.quadraticCurveTo(a[0], a[1], a[2], a[3]); break; case 7: s.arcTo(a[0], a[1], a[2], a[3], a[4]); break; case 9: s.bezierCurveTo(a[0], a[1], a[2], a[3], a[4], a[5]); break; case 8: s.rect(a[0], a[1], a[2], a[3]); break; }
     }
     if (last !== this.m) s.setTransform(this.m[0], this.m[1], this.m[2], this.m[3], this.m[4], this.m[5]);
   };

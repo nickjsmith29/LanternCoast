@@ -1255,18 +1255,23 @@
   function later(C) { setTimeout(function () { if (cache !== C) return; if (root.requestIdleCallback) root.requestIdleCallback(function () { if (cache === C) C.addHigh(); }, { timeout: 2000 }); else C.addHigh(); }, 1500); }
   // the painted area in cells: the board plus `pad` cells on each side; null before the first build
   T_.view = function () { return cache && cache.view; };
-  // The high-tide picture in two parts for the sweep, made once: `sand` is the beach as it will be under water (the waterline
-  // uncovers it), `rest` is everything else (it just fades over, so no straight cut ever shows in open water).
-  function tideParts(C, T, dpr) {
-    var k = 0.25, w = C.bw * k, h = C.bh * k, beach = mkc(w, h), wide = mkc(w, h), m = beach.getContext('2d'), n = wide.getContext('2d'), o = T * 0.18 * k;
+  // The high-tide picture in two parts for the sweep: `sand` is the beach as it will be under water (the waterline uncovers
+  // it), `rest` is everything else (it just fades over, so no straight cut ever shows in open water). Made once and kept (building
+  // them again at a tide turn costs a visible hitch), one part a call so it can be done in quiet frames. True once both are there.
+  function stepParts(C, T, dpr) {
+    var P = C.parts || (C.parts = {}), k = 0.25, w = C.bw * k, h = C.bh * k;
+    if (P.rest) return true;
+    var beach = mkc(w, h), m = beach.getContext('2d'), mask = beach, how = 'destination-out';
     m.scale(k, k); m.fill(C.low.land); m.globalCompositeOperation = 'destination-out'; m.fill(C.high.land);
-    [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]].forEach(function (d) { n.drawImage(beach, d[0] * o, d[1] * o); }); // a little wider, so the two parts overlap
-    function part(mask, how) {
-      var c = mkc(C.bw * dpr, C.bh * dpr), g = c.getContext('2d');
-      g.drawImage(C.high.base, 0, 0); g.globalCompositeOperation = how; g.drawImage(mask, 0, 0, c.width, c.height);
-      return c;
+    if (!P.sand) { // the beach a little wider, so the two parts overlap
+      var n = (mask = mkc(w, h)).getContext('2d'), o = T * 0.18 * k; how = 'destination-in';
+      [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]].forEach(function (d) { n.drawImage(beach, d[0] * o, d[1] * o); });
     }
-    return { sand: part(wide, 'destination-in'), rest: part(beach, 'destination-out') };
+    var c = mkc(C.bw * dpr, C.bh * dpr), g = c.getContext('2d');
+    g.drawImage(C.high.base, 0, 0); g.globalCompositeOperation = how; g.drawImage(mask, 0, 0, c.width, c.height);
+    try { g.getImageData(0, 0, 1, 1); } catch (e) { /* optional */ } // painted now, inside this frame
+    P[P.sand ? 'rest' : 'sand'] = c;
+    return !!P.rest;
   }
   T_.draw = function (ctx, G, now, env) {
     var L = env.L, anim = G.tideAnim || 0, pad = L.pad;
@@ -1280,7 +1285,8 @@
     // while the tide sweeps across: `flood` follows the waterline, `sea` is how much of the high-tide picture is in elsewhere
     var flood = sw0 ? (sw0.to === 'high' ? sw0.p : 1 - sw0.p) : Math.max(0, Math.min(1, anim)), sea = sw0 ? sw0.sea : flood;
     var C = cache, T = L.T, ox = -pad.l * T, oy = -pad.t * T, bw = C.bw, bh = C.bh, rm = !!(root.App && root.App.ui && root.App.ui.reduceMotion);
-    if (sw0 && !C.parts) C.parts = tideParts(C, T, L.dpr);
+    if (sw0) while (!stepParts(C, T, L.dpr));
+    else if (C.high && !(C.parts && C.parts.rest) && ++C.age > 40 && (G.tide === 'high' || env.LC.tideTurnsIn(G) !== null)) stepParts(C, T, L.dpr); // on a night with a tide to come
     ctx.save(); ctx.translate(ox, oy);
     if (sw0 || anim < 0.999) ctx.drawImage(C.low.base, 0, 0, bw, bh);
     if (sea > 0.001) { ctx.globalAlpha = sea; ctx.drawImage(sw0 ? C.parts.rest : C.high.base, 0, 0, bw, bh); ctx.globalAlpha = 1; }
@@ -1292,16 +1298,18 @@
     foam(C.low, wl);
     if (!sw0 && C.high) foam(C.high, wh);
     deck(C.low.deck, sea < 0.999 ? 1 : 0); if (C.high) deck(C.high.deck, sea);
-    if (sw0) { // the flooded beach, cut off at the waterline: upright strips, since a plain rectangle is a cheap clip on both kinds of drawing
-      var wdt = 0.25, n = Math.ceil((bw / T) / wdt), from = 0, last = -1;
-      var cut = function (x0, x1, y) { // one run of strips of the same height (all of them, once the water is past the bottom)
-        if (y <= 0) return;
-        ctx.save(); ctx.beginPath(); ctx.rect(x0, 0, x1 - x0 + 0.6, y); ctx.clip(); ctx.drawImage(C.parts.sand, 0, 0, bw, bh); ctx.restore();
-        ctx.save(); ctx.beginPath(); ctx.rect(x0, 0, x1 - x0, y); ctx.clip(); foam(C.high, sea); ctx.restore(); // no overlap here, or the thin foam would show stripes
-      };
-      for (var si = 0; si <= n; si++) {
-        var fy = si < n ? Math.max(0, Math.min(bh, (sw0.front(si * wdt - pad.l + wdt / 2) + pad.t) * T)) : -1;
-        if (fy !== last) { if (si) cut(from * wdt * T, si * wdt * T, last); from = si; last = fy; }
+    if (sw0) { // the flooded beach, cut off at the waterline
+      var wdt = 0.25, n = Math.ceil((bw / T) / wdt), ys = [];
+      for (var si = 0; si <= n; si++) ys.push(Math.max(0, Math.min(bh, (sw0.front(si * wdt - pad.l + (ctx.rectClipOnly ? wdt / 2 : 0)) + pad.t) * T)));
+      var flooded = function () { ctx.drawImage(C.parts.sand, 0, 0, bw, bh); foam(C.high, sea); };
+      if (!ctx.rectClipOnly) { // one clip along the whole waterline and one draw: no seams, and cheap
+        ctx.save(); ctx.beginPath(); ctx.moveTo(0, 0); for (si = 0; si <= n; si++) ctx.lineTo(si * wdt * T, ys[si]); ctx.lineTo(n * wdt * T, 0); ctx.closePath(); ctx.clip(); flooded(); ctx.restore();
+      } else { // WebGL only cuts rectangles: upright strips, neighbours of one height joined (all of them, once the water is past the bottom)
+        for (var from = 0, k = 1; k <= n; k++) {
+          if (k < n && ys[k] === ys[from]) continue;
+          if (ys[from] > 0) { ctx.save(); ctx.beginPath(); ctx.rect(from * wdt * T, 0, (k - from) * wdt * T, ys[from]); ctx.clip(); flooded(); ctx.restore(); }
+          from = k;
+        }
       }
     }
     // sparkles
