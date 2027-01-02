@@ -16,12 +16,15 @@ const FORKVIEW = { t: 134, cx: 6, cy: 4 };
 export const TIDE = { '16x9': { t: 124, cx: 8, cy: 4 }, '2x3': FORKVIEW, '9x16': FORKVIEW, '9x16-band': FORKVIEW, '1x1': FORKVIEW };
 // 'close': one tower, the road and fog; the point looked at comes from the shot (plan.focus) or the scene itself.
 export const CLOSE_T = { '16x9': 260, '2x3': 240, '9x16': 240, '9x16-band': 240, '1x1': 240 };
+// 'boss': the Old Fog large enough to know at 200 px wide, with the shoreline and the water coming in round it
+const BOSS_T = { '16x9': 200, '2x3': 165, '9x16': 165, '9x16-band': 165, '1x1': 165 };
 const close = (f, focus) => ({ t: CLOSE_T[f], cx: focus.cx, cy: focus.cy });
 const MOVE_FRAMES = 108; // 1.8 s
 // each preset gives a format's keyframes [frame, {t, cx, cy}]
 export const CAMERAS = {
   tide: (f) => [[0, TIDE[f]]],
   close: (f, focus) => [[0, close(f, focus)]],
+  boss: (f, focus) => [[0, { t: BOSS_T[f], cx: focus.cx, cy: focus.cy + (f === '16x9' ? 0 : 0.9) }]], // tall pictures look lower: less empty sea
   move: (f, focus, shot) => [[shot.from + 15, close(f, focus)], [shot.from + 15 + MOVE_FRAMES, TIDE[f]]],
   // ad-take's own: the close-up, then one pull back that lands just after the Burst and stays. Upright and square stop
   // a column west of 'tide', so the next wave is whole as it walks in down the left-hand road.
@@ -53,6 +56,9 @@ export const SHOTS = {
     actions: (p) => [[p.cast.frame, { cast: [p.cast.x, p.cast.y] }]] },
   'n12-oldfog': { from: 20, to: 410, still: (p) => p.turnAt - 105,
     frame: { '16x9': WIDE, '2x3': { t: 134, cx: 4.9 }, '9x16': { t: 120, cx: 5 } } },
+  // the same moment for the store videos: a night played without Mortars, Nets or Foghorns, so nothing covers the Old Fog
+  // (bake.mjs, bakeOldFogClear). Filmed close, through the boss camera.
+  'n12-oldfog-clear': { from: 60, to: 228, still: () => 150, camera: 'boss' },
   's3-build': { from: 0, to: 160, still: () => 60, ring: true,
     frame: { '16x9': WIDE, '2x3': { t: 150, cx: 7 }, '9x16': { t: 180, cx: 6.5 } },
     actions: (p) => [[25, { tap: [p.build.c, p.build.r] }], [85, { ring: p.build.type }]] },

@@ -29,6 +29,7 @@ Video is h264, yuv420p, 60 fps at 1x, no audio. Allow about 15 s of rendering pe
 | `n4-wave4-fire` | the moved tower firing (S2: `9x16-band`, then `9x16`) | all four |
 | `n7-burst` | Lantern Burst on a group (S5) | 16x9, 2x3, 9x16 |
 | `n12-oldfog` | the Old Fog from just above half health through the turn (S6) | 16x9, 2x3, 9x16 |
+| `n12-oldfog-clear` | the same turn, close (camera `boss`), in a night played without Mortars, Nets or Foghorns, so nothing covers the Old Fog | 16x9, 2x3 |
 | `s3-build` | tap a lit spot, ring, tower placed | 9x16 |
 | `s4-nomove` | same night, tower not moved, a life lost | 9x16 (band) |
 | `n10-turn`, `n10-lane` | Night 10: the tide coming in, then wave 7 on the water lane (joined by `film-cut.mjs`) | 16x9, 9x16 |
@@ -64,7 +65,7 @@ Record these seven shots in `16x9` and `2x3` with `--no-quick-tide`, then join t
 upright one is never a crop of the wide one.
 
 ```
-for s in n4-wave7-fight n4-wave3-preview n4-tide n4-move n4-wave4-fire n7-burst n12-oldfog; do
+for s in n4-wave7-fight n4-wave3-preview n4-tide n4-move n4-wave4-fire n7-burst n12-oldfog-clear; do
   node tools/capture/capture.mjs record --build $H --out DIR --shot $s --format 16x9 --no-quick-tide
 done
 node tools/capture/store-cut.mjs --dir DIR --format 16x9 --cover cover-1920x1080.png
@@ -72,6 +73,10 @@ node tools/capture/store-cut.mjs --dir DIR --format 16x9 --cover cover-1920x1080
 
 CrazyGames wants 15 to 20 s, 1080p, 50 MB at most, no sound, no text, no cursor, no speed change, and the cover as the
 first frame. The upright video needs the tall cover drawn at 1080x1620, not the 800x1200 file scaled up.
+
+To change only the last shot of an approved video, film it alone and add `--keep approved.mp4` (usage in `store-cut.mjs`): the
+frames before it are copied, not encoded again, and checked picture by picture. The store files of January 2 were made
+with `--crf 20 --maxrate 3050k --bufsize 6000k`.
 
 ## The tide turn clip (Night 10)
 

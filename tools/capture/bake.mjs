@@ -235,6 +235,49 @@ export async function bake({ build, out, only }) {
     put('n12-oldfog', 12, best.got, 12000 + best.i, { health: +best.health.toFixed(3), warnAt: best.warn, turnAt: best.turn, boss: best.at.map((v) => +v.toFixed(1)) }, { bot: 'skilled', run: best.i });
   }
 
+  // ---------------- Night 12 again, for the store videos: the same turn with nothing drawn over the Old Fog ----------------
+  // Played with six towers a player may pick, none of which bursts on it (Mortar) or drapes a net on it (Net, Foghorn). Kept
+  // only if no frame of the shot has the fog bank it breathes out, a slow, a snare or an explosion on it.
+  function bakeOldFogClear() {
+    const LOADOUT = ['harpoon', 'bell', 'lamppost', 'kelp', 'crabpot', 'tidemill'], LEAD = 90, FROM = 60, TO = 228;
+    let best = null; const tried = { runs: 0, clear: 0 };
+    for (let i = 0; i < 40; i++) for (const id of ['skilled', 'casual']) {
+      const snaps = []; let n = 0, turned = false;
+      watch = (G) => {
+        if (turned || G.wave !== 15 || G.phase !== 'wave') return;
+        const b = G.enemies.find((e) => e.type === 'oldfog' && !e.dead);
+        if (!b) return;
+        if (b.turned && b.turnAt === undefined) turned = true;
+        else if (b.turnAt !== undefined && !(n++ % 60)) snaps.push(State.pack(LC, G));
+      };
+      const run = runGame(persona(id), i, { night: 12, loadout: LOADOUT, make: make(12000 + i, 12) });
+      watch = null; tried.runs++;
+      if (!run.won || !snaps.length) continue;
+      const first = load(snaps[0]), wait = Math.round((first.enemies.find((e) => e.type === 'oldfog').turnAt - first.t) * FPS);
+      if (wait < LEAD) continue;
+      const state = State.pack(LC, forward(snaps[0], wait - LEAD));
+      let covered = 0, turn = null, shots = 0, hits = 0, others = 0; const at = [], tide = load(state).tide;
+      const end = trace(state, TO, (g, f) => {
+        const b = g.enemies.find((e) => e.type === 'oldfog' && !e.dead);
+        if (!b || g.phase !== 'wave') return false;
+        if (g.tide !== tide && turn === null) turn = f;
+        if (b.slowT > 0 || b.snare > 0 || g.banks.length || g.ev.some((e) => /^(burst|boom|net|snare|sound|lburst)$/.test(e.k) && Math.hypot(e.x - b.x, e.y - b.y) < 3)) covered++;
+        if (f < FROM) return;
+        at.push([b.x, b.y]); shots += g.projs.length ? 1 : 0; hits += g.ev.filter((e) => e.k === 'hit').length; others += alive(g).length - 1;
+      });
+      if (covered || turn === null || tide !== 'low' || at.length !== TO - FROM || end.lives !== load(state).lives) continue;
+      tried.clear++;
+      const mean = (k) => at.reduce((s, p) => s + p[k], 0) / at.length, cx = mean(0), cy = mean(1);
+      // best in the middle of the sand, where the water visibly comes in round it, with the towers firing
+      const score = shots / at.length * 4 + Math.min(hits, 40) / 10 + Math.min(others / at.length, 6) / 2 - Math.abs(cx - 4.5) - Math.abs(cy - 4.2) * 2;
+      if (!best || score > best.score) best = { score, state, id, i, turn, hits, lives: run.lives, path: [at[0], at.at(-1)], cx, cy };
+    }
+    if (!best) throw new Error(`Night 12: none of ${tried.runs} runs keeps the Old Fog clear through the turn (not staged)`);
+    const round = (v) => +v.toFixed(2);
+    put('n12-oldfog-clear', 12, best.state, 12000 + best.i, { turnAt: best.turn, focus: { cx: round(best.cx), cy: round(best.cy - 0.3) }, path: best.path.map((p) => p.map(round)), hits: best.hits },
+      { bot: best.id, run: best.i, loadout: LOADOUT, searched: tried, result: { won: true, lives: best.lives } });
+  }
+
   // ---------------- Night 10: the low-to-high turn before wave 7, as two moments of one continuation (film-cut.mjs) ----------------
   // The bot plays up to the last fog of wave 6 and does not build, upgrade or move after wave 5's prep. From that state the
   // only actions are the ones a player has: the washed-up card, calling wave 7, and one Burst. So both shots have the same
@@ -486,7 +529,7 @@ export async function bake({ build, out, only }) {
   const want = (re) => !only || re.test(only);
   if (want(/^(n4|s3|s4)/)) bakeNight4();
   if (want(/^n7/)) bakeNight7();
-  if (want(/^n12/)) bakeNight12();
+  if (want(/^n12/)) { bakeNight12(); bakeOldFogClear(); }
   if (want(/^n10/)) {
     try { bakeNight10(); } catch (e) { if (only) throw e; console.warn(e.message); } // a newer build may not have this moment
   }
