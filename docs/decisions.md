@@ -727,3 +727,14 @@ Text only. No art, layout, timing, balance or save-format changes; `sim.js` is u
 - **While that tip is up, a tap on a lamp post says "That's a lamp post. Tap the ring under the arrow."** Once the tip is gone, the old reply about the glowing lights is back. Opening the build menu takes the message away, because the arrow goes too.
 - The big words leave the page's text when they fade, so "Only one fog left!" is not found there in the next wave.
 - LC-it0.3 is LC-it0.2's source (63820be) with these changes alone, on `claude/lc-it0.3`. It has none of the changes of LC-cg0.3 and LC-cg0.4.
+
+## CrazyGames LC-cg0.6: burst, pops and tide for filming (2027-01-02)
+
+Drawing only. `sim.js` is untouched, and a same-seed replay against LC-cg0.5 plays identically.
+
+- **The Lantern Burst has layers**: a star flash, a ring that reaches the true radius, ember streaks, and a swirl drawn under the fog so fog that survives stays visible. 0.65 s.
+- **Every fog type pops for 0.48 to 0.60 s.** The rules remove it at the same moment as before; only the picture stays.
+- **The tide's sweep keeps its 2.4 s in play.** It had a one-frame jump at the start and the end, now eased away. A tap still hurries it to about 0.5 s, and the filming tool uses that tap.
+- **Smooth drawing could freeze the game** before high tide with a tower on sand, because `gl.js` had no `bezierCurveTo`. Fixed here; LC-cg0.5 still has it.
+- **Two board-size pictures stay in memory** for the sweep: freeing them caused a hitch.
+- Filming camera: `tools/capture/README.md`.
