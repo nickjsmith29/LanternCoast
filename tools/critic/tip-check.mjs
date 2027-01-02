@@ -88,7 +88,7 @@ function corpus() {
   ['That spot is taken by a lamp post.', 'The sea covers that spot right now.', 'Towers can\'t stand there.', 'You can\'t build there.'].forEach((t) => { pill(t + ' Tap one of the glowing lights.', 'warn'); pill(t + ' A tower costs 120 shells.', 'warn'); });
   ['Build a tower first. Tap an open spot on the coast.', 'Your Burst is still recharging', 'There\'s no fog to hit yet, so save your Burst for the wave.', 'Now tap the fog you want to hit.',
     'This tower is already fully upgraded.', 'You need 150 more shells to upgrade it.', 'You need 1 more shell to upgrade it.', 'Your Storm Bell is ready again in 50 seconds.',
-    'Here comes the Old Fog!', 'Here comes a Fog Whale!', 'The Old Fog breathed out a fog bank! Clear it with a Burst', 'The Fog Whale breathed out a fog bank! Clear it with a Burst',
+    'Here comes the Old Fog!', 'Here comes a Fog Whale!', 'The Old Fog breathed out a fog bank! Clear it with a Burst.', 'The Fog Whale breathed out a fog bank! Clear it with a Burst.',
     'A Snuffer put out a tower! Use a Burst or ring the bell to relight it.', 'A Snuffer put out a tower! Use a Burst to relight it.', 'A Snuffer put out a tower! Ring the bell to relight it.',
     'A Snuffer put out a tower! It\'ll light up again in a few seconds.', 'The village can\'t lose any more lives to this wave. Get ready for the next one!'].forEach((t) => pill(t, 'warn'));
   Object.keys(LC.FLOTSAM).forEach((id) => pill(LC.FLOTSAM[id].name + ': ' + LC.FLOTSAM[id].desc));

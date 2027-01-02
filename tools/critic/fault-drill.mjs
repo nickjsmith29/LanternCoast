@@ -87,6 +87,11 @@ f('capstone-worse', 'a final upgrade that is strictly worse', 'src/sim.js', 'alt
 f('dead-end', 'a dead end', 'src/screens.js', "UI.on('#lg-back', function () {", "UI.on('#lg-back-gone', function () {", ['state:buttons@log'], /lg-back|does nothing|dead end/i);
 f('gift-worthless', 'a gift plainly worth less than the other offer', 'src/sim.js', "case 'driftwood': G.freeTower = 'any'; break;", "case 'driftwood': G.freeTower = 'harpoon'; break;", [], /driftwood|free/i);
 f('tide-wording', 'a line that says the opposite of what the water does', 'src/ui.js', "(G.tide === 'high' ? 'The rising tide carried these in.' : 'The falling tide left these on the sand.')", "(G.tide === 'low' ? 'The rising tide carried these in.' : 'The falling tide left these on the sand.')", ['free:wanderer-n6'], /tide wording|tide is/i);
+f('ask-outlives', 'a message still points at the build lights after the shells are spent', 'src/ui.js', "UI.toast(say(), 'warn', 1600, say);", "UI.toast(say(), 'warn', 1600);", ['state:tips'], /tap on the road/i);
+f('ask-in-queue', 'a warning asks for a bell that has been rung since', 'src/ui.js', "2600, douseLive(G, e.t)); }", "2600); }", ['state:tips'], /Snuffer warning/i);
+f('words-flash', 'a message that changes its words keeps the old clock, so the new words flash by', 'src/ui.js', "if (other && pillEl.ends", "if (false && pillEl.ends", ['state:tips'], /too short to read/i);
+f('burst-unnoticed', 'the Snuffer warning still asks for a Burst after one relit the tower', 'src/ui.js', "if (!G.spot) before = did();", "before = did();", ['state:tips'], /after a Burst/);
+f('tip-outlives-rewind', 'a tip from the lost wave is still up after a rewind', 'src/ui.js', "UI.hideBubble(); App.ui.ask = null; // and so does", "App.ui.ask = null; // and so does", ['state:tips'], /after a rewind/i);
 
 if (has('list')) { for (const x of F) console.log(x.id.padEnd(18) + x.kind); console.log(F.length + ' faults'); process.exit(0); }
 

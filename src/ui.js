@@ -44,26 +44,32 @@
     if (msgBusy() || !msgQ.length || (App.ui && App.ui.overlayOpen) || (firstTide && LCR.sweeping())) return;
     msgQ.sort(function (a, b) { return b.pri - a.pri || a.t - b.t; });
     var m = msgQ.shift();
-    if (m.bubble && !stillTrue(m.key)) { pump(); return; } // the thing it asks for can't be done any more
-    if (m.key === 'build' && App.G && App.G.towers.length) { m.text = READY; m.key = 'play'; } // built while the opening story line was up
-    if (m.bubble) showBubbleNow(m.text, m.key); else { showPill(m.text, m.cls, m.ms); if (m.keep) { pillMust = m; pillAt = performance.now(); } }
+    if (m.bubble && !stillTrue(m.key, m.text)) { pump(); return; } // the thing it asks for can't be done any more
+    if (m.live) { var said = m.live(); if (said === null) { pump(); return; } m.text = said; } // nor is a toast's, which may also read differently by now
+    if (m.key === 'build' && App.G && App.G.towers.length) { m.text = playTip(App.G); m.key = 'play'; } // built while the opening story line was up
+    if (m.bubble) showBubbleNow(m.text, m.key); else { showPill(m.text, m.cls, m.ms, m.live); if (m.keep) { pillMust = m; pillAt = performance.now(); } }
   }
-  // live: for a message with a number in it, what it should say now, or null once there is nothing true left to say
+  // live: for a message with a number in it, or one that asks for something, what it should say now, or null once there is
+  // nothing true left to say. It is asked when the message comes up and every frame while it shows.
   function showPill(text, cls, ms, live) {
     clearPill();
     var el = document.createElement('div');
     el.className = 'pill ' + (cls || ''); el.textContent = text; el.live = live;
     $('tops').insertBefore(el, $('tops').firstChild);
-    pillEl = el;
-    pillT = setTimeout(function () { if (pillEl === el) { clearPill(); pump(); } }, ms || 2200, true); // true: its whole time again after a hold
+    pillEl = el; el.at = performance.now();
+    pillFor(el, ms || 2200);
   }
-  UI.toast = function (text, cls, ms, live) { // live: only for a short reply, which is never queued
+  function pillFor(el, ms) {
+    clearTimeout(pillT); el.ends = performance.now() + ms;
+    pillT = setTimeout(function () { if (pillEl === el) { clearPill(); pump(); } }, ms, true); // true: its whole time again after a hold
+  }
+  UI.toast = function (text, cls, ms, live) {
     ms = ms || 2200;
     if (ms <= 1600) { showPill(text, cls, ms, live); return; }
     var pri = /^tide( mv)?$/.test(cls) ? 2 : 1;
     if (pillEl && pri > 1 && pillEl.className.indexOf('tide') < 0) clearPill();
     var must = / must\b/.test(cls || ''); // said only once, so it waits its turn however long the queue is
-    msgQ.push({ text: text, cls: cls, ms: ms, pri: pri, t: performance.now(), keep: must });
+    msgQ.push({ text: text, cls: cls, ms: ms, pri: pri, t: performance.now(), keep: must, live: live });
     msgQ = msgQ.filter(function (m, i) { return m.keep || i >= msgQ.length - 4; });
     pump();
   };
@@ -73,10 +79,10 @@
     showPill(text, cls, ms, live);
   }
   // a reply to a tap that keeps being repeated: said twice a night, after that the button just shakes
-  function nag(G, key, text, cls, ms, el) {
+  function nag(G, key, text, cls, ms, el, live) {
     var said = G.said || (G.said = {});
     said[key] = (said[key] || 0) + 1;
-    if (said[key] <= 2) { sayNow(text, cls, ms); return; }
+    if (said[key] <= 2) { sayNow(text, cls, ms, live); return; }
     el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
   }
   UI.messagesReset = function () { msgQ.length = 0; clearPill(); };
@@ -249,7 +255,7 @@
   }
   function nextDesc(t, G) {
     var def = LC.TOWER_DEFS[t.type];
-    if (t.level >= 2) return LC.lvl(t).name ? 'It\'s a ' + LC.lvl(t).name + ' now, so it\'s fully upgraded.' : 'It\'s fully upgraded.';
+    if (t.level >= 2) return LC.lvl(t).name ? 'This is its final upgrade, so there\'s nothing more to buy.' : 'It\'s fully upgraded.';
     if (t.level === 1 && def.alt) { var two = def.levels[2].name + ' or ' + def.alt.name; return (two.length > 22 ? 'Next, choose ' : 'Next, you can choose ') + two + '.'; }
     var n = def.levels[t.level + 1], p = def.levels[t.level], bits = [];
     var crab = t.type === 'crabpot' ? 1.25 : 1;
@@ -652,7 +658,8 @@
     if (G.phase === 'prep' && G.wave === 0 && !G.towers.length) {
       // the answer to this tap can't wait behind a tip: it takes the tip's place (the tutorial's build spots stay lit)
       var hint = App.ui.hint;
-      showPill('Build a tower first. Tap an open spot on the coast.', 'warn', 2200);
+      var first = 'Build a tower first. Tap an open spot on the coast.';
+      showPill(first, 'warn', 2200, function () { return App.G === G && !G.towers.length ? first : null; });
       askLights(2.2);
       if (bubbleOn() && tut.key !== 'build') { UI.hideBubble(); App.ui.hint = hint; } // the first tip keeps its bright spot and arrow
       return;
@@ -784,8 +791,10 @@
   function fogOn(G) { return G.phase === 'wave' && G.enemies.some(function (q) { return !q.dead; }); }
   // a Burst tip is only for someone who has never cast one, with fog on the board and a charge to use
   function burstNews(G) { return fogOn(G) && G.ab.charges >= 1 && !G.st.casts && !LCS.data.seen.cast; }
-  function stillTrue(key) {
+  function stillTrue(key, text) {
     var G = App.G; if (!G) return true;
+    if ((key === 'tide' || key === 'tidespot') && G.tide !== 'high') return false; // these are all about high water
+    if (key === 'hint' && /Storm Bell is ready/.test(text)) return LC.bellReady(G);
     if (key === 'beam') return burstNews(G);
     if (key === 'upgrade') { var n = cheapestUpgrade(G); return n !== null && G.shells >= n && !G.st.upgrades; }
     if (key === 'upwait') return cheapestUpgrade(G) !== null && !G.st.upgrades;
@@ -795,7 +804,7 @@
   }
   function checkTips(G) {
     if (G.st && G.st.casts && !LCS.data.seen.cast) { LCS.data.seen.cast = true; LCS.save(); }
-    if (bubbleOn() && tut.key && !stillTrue(tut.key)) UI.hideBubble();
+    if (bubbleOn() && tut.key && !stillTrue(tut.key, $('bubble-t').textContent)) UI.hideBubble();
     followNumbers(G);
   }
   // A tip or a reply that counts shells says what the counter says, or goes.
@@ -805,11 +814,19 @@
   }
   function upwaitTip(need) { return 'An upgrade costs ' + need + ' shells. You\'ll have enough soon.'; }
   function tideTip(G) { return 'The tide washed in shells! The fog comes a new way now' + (canPay(G) ? ', so build by the lights.' : '. A tower costs ' + cheapestTower(G) + ' shells.'); }
+  function newTip(G) {
+    var type = G.nightDef.newTower, cost = LC.towerCost(G, type);
+    return 'Your new ' + LC.TOWER_DEFS[type].name + (G.shells >= cost ? ' is ready to build. ' : ' costs ' + cost + ' shells. ') + NEW_TIP[type];
+  }
   function needMore(short, what) { return short > 0 ? 'You need ' + short + ' more ' + (short === 1 ? 'shell' : 'shells') + what : null; }
   function followNumbers(G) {
     if (pillEl && pillEl.live) {
       var say = pillEl.live();
-      if (say === null) { clearPill(); pump(); } else if (say !== pillEl.textContent) pillEl.textContent = say;
+      if (say === null) { clearPill(); pump(); } else if (say !== pillEl.textContent) {
+        var other = say.replace(/\d+/g, '') !== pillEl.textContent.replace(/\d+/g, '');
+        pillEl.textContent = say;
+        if (other && pillEl.ends - performance.now() < 1600) pillFor(pillEl, 1600); // new words get time to be read
+      }
     }
     if (!bubbleOn()) return;
     var was = $('bubble-t').textContent, now = was, key = tut.key;
@@ -819,6 +836,7 @@
       if (need !== null && G.shells >= need) { UI.hideBubble(); return; } // checkUpgradeTip raises the real one
       if (need !== null) now = upwaitTip(need);
     } else if ((key === 'tide' || key === 'tidespot') && /^The tide washed in shells!/.test(was)) { now = tideTip(G); key = canPay(G) ? 'tidespot' : 'tide'; }
+    else if (key === 'hint' && /^Your new /.test(was)) now = newTip(G);
     if (now !== was) showBubbleNow(now, key);
   }
   UI.showBubble = function (text, key) {
@@ -930,8 +948,7 @@
     if (G.tutorial) return;
     if (d.newTower && d.newTower !== 'harpoon' && !seen['t-' + d.newTower]) {
       seen['t-' + d.newTower] = true; LCS.save();
-      var def = LC.TOWER_DEFS[d.newTower];
-      UI.showBubble('Your new ' + def.name + ' is ready to build. ' + NEW_TIP[d.newTower], 'hint');
+      UI.showBubble(newTip(G), 'hint');
     }
     if (d.newFeature === 'lens' && !seen.bellHint) {
       seen.bellHint = true; LCS.save();
@@ -1009,6 +1026,29 @@
     if (bell) return 'A Snuffer put out a tower! Ring the bell to relight it.';
     return 'A Snuffer put out a tower! It\'ll light up again in a few seconds.';
   }
+  // it follows what can be used; one still waiting when the tower is lit again is dropped, and the next douse says it instead
+  function douseLive(G, tower) {
+    var last = null, did = function () { return (G.st.bells || 0) + '/' + (G.st.casts || 0); }, before = did();
+    return function () {
+      if (App.G !== G) return null;
+      if (G.towers.some(function (t) { return t.doused > G.t; })) {
+        if (!G.spot) before = did(); // a Burst on its way counts once it lands
+        return (last = douseLine(G));
+      }
+      if (!last) { G.douseSaid = false; return null; }
+      if (G.towers.indexOf(tower) < 0) return null;
+      if (did() === before && pillEl && performance.now() - pillEl.at < 1800) return last; // lit again by itself: let the warning be read first
+      return 'A Snuffer put out a tower! It\'s lit again now.';
+    };
+  }
+  // the same for a boss's fog bank, which a Burst or the bell clears, and which also clears by itself
+  function bankLive(G, who) {
+    var line = who + ' breathed out a fog bank!';
+    return function () {
+      if (App.G !== G || !G.banks.length) return null;
+      return line + (G.ab.charges >= 1 ? ' Clear it with a Burst.' : LC.bellReady(G) ? ' Ring the bell to clear it.' : ' It will clear in a few seconds.');
+    };
+  }
   UI.onEvent = function (e) {
     var G = App.G;
     if (G.un) { UI.unchartedEvent(e, G); if (e.k === 'offer') return; }
@@ -1059,9 +1099,9 @@
         if (!(G.night === 1 && e.n <= 2)) { var lf = $('leakfx'); lf.classList.add('on'); setTimeout(function () { lf.classList.remove('on'); }, 120); } // Night 1: a small leak gets only the ring where it slipped by
         LCA.play('leak'); LCA.haptic('life'); break;
       case 'douse': // said once a night or run; after that the sound and the dark tower tell it
-        if (!G.douseSaid) { G.douseSaid = true; UI.toast(douseLine(G), 'warn must', 2600); }
+        if (!G.douseSaid) { G.douseSaid = true; UI.toast(douseLine(G), 'warn must', 2600, douseLive(G, e.t)); }
         LCA.play('douse'); break;
-      case 'sound': LCA.play('boss'); UI.toast((e.type === 'oldfog' ? 'The Old Fog' : 'The Fog Whale') + ' breathed out a fog bank! Clear it with a Burst', 'warn', 3200); break;
+      case 'sound': LCA.play('boss'); var bank = bankLive(G, e.type === 'oldfog' ? 'The Old Fog' : 'The Fog Whale'), out = bank(); if (out) UI.toast(out, 'warn', 3200, bank); break;
       case 'charge': LCA.play('ready'); break;
       case 'bellready': LCA.play('ready'); break;
       case 'shoot': LCA.play(e.type); break;
@@ -1390,6 +1430,7 @@
       if (early()) return;
       if (LC.rewind(G)) { document.body.classList.remove('dusk'); afterSweep = null; UI.closeOverlay(); App.ui.selected = null; App.ui.placing = null; LCR.clearFx();
         UI.messagesReset(); // what was still waiting to be said belongs to the lost wave
+        UI.hideBubble(); App.ui.ask = null; // and so does a tip that was up, and the lights it asked for
         UI.toast('The tide turned back and you got ' + LC.rewindShells(G) + ' extra shells. Wave ' + (G.wave + 1) + ' waits for you.', 'tide rw', 3400); tideWarning(G); UI.fillAfter(); }
     });
     on('#o-end', function () { if (!early()) showResults(); });
@@ -1762,16 +1803,18 @@
     App.ui.padFlash = performance.now() / 1000 + 2.2;
     App.ui.padAt = { x: p.tx, y: p.ty }; // the lights answer where the finger was
     var now = performance.now(); if (now - lastNope < 3000) return; lastNope = now;
-    var why = LC.canPlace(G, 'harpoon', p.c, p.r).reason, msg, pay = canPay(G), cost = ' A tower costs ' + cheapestTower(G) + ' shells.';
-    if (why === 'route') { // at high tide the fog comes another way, and the sand road is only its road when the water is out
-      var road = LC.ROUTE[G.tide].cells[p.r * LC.COLS + p.c] ? 'road' : (G.tide === 'high' ? 'low' : 'high') + '-tide road';
-      msg = 'That\'s the fog\'s ' + road + '.' + (pay ? ' Tap one of the glowing lights to build.' : cost);
-    }
-    else {
+    var why = LC.canPlace(G, 'harpoon', p.c, p.r).reason;
+    var say = function () { // it points at the lights only while there are shells for one
+      if (App.G !== G) return null;
+      var msg, pay = canPay(G), cost = ' A tower costs ' + cheapestTower(G) + ' shells.';
+      if (why === 'route') { // at high tide the fog comes another way, and the sand road is only its road when the water is out
+        var road = LC.ROUTE[G.tide].cells[p.r * LC.COLS + p.c] ? 'road' : (G.tide === 'high' ? 'low' : 'high') + '-tide road';
+        return 'That\'s the fog\'s ' + road + '.' + (pay ? ' Tap one of the glowing lights to build.' : cost);
+      }
       msg = why === 'decor' ? 'That spot is taken by a lamp post.' : why === 'flooded' ? 'The sea covers that spot right now.' : why === 'terrain' ? 'Towers can\'t stand there.' : 'You can\'t build there.';
-      msg += pay ? ' Tap one of the glowing lights.' : cost;
-    }
-    UI.toast(msg, 'warn', 1600); // a short pill: it shows even while a tip is up
+      return msg + (pay ? ' Tap one of the glowing lights.' : cost);
+    };
+    UI.toast(say(), 'warn', 1600, say); // a short pill: it shows even while a tip is up
   }
   // The mouse's shape over the board says what a click would do there.
   var mouse = null, shape = '';
@@ -1978,7 +2021,11 @@ html += '<div class="brs" id="lo">';
         ev.stopPropagation();
         if (performance.now() - upAt < 400) return; // a tap meant for the coast must not pick a card
         var c = o.cards[+b.getAttribute('data-i')];
-        if (LC.pickFlotsam(G, +b.getAttribute('data-i'))) { track('flotsam', { id: c.id, night: G.night || 0 }); UI.toast(c.id === 'driftwood' ? 'Your next tower is free, whichever one you build.' : LC.FLOTSAM[c.id].name + ': ' + LC.FLOTSAM[c.id].desc, 'tide', 2600); }
+        if (LC.pickFlotsam(G, +b.getAttribute('data-i'))) {
+          track('flotsam', { id: c.id, night: G.night || 0 });
+          var free = c.id === 'driftwood', got = free ? 'Your next tower is free, whichever one you build.' : LC.FLOTSAM[c.id].name + ': ' + LC.FLOTSAM[c.id].desc;
+          UI.toast(got, 'tide', 2600, free ? function () { return App.G === G && G.freeTower ? got : null; } : null);
+        }
         UI.closeOverlay();
       });
     });
@@ -2032,10 +2079,11 @@ html += '<div class="brs" id="lo">';
     $('beamwrap').addEventListener('click', function () {
       var G = App.G, ui = App.ui; LCA.unlock();
       if (G.phase !== 'wave' && G.phase !== 'prep') return;
-      if (G.ab.charges < 1) { nag(G, 'recharge', 'Your Burst is still recharging', 'warn', 1200, $('beamwrap')); return; }
-      if (!ui.burstArmed && G.phase !== 'wave' && !G.enemies.length) { LCA.play('tap'); sayNow('There\'s no fog to hit yet, so save your Burst for the wave.', null, 1800); return; }
+      if (G.ab.charges < 1) { nag(G, 'recharge', 'Your Burst is still recharging', 'warn', 1200, $('beamwrap'), function () { return App.G === G && G.ab.charges < 1 ? 'Your Burst is still recharging' : null; }); return; }
+      var wait = 'There\'s no fog to hit yet, so save your Burst for the wave.';
+      if (!ui.burstArmed && G.phase !== 'wave' && !G.enemies.length) { LCA.play('tap'); sayNow(wait, null, 1800, function () { return App.G === G && !G.enemies.length ? wait : null; }); return; }
       UI.closeRing(); ui.selected = null; ui.burstArmed = !ui.burstArmed; LCA.play('tap');
-      if (ui.burstArmed) nag(G, 'aim', 'Now tap the fog you want to hit.', null, 1400, $('beamwrap'));
+      if (ui.burstArmed) nag(G, 'aim', 'Now tap the fog you want to hit.', null, 1400, $('beamwrap'), function () { return App.G === G && ui.burstArmed ? 'Now tap the fog you want to hit.' : null; });
     });
     $('b-next').addEventListener('click', function () { LCA.unlock(); UI.callWave(); UI.spend(); });
     $('paused').addEventListener('click', function () { LCA.unlock(); LCA.play('tap'); resume(); UI.spend(); }); // one tap back after a tab switch

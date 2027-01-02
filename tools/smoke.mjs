@@ -443,7 +443,7 @@ txt = await winNight(28, upTo(27));
 check(await page.evaluate((t) => t.includes(LCStory.after(28)) && t.includes(LCStory.ENDING) && t.includes('28 of 28 boats home'), txt), 'Night 28 shows the ending with all boats home');
 await page.evaluate(() => { LCS.data.campaign.won = {}; LCS.data.tutorialDone = false; LCUI.startRun('night', 1); App.ui.placing = 'harpoon'; LCUI.tryPlace(11, 5); });
 await page.waitForFunction(() => document.getElementById('bubble').classList.contains('show'), null, { timeout: 8000 });
-check(await page.evaluate(() => /Tap Start and the fog will come/.test(document.getElementById('bubble-t').textContent)), 'a tower built during the story line skips on to the play tip');
+check(await page.evaluate(() => { const t = document.getElementById('bubble-t').textContent, G = App.G, more = Math.floor(G.shells / LC.towerCost(G, 'harpoon')); return more > 0 ? t.includes('Your ' + G.shells + ' shells left') && t.includes('then tap Start') : /Tap Start and the fog will come/.test(t); }), 'a tower built during the story line skips on to the play tip');
 
 // ---- core fun: preview chip and early call
 await page.evaluate(() => { LCS.data.seen = {}; LCUI.startRun('night', 7, { quiet: true }); LCUI.closeOverlay(); LCUI.hideBubble(); });

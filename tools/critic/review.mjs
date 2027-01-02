@@ -2,6 +2,7 @@
 //   node tools/critic/review.mjs --preship BASE [--port 8144] [--out DIR]   only what the diff against BASE touches, every new
 //                                                                          or changed player-facing line to read aloud, the questions
 //   node tools/critic/review.mjs --daily [--port 8144] [--out DIR]         every tool, then the quick fault drill
+//   --seed N  free-play's seed. Without it --preship plays seed 1, so that runs compare, and --daily a new one each day.
 //   --dry     show what would run          --no-base   skip comparing with BASE (preship reports every finding as it stands)
 // Preship also runs the failing tools on a copy of BASE, so the summary separates findings this change ADDED from old ones.
 // Exit 0 clean, 1 findings (preship: new findings), 2 a tool could not run.
@@ -19,12 +20,14 @@ if (!!BASE === DAILY) { console.log('usage: node tools/critic/review.mjs --presh
 const OUT = path.resolve(opt('out', fs.mkdtempSync(path.join(os.tmpdir(), 'lc-review-'))));
 fs.mkdirSync(OUT, { recursive: true });
 const SALT = 'test-salt';
+// free-play's random player: the daily run takes a new seed from today's date, the same all day, so that it meets new paths
+const today = new Date(), SEED = +opt('seed', DAILY ? Math.floor(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()) / 864e5) : 1);
 const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', maxBuffer: 1 << 26 });
 
 // ---------- every tool: [arguments, needs a browser] ----------
 const TOOLS = {
   text: () => ['text-check.mjs'], claims: () => ['claims-check.mjs'], 'claims-uncharted': () => ['claims-uncharted.mjs', '--port', String(PORT + 1)], gift: () => ['gift-check.mjs'], sound: () => ['sound-check.mjs'], balance: () => ['balance-check.mjs'],
-  perk: (u) => ['perk-check.mjs', u], 'first-time': (u, o) => ['first-time.mjs', u, o], 'free-play': (u, o) => ['free-play.mjs', u, o], shown: (u, o) => ['shown-check.mjs', u, o],
+  perk: (u) => ['perk-check.mjs', u], 'first-time': (u, o) => ['first-time.mjs', u, o], 'free-play': (u, o) => ['free-play.mjs', u, o, '--seed', String(SEED)], shown: (u, o) => ['shown-check.mjs', u, o],
   price: (u) => ['price-check.mjs', u], tips: (u, o) => ['tip-check.mjs', u, o],
   pattern: (u, o) => ['pattern-check.mjs', u, o], entry: (u, o) => ['entry-check.mjs', u, o],
   state: (u, o, only) => ['state-check.mjs', u, ...(only ? ['--only', only] : [])], layout: (u, o) => ['layout-check.mjs', u, o],
@@ -38,6 +41,10 @@ const WEBKIT = {
   'webkit-layout': (u, o) => ['webkit.mjs', 'tools/critic/layout-check.mjs', u, o, '--sizes', '640x360,852x393', '--screens', 'battle,battle with a tip and a message,tower panel harpoon,build ring,washed ashore,tower pick,pause menu,settings,map,village,log,victory,defeat'],
   'webkit-entry': (u, o) => ['webkit.mjs', 'tools/critic/entry-check.mjs', u, o],
   'webkit-state': (u) => ['webkit.mjs', 'tools/critic/state-check.mjs', u, '--only', 'keyboard,pause']
+};
+// only in the daily run: a few of free-play's players with the page translated by the browser (under a minute)
+const DAILY_ONLY = {
+  'free-play-translated': (u, o) => ['free-play.mjs', u, o, '--seed', String(SEED), '--translated', '--only', 'contrarian-clean,wanderer-n2,wanderer-uncharted']
 };
 // which tools a changed file calls for; a file not listed here calls for all of them
 const STATE_ALL = 'tips,rewards,reload,kept,oldsave,settings,sound,double,buttons,pause,tab,rotate,keyboard,motion,offline,capstone,balance';
@@ -69,7 +76,7 @@ if (BASE) {
   if (changed.some((f) => /^src\//.test(f))) set.add('text');
   if (sec.size) { set.add('state'); stateOnly = [...sec].join(','); }
   names = Object.keys(TOOLS).filter((t) => set.has(t) && t !== 'tour');
-} else names = [...Object.keys(TOOLS), ...Object.keys(WEBKIT)];
+} else names = [...Object.keys(TOOLS), ...Object.keys(DAILY_ONLY), ...Object.keys(WEBKIT)];
 
 // ---------- what a person has to read and answer ----------
 function readAloud() {
@@ -109,6 +116,7 @@ if (BASE) {
   console.log('\nREAD ALOUD, each against what the game really does (' + said.length + ' new or changed lines):\n' + (said.length ? said.map((s) => '  ' + s).join('\n') : '  none'));
 }
 console.log('\nTools: ' + (names.join(', ') || 'none') + (stateOnly ? ' (state: ' + stateOnly + ')' : '') + (DAILY ? ', then fault drill --quick' : ''));
+if (names.includes('free-play')) console.log('free-play seed ' + SEED + (opt('seed') ? '' : DAILY ? " (today's; --seed " + SEED + ' plays it again)' : ' (fixed, so that runs compare)'));
 if (argv.includes('--dry')) process.exit(0);
 
 // ---------- run ----------
@@ -134,7 +142,7 @@ const build = async (dir) => {
 const FINDING = /^(FAIL|MISLEADING|MISMATCH|UNVERIFIED|STALE|BROKEN|TEST ERROR|Night \d+:|[\w-]+\.js:\d+ )|\| says:/;
 const norm = (l) => l.replace(/\s*\{[^}]*\.png\}/g, '').replace(/ \(\d+ s\)/g, '').replace(/(\.js):\d+/g, '$1');
 async function run(dir, url, name, tag) {
-  const args = (TOOLS[name] || WEBKIT[name])(url + 'lantern-coast.html', OUT + '/' + tag + '-' + name, stateOnly);
+  const args = (TOOLS[name] || DAILY_ONLY[name] || WEBKIT[name])(url + 'lantern-coast.html', OUT + '/' + tag + '-' + name, stateOnly);
   args[0] = 'tools/critic/' + args[0];
   const s = Date.now(), r = await sh(process.execPath, args, dir, name === 'webkit-entry' ? { LC_WK_JOBS: '1' } : {}, name === 'state' ? 2400000 : undefined); // its timed checks need the machine to themselves
   fs.writeFileSync(OUT + '/' + tag + '-' + name + '.log', r.out);
